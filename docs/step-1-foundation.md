@@ -2,11 +2,11 @@
 
 ## What this step adds
 
-**21 empty tables**, grouped like the Blueprint:
+**22 empty tables**, grouped like the Blueprint:
 
 | Group | Tables |
 | --- | --- |
-| People and pets | staff, clients, pets, pet_health, pet_care_notes |
+| People and pets | staff, clients, pets, pet_health, pet_care_notes (staff only), client_reports (for clients) |
 | Services and prices | services, service_staff, price_rules |
 | Booking | appointments, appointment_items, appointment_staff, staff_hours, time_off |
 | Money | payments, balances, goodwill |
@@ -17,14 +17,15 @@
 
 - **Staff (Ellice and Shauntra):** see and change everything. Only the owner can add or change staff accounts.
 - **Booking requests and alerts:** go only to staff marked "receives requests" (Ellice).
-- **A logged-in client:** sees only their own household, plus pet notes marked "share with client". They can send appointment and cancel requests for themselves.
+- **Staff notes and client reports are completely separate places.** Staff notes (coat condition, temperament, handling, owner wishes, groomer notes) are never visible to clients. Report cards, recommendations and home-care notes are written in their own place, and a client sees one once it's marked "sent".
+- **A logged-in client:** sees only their own household and their sent reports. They can send appointment and cancel requests for themselves.
 - **Visitors who aren't logged in:** see nothing.
 
 ## Tested before merging
 
 Both files were run on a local copy of Postgres set up like Supabase. These checks passed:
 
-- A client sees only their own client record, pet, appointment and shared note, and none of the staff list.
+- A client sees only their own client record, pet, appointment and sent report card: no staff notes, no drafts, and none of the staff list.
 - A client can't send a request for another client, or change their own record.
 - Shauntra sees every client and every note, and can edit prices.
 - Shauntra can't change her own role to owner; Ellice can edit staff details.
@@ -32,7 +33,7 @@ Both files were run on a local copy of Postgres set up like Supabase. These chec
 
 ## After you merge
 
-1. In Supabase, open **Database → Tables**. You should see the 21 tables, all empty.
+1. In Supabase, open **Database → Tables**. You should see the 22 tables, all empty.
 2. Open **Advisors → Security Advisor** and click **Rerun linter**. Tell Claude if anything shows as an error.
 3. Create the two staff logins:
    - **Authentication → Users → Add user → Send invitation**, once for Ellice's email and once for Shauntra's.

@@ -6,8 +6,9 @@
 -- - Ellice and Shauntra (staff) can see and change everything.
 --   Only the owner can add or change staff accounts.
 -- - A client who logs in sees only their own household: their own
---   details, pets, appointments, balance, signed policies, and only the
---   pet notes marked "share with client". They can send appointment and
+--   details, pets, appointments, balance, signed policies, and the
+--   report cards written for them once sent. Staff notes are never
+--   visible to clients. They can send appointment and
 --   cancel requests, and see the service menu. Nothing else.
 -- - Visitors who are not logged in see nothing at all. The new-client
 --   intake form will reach the database through a safe server function
@@ -77,7 +78,7 @@ declare
   t text;
 begin
   foreach t in array array[
-    'staff', 'clients', 'pets', 'pet_health', 'pet_care_notes',
+    'staff', 'clients', 'pets', 'pet_health', 'pet_care_notes', 'client_reports',
     'services', 'service_staff', 'price_rules',
     'appointments', 'appointment_items', 'appointment_staff', 'staff_hours', 'time_off',
     'payments', 'balances', 'goodwill',
@@ -100,7 +101,7 @@ declare
   t text;
 begin
   foreach t in array array[
-    'clients', 'pets', 'pet_health', 'pet_care_notes',
+    'clients', 'pets', 'pet_health', 'pet_care_notes', 'client_reports',
     'services', 'service_staff', 'price_rules',
     'appointments', 'appointment_items', 'appointment_staff', 'staff_hours', 'time_off',
     'payments', 'balances', 'goodwill',
@@ -141,10 +142,10 @@ create policy "client: own pets' health" on public.pet_health
   for select to authenticated
   using (pet_id in (select p.id from public.pets p where p.client_id = (select private.my_client_id())));
 
-create policy "client: shared notes on own pets" on public.pet_care_notes
+create policy "client: sent reports on own pets" on public.client_reports
   for select to authenticated
   using (
-    share_with_client
+    status = 'sent'
     and pet_id in (select p.id from public.pets p where p.client_id = (select private.my_client_id()))
   );
 

@@ -88,21 +88,41 @@ create table public.pet_health (
   updated_at       timestamptz not null default now()
 );
 
--- Coat condition, temperament, handling, owner wishes, groomer notes and report cards.
--- Clients only ever see notes marked share_with_client.
+-- STAFF-ONLY notes: coat condition, temperament, handling, what the owner
+-- wants and doesn't want, and groomer notes. Clients never see these.
 create table public.pet_care_notes (
-  id                uuid primary key default gen_random_uuid(),
-  pet_id            uuid not null references public.pets (id) on delete cascade,
-  appointment_id    uuid,  -- linked below, once appointments exists
-  kind              text not null check (kind in (
-                      'coat_condition', 'temperament', 'handling', 'owner_wants',
-                      'owner_does_not_want', 'groomer_note', 'report_card')),
-  body              text not null,
-  share_with_client boolean not null default false,
-  author_id         uuid references public.staff (id) on delete set null,
-  created_at        timestamptz not null default now()
+  id             uuid primary key default gen_random_uuid(),
+  pet_id         uuid not null references public.pets (id) on delete cascade,
+  appointment_id uuid,  -- linked below, once appointments exists
+  kind           text not null check (kind in (
+                   'coat_condition', 'temperament', 'handling', 'owner_wants',
+                   'owner_does_not_want', 'groomer_note')),
+  body           text not null,
+  author_id      uuid references public.staff (id) on delete set null,
+  created_at     timestamptz not null default now()
 );
 create index pet_care_notes_pet_id_idx on public.pet_care_notes (pet_id);
+
+-- CLIENT-FACING notes: a completely separate place for what clients read,
+-- such as report cards after a groom, recommendations and photos.
+-- A report starts as a draft and the client sees it once it's marked "sent",
+-- so nothing half-written shows up mid-groom.
+create table public.client_reports (
+  id              uuid primary key default gen_random_uuid(),
+  pet_id          uuid not null references public.pets (id) on delete cascade,
+  appointment_id  uuid,  -- linked below, once appointments exists
+  kind            text not null default 'report_card' check (kind in ('report_card', 'recommendation', 'home_care')),
+  title           text,
+  body            text not null,
+  recommendations text,
+  photo_paths     text[] not null default '{}',
+  status          text not null default 'draft' check (status in ('draft', 'sent')),
+  sent_at         timestamptz,
+  author_id       uuid references public.staff (id) on delete set null,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now()
+);
+create index client_reports_pet_id_idx on public.client_reports (pet_id);
 
 
 -- ---------------------------------------------------------------------
@@ -177,6 +197,9 @@ create index appointments_daysmart_ticket_idx on public.appointments (daysmart_t
 
 alter table public.pet_care_notes
   add constraint pet_care_notes_appointment_fk
+  foreign key (appointment_id) references public.appointments (id) on delete set null;
+alter table public.client_reports
+  add constraint client_reports_appointment_fk
   foreign key (appointment_id) references public.appointments (id) on delete set null;
 
 -- One line per pet and service on a visit (matches DaySmart's multi-service tickets).
@@ -353,6 +376,7 @@ create trigger staff_touch       before update on public.staff       for each ro
 create trigger clients_touch     before update on public.clients     for each row execute function public.touch_updated_at();
 create trigger pets_touch        before update on public.pets        for each row execute function public.touch_updated_at();
 create trigger pet_health_touch  before update on public.pet_health  for each row execute function public.touch_updated_at();
+create trigger client_reports_touch before update on public.client_reports for each row execute function public.touch_updated_at();
 create trigger services_touch    before update on public.services    for each row execute function public.touch_updated_at();
 create trigger price_rules_touch before update on public.price_rules for each row execute function public.touch_updated_at();
 create trigger appointments_touch before update on public.appointments for each row execute function public.touch_updated_at();
