@@ -1,0 +1,6 @@
+# Never commit DaySmart exports or import output: they hold client information.
+*.xlsx
+*.xls
+*.csv
+import-output/
+__pycache__/
