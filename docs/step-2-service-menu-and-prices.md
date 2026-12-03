@@ -41,8 +41,9 @@ After merging, Supabase → Database → Migrations shows a fifth entry ending i
 
 # Step 2, Part 2a: who does which service, and day limits
 
-- Dog services: Ellice. Full cat grooms, cat combing and the cat Nail Trim Extraordinaire: Shauntra. Two-Groomer Matting Removal: both together. Nails, Then Some, ear cleaning, balm, triple oil, programs and consultations: either.
-- Day limits: open no earlier than 9 AM, close by 8 PM, full service finishes by 8 PM. Ellice's latest full-service start: 4 PM (a setting). Shauntra: up to 6 hours and 8 cats a day.
-- Weekly hours, breaks and nail blocks follow once the working days are confirmed.
+- Dogs: Ellice. Cats: Shauntra. Services for both species (nails, Then Some, the Nail Trim Extraordinaire, programs, consultations, ear cleaning, balm, triple oil) follow the pet: dogs with Ellice, cats with Shauntra. Cat nail trims: either.
+- Two-Groomer Matting Removal: Shauntra works, Ellice holds; both are booked.
+- Day limits: open no earlier than 9 AM, closed by 8 PM, full service finished by 6 PM (evenings planned separately). Ellice up to 4 days a week. Shauntra up to 6 hours and 8 cats a day.
+- Available days: Monday to Friday for both, Saturday for Ellice. No planned breaks; bookings decide which days are worked.
 
-After merging: Supabase → Database → Migrations shows an entry ending in `20261203000400`; Table Editor → service_staff is filled in.
+After merging: Supabase → Database → Migrations shows an entry ending in `20261203000400`; Table Editor → service_staff and staff_hours are filled in.
