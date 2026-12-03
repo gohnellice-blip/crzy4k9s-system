@@ -23,7 +23,9 @@
 
   <main id="day" hidden>
     <header>
-      <div class="who"><span id="who"></span> <button id="sign-out" class="link">Sign out</button></div>
+      <div class="who"><span id="who"></span>
+        <span><button id="open-requests" class="link">Requests <span id="req-count" class="badge" hidden></span></button>
+        &nbsp; <button id="sign-out" class="link">Sign out</button></span></div>
       <div class="nav">
         <button id="prev" aria-label="Previous day">&lsaquo;</button>
         <button id="today" class="date-label"><span id="date-label"></span></button>
@@ -37,7 +39,28 @@
         <button id="view-timeline" class="chip">Timeline</button>
       </div>
     </header>
-    <button id="new-appt" class="primary">+ New appointment</button>
+    <section id="requests" class="card" hidden>
+      <div class="booking-head"><h2>Requests</h2><button id="close-requests" class="link">Close</button></div>
+      <p class="line">Answer appointment and cancel requests here. Your message shows on the client's personal link.</p>
+      <div id="request-list"></div>
+    </section>
+    <div class="two-buttons">
+      <button id="new-appt" class="primary">+ New appointment</button>
+      <button id="new-personal" class="secondary">+ Personal time</button>
+    </div>
+    <section id="personal" class="card" hidden>
+      <div class="booking-head"><h2>Personal time</h2><button id="close-personal" class="link">Close</button></div>
+      <p class="line">For <strong id="personal-day"></strong>. Booking won't offer these times.</p>
+      <p class="mini-label">Who</p>
+      <div class="seg" id="personal-who"></div>
+      <div class="row2">
+        <label class="mini-label">From <input id="personal-from" type="time" step="900" value="12:00"></label>
+        <label class="mini-label">To <input id="personal-to" type="time" step="900" value="13:00"></label>
+      </div>
+      <label class="mini-label">Reason <input id="personal-reason" placeholder="e.g. Dr Liu"></label>
+      <button id="personal-save" class="primary">Save personal time</button>
+      <p id="personal-msg" class="error"></p>
+    </section>
     <div id="booked-banner" class="booked" hidden></div>
     <section id="booking" class="card" hidden>
       <div class="booking-head"><h2>New appointment</h2><button id="close-booking" class="link">Close</button></div>

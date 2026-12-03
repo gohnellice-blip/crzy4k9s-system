@@ -15,6 +15,7 @@ const $ = (id) => document.getElementById(id);
 let me = null;          // { id, display_name }
 let day = todayInToronto();
 let showMine = true;
+let personalToday = []; // personal time on the day showing
 
 // ---------- dates in Toronto time ----------
 function todayInToronto() {
@@ -124,17 +125,43 @@ async function load() {
     .in('status', ['booked', 'done'])
     .order('starts_at');
   if (error) { $('status').textContent = 'Could not load the day: ' + error.message; return; }
+  const off = await db.from('time_off').select('id, staff_id, starts_at, ends_at, reason, staff ( display_name )')
+    .lt('starts_at', to).gt('ends_at', from).order('starts_at');
+  personalToday = (off.data || []).filter((t) => !showMine || t.staff_id === me.id);
   const rows = showMine ? data.filter((a) => a.appointment_staff.some((s) => s.staff_id === me.id)) : data;
   $('timeline').hidden = view !== 'timeline';
   $('list').hidden = view !== 'list';
-  if (view === 'timeline') { drawTimeline(rows); $('empty').hidden = rows.length > 0; } else render(rows);
+  if (view === 'timeline') { drawTimeline(rows); $('empty').hidden = rows.length + personalToday.length > 0; } else render(rows);
+  countRequests();
+}
+
+function personalCard(t) {
+  const name = t.staff?.display_name || '';
+  const box = el('div');
+  const card = el('article', { class: 'card personal' + (name === 'Shauntra' ? ' shauntra' : ' ellice') },
+    el('div', { class: 'time' }, timeFmt.format(new Date(t.starts_at)) + ' – ' + timeFmt.format(new Date(t.ends_at))),
+    el('div', { class: 'pet' }, 'Personal · ' + name),
+    t.reason ? el('div', { class: 'line' }, t.reason) : null,
+    el('div', { class: 'small-actions' }, el('button', { class: 'link', onclick: () => {
+      box.replaceChildren(el('div', { class: 'confirm' }, el('p', {}, 'Remove this personal time?'),
+        el('button', { class: 'secondary', onclick: async () => {
+          const { error } = await db.from('time_off').delete().eq('id', t.id);
+          if (error) box.append(el('p', { class: 'error' }, error.message)); else load();
+        } }, 'Yes, remove'),
+        el('button', { class: 'link', onclick: () => box.replaceChildren() }, 'Keep it')));
+    } }, 'Remove')), box);
+  return card;
 }
 
 function render(rows) {
   const list = $('list');
   list.replaceChildren();
-  $('empty').hidden = rows.length > 0;
-  for (const a of rows) {
+  $('empty').hidden = rows.length + personalToday.length > 0;
+  const items = [...rows.map((a) => ({ at: a.starts_at, a })), ...personalToday.map((t) => ({ at: t.starts_at, t }))]
+    .sort((x, y) => new Date(x.at) - new Date(y.at));
+  for (const item of items) {
+    if (item.t) { list.append(personalCard(item.t)); continue; }
+    const a = item.a;
     const running = a.appointment_staff.some((s) => s.actual_start && !s.actual_end);
     const finished = a.appointment_staff.length > 0 && a.appointment_staff.every((s) => s.actual_end);
     const planned = a.appointment_items.reduce((t, i) => t + (i.planned_minutes || 0), 0);
@@ -456,6 +483,10 @@ function drawTimeline(rows) {
     const name = s.staff?.display_name || 'Groomer';
     if (!people.includes(name)) people.push(name);
   }
+  for (const t of personalToday) {
+    const name = t.staff?.display_name || 'Groomer';
+    if (!people.includes(name)) people.push(name);
+  }
   if (!people.length) people.push(me.display_name);
   people.sort();
   const height = (CLOSE_HOUR - OPEN_HOUR) * PX_PER_HOUR;
@@ -481,11 +512,124 @@ function drawTimeline(rows) {
       }, el('strong', {}, timeFmt.format(new Date(a.starts_at)) + ' ' + pets),
          el('span', {}, a.appointment_items.map((i) => i.description).join(' + '))));
     }
+    for (const t of personalToday.filter((x) => (x.staff?.display_name || 'Groomer') === name)) {
+      const top = Math.max(0, (hourOf(t.starts_at) - OPEN_HOUR) * PX_PER_HOUR);
+      const h = Math.max(22, (hourOf(t.ends_at) - hourOf(t.starts_at)) * PX_PER_HOUR - 2);
+      col.append(el('div', { class: 'tl-block personal' + (name === 'Shauntra' ? ' shauntra' : ''), style: 'top:' + top + 'px;height:' + h + 'px' },
+        el('strong', {}, timeFmt.format(new Date(t.starts_at)) + ' Personal'), el('span', {}, t.reason || '')));
+    }
     return col;
   });
   box.replaceChildren(
     el('div', { class: 'tl-head', style: grid }, el('span'), ...people.map((n) => el('span', { class: n === 'Shauntra' ? 'shauntra' : '' }, n))),
     el('div', { class: 'tl-body', style: grid }, hours, ...cols));
+}
+
+
+// ---------- personal time ----------
+let personalWho = null;
+$('new-personal').addEventListener('click', async () => {
+  $('personal').hidden = false; $('personal-msg').textContent = '';
+  $('personal-day').textContent = $('date-label').textContent;
+  const { data } = await db.from('staff').select('id, display_name').eq('active', true).order('display_name');
+  personalWho = me.id;
+  $('personal-who').replaceChildren(...(data || []).map((s) => el('button', { 'data-v': s.id, class: s.id === me.id ? 'on' : '' }, s.display_name)));
+});
+segment('personal-who', (v) => { personalWho = v; });
+$('close-personal').addEventListener('click', () => { $('personal').hidden = true; });
+$('personal-save').addEventListener('click', async () => {
+  const from = $('personal-from').value, to = $('personal-to').value;
+  if (!from || !to || to <= from) { $('personal-msg').textContent = 'The end time has to be after the start time.'; return; }
+  const at = (hhmm) => new Date(torontoMidnight(day).getTime() + (Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))) * 60000).toISOString();
+  const { error } = await db.from('time_off').insert({ staff_id: personalWho, starts_at: at(from), ends_at: at(to), reason: $('personal-reason').value.trim() || null });
+  if (error) { $('personal-msg').textContent = error.message; return; }
+  $('personal').hidden = true; $('personal-reason').value = '';
+  load();
+});
+
+// ---------- answering client requests ----------
+const KIND_LABEL = { appointment: 'Appointment request', cancel: 'Cancel request', intake: 'New client', callback: 'Call back', lost_link: 'Lost link', feedback: 'Feedback', other: 'Other' };
+async function countRequests() {
+  const { count } = await db.from('requests').select('id', { count: 'exact', head: true }).eq('done', false);
+  $('req-count').hidden = !count; $('req-count').textContent = count || '';
+}
+$('open-requests').addEventListener('click', () => { $('requests').hidden = false; loadRequests(); });
+$('close-requests').addEventListener('click', () => { $('requests').hidden = true; });
+
+async function loadRequests() {
+  const { data, error } = await db.from('requests')
+    .select('id, kind, status, details, message_to_client, created_at, appointment_id, clients ( id, first_name, last_name, phone, link_code )')
+    .eq('done', false).order('created_at');
+  if (error) { $('request-list').replaceChildren(el('p', { class: 'error' }, error.message)); return; }
+  if (!data.length) { $('request-list').replaceChildren(el('p', { class: 'muted' }, 'Nothing waiting. 🎉')); return; }
+  $('request-list').replaceChildren(...data.map(requestCard));
+}
+
+function requestCard(r) {
+  const d = r.details || {};
+  const who = r.clients ? [r.clients.first_name, r.clients.last_name].filter(Boolean).join(' ') : (d.name || '');
+  const hours = Math.round((Date.now() - new Date(r.created_at)) / 3600000);
+  const waited = hours < 1 ? 'just now' : hours < 48 ? hours + ' hr ago' : Math.round(hours / 24) + ' days ago';
+  const line = (label, v) => (v ? el('div', { class: 'line' }, el('strong', {}, label + ': '), String(v)) : null);
+  const card = el('article', { class: 'card req req-' + r.kind },
+    el('div', { class: 'req-top' }, el('span', { class: 'req-kind' }, KIND_LABEL[r.kind] || r.kind), el('span', { class: 'muted' }, waited)),
+    el('div', { class: 'pet' }, who || 'No name given'),
+    line('Phone', r.clients?.phone || d.phone),
+    line('Appointment', d.summary), line('Notice', d.notice),
+    line('Pet', d.pet), line('Service', d.service),
+    line('Works', d.bookingWorks), line('Does not work', d.bookingNot),
+    line('Call back', d.callbackTime), line('Notes', d.notes), line('Match', d.match),
+    line('Emergency notes', d.emergencyNotes),
+    ...(Array.isArray(d.pets) ? d.pets.map((p) => line((p.type === 'CAT' ? '🐱 ' : '🐶 ') + (p.name || 'Pet'),
+      [p.breed, p.age, p.weight, p.coat, p.service, p.concerns && 'Concerns: ' + p.concerns, p.dontWant && 'Does not want: ' + p.dontWant].filter(Boolean).join(' · '))) : []),
+    ...(Array.isArray(d.addedNotes) ? d.addedNotes.map((n) => line('Added note', n)) : []),
+    r.clients?.link_code ? line('Personal link code', r.clients.link_code) : null);
+
+  const msg = el('input', { placeholder: 'Message the client will see (optional)' });
+  const err = el('p', { class: 'error' });
+  const panel = el('div');
+  async function answer(status) {
+    const { error } = await db.from('requests').update({
+      status, message_to_client: msg.value.trim() || null, done: true, handled_at: new Date().toISOString(), handled_by: me.id,
+    }).eq('id', r.id);
+    if (error) { err.textContent = error.message; return; }
+    loadRequests(); load();
+  }
+  if ((r.kind === 'appointment' || r.kind === 'cancel') && r.status === 'pending') {
+    const buttons = el('div', { class: 'actions' });
+    if (r.kind === 'appointment') {
+      buttons.append(
+        el('button', { class: 'big finish', onclick: () => answer('approved') }, 'Approve'),
+        el('button', { class: 'big deny', onclick: () => answer('denied') }, 'Deny'));
+      if (r.clients) buttons.append(el('button', { class: 'link', onclick: () => {
+        $('requests').hidden = true; $('new-appt').click(); setTimeout(() => chooseClient(r.clients), 300);
+      } }, 'Open booking for this client'));
+    } else {
+      buttons.append(
+        el('button', { class: 'big finish', onclick: async () => {
+          if (!r.appointment_id) { answer('approved'); return; }
+          const pv = await db.rpc('cancellation_preview', { p_appointment: r.appointment_id });
+          if (pv.error) { err.textContent = pv.error.message; return; }
+          const p = pv.data[0];
+          panel.replaceChildren(el('div', { class: 'confirm' },
+            el('p', {}, p.hours_notice + ' hours notice. ' + (Number(p.fee_amount) > 0
+              ? 'Fee: ' + money(p.fee_amount) + ' (' + p.fee_percent + '%), added to the client\'s next visit.' : 'No fee.')),
+            el('button', { class: 'secondary', onclick: async () => {
+              const c = await db.rpc('cancel_appointment', { p_appointment: r.appointment_id, p_confirmed_fee: p.fee_amount, p_reason: 'Client cancel request' });
+              if (c.error) { err.textContent = c.error.message; return; }
+              answer('approved');
+            } }, 'Cancel the appointment and approve'),
+            el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind')));
+        } }, 'Approve'),
+        el('button', { class: 'big deny', onclick: () => answer('denied') }, 'Deny'));
+    }
+    card.append(el('label', { class: 'mini-label' }, 'Message to client', msg), buttons, panel);
+  }
+  card.append(el('div', { class: 'small-actions' }, el('button', { class: 'link', onclick: async () => {
+    const { error } = await db.from('requests').update({ done: true, handled_at: new Date().toISOString(), handled_by: me.id }).eq('id', r.id);
+    if (error) err.textContent = error.message; else { loadRequests(); countRequests(); }
+  } }, 'Done, remove from list')), err);
+  return card;
 }
 
 // Keep the "min so far" counters fresh.
