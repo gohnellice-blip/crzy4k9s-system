@@ -1,0 +1,5 @@
+# Cloudflare Pages settings, kept in the code so they can't drift in the dashboard.
+# The staff screens are plain files in the "web" folder; there is no build step.
+name = "crzy4k9s-system"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "web"
