@@ -25,7 +25,7 @@ select pg_temp.check('levels and timing add, never multiply (Level 2 + Reset, up
 select pg_temp.check('bath and tidy gets levels too ($84.99 + Level 1 = $109.99)', pg_temp.q('Bath and Tidy, up to 20 lb', 1, 0) = 109.99);
 select pg_temp.check('specialist price is fixed (no level or timing)', pg_temp.q('Complex Coat Care, Level 3', 3, 40) = 900.00);
 select pg_temp.check('nails are fixed ($44 single)', pg_temp.q('Nail Trim, single', 2, 40) = 44.00);
-select pg_temp.check('Coat Restoration books two groomers', (select groomers_needed from public.services where name = 'Two-Groomer Coat Restoration, Full') = 2);
+select pg_temp.check('Matting Removal books two groomers', (select groomers_needed from public.services where name = 'Two-Groomer Matting Removal, Full') = 2);
 do $$ begin
   perform public.quote_price((select id from public.services where name = 'Full Service, up to 20 lb'), 4, 0);
   raise notice 'FAIL a handling level of 4 is refused';
