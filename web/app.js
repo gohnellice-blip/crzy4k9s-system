@@ -2,7 +2,7 @@
 // The publishable (anon) key below is meant to be public: what each person can see
 // is enforced by the database's access rules, not by hiding this key.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
-import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { SUPABASE_URL, SUPABASE_KEY, TEST_MODE } from './config.js';
 
 if (SUPABASE_KEY.startsWith('PASTE')) {
   document.body.append(Object.assign(document.createElement('p'), { textContent: 'Setup step missing: the Supabase key has not been added yet.', className: 'error' }));
@@ -105,6 +105,10 @@ $('make-test').addEventListener('click', async () => {
 
 async function load() {
   $('date-label').textContent = dateFmt.format(torontoMidnight(day).getTime() + 12 * 3600000);
+  if (!$('booking').hidden) {
+    $('booking-day').textContent = $('date-label').textContent;
+    if (bk.client) refreshBooking('day');
+  }
   $('show-mine').classList.toggle('on', showMine);
   $('show-all').classList.toggle('on', !showMine);
   const from = torontoMidnight(day).toISOString();
@@ -162,6 +166,7 @@ function render(rows) {
       }
       card.append(actions);
     }
+    if (a.status === 'booked') card.append(manageControls(a));
     list.append(card);
   }
 }
@@ -181,7 +186,164 @@ async function tap(appointmentId, staffId, what) {
   load();
 }
 
+
+// ---------- move, cancel, no-show (inline, no pop-up dialogs) ----------
+function manageControls(a) {
+  const box = el('div');
+  const row = el('div', { class: 'small-actions' },
+    el('button', { class: 'link', onclick: () => showMove() }, 'Move'),
+    el('button', { class: 'link', onclick: () => showCancel() }, 'Cancel'),
+    el('button', { class: 'link', onclick: () => showNoShow() }, 'No-show'));
+  const panel = el('div');
+  box.append(row, panel);
+
+  function showMove() {
+    const input = el('input', { type: 'datetime-local', step: '900' });
+    const msg = el('p', { class: 'error' });
+    panel.replaceChildren(el('div', { class: 'confirm' },
+      el('label', {}, 'New date and start time ', input),
+      el('button', { class: 'secondary', onclick: async () => {
+        if (!input.value) { msg.textContent = 'Pick a date and time.'; return; }
+        const { error } = await db.rpc('move_appointment', { p_appointment: a.id, p_new_start: new Date(input.value).toISOString() });
+        if (error) msg.textContent = error.message; else load();
+      } }, 'Move it'),
+      el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'), msg));
+  }
+  async function showCancel() {
+    const { data, error } = await db.rpc('cancellation_preview', { p_appointment: a.id });
+    if (error) { panel.replaceChildren(el('p', { class: 'error' }, error.message)); return; }
+    const p = data[0];
+    const reason = el('input', { placeholder: 'Reason (optional)' });
+    const msg = el('p', { class: 'error' });
+    panel.replaceChildren(el('div', { class: 'confirm' },
+      el('p', {}, p.hours_notice + ' hours notice. ' + (Number(p.fee_amount) > 0
+        ? 'Fee: ' + money(p.fee_amount) + ' (' + p.fee_percent + '%), added to the client\'s next visit.'
+        : 'No fee.')),
+      reason,
+      el('button', { class: 'secondary', onclick: async () => {
+        const r = await db.rpc('cancel_appointment', { p_appointment: a.id, p_confirmed_fee: p.fee_amount, p_reason: reason.value || null });
+        if (r.error) msg.textContent = r.error.message; else load();
+      } }, 'Confirm cancel'),
+      el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Keep it'), msg));
+  }
+  function showNoShow() {
+    const msg = el('p', { class: 'error' });
+    panel.replaceChildren(el('div', { class: 'confirm' },
+      el('p', {}, 'Mark as a no-show? The full estimate is recorded as a fee on the client\'s account.'),
+      el('button', { class: 'secondary', onclick: async () => {
+        const r = await db.rpc('mark_no_show', { p_appointment: a.id });
+        if (r.error) msg.textContent = r.error.message; else load();
+      } }, 'Yes, no-show'),
+      el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'), msg));
+  }
+  return box;
+}
+
+// ---------- booking a new appointment ----------
+const bk = { client: null, pets: [], services: [] };
+$('new-appt').addEventListener('click', async () => {
+  $('booking').hidden = false; $('new-appt').hidden = true;
+  $('booking-day').textContent = $('date-label').textContent;
+  if (!bk.services.length) {
+    const { data } = await db.from('services').select('id, name, species, category, base_price, active, sort_order').eq('active', true).order('sort_order');
+    bk.services = data || [];
+  }
+});
+$('close-booking').addEventListener('click', resetBooking);
+function resetBooking() {
+  $('booking').hidden = true; $('new-appt').hidden = false;
+  bk.client = null; $('pet-area').hidden = true; $('client-search').value = '';
+  $('client-results').replaceChildren(); $('times').replaceChildren(); $('booking-msg').textContent = '';
+}
+let searchTimer;
+$('client-search').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(async () => {
+    const q = $('client-search').value.trim();
+    if (q.length < 2) { $('client-results').replaceChildren(); return; }
+    const { data } = await db.from('clients').select('id, first_name, last_name, phone')
+      .or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%`).eq('status', 'active').limit(8);
+    $('client-results').replaceChildren(...(data || []).map((c) =>
+      el('button', { class: 'result', onclick: () => chooseClient(c) }, [c.first_name, c.last_name].filter(Boolean).join(' ') + (c.phone ? ' · ' + c.phone : ''))));
+  }, 250);
+});
+$('new-client-btn').addEventListener('click', () => { $('new-client').hidden = false; });
+$('nc-save').addEventListener('click', async () => {
+  const first = $('nc-first').value.trim();
+  if (!first) { $('booking-msg').textContent = 'Add a first name.'; return; }
+  const { data, error } = await db.from('clients').insert({
+    first_name: TEST_MODE && !first.startsWith('TEST') ? 'TEST ' + first : first,
+    last_name: $('nc-last').value.trim() || null, phone: $('nc-phone').value.trim() || null, is_test: TEST_MODE,
+  }).select('id, first_name, last_name').single();
+  if (error) { $('booking-msg').textContent = error.message; return; }
+  $('new-client').hidden = true; chooseClient(data);
+});
+async function chooseClient(c) {
+  bk.client = c;
+  $('chosen-client').textContent = [c.first_name, c.last_name].filter(Boolean).join(' ');
+  $('client-results').replaceChildren(); $('pet-area').hidden = false;
+  await loadPets();
+}
+async function loadPets(selectId) {
+  const { data } = await db.from('pets').select('id, name, species, weight_lbs').eq('client_id', bk.client.id).eq('status', 'active').order('name');
+  bk.pets = data || [];
+  $('pet').replaceChildren(...bk.pets.map((p) => el('option', { value: p.id }, p.name + ' (' + p.species + (p.weight_lbs ? ', ' + p.weight_lbs + ' lb' : '') + ')')));
+  if (selectId) $('pet').value = selectId;
+  fillServices();
+}
+$('new-pet-btn').addEventListener('click', () => { $('new-pet').hidden = false; });
+$('np-save').addEventListener('click', async () => {
+  const name = $('np-name').value.trim();
+  if (!name) { $('booking-msg').textContent = 'Add the pet\'s name.'; return; }
+  const { data, error } = await db.from('pets').insert({
+    client_id: bk.client.id, name, species: $('np-species').value,
+    weight_lbs: $('np-weight').value ? Number($('np-weight').value) : null,
+  }).select('id').single();
+  if (error) { $('booking-msg').textContent = error.message; return; }
+  $('new-pet').hidden = true; loadPets(data.id);
+});
+function currentPet() { return bk.pets.find((p) => p.id === $('pet').value); }
+function fillServices() {
+  const pet = currentPet();
+  const list = pet ? bk.services.filter((s) => (s.species === pet.species || s.species === 'any') && s.category !== 'retail') : [];
+  $('service').replaceChildren(...list.map((s) => el('option', { value: s.id }, s.name + ' · ' + money(s.base_price))));
+  refreshBooking();
+}
+$('pet').addEventListener('change', fillServices);
+for (const id of ['service', 'level', 'timing', 'groomer']) $(id).addEventListener('change', () => refreshBooking(id));
+
+async function refreshBooking(changed) {
+  const pet = currentPet(); const service = $('service').value;
+  $('times').replaceChildren(); $('booking-msg').textContent = '';
+  if (!pet || !service) { $('estimate').textContent = '–'; return; }
+  if (changed !== 'groomer') {
+    const { data: who } = await db.from('service_staff').select('staff_id, role, staff ( display_name )')
+      .eq('service_id', service).in('pet_species', [pet.species, 'any']);
+    const leads = (who || []).filter((w) => w.role === 'lead');
+    $('groomer-row').hidden = leads.length < 2;
+    $('groomer').replaceChildren(...leads.map((w) => el('option', { value: w.staff_id }, w.staff?.display_name || 'Groomer')));
+  }
+  const level = Number($('level').value), late = Number($('timing').value);
+  const est = await db.rpc('quote_price', { p_service: service, p_needs_level: level, p_days_late: late });
+  $('estimate').textContent = est.error ? '–' : money(est.data);
+  const staff = $('groomer-row').hidden ? null : $('groomer').value;
+  const { data: times, error } = await db.rpc('available_starts', { p_pet: pet.id, p_service: service, p_day: day, p_staff: staff });
+  if (error) { $('booking-msg').textContent = error.message; return; }
+  if (!times.length) { $('booking-msg').textContent = 'No open times this day for this service. Try another day with the arrows above.'; return; }
+  $('times').replaceChildren(...times.map((t) => el('button', { onclick: () => book(t) }, timeFmt.format(new Date(t)))));
+}
+async function book(startIso) {
+  const pet = currentPet();
+  const { error } = await db.rpc('book_appointment', {
+    p_pet: pet.id, p_service: $('service').value, p_starts: startIso,
+    p_needs_level: Number($('level').value), p_days_late: Number($('timing').value),
+    p_staff: $('groomer-row').hidden ? null : $('groomer').value, p_notes: $('notes').value || null,
+  });
+  if (error) { $('booking-msg').textContent = error.message; return; }
+  resetBooking(); load();
+}
+
 // Keep the "min so far" counters fresh.
-setInterval(() => { if (me && !$('day').hidden) load(); }, 60000);
+setInterval(() => { if (me && !$('day').hidden && $('booking').hidden) load(); }, 60000);
 
 start();

@@ -32,3 +32,11 @@ header { position: sticky; top: 0; background: var(--bg); padding-bottom: 8px; z
 .start { background: var(--red); }
 .finish { background: var(--ok); }
 .clock { font-weight: 600; }
+.times { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.times button { border: 1px solid var(--line); background: #fff; border-radius: 10px; padding: 10px 12px; font-size: 16px; }
+.times button:hover { border-color: var(--red); }
+select { display: block; width: 100%; font-size: 17px; padding: 12px; margin-top: 6px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.result { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 6px 0; }
+.small-actions { display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap; }
+.confirm { background: #fff3cd; border-radius: 10px; padding: 10px; margin-top: 8px; }
+h2 { margin: 0 0 8px; font-size: 20px; }
