@@ -38,3 +38,11 @@ Then open **Table Editor → services**: you should see the full menu.
 - Hand stripping is no longer a separate service.
 
 After merging, Supabase → Database → Migrations shows a fifth entry ending in `20261203000200`.
+
+# Step 2, Part 2a: who does which service, and day limits
+
+- Dog services: Ellice. Full cat grooms, cat combing and the cat Nail Trim Extraordinaire: Shauntra. Two-Groomer Matting Removal: both together. Nails, Then Some, ear cleaning, balm, triple oil, programs and consultations: either.
+- Day limits: open no earlier than 9 AM, close by 8 PM, full service finishes by 8 PM. Ellice's latest full-service start: 4 PM (a setting). Shauntra: up to 6 hours and 8 cats a day.
+- Weekly hours, breaks and nail blocks follow once the working days are confirmed.
+
+After merging: Supabase → Database → Migrations shows an entry ending in `20261203000400`; Table Editor → service_staff is filled in.
