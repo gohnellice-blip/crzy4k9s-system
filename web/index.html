@@ -34,6 +34,42 @@
         <button id="show-all" class="chip">Everyone</button>
       </div>
     </header>
+    <button id="new-appt" class="primary">+ New appointment</button>
+    <section id="booking" class="card" hidden>
+      <h2>New appointment</h2>
+      <label>Client <input id="client-search" placeholder="Type a name"></label>
+      <div id="client-results"></div>
+      <button id="new-client-btn" class="link">+ New client</button>
+      <div id="new-client" hidden>
+        <label>First name <input id="nc-first"></label>
+        <label>Last name <input id="nc-last"></label>
+        <label>Phone <input id="nc-phone" type="tel"></label>
+        <button id="nc-save" class="secondary">Save client</button>
+      </div>
+      <div id="pet-area" hidden>
+        <p class="line">Client: <strong id="chosen-client"></strong></p>
+        <label>Pet <select id="pet"></select></label>
+        <button id="new-pet-btn" class="link">+ New pet</button>
+        <div id="new-pet" hidden>
+          <label>Name <input id="np-name"></label>
+          <label>Dog or cat <select id="np-species"><option value="dog">Dog</option><option value="cat">Cat</option></select></label>
+          <label>Weight (lb) <input id="np-weight" type="number" min="1"></label>
+          <button id="np-save" class="secondary">Save pet</button>
+        </div>
+        <label>Service <select id="service"></select></label>
+        <label id="groomer-row" hidden>Groomer <select id="groomer"></select></label>
+        <label>Handling level
+          <select id="level"><option value="0">None</option><option value="1">Level 1 (+$25)</option><option value="2">Level 2 (+$50)</option><option value="3">Level 3 (+$75)</option></select></label>
+        <label>Timing
+          <select id="timing"><option value="0">On plan (up to 1 week late)</option><option value="10">Catch-up (8 days to 4 weeks late)</option><option value="40">Reset (5+ weeks late)</option></select></label>
+        <p class="line">Estimate: <strong id="estimate">–</strong></p>
+        <label>Notes <input id="notes"></label>
+        <p class="line">Open times on <span id="booking-day"></span>:</p>
+        <div id="times" class="times"></div>
+        <p id="booking-msg" class="error"></p>
+      </div>
+      <button id="close-booking" class="link">Close</button>
+    </section>
     <section id="list" aria-live="polite"></section>
     <p id="empty" class="muted" hidden>Nothing booked this day.</p>
     <button id="make-test" class="secondary">Add test appointments to this day</button>
