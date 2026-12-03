@@ -75,7 +75,7 @@ $('sign-out').addEventListener('click', async () => { await db.auth.signOut(); m
 
 async function enter() {
   const { data: { user } } = await db.auth.getUser();
-  const { data: staff, error } = await db.from('staff').select('id, display_name').eq('id', user.id).maybeSingle();
+  const { data: staff, error } = await db.from('staff').select('id, display_name, can_track_others').eq('id', user.id).maybeSingle();
   if (error || !staff) {
     await db.auth.signOut();
     $('login-error').textContent = error
@@ -127,9 +127,8 @@ function render(rows) {
   list.replaceChildren();
   $('empty').hidden = rows.length > 0;
   for (const a of rows) {
-    const mine = a.appointment_staff.find((s) => s.staff_id === me.id);
-    const running = mine && mine.actual_start && !mine.actual_end;
-    const finished = mine && mine.actual_end;
+    const running = a.appointment_staff.some((s) => s.actual_start && !s.actual_end);
+    const finished = a.appointment_staff.length > 0 && a.appointment_staff.every((s) => s.actual_end);
     const planned = a.appointment_items.reduce((t, i) => t + (i.planned_minutes || 0), 0);
     const price = a.appointment_items.reduce((t, i) => t + Number(i.quoted_price || 0), 0);
     const pets = [...new Set(a.appointment_items.map((i) => i.pets ? i.pets.name + (i.pets.species === 'cat' ? ' (cat)' : ' (dog)') : ''))].filter(Boolean).join(', ');
@@ -140,23 +139,26 @@ function render(rows) {
       ...a.appointment_items.map((i) => el('div', { class: 'line' }, i.description + '  ' + money(i.quoted_price))),
       el('div', { class: 'line' }, 'Client: ' + [a.clients?.first_name, a.clients?.last_name].filter(Boolean).join(' ')),
       el('div', { class: 'line' }, 'With: ' + a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean).join(' and ')),
-      el('div', { class: 'line' }, 'Booked time: ' + planned + ' min · Quoted: ' + money(price)),
+      el('div', { class: 'line' }, 'Booked time: ' + planned + ' min · Estimate: ' + money(price)),
     );
 
-    if (mine) {
+    // Buttons for each groomer on this appointment that I'm allowed to record times for:
+    // always my own; everyone's if I can track others (Ellice).
+    const controllable = a.appointment_staff.filter((s) => s.staff_id === me.id || me.can_track_others);
+    for (const s of controllable) {
+      const label = s.staff_id === me.id ? '' : ' for ' + (s.staff?.display_name || 'groomer');
       const actions = el('div', { class: 'actions' });
-      if (!mine.actual_start) {
-        actions.append(el('button', { class: 'big start', onclick: () => tap(a.id, 'start') }, 'Start'));
-      } else if (!mine.actual_end) {
+      if (!s.actual_start) {
+        actions.append(el('button', { class: 'big start', onclick: () => tap(a.id, s.staff_id, 'start') }, 'Start' + label));
+      } else if (!s.actual_end) {
         actions.append(
-          el('span', { class: 'clock' }, 'Started ' + timeFmt.format(new Date(mine.actual_start)) + ' · ' + minutesBetween(mine.actual_start, new Date()) + ' min so far'),
-          el('button', { class: 'big finish', onclick: () => tap(a.id, 'done') }, 'Done'),
-          el('button', { class: 'link', onclick: () => tap(a.id, 'undo') }, 'Undo start'));
+          el('span', { class: 'clock' }, (label ? s.staff?.display_name + ': ' : '') + 'started ' + timeFmt.format(new Date(s.actual_start)) + ' · ' + minutesBetween(s.actual_start, new Date()) + ' min so far'),
+          el('button', { class: 'big finish', onclick: () => tap(a.id, s.staff_id, 'done') }, 'Done' + label),
+          el('button', { class: 'link', onclick: () => tap(a.id, s.staff_id, 'undo') }, 'Undo start'));
       } else {
-        const actual = minutesBetween(mine.actual_start, mine.actual_end);
         actions.append(
-          el('span', { class: 'clock' }, 'Done · ' + actual + ' min (booked ' + planned + ')'),
-          el('button', { class: 'link', onclick: () => tap(a.id, 'undo') }, 'Undo done'));
+          el('span', { class: 'clock' }, (label ? s.staff?.display_name + ': ' : '') + 'done · ' + minutesBetween(s.actual_start, s.actual_end) + ' min (booked ' + planned + ')'),
+          el('button', { class: 'link', onclick: () => tap(a.id, s.staff_id, 'undo') }, 'Undo done'));
       }
       card.append(actions);
     }
@@ -164,9 +166,9 @@ function render(rows) {
   }
 }
 
-async function tap(appointmentId, what) {
+async function tap(appointmentId, staffId, what) {
   const row = await db.from('appointment_staff').select('actual_start, actual_end')
-    .eq('appointment_id', appointmentId).eq('staff_id', me.id).single();
+    .eq('appointment_id', appointmentId).eq('staff_id', staffId).single();
   if (row.error) { $('status').textContent = 'Could not save: ' + row.error.message; return; }
   let change;
   const now = new Date().toISOString();
@@ -174,7 +176,7 @@ async function tap(appointmentId, what) {
   else if (what === 'done') change = { actual_end: now };
   else change = row.data.actual_end ? { actual_end: null } : { actual_start: null };
   const { error } = await db.from('appointment_staff').update(change)
-    .eq('appointment_id', appointmentId).eq('staff_id', me.id);
+    .eq('appointment_id', appointmentId).eq('staff_id', staffId);
   $('status').textContent = error ? 'Could not save: ' + error.message : '';
   load();
 }
