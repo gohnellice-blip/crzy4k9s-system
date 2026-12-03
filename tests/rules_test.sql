@@ -78,7 +78,8 @@ select pg_temp.check('client sees only their own household', (select count(*) fr
 select pg_temp.check('client sees no staff notes', (select count(*) from public.pet_care_notes) = 0);
 select pg_temp.check('client sees only their own sent report', (select count(*) from public.client_reports) = 1);
 select pg_temp.check('client sees no staff list', (select count(*) from public.staff) = 0);
-select pg_temp.check('client sees the service menu', (select count(*) from public.services) = 1);
+select pg_temp.check('client sees the service menu (active services only)', (select count(*) from public.services) = 56
+  and not exists (select 1 from public.services where not active));
 
 -- Cancellation fees
 select pg_temp.check('72h notice: free', (select fee_percent = 0 and fee_amount = 0 from public.cancellation_preview('a0000000-0000-0000-0000-00000000000a')));

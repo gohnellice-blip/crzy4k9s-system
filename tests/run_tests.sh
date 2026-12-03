@@ -9,4 +9,6 @@ psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$DIR/tests/supabase_shim.sql"
 for f in "$DIR"/supabase/migrations/*.sql; do
   psql -q -v ON_ERROR_STOP=1 -d "$DB" -f "$f"
 done
-psql -q -d "$DB" -f "$DIR/tests/rules_test.sql" 2>&1 | sed -n 's/.*NOTICE:  //p'
+for t in "$DIR"/tests/*_test.sql; do
+  psql -q -d "$DB" -f "$t" 2>&1 | sed -n 's/.*NOTICE:  //p'
+done
