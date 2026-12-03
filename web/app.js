@@ -75,8 +75,14 @@ $('sign-out').addEventListener('click', async () => { await db.auth.signOut(); m
 
 async function enter() {
   const { data: { user } } = await db.auth.getUser();
-  const { data: staff } = await db.from('staff').select('id, display_name').eq('id', user.id).maybeSingle();
-  if (!staff) { await db.auth.signOut(); $('login-error').textContent = 'This login is not set up as staff.'; $('login-error').hidden = false; show('login'); return; }
+  const { data: staff, error } = await db.from('staff').select('id, display_name').eq('id', user.id).maybeSingle();
+  if (error || !staff) {
+    await db.auth.signOut();
+    $('login-error').textContent = error
+      ? 'Signed in, but the staff list could not be read (' + error.message + '). Send Claude a screenshot of this.'
+      : 'This login (' + user.email + ') is not set up as staff.';
+    $('login-error').hidden = false; show('login'); return;
+  }
   me = staff;
   $('who').textContent = 'Signed in as ' + me.display_name;
   show('day');
