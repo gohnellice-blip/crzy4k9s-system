@@ -4,7 +4,7 @@
 
 - **The full service menu** (54 services) with the prices decided on Dec 2 and 3, 2026:
   - Dogs, by size (up to 20 / 30 / 40 / 50 lb, over 50 lb) and coat type: full service, short coat, shedding coat, curly or dense coat, bath and tidy.
-  - Complex Coat Care (3 levels), cat full service, Two-Groomer Coat Restoration for cats (3 levels, two groomers booked).
+  - Complex Coat Care (3 levels), cat full service, Two-Groomer Matting Removal for cats (3 levels, two groomers booked).
   - Nails and nail packages, add-ons, puppy and kitten programs, consultations, the themed photo package.
 - **The price rules**: handling levels ($25 / $50 / $75), Catch-up and Reset, regular and specialist cancellation fees, late arrivals, bath-and-tidy in a row, two misses in 12 months, the silent-miss follow-up.
 - **One calculator, `quote_price`**: base price + handling level + timing step (each worked out on the base and added, never multiplied), rounded to the nearest .99. Specialist work, nails, add-ons and the rest stay at their fixed prices.
@@ -33,7 +33,7 @@ Then open **Table Editor → services**: you should see the full menu.
 
 ## Part 1b: changes after review (Dec 3)
 
-- "Pelt Care" renamed **Coat Restoration**.
+- "Pelt Care" renamed, finally **Two-Groomer Matting Removal** (migration 20261203000300).
 - Spot matting is a **flat $39** (dog or cat); the per-15-minute dematting add-on is removed.
 - Hand stripping is no longer a separate service.
 
