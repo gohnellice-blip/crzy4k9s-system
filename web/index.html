@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Crzy4k9s Staff</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="test-banner">TEST MODE: pretend clients only. Nothing here reaches real clients.</div>
+
+  <main id="login" hidden>
+    <h1>Crzy4k9s &amp; Cats 2</h1>
+    <p class="sub">Staff sign in</p>
+    <form id="login-form">
+      <label>Email <input type="email" id="email" autocomplete="username" required></label>
+      <label>Password <input type="password" id="password" autocomplete="current-password" required></label>
+      <button type="submit" class="primary">Sign in</button>
+      <p id="login-error" class="error" hidden></p>
+    </form>
+  </main>
+
+  <main id="day" hidden>
+    <header>
+      <div class="who"><span id="who"></span> <button id="sign-out" class="link">Sign out</button></div>
+      <div class="nav">
+        <button id="prev" aria-label="Previous day">&lsaquo;</button>
+        <button id="today" class="date-label"><span id="date-label"></span></button>
+        <button id="next" aria-label="Next day">&rsaquo;</button>
+      </div>
+      <div class="filters">
+        <button id="show-mine" class="chip on">Mine</button>
+        <button id="show-all" class="chip">Everyone</button>
+      </div>
+    </header>
+    <section id="list" aria-live="polite"></section>
+    <p id="empty" class="muted" hidden>Nothing booked this day.</p>
+    <button id="make-test" class="secondary">Add test appointments to this day</button>
+    <p id="status" class="muted"></p>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
