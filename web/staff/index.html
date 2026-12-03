@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Crzy4k9s Staff</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="test-banner">TEST MODE: pretend clients only. Nothing here reaches real clients.</div>
+
+  <main id="login" hidden>
+    <h1>Crzy4k9s &amp; Cats 2</h1>
+    <p class="sub">Staff sign in</p>
+    <form id="login-form">
+      <label>Email <input type="email" id="email" autocomplete="username" required></label>
+      <label>Password <input type="password" id="password" autocomplete="current-password" required></label>
+      <button type="submit" class="primary">Sign in</button>
+      <p id="login-error" class="error" hidden></p>
+    </form>
+  </main>
+
+  <main id="day" hidden>
+    <header>
+      <div class="who"><span id="who"></span> <button id="sign-out" class="link">Sign out</button></div>
+      <div class="nav">
+        <button id="prev" aria-label="Previous day">&lsaquo;</button>
+        <button id="today" class="date-label"><span id="date-label"></span></button>
+        <button id="next" aria-label="Next day">&rsaquo;</button>
+      </div>
+      <div class="filters">
+        <button id="show-mine" class="chip on">Mine</button>
+        <button id="show-all" class="chip">Everyone</button>
+      </div>
+    </header>
+    <button id="new-appt" class="primary">+ New appointment</button>
+    <section id="booking" class="card" hidden>
+      <h2>New appointment</h2>
+      <label>Client <input id="client-search" placeholder="Start typing a name"></label>
+      <p class="line">Pick a client below, or type to search. Real clients are not in the new system yet, so use a TEST client or add a new one.</p>
+      <div id="client-results"></div>
+      <button id="new-client-btn" class="link">+ New client</button>
+      <div id="new-client" hidden>
+        <label>First name <input id="nc-first"></label>
+        <label>Last name <input id="nc-last"></label>
+        <label>Phone <input id="nc-phone" type="tel"></label>
+        <button id="nc-save" class="secondary">Save client</button>
+      </div>
+      <div id="pet-area" hidden>
+        <p class="line">Client: <strong id="chosen-client"></strong></p>
+        <label>Pet <select id="pet"></select></label>
+        <button id="new-pet-btn" class="link">+ New pet</button>
+        <div id="new-pet" hidden>
+          <label>Name <input id="np-name"></label>
+          <label>Dog or cat <select id="np-species"><option value="dog">Dog</option><option value="cat">Cat</option></select></label>
+          <label>Weight (lb) <input id="np-weight" type="number" min="1"></label>
+          <button id="np-save" class="secondary">Save pet</button>
+        </div>
+        <label>Service <select id="service"></select></label>
+        <label id="groomer-row" hidden>Groomer <select id="groomer"></select></label>
+        <label>Handling level
+          <select id="level"><option value="0">None</option><option value="1">Level 1 (+$25)</option><option value="2">Level 2 (+$50)</option><option value="3">Level 3 (+$75)</option></select></label>
+        <label>Timing
+          <select id="timing"><option value="0">On plan (up to 1 week late)</option><option value="10">Catch-up (8 days to 4 weeks late)</option><option value="40">Reset (5+ weeks late)</option></select></label>
+        <p class="line">Estimate: <strong id="estimate">–</strong></p>
+        <label>Notes <input id="notes"></label>
+        <p class="line">Open times on <span id="booking-day"></span>:</p>
+        <div id="times" class="times"></div>
+        <p id="booking-msg" class="error"></p>
+      </div>
+      <button id="close-booking" class="link">Close</button>
+    </section>
+    <section id="list" aria-live="polite"></section>
+    <p id="empty" class="muted" hidden>Nothing booked this day.</p>
+    <button id="make-test" class="secondary">Add test appointments to this day</button>
+    <p id="status" class="muted"></p>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
