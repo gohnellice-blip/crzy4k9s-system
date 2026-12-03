@@ -248,6 +248,7 @@ $('new-appt').addEventListener('click', async () => {
     const { data } = await db.from('services').select('id, name, species, category, base_price, active, sort_order').eq('active', true).order('sort_order');
     bk.services = data || [];
   }
+  searchClients();
 });
 $('close-booking').addEventListener('click', resetBooking);
 function resetBooking() {
@@ -256,17 +257,20 @@ function resetBooking() {
   $('client-results').replaceChildren(); $('times').replaceChildren(); $('booking-msg').textContent = '';
 }
 let searchTimer;
-$('client-search').addEventListener('input', () => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(async () => {
-    const q = $('client-search').value.trim();
-    if (q.length < 2) { $('client-results').replaceChildren(); return; }
-    const { data } = await db.from('clients').select('id, first_name, last_name, phone')
-      .or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%`).eq('status', 'active').limit(8);
-    $('client-results').replaceChildren(...(data || []).map((c) =>
-      el('button', { class: 'result', onclick: () => chooseClient(c) }, [c.first_name, c.last_name].filter(Boolean).join(' ') + (c.phone ? ' · ' + c.phone : ''))));
-  }, 250);
-});
+async function searchClients() {
+  const q = $('client-search').value.trim().replace(/[%,()]/g, '');
+  let query = db.from('clients').select('id, first_name, last_name, phone').eq('status', 'active').order('first_name').limit(12);
+  if (q) query = query.or(`first_name.ilike.%${q}%,last_name.ilike.%${q}%`);
+  const { data, error } = await query;
+  if (error) { $('client-results').replaceChildren(el('p', { class: 'error' }, error.message)); return; }
+  if (!data.length) {
+    $('client-results').replaceChildren(el('p', { class: 'line' }, 'No client matches "' + q + '". Tap "+ New client" to add one.'));
+    return;
+  }
+  $('client-results').replaceChildren(...data.map((c) =>
+    el('button', { class: 'result', onclick: () => chooseClient(c) }, [c.first_name, c.last_name].filter(Boolean).join(' ') + (c.phone ? ' · ' + c.phone : ''))));
+}
+$('client-search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(searchClients, 250); });
 $('new-client-btn').addEventListener('click', () => { $('new-client').hidden = false; });
 $('nc-save').addEventListener('click', async () => {
   const first = $('nc-first').value.trim();
