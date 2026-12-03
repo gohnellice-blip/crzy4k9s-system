@@ -1,82 +1,891 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex">
-  <title>Crzy4k9s Staff</title>
+  <title>Crzy4k9s &amp; Cats 2</title>
+  <!-- Testing only: asks search engines not to list this page. Remove when the site officially launches. -->
+  <meta name="robots" content="noindex, nofollow">
   <link rel="stylesheet" href="style.css">
+  <!-- "Add to Home Screen": app name, colours and the paw icon -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#d60613">
+  <link rel="icon" type="image/png" sizes="192x192" href="images/icon-192.png">
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Crzy4k9s">
 </head>
 <body>
-  <div id="test-banner">TEST MODE: pretend clients only. Nothing here reaches real clients.</div>
 
-  <main id="login" hidden>
-    <h1>Crzy4k9s &amp; Cats 2</h1>
-    <p class="sub">Staff sign in</p>
-    <form id="login-form">
-      <label>Email <input type="email" id="email" autocomplete="username" required></label>
-      <label>Password <input type="password" id="password" autocomplete="current-password" required></label>
-      <button type="submit" class="primary">Sign in</button>
-      <p id="login-error" class="error" hidden></p>
-    </form>
-  </main>
+  <!-- Brand bar: the logo across the top of every screen -->
+  <header id="brand-bar" class="brand-bar" hidden>
+    <img src="images/logo-web.webp" alt="Crzy4k9s &amp; Cats 2 Dog &amp; Cat Grooming">
+  </header>
 
-  <main id="day" hidden>
-    <header>
-      <div class="who"><span id="who"></span> <button id="sign-out" class="link">Sign out</button></div>
-      <div class="nav">
-        <button id="prev" aria-label="Previous day">&lsaquo;</button>
-        <button id="today" class="date-label"><span id="date-label"></span></button>
-        <button id="next" aria-label="Next day">&rsaquo;</button>
+  <main id="site">
+
+    <!-- Pet tag: "🐶 Rex" or "🐱 Luna" at the top of each pet question, so it's clear
+         which pet (and cat or dog) the question is about. Filled in by app.js. -->
+    <p id="pet-tag" class="pet-tag" hidden></p>
+
+    <!-- SCREEN: Welcome (landing page) -->
+    <section id="screen-welcome" class="screen">
+      <h1 class="welcome-title" tabindex="-1">WELCOME<span class="welcome-sub">to the Crzy family!</span></h1>
+      <p class="welcome-tagline">We're always working to improve your experience with us!</p>
+      <!-- Shauntra and Ellice in front of the salon -->
+      <img src="images/crzyselfie.webp" alt="Shauntra and Ellice in front of Crzy4k9s &amp; Cats 2 salon in the Grist Mill Plaza" class="welcome-photo" width="1240" height="619">
+      <!-- Two boxes: the button with what it's for underneath -->
+      <div class="welcome-box">
+        <button type="button" class="pill" data-go="screen-pet-type">NEW CLIENT</button>
+        <p>New here? Answer a few quick questions about your pet, see a price estimate and request an appointment or a call back.</p>
       </div>
-      <div class="filters">
-        <button id="show-mine" class="chip on">Mine</button>
-        <button id="show-all" class="chip">Everyone</button>
+      <div class="welcome-box">
+        <button type="button" class="pill" data-go="screen-returning">EXISTING/RETURNING CLIENT</button>
+        <p>Already a client? Your personal link lets you see upcoming appointments, request appointments and send cancel requests, no password needed.</p>
       </div>
-    </header>
-    <button id="new-appt" class="primary">+ New appointment</button>
-    <section id="booking" class="card" hidden>
-      <h2>New appointment</h2>
-      <label>Client <input id="client-search" placeholder="Start typing a name"></label>
-      <p class="line">Pick a client below, or type to search. Real clients are not in the new system yet, so use a TEST client or add a new one.</p>
-      <div id="client-results"></div>
-      <button id="new-client-btn" class="link">+ New client</button>
-      <div id="new-client" hidden>
-        <label>First name <input id="nc-first"></label>
-        <label>Last name <input id="nc-last"></label>
-        <label>Phone <input id="nc-phone" type="tel"></label>
-        <button id="nc-save" class="secondary">Save client</button>
-      </div>
-      <div id="pet-area" hidden>
-        <p class="line">Client: <strong id="chosen-client"></strong></p>
-        <label>Pet <select id="pet"></select></label>
-        <button id="new-pet-btn" class="link">+ New pet</button>
-        <div id="new-pet" hidden>
-          <label>Name <input id="np-name"></label>
-          <label>Dog or cat <select id="np-species"><option value="dog">Dog</option><option value="cat">Cat</option></select></label>
-          <label>Weight (lb) <input id="np-weight" type="number" min="1"></label>
-          <button id="np-save" class="secondary">Save pet</button>
-        </div>
-        <label>Service <select id="service"></select></label>
-        <label id="groomer-row" hidden>Groomer <select id="groomer"></select></label>
-        <label>Handling level
-          <select id="level"><option value="0">None</option><option value="1">Level 1 (+$25)</option><option value="2">Level 2 (+$50)</option><option value="3">Level 3 (+$75)</option></select></label>
-        <label>Timing
-          <select id="timing"><option value="0">On plan (up to 1 week late)</option><option value="10">Catch-up (8 days to 4 weeks late)</option><option value="40">Reset (5+ weeks late)</option></select></label>
-        <p class="line">Estimate: <strong id="estimate">–</strong></p>
-        <label>Notes <input id="notes"></label>
-        <p class="line">Open times on <span id="booking-day"></span>:</p>
-        <div id="times" class="times"></div>
-        <p id="booking-msg" class="error"></p>
-      </div>
-      <button id="close-booking" class="link">Close</button>
+      <!-- Same white style as "Skip and request a call back" -->
+      <button type="button" class="skip" data-go="screen-callback">REQUEST CALL</button>
+      <button type="button" class="skip" data-go="screen-code-login">RECEIVED A CODE?</button>
     </section>
-    <section id="list" aria-live="polite"></section>
-    <p id="empty" class="muted" hidden>Nothing booked this day.</p>
-    <button id="make-test" class="secondary">Add test appointments to this day</button>
-    <p id="status" class="muted"></p>
+
+    <!-- SCREEN: Skin and Coat School (blog / education). Open to everyone; returning clients also
+         reach it from the bottom tab. Posts live in posts.js. Tap a title to open it. -->
+    <section id="screen-feed" class="screen" hidden>
+      <h2 tabindex="-1">Skin and Coat School</h2>
+      <div class="feed-tools">
+        <label for="feed-search" class="visually-hidden">Search posts</label>
+        <input id="feed-search" type="search" placeholder="Search: itchy, spray, matting, nails..." autocomplete="off">
+        <div class="chips feed-filter" role="radiogroup" aria-label="Show posts for">
+          <label class="chip"><input type="radio" name="feed-kind" value="all" checked><span>ALL</span></label>
+          <label class="chip"><input type="radio" name="feed-kind" value="dog"><span>DOGS</span></label>
+          <label class="chip"><input type="radio" name="feed-kind" value="cat"><span>CATS</span></label>
+        </div>
+        <p id="feed-none" class="status" hidden>No posts match that yet. Try another word!</p>
+      </div>
+      <div id="feed-list" class="feed"></div>
+      <button type="button" class="back feed-back" data-back>Back</button>
+    </section>
+
+    <!-- Personal code entry: opens the client's own page (same as their texted link). -->
+    <section id="screen-code-login" class="screen" hidden>
+      <h2 tabindex="-1">Your personal code</h2>
+      <form id="code-login-form" class="form">
+        <label for="client-code">Personal code</label>
+        <input id="client-code" type="text" autocomplete="off" autocapitalize="characters" required>
+        <button type="submit" class="pill">OPEN</button>
+      </form>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- ============ NEW CLIENT QUESTIONS ============ -->
+
+    <!-- SCREEN 1: Type of pet -->
+    <section id="screen-pet-type" class="screen" hidden>
+      <h2 tabindex="-1">TYPE OF PET: CAT OR DOG?</h2>
+      <!-- Shown only before the first pet, so clients know they can add more pets. -->
+      <p id="more-pets-hint" class="text-block more-pets-hint">Have more than one pet? Start with one, and you'll be able to add the next pet once you've finished this pet's questions.</p>
+      <div class="button-stack">
+        <button type="button" class="pill choice" data-answer="petType" data-value="CAT" data-go="screen-pet-name">CAT</button>
+        <button type="button" class="pill choice" data-answer="petType" data-value="DOG" data-go="screen-pet-name">DOG</button>
+      </div>
+      <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- Pet's name (asked first, so every screen after knows which pet it's about). -->
+    <section id="screen-pet-name" class="screen" hidden>
+      <h2 tabindex="-1">PET'S NAME</h2>
+      <form id="pet-name-form" class="form" data-next="screen-rabies">
+        <label for="pet-name-input" class="visually-hidden">Pet's name</label>
+        <input id="pet-name-input" name="petName" type="text" autocomplete="off" required>
+        <button type="submit" class="pill">NEXT</button>
+      </form>
+      <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- SCREEN 2: Rabies -->
+    <section id="screen-rabies" class="screen" hidden>
+      <h2 tabindex="-1">RABIES VACCINATION</h2>
+      <div class="button-stack">
+        <button type="button" class="pill choice" data-answer="rabies" data-value="YES" data-go="screen-vet">YES</button>
+        <button type="button" class="pill choice" data-answer="rabies" data-value="NO" data-go="screen-rabies-no">NO</button>
+        <button type="button" class="pill choice" data-answer="rabies" data-value="VET NOTE" data-go="screen-vet">VET NOTE</button>
+      </div>
+      <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- Rabies answer was NO -->
+    <section id="screen-rabies-no" class="screen" hidden>
+      <h2 tabindex="-1">I'm sorry, unfortunately we cannot offer service without rabies vaccination, or your vet certifying their health and well being. Once you've had the opportunity to have your pet assessed please give us a call!</h2>
+      <div class="button-stack">
+        <button type="button" class="pill" data-go="screen-callback">REQUEST CALL</button>
+      </div>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- Which vet clinic (after YES or VET NOTE). Suggestions come from lists.js -->
+    <section id="screen-vet" class="screen" hidden>
+      <h2 tabindex="-1">WHICH VET CLINIC?</h2>
+      <!-- Shown only when VET NOTE was picked -->
+      <p id="vet-note-text" class="text-block" hidden>If your pet's rabies vaccine isn't up to date, we'll need a note from your vet confirming your pet shouldn't be vaccinated and is healthy and well enough to be safely groomed.</p>
+      <form id="vet-form" class="form" data-next="screen-breed">
+        <label for="vet-clinic" class="visually-hidden">WHICH VET CLINIC?</label>
+        <!-- Searchable menu: the list opens when tapped and narrows as they type (app.js "combo"). -->
+        <div class="combo">
+          <input id="vet-clinic" name="vetClinic" type="text" data-combo="vets" autocomplete="off" required>
+        </div>
+        <p class="hint">Not listed? Just type it in.</p>
+        <button type="submit" class="pill">NEXT</button>
+      </form>
+      <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- SCREEN 3: Breed. Cat or dog list is filled in by app.js -->
+    <section id="screen-breed" class="screen" hidden>
+      <h2 tabindex="-1">BREED</h2>
+      <form id="breed-form" class="form" data-next="screen-age">
+        <label for="breed" class="visually-hidden">BREED</label>
+        <div class="combo">
+          <input id="breed" name="breed" type="text" data-combo="breeds" autocomplete="off" required>
+        </div>
+        <p class="hint">Not listed? Just type it in.</p>
+        <button type="submit" class="pill">NEXT</button>
+      </form>
+      <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- SCREEN 4: Age -->
+    <section id="screen-age" class="screen" hidden>
+      <h2 tabindex="-1">AGE</h2>
+      <div class="button-stack">
+        <button type="button" class="pill choice" data-answer="age" data-value="5 MONTHS AND UNDER" data-free data-go="screen-puppy">5 MONTHS AND UNDER</button>
+        <button type="button" class="pill choice" data-answer="age" data-value="6 MONTHS - 8 YEARS" data-go="screen-weight">6 MONTHS - 8 YEARS</button>
+        <button type="button" class="pill choice" data-answer="age" data-value="OVER 8-13 YRS" data-go="screen-weight">OVER 8-13 YRS</button>
+        <button type="button" class="pill choice" data-answer="age" data-value="OVER 13 YEARS" data-consult data-go="screen-weight">OVER 13 YEARS</button>
+      </div>
+      <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- 5 months and under: Free puppy/kitten program (wording from your website) -->
+    <section id="screen-puppy" class="screen" hidden>
+      <p class="eyebrow">FREE VISIT UP TO 5 MONTHS OF AGE</p>
+      <h2 tabindex="-1">PUPPIES &amp; KITTENS 2!</h2>
+      <div class="text-block">
+        <p>We encourage puppies and kittens to start seeing us regularly once they've received their first set of vaccines.</p>
+        <p>We offer a complimentary puppy/kitten visit up to 5 months of age that includes;</p>
+        <ul>
+          <li>Free consultation</li>
+          <li>Nail trimming</li>
+          <li>Eye and ear cleaning</li>
+          <li>Brushing/combing (approx. 10 minutes)</li>
+          <li>Eye tidy</li>
+          <li>Sanitary trim</li>
+          <li>And more based on your pets needs!</li>
+        </ul>
+        <p>This allows us to offer a brief and positive experience for your pet to build upon</p>
+      </div>
+      <div class="button-stack">
+        <button type="button" class="pill" data-go="screen-weight">NEXT</button>
+      </div>
+      <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- SCREEN 5: Weight. data-price = estimate for dogs (from your reference sheet) -->
+    <section id="screen-weight" class="screen" hidden>
+      <h2 tabindex="-1">APPROX. WEIGHT</h2>
+      <div class="button-stack">
+        <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 10 LBS" data-price="$99" data-go="screen-history">UP TO 10 LBS</button>
+        <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 20 LBS" data-price="$109.99" data-go="screen-history">UP TO 20 LBS</button>
+        <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 30 LBS" data-price="$129.99" data-go="screen-history">UP TO 30 LBS</button>
+        <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 40 LBS" data-price="$159.99" data-go="screen-history">UP TO 40 LBS</button>
+        <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 50 LBS" data-price="$199.99" data-go="screen-history">UP TO 50 LBS</button>
+        <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="OVER 50 LBS" data-consult data-go="screen-history">OVER 50 LBS</button>
+        <!-- Cats: only need to know if it's a large cat. OVER 15 LBS shows the large-cat pricing note. -->
+        <button type="button" class="pill choice" data-track="cat" data-answer="weight" data-value="UP TO 15 LBS" data-go="screen-coat">UP TO 15 LBS</button>
+        <button type="button" class="pill choice" data-track="cat" data-answer="weight" data-value="OVER 15 LBS" data-go="screen-coat">OVER 15 LBS</button>
+      </div>
+      <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- Cats only: coat length (picks which cat price shows on the estimate). Wording approved. -->
+    <section id="screen-coat" class="screen" hidden>
+      <h2 tabindex="-1">COAT LENGTH</h2>
+      <div class="button-stack">
+        <button type="button" class="pill choice" data-answer="coat" data-value="SHORT HAIR" data-go="screen-history">SHORT HAIR</button>
+        <button type="button" class="pill choice" data-answer="coat" data-value="LONG HAIR" data-go="screen-history">LONG HAIR</button>
+      </div>
+      <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- SCREEN 6: Condition / grooming history (skipped for 5 months and under) -->
+    <section id="screen-history" class="screen" hidden>
+      <h2 tabindex="-1">CONDITION/GROOMING HISTORY</h2>
+      <div class="button-stack">
+        <button type="button" class="pill choice" data-answer="history" data-value="GROOMED WITHIN THE LAST 2 MONTHS" data-go="screen-temperament">GROOMED WITHIN THE LAST 2 MONTHS</button>
+        <button type="button" class="pill choice" data-answer="history" data-value="GROOMED WITHIN THE LAST 4 MONTHS" data-warn data-go="screen-temperament">GROOMED WITHIN THE LAST 4 MONTHS</button>
+        <button type="button" class="pill choice" data-answer="history" data-value="MORE THAN 4 MONTHS" data-consult data-go="screen-temperament">MORE THAN 4 MONTHS</button>
+        <button type="button" class="pill choice" data-answer="history" data-value="NEVER" data-consult data-go="screen-temperament">NEVER</button>
+      </div>
+      <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- SCREEN 7: Temperament. The two marked data-consult lead to a consult and the "request a call" notice -->
+    <section id="screen-temperament" class="screen" hidden>
+      <h2 tabindex="-1">Temperament</h2>
+      <p class="text-block">Every pet has their own comfort level. An honest answer helps us plan a calm, safe visit.</p>
+      <div class="button-stack">
+        <button type="button" class="pill choice" data-answer="temperament" data-value="Relaxed and comfortable being handled" data-go="screen-preferences">Relaxed and comfortable being handled</button>
+        <button type="button" class="pill choice" data-answer="temperament" data-value="A little nervous, but settles with patience" data-go="screen-preferences">A little nervous, but settles with patience</button>
+        <button type="button" class="pill choice" data-answer="temperament" data-value="Very anxious or fearful during grooming or handling" data-consult data-go="screen-preferences">Very anxious or fearful during grooming or handling</button>
+        <button type="button" class="pill choice" data-answer="temperament" data-value="Has snapped, bitten, or scratched when stressed" data-consult data-go="screen-preferences">Has snapped, bitten, or scratched when stressed</button>
+        <button type="button" class="pill choice" data-answer="temperament" data-value="Not sure / hasn't been groomed before" data-go="screen-preferences">Not sure / hasn't been groomed before</button>
+      </div>
+      <p class="text-block">For pets who can't be groomed safely, we offer sedated grooms in partnership with Holland Landing Animal Hospital.</p>
+      <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- SCREEN 8: What I'm hoping for + service type (pick at least one) -->
+    <section id="screen-preferences" class="screen" hidden>
+      <h2 tabindex="-1">What I'm hoping for</h2>
+      <form id="preferences-form" class="form" data-next="screen-estimate">
+        <label for="pref-concerns">What concerns are you hoping we will address?</label>
+        <textarea id="pref-concerns" name="concerns" rows="3"></textarea>
+
+        <label for="pref-dont">What do you NOT want?</label>
+        <textarea id="pref-dont" name="dontWant" rows="3"></textarea>
+
+        <fieldset>
+          <legend>Service type</legend>
+          <div class="chips" data-name="service" data-required>
+            <label class="chip"><input type="checkbox" name="service" value="Full service"><span>Full service</span></label>
+            <label class="chip"><input type="checkbox" name="service" value="Monthly maintenance"><span>Monthly maintenance</span></label>
+            <label class="chip"><input type="checkbox" name="service" value="A la carte"><span>A la carte</span></label>
+            <label class="chip"><input type="checkbox" name="service" value="Other" id="service-other"><span>Other</span></label>
+          </div>
+          <!-- Shown only when "Other" is ticked -->
+          <input id="service-other-text" name="serviceOther" type="text" aria-label="Other" hidden>
+        </fieldset>
+
+        <button type="submit" class="pill">NEXT</button>
+      </form>
+      <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- SCREEN 9: Estimate + recommendation. app.js shows only the parts that apply -->
+    <section id="screen-estimate" class="screen" hidden>
+      <h2 tabindex="-1">Pricing Estimate</h2>
+      <div class="text-block">
+
+        <!-- 5 months and under -->
+        <p id="est-free" class="eyebrow" hidden>FREE VISIT UP TO 5 MONTHS OF AGE</p>
+
+        <!-- Very anxious / has snapped -->
+        <div id="est-fearful" hidden>
+          <p class="price">We recommend requesting a call to discuss with us. We do our best to find accommodations for all pets. Safety and wellbeing are our top priority.</p>
+          <div class="button-stack">
+            <button type="button" class="pill" data-go="screen-callback">REQUEST CALL</button>
+          </div>
+        </div>
+
+        <!-- Full service -->
+        <div id="est-full" hidden>
+          <h3>Full service</h3>
+          <p id="est-consult" hidden>Full service grooming requires a consultation prior to booking.</p>
+          <p id="est-dog" hidden>Starting at <span id="est-price"></span> + tax</p>
+          <div id="est-cat" hidden>
+            <p id="est-cat-short">Short hair starting at $109.99 + tax</p>
+            <p id="est-cat-long">Long hair starting at $159.99 + tax</p>
+          </div>
+          <p id="est-warn" hidden>Pets who require extra time and handling due to behavior, excessive weight, or increased duration between visits will incur an increased cost of service.</p>
+        </div>
+
+        <!-- Monthly maintenance packages -->
+        <div id="est-monthly" hidden>
+          <h3>Monthly maintenance packages</h3>
+          <p>Nail Trims Only — $25 + tax</p>
+          <p>Nails Plus Eyes &amp; Ears — starting at $32 + tax</p>
+          <p>Everything But The Bath — $55 + tax (dogs up to 40 lbs) / $77 + tax (cats, dogs over 40 lbs)</p>
+          <p class="price">Monthly pricing applies after initial visit, with a pre-booked schedule.</p>
+        </div>
+
+        <!-- A la carte -->
+        <div id="est-alacarte" hidden>
+          <h3>A la carte</h3>
+          <!-- General list for now (words from your puppy/kitten list). Prices to be added later. -->
+          <ul>
+            <li>Nail trimming</li>
+            <li>Eye and ear cleaning</li>
+            <li>Brushing/combing</li>
+            <li>Eye tidy</li>
+            <li>Sanitary trim</li>
+          </ul>
+        </div>
+
+        <!-- Coats that need extra time: poodles, doodles and -poos; Maine Coon, Sphynx and cats over 15 lbs -->
+        <p id="est-coat" hidden>Some coats need extra time and care, which can increase the cost of full service grooming and monthly packages.</p>
+
+        <!-- Always shown -->
+        <p>Please note our pricing estimates are based on a maintenance schedule and pricing may vary depending on coat condition, temperament, and service details. <span id="est-consult-note">Schedule a FREE consultation and receive a more accurate price estimate for your pet.</span></p>
+      </div>
+      <!-- Acknowledgements: only the ones that apply show, and those must be ticked before NEXT.
+           NEXT adds this pet to "Your pets". -->
+      <form id="estimate-form" class="form">
+        <label class="tick policy" id="ack-price-wrap" hidden>
+          <input type="checkbox" id="ack-price">
+          <span id="ack-price-text">I understand my pet's price may be higher than this estimate, and that a FREE consultation is available for a more accurate estimate before booking.</span>
+        </label>
+        <label class="toggle" id="ack-temp-wrap" hidden>
+          <input type="checkbox" id="ack-temp" role="switch">
+          <span class="toggle-track" aria-hidden="true"></span>
+          <span>I understand my pet's comfort level may change which services can be safely offered, how long the visit takes, and the price.</span>
+        </label>
+        <button type="submit" class="pill">NEXT</button>
+      </form>
+      <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- Your pets: every pet added so far. Add as many as they like; client details are asked once, after this. -->
+    <section id="screen-pets" class="screen" hidden>
+      <h2 tabindex="-1">YOUR PETS</h2>
+      <ul id="pets-list" class="pets-list"></ul>
+      <div class="button-stack">
+        <button type="button" id="add-pet" class="skip">ADD ANOTHER PET</button>
+        <button type="button" id="pets-next" class="pill" data-go="screen-details">NEXT</button>
+      </div>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- SCREEN 10: Client information (asked once, for all pets) -->
+    <section id="screen-details" class="screen" hidden>
+      <h2 tabindex="-1">CLIENT INFORMATION</h2>
+      <form id="details-form" class="form" data-next="screen-booking">
+        <label for="d-first">First name</label>
+        <input id="d-first" name="firstName" type="text" autocomplete="given-name" required>
+
+        <label for="d-last">Last name</label>
+        <input id="d-last" name="lastName" type="text" autocomplete="family-name" required>
+
+        <label for="d-email">Email address</label>
+        <input id="d-email" name="email" type="email" autocomplete="email" required>
+        <p class="hint">We only use your email to send upcoming appointment alerts and details.</p>
+
+        <label for="d-address">Home address</label>
+        <input id="d-address" name="address" type="text" autocomplete="street-address" required>
+
+        <label for="d-phone">Phone number</label>
+        <input id="d-phone" name="phone" type="tel" autocomplete="tel" data-phone required>
+
+        <label for="d-alt">Alternate contact (optional)</label>
+        <input id="d-alt" name="altContact" type="text">
+
+        <button type="submit" class="pill">NEXT</button>
+      </form>
+      <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- SCREEN 11: Booking Preferences. First and second choice (one day + one time each) are required; "don't work" is optional.
+         Each section is its own box so it's clear what belongs together. -->
+    <section id="screen-booking" class="screen" hidden>
+      <h2 tabindex="-1">Booking Preferences</h2>
+      <form id="booking-form" class="form" data-next="screen-callback-prefs">
+        <fieldset class="pref-card">
+          <legend>First choice</legend>
+          <div class="chips" data-chips="days" data-type="radio" data-name="bookDay1" data-opposite="bookDaysNot" data-different="bookDay2"></div>
+          <div class="chips divider" data-chips="times" data-type="radio" data-name="bookTime1" data-opposite="bookTimesNot"></div>
+        </fieldset>
+        <fieldset class="pref-card">
+          <legend>Second choice</legend>
+          <div class="chips" data-chips="days" data-type="radio" data-name="bookDay2" data-opposite="bookDaysNot" data-different="bookDay1"></div>
+          <div class="chips divider" data-chips="times" data-type="radio" data-name="bookTime2" data-opposite="bookTimesNot"></div>
+        </fieldset>
+        <fieldset class="pref-card optional">
+          <legend>Days that don't work</legend>
+          <div class="chips" data-chips="days" data-name="bookDaysNot" data-opposite="bookDay1 bookDay2"></div>
+        </fieldset>
+        <fieldset class="pref-card optional">
+          <legend>Times that don't work</legend>
+          <div class="chips" data-chips="times" data-name="bookTimesNot" data-opposite="bookTime1 bookTime2"></div>
+        </fieldset>
+        <button type="submit" class="pill">NEXT</button>
+      </form>
+      <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- SCREEN 12: Call back preferences. At least one day and one time (or FLEXIBLE); "don't work" is optional -->
+    <section id="screen-callback-prefs" class="screen" hidden>
+      <h2 tabindex="-1">Call back preferences</h2>
+      <form id="callback-prefs-form" class="form" data-next="screen-consent">
+        <fieldset class="pref-card">
+          <legend>Best day and time to call you</legend>
+          <div class="chips" data-chips="days" data-flexible data-required data-name="cbpDays" data-opposite="cbpDaysNot"></div>
+          <div class="chips divider" data-chips="times" data-flexible data-required data-name="cbpTimes" data-opposite="cbpTimesNot"></div>
+        </fieldset>
+        <fieldset class="pref-card optional">
+          <legend>Days that don't work</legend>
+          <div class="chips" data-chips="days" data-name="cbpDaysNot" data-opposite="cbpDays"></div>
+        </fieldset>
+        <fieldset class="pref-card optional">
+          <legend>Times that don't work</legend>
+          <div class="chips" data-chips="times" data-name="cbpTimesNot" data-opposite="cbpTimes"></div>
+        </fieldset>
+        <fieldset class="pref-card">
+          <legend>Call or text?</legend>
+          <div class="chips">
+            <label class="chip"><input type="radio" name="cbpMethod" value="CALL" required><span>CALL</span></label>
+            <label class="chip"><input type="radio" name="cbpMethod" value="TEXT"><span>TEXT</span></label>
+            <label class="chip"><input type="radio" name="cbpMethod" value="EITHER"><span>EITHER</span></label>
+          </div>
+        </fieldset>
+        <button type="submit" class="pill">NEXT</button>
+      </form>
+      <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- What we collect and why + consent, then send everything as one row -->
+    <section id="screen-consent" class="screen" hidden>
+      <h2 tabindex="-1">What we collect and why</h2>
+      <p class="text-block">We collect your contact details and your pet's information only to book and care for your pet. Your answers go to our private records and are never shared or sold.</p>
+      <form id="intake-form" class="form">
+        <label class="tick">
+          <input id="consent" type="checkbox" required>
+          <span>I agree to Crzy4k9s &amp; Cats 2 collecting and using this information to book and care for my pet.</span>
+        </label>
+
+        <!-- POLICIES. Every box is required before SEND REQUEST works.
+             If you ever change this wording, also change POLICY_VERSION in app.js,
+             so your sheet shows which version each client agreed to.
+             All policy wording approved 2026-11-29. -->
+        <h3 class="policies-title">Policies</h3>
+
+        <label class="tick policy">
+          <input type="checkbox" name="policy" value="Cancellation" required>
+          <span><b>Cancellation policy:</b> Cancellations with less than 48 hours notice will result in a last minute cancellation fee of up to 50% of the appointment cost. Cancellations with less than 24 hours notice will result in a last minute cancellation fee of up to 100% of the appointment cost. Missed appointments (no-shows) will result in a fee of 100% of the appointment cost. I have read and agree to the cancellation policy.</span>
+        </label>
+
+        <label class="tick policy">
+          <input type="checkbox" name="policy" value="Late arrival" required>
+          <span><b>Late arrival policy:</b> Arrivals more than 10 minutes late will result in a late fee. Arrivals more than 20 minutes late may be treated as a missed appointment (no-show), with a fee of 100% of the appointment cost, particularly when the schedule cannot accommodate the delay. I have read and agree to the late arrival policy.</span>
+        </label>
+
+        <label class="tick policy">
+          <input type="checkbox" name="policy" value="Grooming and handling" required>
+          <span><b>Grooming and handling:</b> I understand grooming involves handling and sharp tools. Even with careful, behaviour-based and pet-led handling techniques, pets can move suddenly, and minor nicks, irritation or stress may happen. Grooming can also reveal or aggravate pre-existing conditions such as skin issues, joint pain or age-related concerns. I release Crzy4k9s &amp; Cats 2 from liability for these, except in cases of negligence.</span>
+        </label>
+
+        <label class="tick policy">
+          <input type="checkbox" name="policy" value="Disclosure of concerns" required>
+          <b>Disclosure of concerns:</b> I agree to disclose any concerns about my pet's health, behaviour or comfort to Crzy4k9s &amp; Cats 2 prior to service, and following service if necessary, so that appropriate care can be provided.
+        </label>
+
+        <label class="tick policy">
+          <input type="checkbox" name="policy" value="Emergency veterinary care" required>
+          <span><b>Emergency veterinary care:</b> If my pet has an emergency in your care, I authorize Crzy4k9s &amp; Cats 2 to seek immediate veterinary care. Crzy4k9s &amp; Cats 2 will try to reach me or my alternate contact as soon as possible, which may be while on the way to the vet. I agree to pay all costs of that care.</span>
+        </label>
+
+        <label for="emergency-notes">Emergency notes (optional)</label>
+        <textarea id="emergency-notes" name="emergencyNotes" rows="3"></textarea>
+        <p class="hint">Preferred emergency veterinary hospital, or anything a veterinarian should know about your pet.</p>
+
+        <!-- Signature: their name comes from the Client information screen, so they never type it twice. -->
+        <label class="tick policy signature">
+          <input id="sign" type="checkbox" required>
+          <span>I, <b id="sign-name"></b>, agree to the above.</span>
+        </label>
+
+        <!-- Spam trap: hidden from people, only bots fill it in -->
+        <div class="trap" aria-hidden="true">
+          <label for="in-website">Website</label>
+          <input id="in-website" name="website" type="text" tabindex="-1" autocomplete="off">
+        </div>
+
+        <button type="submit" class="pill">SEND REQUEST</button>
+        <p id="intake-sending" class="status" hidden>Sending…</p>
+        <p id="intake-success" class="status" hidden>Thank you! We'll call/text you at our soonest convenience!</p>
+        <p id="intake-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905)-960-2142.</p>
+      </form>
+
+      <!-- After SEND REQUEST works: the form closes and this shows instead. -->
+      <div id="intake-done" class="done-panel" hidden>
+        <p class="status">Thank you! We'll call/text you at our soonest convenience!</p>
+
+        <!-- Forgot something? Added to the same request in the Sheet. -->
+        <form id="intake-note-form" class="form">
+          <label for="intake-note">Forgot to mention something? Add a note to your request.</label>
+          <textarea id="intake-note" rows="3" maxlength="1000" required></textarea>
+          <button type="submit" class="pill">ADD NOTE</button>
+          <p id="note-sending" class="status" hidden>Sending…</p>
+          <p id="note-success" class="status" hidden>Thanks! Your note has been added to your request.</p>
+          <p id="note-failed" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905)-960-2142.</p>
+        </form>
+
+        <div class="explore-box">
+          <p>While you wait, explore our tips on skin, coat and grooming!</p>
+          <button type="button" class="pill" data-go="screen-feed">READ OUR POSTS</button>
+        </div>
+        <div class="explore-box">
+          <p>Received your personal code? Enter it here to see your details!</p>
+          <button type="button" class="pill" data-go="screen-code-login">ENTER MY CODE</button>
+        </div>
+        <button type="button" class="skip" data-home>BACK TO HOME</button>
+      </div>
+      <button type="button" class="back" id="intake-back" data-back>Back</button>
+    </section>
+
+    <!-- ============ OTHER SCREENS ============ -->
+
+    <!-- Existing/returning client.
+         With a personal link (?c=CODE): shows their upcoming appointments.
+         Without one (or if the link is old): the lost link form. -->
+    <section id="screen-returning" class="screen" hidden>
+
+      <!-- Temporary notice while this feature is being finished. Delete this line when it's live. -->
+      <p class="notice">We're working on these features!</p>
+
+      <!-- While the appointments load -->
+      <p id="ret-loading" class="status" hidden>Loading your appointments…</p>
+
+      <!-- Their appointments -->
+      <div id="ret-found" class="text-block" hidden>
+        <!-- Pet portfolio: switch between pets (if more than one), then that pet's card -->
+        <div id="pet-switch" class="pet-switch" hidden></div>
+        <div id="pet-card" class="pet-card" hidden>
+          <div class="pet-banner">
+            <img src="images/icon-192.png" alt="" class="pet-avatar">
+          </div>
+          <h2 id="pet-name" class="pet-name" tabindex="-1"></h2>
+          <p id="pet-tags" class="post-tags pet-tags"></p>
+        </div>
+
+        <h2 id="appts-title" class="appts-title" tabindex="-1">Upcoming appointments</h2>
+        <ul id="ret-list" class="appt-list"></ul>
+        <p id="ret-none" hidden>You have no upcoming appointments with us right now.</p>
+
+        <!-- Updates on their appointment and cancel requests (you set Status and Message in your sheet) -->
+        <div id="ret-notes" hidden>
+          <h3 class="section-title">Notifications</h3>
+          <ul id="notes-list" class="appt-list"></ul>
+        </div>
+        <div class="button-stack">
+          <button type="button" class="pill" data-go="screen-callback">REQUEST CALL</button>
+          <button type="button" class="skip" data-go="screen-feedback">FEEDBACK</button>
+          <button type="button" id="client-signout" class="skip">Sign out on this device</button>
+        </div>
+      </div>
+
+      <!-- Couldn't load -->
+      <p id="ret-error" class="status" hidden>Sorry, we couldn't load your appointments. Please try again, or call us at (905)-960-2142.</p>
+
+      <!-- No link, or the link didn't work -->
+      <div id="ret-lost" hidden>
+        <h2 tabindex="-1">Let's get you into your account!</h2>
+        <p class="text-block">Every client has their own personal link to their account, no password needed. Lost it, or never received one? Enter your pet's name and the last 4 digits of your phone number, and we'll text it to you!</p>
+        <form id="lost-form" class="form">
+          <label for="lost-pet">Pet's name</label>
+          <input id="lost-pet" name="petName" type="text" required>
+
+          <label for="lost-phone">Last 4 digits of your phone number</label>
+          <input id="lost-phone" name="last4" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required>
+
+          <!-- Spam trap: hidden from people, only bots fill it in -->
+          <div class="trap" aria-hidden="true">
+            <label for="lost-website">Website</label>
+            <input id="lost-website" name="website" type="text" tabindex="-1" autocomplete="off">
+          </div>
+
+          <button type="submit" class="pill">SEND REQUEST</button>
+          <p id="lost-sending" class="status" hidden>Sending…</p>
+          <p id="lost-success" class="status" hidden>Thank you! We'll call/text you at our soonest convenience!</p>
+          <p id="lost-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905)-960-2142.</p>
+        </form>
+        <div class="explore-box" data-explore hidden>
+        <p>While you wait, explore our tips on skin, coat and grooming!</p>
+        <button type="button" class="pill" data-go="screen-feed">READ OUR POSTS</button>
+      </div>
+        <div class="explore-box">
+          <p>Received your personal code? Enter it here to see your details!</p>
+          <button type="button" class="pill" data-go="screen-code-login">ENTER MY CODE</button>
+        </div>
+      </div>
+
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- Cancel request for one appointment. The toggle must be on to send. -->
+    <section id="screen-cancel" class="screen" hidden>
+      <h2 tabindex="-1">Cancel request</h2>
+      <p id="cancel-summary" class="price-box"></p>
+      <div class="text-block">
+        <p class="price">48 Hours notice required for cancellations</p>
+        <p>We understand life happens, and things change and will always do our best to make reasonable accommodations</p>
+        <p class="price">Cancellations with less than 48 hours notice will result in a last minute cancellation fee of up to 50% of the appointment cost.</p>
+        <p class="price">Cancellations with less than 24 hours notice will result in a last minute cancellation fee of up to 100% of the appointment cost.</p>
+        <p>We appreciate your understanding and support that allow us to offer such personalized service!</p>
+      </div>
+      <form id="cancel-form" class="form">
+        <label class="toggle">
+          <input id="cancel-ack" type="checkbox" role="switch" required>
+          <span class="toggle-track" aria-hidden="true"></span>
+          <span>I understand the cancellation fees above.</span>
+        </label>
+
+        <button type="submit" class="pill">SEND REQUEST</button>
+        <p id="cancel-sending" class="status" hidden>Sending…</p>
+        <p id="cancel-success" class="status" hidden>Your cancel request has been sent.</p>
+        <p id="cancel-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905)-960-2142.</p>
+      </form>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- Returning client "+" tab: request a new appointment. Sent like other requests,
+         with the client looked up by their personal code. -->
+    <section id="screen-request" class="screen" hidden>
+      <h2 tabindex="-1">Request an appointment</h2>
+      <form id="request-form" class="form">
+        <label for="req-pet">Pet's name</label>
+        <input id="req-pet" name="pet" type="text" required>
+
+        <fieldset class="pref-card">
+          <legend>Service type</legend>
+          <div class="chips" data-name="reqService" data-required>
+            <label class="chip"><input type="checkbox" name="reqService" value="Full service"><span>Full service</span></label>
+            <label class="chip"><input type="checkbox" name="reqService" value="Monthly maintenance"><span>Monthly maintenance</span></label>
+            <label class="chip"><input type="checkbox" name="reqService" value="A la carte"><span>A la carte</span></label>
+            <label class="chip"><input type="checkbox" name="reqService" value="Other" data-other-text="req-other-text"><span>Other</span></label>
+          </div>
+          <input id="req-other-text" name="reqOther" type="text" aria-label="Other" hidden>
+        </fieldset>
+
+        <fieldset class="pref-card">
+          <legend>First choice</legend>
+          <div class="chips" data-chips="days" data-type="radio" data-name="reqDay1" data-opposite="reqDaysNot" data-different="reqDay2"></div>
+          <div class="chips divider" data-chips="times" data-type="radio" data-name="reqTime1" data-opposite="reqTimesNot"></div>
+        </fieldset>
+        <fieldset class="pref-card">
+          <legend>Second choice</legend>
+          <div class="chips" data-chips="days" data-type="radio" data-name="reqDay2" data-opposite="reqDaysNot" data-different="reqDay1"></div>
+          <div class="chips divider" data-chips="times" data-type="radio" data-name="reqTime2" data-opposite="reqTimesNot"></div>
+        </fieldset>
+        <fieldset class="pref-card optional">
+          <legend>Days that don't work</legend>
+          <div class="chips" data-chips="days" data-name="reqDaysNot" data-opposite="reqDay1 reqDay2"></div>
+        </fieldset>
+        <fieldset class="pref-card optional">
+          <legend>Times that don't work</legend>
+          <div class="chips" data-chips="times" data-name="reqTimesNot" data-opposite="reqTime1 reqTime2"></div>
+        </fieldset>
+
+        <label for="req-notes">Anything else you'd like us to know? (optional)</label>
+        <textarea id="req-notes" name="notes" rows="3"></textarea>
+
+        <button type="submit" class="pill">SEND REQUEST</button>
+        <p id="request-sending" class="status" hidden>Sending…</p>
+        <p id="request-success" class="status" hidden>Thank you for submitting your request! Please allow us some time to review these details and check back for confirmation!</p>
+        <p id="request-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905)-960-2142.</p>
+      </form>
+    </section>
+
+    <!-- STAFF 1 / STAFF 2 only: WORK page (today's schedule, who else is working,
+         and for Staff 2 the open requests). Filled in by app.js from the sheet. -->
+    <section id="screen-work" class="screen" hidden>
+      <!-- NOTES: messages between Staff 1 and Staff 2 (Staff Notes tab). DONE clears a note for both. -->
+      <div class="notes-board">
+        <h2 tabindex="-1" class="notes-title">Notes</h2>
+        <ul id="staff-notes-list" class="notes-list"></ul>
+        <p id="staff-notes-none" class="hint" hidden>No notes right now.</p>
+        <form id="note-form" class="note-form">
+          <label for="note-text" class="visually-hidden">Write a note</label>
+          <textarea id="note-text" rows="2" maxlength="1000" required></textarea>
+          <button type="submit" class="pill">SEND NOTE</button>
+          <p id="note-error" class="status" hidden>Sorry, that didn't send. Please try again.</p>
+        </form>
+      </div>
+
+      <!-- Month view: tap a day to see that day's schedule below. Days with appointments show a count. -->
+      <div class="month-cal" id="month-cal">
+        <div class="month-head">
+          <button type="button" id="month-prev" class="day-arrow" aria-label="Previous month">‹</button>
+          <h3 id="month-title" class="month-title"></h3>
+          <button type="button" id="month-next" class="day-arrow" aria-label="Next month">›</button>
+        </div>
+        <div class="month-grid" id="month-grid"></div>
+      </div>
+
+      <!-- Day by day: ‹ and › move through the next 60 days -->
+      <div class="day-nav">
+        <button type="button" id="day-prev" class="day-arrow" aria-label="Previous day">‹</button>
+        <div class="day-nav-text">
+          <h3 id="work-heading" class="work-heading">Today's schedule</h3>
+          <p id="work-date" class="work-date"></p>
+        </div>
+        <button type="button" id="day-next" class="day-arrow" aria-label="Next day">›</button>
+      </div>
+      <ul id="work-list" class="work-list"></ul>
+      <p id="work-none" class="status" hidden>Nothing on your schedule today.</p>
+
+      <div class="work-snapshot">
+        <h3 class="section-title" id="snap-title">Also working today</h3>
+        <ul id="snap-list" class="snap-list"></ul>
+        <p id="snap-none" class="hint" hidden>No one else is booked today.</p>
+      </div>
+
+      <!-- Staff stay signed in on their own phone. Use this on a shared computer. -->
+      <button type="button" id="staff-signout" class="skip">Sign out on this device</button>
+
+    </section>
+
+    <!-- STAFF 2 only: NOTIFICATIONS. Most urgent first. DONE ticks the request's Done box,
+         or stamps today in the task's "Last done" (Tasks tab). Filled in by app.js. -->
+    <section id="screen-alerts" class="screen" hidden>
+      <h2 tabindex="-1">Notifications</h2>
+      <p id="alerts-error" class="status" hidden>Sorry, that didn't save. Please try again.</p>
+      <div class="alert-group urgent">
+        <h3 class="section-title">Do now</h3>
+        <ul id="alerts-urgent" class="alert-list"></ul>
+      </div>
+      <div class="alert-group due">
+        <h3 class="section-title">Due today</h3>
+        <ul id="alerts-due" class="alert-list"></ul>
+      </div>
+      <div class="alert-group requests">
+        <h3 class="section-title">Requests to answer</h3>
+        <ul id="alerts-requests" class="alert-list"></ul>
+      </div>
+      <div class="alert-group upcoming">
+        <h3 class="section-title">Coming up</h3>
+        <ul id="alerts-upcoming" class="alert-list"></ul>
+      </div>
+      <div class="alert-group upcoming">
+        <h3 class="section-title">All other tasks</h3>
+        <ul id="alerts-later" class="alert-list"></ul>
+      </div>
+    </section>
+
+    <!-- Staff code: from the small "Staff" link in the footer. Opens Staff 1 / Staff 2. -->
+    <section id="screen-staff-login" class="screen" hidden>
+      <h2 tabindex="-1">Staff</h2>
+      <form id="staff-login-form" class="form">
+        <label for="staff-code">Staff code</label>
+        <input id="staff-code" type="password" autocomplete="off" autocapitalize="characters" required>
+        <button type="submit" class="pill">ENTER</button>
+        <p id="staff-code-error" class="status" hidden>That code isn't a staff code. Please try again.</p>
+      </form>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- Feedback (from the welcome screen). Goes to the Requests tab as type "feedback" and pings the phone.
+         Name and phone are optional here. -->
+    <section id="screen-feedback" class="screen" hidden>
+      <h2 tabindex="-1">Feedback</h2>
+      <p class="text-block feedback-intro">Let us know how we can improve or if something doesn't work!</p>
+      <form id="feedback-form" class="form">
+        <label for="fb-message" class="visually-hidden">Feedback</label>
+        <textarea id="fb-message" name="message" rows="5" required></textarea>
+
+        <label for="fb-name">Name (optional)</label>
+        <input id="fb-name" name="name" type="text" autocomplete="name">
+
+        <label for="fb-phone">Phone number (optional)</label>
+        <input id="fb-phone" name="phone" type="tel" autocomplete="tel">
+
+        <!-- Spam trap: hidden from people, only bots fill it in -->
+        <div class="trap" aria-hidden="true">
+          <label for="fb-website">Website</label>
+          <input id="fb-website" name="website" type="text" tabindex="-1" autocomplete="off">
+        </div>
+
+        <button type="submit" class="pill">SEND FEEDBACK</button>
+        <p id="feedback-sending" class="status" hidden>Sending…</p>
+        <p id="feedback-success" class="status" hidden>Thank you for your feedback!</p>
+        <p id="feedback-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905)-960-2142.</p>
+      </form>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- Request a call back: name, phone, a day + time (or FLEXIBLE) and call/text/either are required. No policies here: nothing gets booked. -->
+    <section id="screen-callback" class="screen" hidden>
+      <h2 tabindex="-1">Request a call back</h2>
+      <form id="callback-form" class="form">
+        <label for="cb-name">Name</label>
+        <input id="cb-name" name="name" type="text" autocomplete="name" required>
+
+        <label for="cb-phone">Phone number</label>
+        <input id="cb-phone" name="phone" type="tel" autocomplete="tel" data-phone required>
+
+        <fieldset>
+          <legend>Best day and time to call you</legend>
+          <div class="chips" data-chips="days" data-flexible data-required data-name="cbDays"></div>
+          <div class="chips divider" data-chips="times" data-flexible data-required data-name="cbTimes"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Call or text?</legend>
+          <div class="chips">
+            <label class="chip"><input type="radio" name="cbMethod" value="CALL" required><span>CALL</span></label>
+            <label class="chip"><input type="radio" name="cbMethod" value="TEXT"><span>TEXT</span></label>
+            <label class="chip"><input type="radio" name="cbMethod" value="EITHER"><span>EITHER</span></label>
+          </div>
+        </fieldset>
+
+        <label for="cb-notes">Anything else you'd like us to know? (optional)</label>
+        <textarea id="cb-notes" name="notes" rows="3"></textarea>
+
+        <!-- Spam trap: hidden from people, only bots fill it in -->
+        <div class="trap" aria-hidden="true">
+          <label for="cb-website">Website</label>
+          <input id="cb-website" name="website" type="text" tabindex="-1" autocomplete="off">
+        </div>
+
+        <button type="submit" class="pill">SEND REQUEST</button>
+        <p id="callback-sending" class="status" hidden>Sending…</p>
+        <p id="callback-success" class="status" hidden>Thank you! We'll call/text you at our soonest convenience!</p>
+        <p id="callback-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905)-960-2142.</p>
+      </form>
+      <div class="explore-box" data-explore hidden>
+        <p>While you wait, explore our tips on skin, coat and grooming!</p>
+        <button type="button" class="pill" data-go="screen-feed">READ OUR POSTS</button>
+      </div>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
   </main>
 
-  <script type="module" src="app.js"></script>
+  <!-- Returning clients: app-style buttons along the bottom (Home, +, Learn) -->
+  <nav id="tabbar" class="tabbar" hidden>
+    <!-- Clients see Home, + and Skin Care School. Staff 1 / Staff 2 see WORK, PERSONAL and Skin Care School. -->
+    <!-- Symbols instead of words. aria-label = the name read out by screen readers. -->
+    <button type="button" class="tab tab-staff" data-tab="screen-work" aria-label="Work"><svg viewBox="0 0 24 24" aria-hidden="true" class="tab-icon"><ellipse cx="7.5" cy="8.5" rx="1.6" ry="2.2"/><ellipse cx="12" cy="6.5" rx="1.6" ry="2.2"/><ellipse cx="16.5" cy="8.5" rx="1.6" ry="2.2"/><ellipse cx="4.8" cy="13" rx="1.4" ry="1.9"/><ellipse cx="19.2" cy="13" rx="1.4" ry="1.9"/><path d="M12 12c-3 0-5.5 3.4-5.5 5.3 0 1.7 1.6 2 3 1.6 1-.3 1.6-.4 2.5-.4s1.5.1 2.5.4c1.4.4 3 .1 3-1.6C17.5 15.4 15 12 12 12z"/></svg></button>
+    <button type="button" class="tab tab-staff tab-alerts" data-tab="screen-alerts" aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true" class="tab-icon"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span id="alert-count" class="tab-badge" hidden></span></button>
+    <button type="button" class="tab tab-staff" data-tab="screen-returning" aria-label="Personal"><svg viewBox="0 0 24 24" aria-hidden="true" class="tab-icon"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="9.5" r="3.2"/><path d="M5.8 19.2c1.3-2.9 3.6-4.4 6.2-4.4s4.9 1.5 6.2 4.4"/></svg></button>
+    <button type="button" class="tab tab-client" data-tab="screen-returning" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true" class="tab-icon"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg></button>
+    <button type="button" class="tab tab-plus tab-client" data-tab="screen-request" aria-label="Request an appointment">+</button>
+    <button type="button" class="tab" data-tab="screen-feed" aria-label="Skin Care School"><svg viewBox="0 0 24 24" aria-hidden="true" class="tab-icon"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z"/><path d="M12 6.5v13"/></svg></button>
+  </nav>
+
+  <!-- Company information, shown on every screen -->
+  <footer class="site-footer" id="site-footer">
+    <p>45 Grist Mill Rd, East Gwillimbury, ON Unit #11</p>
+    <p><a href="tel:+19059602142">(905)-960-2142</a></p>
+    <p><a href="https://www.instagram.com/crzy4k9scats2/" target="_blank" rel="noopener">Instagram: @crzy4k9scats2</a></p>
+    <p><button type="button" class="staff-link" data-go="screen-staff-login">Staff</button></p>
+  </footer>
+
+  <!-- lists.js and posts.js must load before app.js -->
+  <script src="lists.js" defer></script>
+  <script src="posts.js" defer></script>
+  <script src="app.js" defer></script>
 </body>
 </html>
