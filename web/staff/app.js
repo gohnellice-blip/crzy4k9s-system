@@ -90,8 +90,8 @@ async function enter() {
 }
 
 // ---------- the day ----------
-$('prev').addEventListener('click', () => { day = addDays(day, -1); load(); });
-$('next').addEventListener('click', () => { day = addDays(day, 1); load(); });
+$('prev').addEventListener('click', () => { day = addDays(day, -1); $('booked-banner').hidden = true; load(); });
+$('next').addEventListener('click', () => { day = addDays(day, 1); $('booked-banner').hidden = true; load(); });
 $('today').addEventListener('click', () => { day = todayInToronto(); load(); });
 $('show-mine').addEventListener('click', () => { showMine = true; load(); });
 $('show-all').addEventListener('click', () => { showMine = false; load(); });
@@ -111,6 +111,8 @@ async function load() {
   }
   $('show-mine').classList.toggle('on', showMine);
   $('show-all').classList.toggle('on', !showMine);
+  $('view-list').classList.toggle('on', view === 'list');
+  $('view-timeline').classList.toggle('on', view === 'timeline');
   const from = torontoMidnight(day).toISOString();
   const to = torontoMidnight(addDays(day, 1)).toISOString();
   const { data, error } = await db.from('appointments')
@@ -123,7 +125,9 @@ async function load() {
     .order('starts_at');
   if (error) { $('status').textContent = 'Could not load the day: ' + error.message; return; }
   const rows = showMine ? data.filter((a) => a.appointment_staff.some((s) => s.staff_id === me.id)) : data;
-  render(rows);
+  $('timeline').hidden = view !== 'timeline';
+  $('list').hidden = view !== 'list';
+  if (view === 'timeline') { drawTimeline(rows); $('empty').hidden = rows.length > 0; } else render(rows);
 }
 
 function render(rows) {
@@ -137,7 +141,7 @@ function render(rows) {
     const price = a.appointment_items.reduce((t, i) => t + Number(i.quoted_price || 0), 0);
     const pets = [...new Set(a.appointment_items.map((i) => i.pets ? i.pets.name + (i.pets.species === 'cat' ? ' (cat)' : ' (dog)') : ''))].filter(Boolean).join(', ');
 
-    const card = el('article', { class: 'card' + (running ? ' running' : '') + (finished ? ' done' : '') },
+    const card = el('article', { id: 'appt-' + a.id, class: 'card' + (running ? ' running' : '') + (finished ? ' done' : '') + (a.id === justBooked ? ' new' : '') },
       el('div', { class: 'time' }, timeFmt.format(new Date(a.starts_at)) + ' – ' + timeFmt.format(new Date(a.ends_at))),
       el('div', { class: 'pet' }, pets || 'No pet listed'),
       ...a.appointment_items.map((i) => el('div', { class: 'line' }, i.description + '  ' + money(i.quoted_price))),
@@ -240,12 +244,32 @@ function manageControls(a) {
 }
 
 // ---------- booking a new appointment ----------
-const bk = { client: null, pets: [], services: [] };
+// Four numbered steps: client, pet, service, time. Tapping a time shows a
+// summary to confirm; after booking, a green "Booked" note stays at the top
+// and the new appointment is highlighted in the day.
+const bk = { client: null, pets: [], services: [], pet: null, level: 0, late: 0, staff: null, species: 'dog', pick: null, estimate: null };
+const CATEGORY_NAMES = { groom: 'Full grooms', bath_tidy: 'Bath & tidy', specialist: 'Specialist', nails: 'Nails', add_on: 'Add-ons', program: 'Programs', consult: 'Consults' };
+const TIMING_HELP = { 0: 'Up to 1 week late.', 10: '8 days to 4 weeks late (+22% of base).', 40: '5 or more weeks late (+55% of base).' };
+const petIcon = (sp) => (sp === 'cat' ? '🐱' : '🐶');
+
+// Segmented buttons (level, timing, groomer, dog/cat): one is "on" at a time.
+function segment(id, onPick) {
+  $(id).addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    for (const x of $(id).querySelectorAll('button')) x.classList.toggle('on', x === b);
+    onPick(b.dataset.v);
+  });
+}
+segment('level-seg', (v) => { bk.level = Number(v); refreshBooking('level'); });
+segment('timing-seg', (v) => { bk.late = Number(v); $('timing-help').textContent = TIMING_HELP[v]; refreshBooking('timing'); });
+segment('groomer-seg', (v) => { bk.staff = v; refreshBooking('groomer'); });
+segment('np-species-seg', (v) => { bk.species = v; });
+
 $('new-appt').addEventListener('click', async () => {
-  $('booking').hidden = false; $('new-appt').hidden = true;
+  $('booking').hidden = false; $('new-appt').hidden = true; $('booked-banner').hidden = true;
   $('booking-day').textContent = $('date-label').textContent;
   if (!bk.services.length) {
-    const { data } = await db.from('services').select('id, name, species, category, base_price, active, sort_order').eq('active', true).order('sort_order');
+    const { data } = await db.from('services').select('id, name, species, category, base_price, planned_minutes, active, sort_order').eq('active', true).order('sort_order');
     bk.services = data || [];
   }
   searchClients();
@@ -253,9 +277,17 @@ $('new-appt').addEventListener('click', async () => {
 $('close-booking').addEventListener('click', resetBooking);
 function resetBooking() {
   $('booking').hidden = true; $('new-appt').hidden = false;
-  bk.client = null; $('pet-area').hidden = true; $('client-search').value = '';
-  $('client-results').replaceChildren(); $('times').replaceChildren(); $('booking-msg').textContent = '';
+  bk.client = null; bk.pet = null; bk.pick = null;
+  $('pet-area').hidden = true; $('client-search').value = '';
+  $('client-pick').hidden = false; $('change-client').hidden = true; $('chosen-client').textContent = '';
+  $('client-results').replaceChildren(); $('times').replaceChildren(); $('confirm-box').hidden = true;
+  $('booking-msg').textContent = ''; $('notes').value = '';
 }
+$('change-client').addEventListener('click', () => {
+  bk.client = null; $('client-pick').hidden = false; $('change-client').hidden = true;
+  $('chosen-client').textContent = ''; $('pet-area').hidden = true; searchClients();
+});
+
 let searchTimer;
 async function searchClients() {
   const q = $('client-search').value.trim().replace(/[%,()]/g, '');
@@ -268,7 +300,9 @@ async function searchClients() {
     return;
   }
   $('client-results').replaceChildren(...data.map((c) =>
-    el('button', { class: 'result', onclick: () => chooseClient(c) }, [c.first_name, c.last_name].filter(Boolean).join(' ') + (c.phone ? ' · ' + c.phone : ''))));
+    el('button', { class: 'tile', onclick: () => chooseClient(c) },
+      el('span', { class: 'tile-main' }, [c.first_name, c.last_name].filter(Boolean).join(' ')),
+      c.phone ? el('span', { class: 'tile-sub' }, c.phone) : null)));
 }
 $('client-search').addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(searchClients, 250); });
 $('new-client-btn').addEventListener('click', () => { $('new-client').hidden = false; });
@@ -284,67 +318,174 @@ $('nc-save').addEventListener('click', async () => {
 });
 async function chooseClient(c) {
   bk.client = c;
-  $('chosen-client').textContent = [c.first_name, c.last_name].filter(Boolean).join(' ');
+  $('chosen-client').textContent = '✓ ' + [c.first_name, c.last_name].filter(Boolean).join(' ');
+  $('client-pick').hidden = true; $('change-client').hidden = false;
   $('client-results').replaceChildren(); $('pet-area').hidden = false;
   await loadPets();
 }
 async function loadPets(selectId) {
   const { data } = await db.from('pets').select('id, name, species, weight_lbs').eq('client_id', bk.client.id).eq('status', 'active').order('name');
   bk.pets = data || [];
-  $('pet').replaceChildren(...bk.pets.map((p) => el('option', { value: p.id }, p.name + ' (' + p.species + (p.weight_lbs ? ', ' + p.weight_lbs + ' lb' : '') + ')')));
-  if (selectId) $('pet').value = selectId;
+  bk.pet = bk.pets.find((p) => p.id === selectId) || bk.pets[0] || null;
+  drawPets();
   fillServices();
+}
+function drawPets() {
+  if (!bk.pets.length) { $('pet-tiles').replaceChildren(el('p', { class: 'line' }, 'No pets yet. Tap "+ New pet".')); return; }
+  $('pet-tiles').replaceChildren(...bk.pets.map((p) =>
+    el('button', { class: 'tile' + (bk.pet && p.id === bk.pet.id ? ' on' : ''), onclick: () => { bk.pet = p; drawPets(); fillServices(); } },
+      el('span', { class: 'tile-main' }, petIcon(p.species) + ' ' + p.name),
+      el('span', { class: 'tile-sub' }, p.species + (p.weight_lbs ? ' · ' + p.weight_lbs + ' lb' : '')))));
 }
 $('new-pet-btn').addEventListener('click', () => { $('new-pet').hidden = false; });
 $('np-save').addEventListener('click', async () => {
   const name = $('np-name').value.trim();
   if (!name) { $('booking-msg').textContent = 'Add the pet\'s name.'; return; }
   const { data, error } = await db.from('pets').insert({
-    client_id: bk.client.id, name, species: $('np-species').value,
+    client_id: bk.client.id, name, species: bk.species,
     weight_lbs: $('np-weight').value ? Number($('np-weight').value) : null,
   }).select('id').single();
   if (error) { $('booking-msg').textContent = error.message; return; }
-  $('new-pet').hidden = true; loadPets(data.id);
+  $('new-pet').hidden = true; $('np-name').value = ''; $('np-weight').value = '';
+  loadPets(data.id);
 });
-function currentPet() { return bk.pets.find((p) => p.id === $('pet').value); }
+function currentPet() { return bk.pet; }
+function currentService() { return bk.services.find((s) => s.id === $('service').value); }
 function fillServices() {
   const pet = currentPet();
   const list = pet ? bk.services.filter((s) => (s.species === pet.species || s.species === 'any') && s.category !== 'retail') : [];
-  $('service').replaceChildren(...list.map((s) => el('option', { value: s.id }, s.name + ' · ' + money(s.base_price))));
+  const groups = [];
+  for (const s of list) {
+    const label = CATEGORY_NAMES[s.category] || 'Other';
+    let g = groups.find((x) => x.label === label);
+    if (!g) { g = { label, items: [] }; groups.push(g); }
+    g.items.push(s);
+  }
+  $('service').replaceChildren(...groups.map((g) => el('optgroup', { label: g.label },
+    ...g.items.map((s) => el('option', { value: s.id }, s.name + ' · ' + money(s.base_price) + (s.planned_minutes ? ' · ' + s.planned_minutes + ' min' : ''))))));
   refreshBooking();
 }
-$('pet').addEventListener('change', fillServices);
-for (const id of ['service', 'level', 'timing', 'groomer']) $(id).addEventListener('change', () => refreshBooking(id));
+$('service').addEventListener('change', () => refreshBooking('service'));
 
 async function refreshBooking(changed) {
   const pet = currentPet(); const service = $('service').value;
+  bk.pick = null; $('confirm-box').hidden = true;
   $('times').replaceChildren(); $('booking-msg').textContent = '';
   if (!pet || !service) { $('estimate').textContent = '–'; return; }
-  if (changed !== 'groomer') {
+  if (changed !== 'groomer' && changed !== 'level' && changed !== 'timing') {
     const { data: who } = await db.from('service_staff').select('staff_id, role, staff ( display_name )')
       .eq('service_id', service).in('pet_species', [pet.species, 'any']);
     const leads = (who || []).filter((w) => w.role === 'lead');
     $('groomer-row').hidden = leads.length < 2;
-    $('groomer').replaceChildren(...leads.map((w) => el('option', { value: w.staff_id }, w.staff?.display_name || 'Groomer')));
+    bk.staff = leads.length > 1 ? leads[0].staff_id : null;
+    $('groomer-seg').replaceChildren(...leads.map((w, i) => el('button', { 'data-v': w.staff_id, class: i === 0 ? 'on' : '' }, w.staff?.display_name || 'Groomer')));
   }
-  const level = Number($('level').value), late = Number($('timing').value);
-  const est = await db.rpc('quote_price', { p_service: service, p_needs_level: level, p_days_late: late });
+  const est = await db.rpc('quote_price', { p_service: service, p_needs_level: bk.level, p_days_late: bk.late });
+  bk.estimate = est.error ? null : est.data;
   $('estimate').textContent = est.error ? '–' : money(est.data);
-  const staff = $('groomer-row').hidden ? null : $('groomer').value;
-  const { data: times, error } = await db.rpc('available_starts', { p_pet: pet.id, p_service: service, p_day: day, p_staff: staff });
+  $('times').replaceChildren(el('p', { class: 'line' }, 'Finding open times...'));
+  const { data: times, error } = await db.rpc('available_starts', { p_pet: pet.id, p_service: service, p_day: day, p_staff: bk.staff });
+  $('times').replaceChildren();
   if (error) { $('booking-msg').textContent = error.message; return; }
-  if (!times.length) { $('booking-msg').textContent = 'No open times this day for this service. Try another day with the arrows above.'; return; }
-  $('times').replaceChildren(...times.map((t) => el('button', { onclick: () => book(t) }, timeFmt.format(new Date(t)))));
+  if (!times.length) { $('booking-msg').textContent = 'No open times on this day for this service. Try another day with the arrows at the top.'; return; }
+  const parts = [['Morning', 0, 12], ['Afternoon', 12, 17], ['Evening', 17, 24]];
+  for (const [label, from, to] of parts) {
+    const inPart = times.filter((t) => { const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }).format(new Date(t))); return h >= from && h < to; });
+    if (!inPart.length) continue;
+    $('times').append(el('p', { class: 'mini-label' }, label),
+      el('div', { class: 'times' }, ...inPart.map((t) => el('button', { 'data-t': t, onclick: () => pickTime(t) }, timeFmt.format(new Date(t))))));
+  }
 }
-async function book(startIso) {
-  const pet = currentPet();
-  const { error } = await db.rpc('book_appointment', {
+
+// Tapping a time selects it and shows what will be booked, with one "Book it" button.
+function pickTime(t) {
+  bk.pick = t;
+  for (const b of $('times').querySelectorAll('button')) b.classList.toggle('on', b.dataset.t === t);
+  const s = currentService(); const pet = currentPet();
+  const end = new Date(new Date(t).getTime() + (s?.planned_minutes || 0) * 60000);
+  const groomer = $('groomer-row').hidden ? '' : ' with ' + $('groomer-seg').querySelector('.on')?.textContent;
+  const msg = el('p', { class: 'error' });
+  $('confirm-box').replaceChildren(
+    el('p', { class: 'confirm-title' }, 'Book this?'),
+    el('p', {}, el('strong', {}, petIcon(pet.species) + ' ' + pet.name), ' · ' + s.name),
+    el('p', {}, $('date-label').textContent + ', ' + timeFmt.format(new Date(t)) + (s?.planned_minutes ? ' – ' + timeFmt.format(end) : '') + groomer),
+    el('p', {}, 'Estimate: ', el('strong', {}, money(bk.estimate))),
+    el('button', { class: 'primary', onclick: (e) => book(t, e.target, msg) }, 'Book it'),
+    el('button', { class: 'link', onclick: () => { bk.pick = null; $('confirm-box').hidden = true; for (const b of $('times').querySelectorAll('button')) b.classList.remove('on'); } }, 'Pick a different time'),
+    msg);
+  $('confirm-box').hidden = false;
+  $('confirm-box').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+let justBooked = null;
+async function book(startIso, button, msg) {
+  const pet = currentPet(); const s = currentService();
+  button.disabled = true; button.textContent = 'Booking...';
+  const { data: id, error } = await db.rpc('book_appointment', {
     p_pet: pet.id, p_service: $('service').value, p_starts: startIso,
-    p_needs_level: Number($('level').value), p_days_late: Number($('timing').value),
-    p_staff: $('groomer-row').hidden ? null : $('groomer').value, p_notes: $('notes').value || null,
+    p_needs_level: bk.level, p_days_late: bk.late,
+    p_staff: bk.staff, p_notes: $('notes').value || null,
   });
-  if (error) { $('booking-msg').textContent = error.message; return; }
-  resetBooking(); load();
+  if (error) { msg.textContent = error.message; button.disabled = false; button.textContent = 'Book it'; return; }
+  justBooked = id;
+  const banner = $('booked-banner');
+  banner.replaceChildren(
+    el('strong', {}, '✓ Booked'),
+    el('span', {}, ' ' + pet.name + ' · ' + s.name + ' · ' + $('date-label').textContent + ' at ' + timeFmt.format(new Date(startIso)) + ' · Estimate ' + money(bk.estimate)),
+    el('button', { class: 'link', onclick: () => { banner.hidden = true; } }, 'OK'));
+  banner.hidden = false;
+  resetBooking();
+  $('booked-banner').hidden = false;
+  await load();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ---------- timeline view: the day at a glance, one column per groomer ----------
+const OPEN_HOUR = 9, CLOSE_HOUR = 20, PX_PER_HOUR = 56;
+let view = 'list';
+$('view-list').addEventListener('click', () => { view = 'list'; load(); });
+$('view-timeline').addEventListener('click', () => { view = 'timeline'; load(); });
+function hourOf(iso) {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(iso));
+  const h = Number(parts.find((p) => p.type === 'hour').value), m = Number(parts.find((p) => p.type === 'minute').value);
+  return h + m / 60;
+}
+function drawTimeline(rows) {
+  const box = $('timeline');
+  const people = [];
+  for (const a of rows) for (const s of a.appointment_staff) {
+    const name = s.staff?.display_name || 'Groomer';
+    if (!people.includes(name)) people.push(name);
+  }
+  if (!people.length) people.push(me.display_name);
+  people.sort();
+  const height = (CLOSE_HOUR - OPEN_HOUR) * PX_PER_HOUR;
+  const grid = 'grid-template-columns: 52px repeat(' + people.length + ', minmax(0, 1fr))';
+  const hours = el('div', { class: 'tl-hours', style: 'height:' + height + 'px' });
+  for (let h = OPEN_HOUR; h <= CLOSE_HOUR; h++) {
+    hours.append(el('span', { style: 'top:' + ((h - OPEN_HOUR) * PX_PER_HOUR) + 'px' }, (h % 12 || 12) + (h < 12 ? ' AM' : ' PM')));
+  }
+  const cols = people.map((name) => {
+    const col = el('div', { class: 'tl-col', style: 'height:' + height + 'px' });
+    for (let h = OPEN_HOUR; h < CLOSE_HOUR; h++) col.append(el('div', { class: 'tl-line', style: 'top:' + ((h - OPEN_HOUR) * PX_PER_HOUR) + 'px' }));
+    for (const a of rows) {
+      const mine = a.appointment_staff.find((s) => (s.staff?.display_name || 'Groomer') === name);
+      if (!mine) continue;
+      const top = Math.max(0, (hourOf(a.starts_at) - OPEN_HOUR) * PX_PER_HOUR);
+      const h = Math.max(22, (hourOf(a.ends_at) - hourOf(a.starts_at)) * PX_PER_HOUR - 2);
+      const state = mine.actual_end ? ' done' : mine.actual_start ? ' running' : '';
+      const pets = [...new Set(a.appointment_items.map((i) => i.pets ? petIcon(i.pets.species) + ' ' + i.pets.name : ''))].filter(Boolean).join(', ');
+      col.append(el('button', {
+        class: 'tl-block' + state + (a.id === justBooked ? ' new' : '') + (name === 'Shauntra' ? ' shauntra' : ''),
+        style: 'top:' + top + 'px;height:' + h + 'px',
+        onclick: () => { view = 'list'; load().then(() => document.getElementById('appt-' + a.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' })); },
+      }, el('strong', {}, timeFmt.format(new Date(a.starts_at)) + ' ' + pets),
+         el('span', {}, a.appointment_items.map((i) => i.description).join(' + '))));
+    }
+    return col;
+  });
+  box.replaceChildren(
+    el('div', { class: 'tl-head', style: grid }, el('span'), ...people.map((n) => el('span', { class: n === 'Shauntra' ? 'shauntra' : '' }, n))),
+    el('div', { class: 'tl-body', style: grid }, hours, ...cols));
 }
 
 // Keep the "min so far" counters fresh.
