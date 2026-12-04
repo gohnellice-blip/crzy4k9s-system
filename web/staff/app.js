@@ -728,6 +728,7 @@ segment('level-seg', (v) => { bk.level = Number(v); refreshBooking('level'); });
 segment('timing-seg', (v) => { bk.late = Number(v); $('timing-help').textContent = TIMING_HELP[v]; refreshBooking('timing'); });
 segment('groomer-seg', (v) => { bk.staff = v; refreshBooking('groomer'); });
 segment('np-species-seg', (v) => { bk.species = v; });
+$('ignore-rules').addEventListener('change', () => refreshBooking('rules'));
 
 $('new-appt').addEventListener('click', async () => {
   $('booking').hidden = false; $('new-appt').hidden = true; $('booked-banner').hidden = true;
@@ -848,7 +849,7 @@ async function refreshBooking(changed) {
   bk.estimate = est.error ? null : est.data;
   $('estimate').textContent = est.error ? '–' : money(est.data);
   $('times').replaceChildren(el('p', { class: 'line' }, 'Finding open times...'));
-  const { data: times, error } = await db.rpc('available_starts', { p_pet: pet.id, p_service: service, p_day: day, p_staff: bk.staff });
+  const { data: times, error } = await db.rpc($('ignore-rules').checked ? 'available_starts_any' : 'available_starts', { p_pet: pet.id, p_service: service, p_day: day, p_staff: bk.staff });
   $('times').replaceChildren();
   if (error) { $('booking-msg').textContent = error.message; return; }
   if (!times.length) { $('booking-msg').textContent = 'No open times on this day for this service. Try another day with the arrows at the top.'; return; }
@@ -884,7 +885,7 @@ let justBooked = null;
 async function book(startIso, button, msg) {
   const pet = currentPet(); const s = currentService();
   button.disabled = true; button.textContent = 'Booking...';
-  const { data: id, error } = await db.rpc('book_appointment', {
+  const { data: id, error } = await db.rpc($('ignore-rules').checked ? 'book_appointment_anyway' : 'book_appointment', {
     p_pet: pet.id, p_service: $('service').value, p_starts: startIso,
     p_needs_level: bk.level, p_days_late: bk.late,
     p_staff: bk.staff, p_notes: $('notes').value || null,
