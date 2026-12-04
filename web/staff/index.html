@@ -30,11 +30,14 @@
     <button id="open-message" class="msg-btn">✉ Message</button>
     <header>
       <div class="who"><span id="who"></span><button id="sign-out" class="ghost small">Sign out</button></div>
-      <div class="toolbar">
-        <button id="open-requests" class="tool">📥 Requests <span id="req-count" class="badge" hidden></span></button>
-        <a class="tool" href="../#screen-feed" target="_blank" rel="noopener">📚 Skin School</a>
-        <button id="open-prices" class="tool">💲 Price changes</button>
-      </div>
+      <nav class="staff-tabs" aria-label="Staff sections">
+        <button id="view-list" class="on"><span aria-hidden="true">📋</span> List</button>
+        <button id="view-timeline"><span aria-hidden="true">🕘</span> Timeline</button>
+        <button id="view-month"><span aria-hidden="true">📅</span> Month</button>
+        <button id="open-requests"><span aria-hidden="true">📥</span> Requests <span id="req-count" class="badge" hidden></span></button>
+        <a href="../#screen-feed" target="_blank" rel="noopener"><span aria-hidden="true">📚</span> Learn</a>
+        <button id="open-prices"><span aria-hidden="true">💲</span> Prices</button>
+      </nav>
       <div class="nav">
         <button id="prev" aria-label="Previous day">&lsaquo;</button>
         <button id="today" class="date-label"><span id="date-label"></span></button>
@@ -43,10 +46,6 @@
       <div class="filters">
         <button id="show-mine" class="chip on">Mine</button>
         <button id="show-all" class="chip">Everyone</button>
-        <span class="spacer"></span>
-        <button id="view-list" class="chip on">List</button>
-        <button id="view-timeline" class="chip">Timeline</button>
-        <button id="view-month" class="chip">Month</button>
       </div>
     </header>
     <section id="requests" class="card" hidden>
