@@ -288,46 +288,83 @@ async function openDetail(id) {
   const kind = kindOf(a);
   const digits = (c.phone || '').replace(/\D/g, '');
   const price = a.appointment_items.reduce((t, i) => t + Number(i.quoted_price || 0), 0);
-  const section = (title, ...kids) => el('section', { class: 'd-sec' }, el('h3', {}, title), ...kids);
-  const row = (label, value) => (value ? el('div', { class: 'd-row' }, el('span', {}, label), el('strong', {}, value)) : null);
+  const section = (title, ...kids) => el('section', { class: 'd-box' }, el('h3', {}, title), ...kids);
+  const fact = (label, value, cls = '') => el('div', { class: 'fact ' + cls }, el('span', {}, label), el('strong', {}, value || '—'));
+  const owing = (fees.data || []).reduce((t, f) => t + Number(f.amount), 0);
+  const mineLine = a.appointment_staff.find((s) => s.staff_id === me.id) || (me.can_track_others ? a.appointment_staff[0] : null);
+  const tapThen = (what) => async () => { await tap(a.id, mineLine.staff_id, what); openDetail(a.id); };
 
-  const card = el('div', { class: 'detail-card k-' + kind },
-    el('div', { class: 'd-head' }, el('div', {},
-        el('div', { class: 'd-when' }, dateFmt.format(new Date(a.starts_at)) + ' · ' + timeFmt.format(new Date(a.starts_at)) + ' – ' + timeFmt.format(new Date(a.ends_at))),
-        el('h2', {}, pets.map((p) => petIcon(p.species) + ' ' + p.name).join(', ') || 'No pet listed'),
-        el('div', {}, kindTag(kind), ' ', ...a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean)
-          .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n)))),
-      closeBtn()),
-    section('Services',
-      ...a.appointment_items.map((i) => el('div', { class: 'd-row' }, el('span', {}, i.description + (i.planned_minutes ? ' · ' + i.planned_minutes + ' min' : '')),
-        el('strong', {}, money(i.final_price ?? i.quoted_price)))),
-      el('div', { class: 'd-row total' }, el('span', {}, 'Estimate'), el('strong', {}, money(price))),
-      a.notes ? el('p', { class: 'd-note' }, a.notes) : null),
-    section('Client',
-      el('div', { class: 'd-name' }, [c.first_name, c.last_name].filter(Boolean).join(' ')),
-      digits ? el('div', { class: 'd-contact' },
-        el('a', { class: 'pill-link', href: 'tel:' + digits }, '📞 Call ' + c.phone),
-        el('a', { class: 'pill-link', href: 'sms:' + digits }, '💬 Text')) : el('p', { class: 'muted' }, 'No phone on file'),
-      row('Email', c.email), row('Address', c.address), row('Other contact', c.alternate_contact),
-      row('Text reminders', c.text_consent ? 'Yes' : 'No'),
-      (fees.data || []).length ? el('p', { class: 'd-fee' }, 'Owing: ' + money(fees.data.reduce((t, f) => t + Number(f.amount), 0))) : null,
-      c.staff_notes ? el('details', { class: 'd-notes' }, el('summary', {}, 'Client notes'), el('p', {}, c.staff_notes)) : null),
-    ...pets.map((p) => {
-      const h = Array.isArray(p.pet_health) ? p.pet_health[0] : p.pet_health;
-      const missing = [!p.weight_lbs && 'weight', !p.breed && 'breed', !(p.birth_date || p.age_note) && 'age', !h?.vet_clinic && 'vet'].filter(Boolean);
-      return section(petIcon(p.species) + ' ' + p.name,
-        row('Breed', p.breed), row('Weight', p.weight_lbs ? p.weight_lbs + ' lb' : ''), row('Age', ageText(p)),
-        row('Coat', p.coat_type), row('Vet', h?.vet_clinic), row('Health notes', h?.vet_notes),
-        missing.length ? el('p', { class: 'd-missing' }, 'Missing: ' + missing.join(', ')) : null,
-        ...(p.pet_care_notes || []).map((n) => el('p', { class: 'd-note' }, el('strong', {}, (NOTE_NAMES[n.kind] || 'Note') + ': '), n.body)));
-    }),
-    section('Last visits',
-      ...((hist.data || []).length ? hist.data.map((h) => el('div', { class: 'd-row' },
-        el('span', {}, shortDate.format(new Date(h.starts_at)) + ' · ' + h.appointment_items.map((i) => i.description).join(' + ')),
-        el('strong', {}, money(h.appointment_items.reduce((t, i) => t + Number(i.final_price ?? i.quoted_price ?? 0), 0)))))
-        : [el('p', { class: 'muted' }, 'No earlier visits on file.')])),
-  );
-  if (a.status === 'booked') card.append(section('Change this appointment', editControls(a, pets), manageControls(a)));
+  // 1. Header: who, when, what kind, who's grooming.
+  const head = el('div', { class: 'd-top' },
+    el('div', { class: 'd-top-text' },
+      el('h2', {}, pets.map((p) => petIcon(p.species) + ' ' + p.name).join('  ·  ') || 'No pet listed'),
+      el('div', { class: 'd-when' }, dateFmt.format(new Date(a.starts_at)) + '  ·  ' + timeFmt.format(new Date(a.starts_at)) + ' – ' + timeFmt.format(new Date(a.ends_at))),
+      el('div', { class: 'd-tags' }, kindTag(kind), ...a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean)
+        .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n)))),
+    closeBtn());
+
+  // 2. Big buttons: the things you do most.
+  const actions = el('div', { class: 'd-actions' },
+    mineLine && a.status === 'booked' && !mineLine.actual_start ? el('button', { class: 'big start', onclick: tapThen('start') }, '▶ Start') : null,
+    mineLine && a.status === 'booked' && mineLine.actual_start && !mineLine.actual_end ? el('button', { class: 'big finish', onclick: tapThen('done') }, '✓ Done') : null,
+    digits ? el('a', { class: 'd-btn', href: 'tel:' + digits }, '📞 Call') : null,
+    digits ? el('a', { class: 'd-btn', href: 'sms:' + digits }, '💬 Text') : null);
+
+  // 3. Alerts first, so nothing important is buried.
+  const alerts = [];
+  if (owing > 0) alerts.push(el('div', { class: 'alert money' }, '💲 Owing ' + money(owing) + ' — add to today\'s bill'));
+  for (const p of pets) {
+    const h = Array.isArray(p.pet_health) ? p.pet_health[0] : p.pet_health;
+    if (h?.vet_notes) alerts.push(el('div', { class: 'alert health' }, '⚕ ' + p.name + ': ' + h.vet_notes));
+  }
+  if (a.notes) alerts.push(el('div', { class: 'alert note' }, '📝 ' + a.notes));
+
+  // 4. Today's services and estimate.
+  const services = section('Today',
+    ...a.appointment_items.map((i) => el('div', { class: 'line-item' },
+      el('span', {}, i.description, i.planned_minutes ? el('small', {}, '  ' + i.planned_minutes + ' min') : null),
+      el('strong', {}, money(i.final_price ?? i.quoted_price)))),
+    el('div', { class: 'line-item total' }, el('span', {}, 'Estimate (before tax)'), el('strong', {}, money(price))));
+
+  // 5. Each pet: key facts in a grid, then notes grouped.
+  const petBoxes = pets.map((p) => {
+    const h = Array.isArray(p.pet_health) ? p.pet_health[0] : p.pet_health;
+    const missing = [!p.weight_lbs && 'weight', !p.breed && 'breed', !(p.birth_date || p.age_note) && 'age', !h?.vet_clinic && 'vet'].filter(Boolean);
+    const notes = p.pet_care_notes || [];
+    return section(petIcon(p.species) + ' ' + p.name,
+      el('div', { class: 'facts' },
+        fact('Breed', p.breed), fact('Weight', p.weight_lbs ? p.weight_lbs + ' lb' : '', p.weight_lbs ? '' : 'missing'),
+        fact('Age', ageText(p)), fact('Vet', h?.vet_clinic, h?.vet_clinic ? '' : 'missing')),
+      missing.length ? el('p', { class: 'd-missing' }, 'Ask the owner for: ' + missing.join(', ')) : null,
+      notes.length ? el('div', { class: 'care-notes' }, ...notes.map((n) =>
+        el('div', { class: 'care-note' }, el('span', {}, NOTE_NAMES[n.kind] || 'Note'), n.body.replace(/^(DaySmart checkboxes: |From DaySmart: )/, '')))) : null);
+  });
+
+  // 6. Client: name and contact, notes tucked away.
+  const client = section('Client',
+    el('div', { class: 'd-name' }, [c.first_name, c.last_name].filter(Boolean).join(' ')),
+    el('div', { class: 'facts' },
+      fact('Phone', c.phone, c.phone ? '' : 'missing'), fact('Text reminders', c.text_consent ? 'Yes' : 'No'),
+      fact('Email', c.email, c.email ? 'wide' : 'wide missing'), fact('Address', c.address, c.address ? 'wide' : 'wide missing'),
+      c.alternate_contact ? fact('Other contact', c.alternate_contact, 'wide') : null),
+    c.staff_notes ? el('details', { class: 'd-notes' }, el('summary', {}, 'Client notes'), el('p', {}, c.staff_notes.replace(/^From DaySmart:\n/, ''))) : null);
+
+  // 7. History, compact.
+  const history = section('Last visits',
+    ...((hist.data || []).length ? hist.data.map((h) => el('div', { class: 'line-item small' },
+      el('span', {}, el('b', {}, shortDate.format(new Date(h.starts_at))), '  ' + h.appointment_items.map((i) => i.description).join(' + ')),
+      el('strong', {}, money(h.appointment_items.reduce((t, i) => t + Number(i.final_price ?? i.quoted_price ?? 0), 0)))))
+      : [el('p', { class: 'muted' }, 'No earlier visits on file.')]));
+
+  // 8. Changes: closed until you ask for them.
+  const changes = a.status === 'booked'
+    ? el('details', { class: 'd-box d-edit' }, el('summary', {}, '✏️ Edit, close or cancel this appointment'), editControls(a, pets),
+        el('div', { class: 'danger-zone' }, el('p', { class: 'mini-label' }, 'Move, cancel or no-show'), manageControls(a)))
+    : null;
+
+  const card = el('div', { class: 'detail-card k-' + kind }, head, actions,
+    alerts.length ? el('div', { class: 'alerts' }, ...alerts) : null,
+    services, ...petBoxes, client, history, changes);
   box.replaceChildren(card);
   box.scrollTop = 0;
 }
