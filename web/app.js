@@ -2194,7 +2194,7 @@ async function showVisits() {
   });
 }
 
-// Report cards from the groomer (newest first).
+// Visit notes from the groomer (newest first).
 const RC_LABELS = { coat: "Coat", skin: "Skin", ears: "Ears", eyes: "Eyes", nails: "Nails", sanitary: "Sanitary area", mood: "How they did" };
 async function showReportCards(list) {
   let r;
@@ -2202,7 +2202,7 @@ async function showReportCards(list) {
   if (!r.ok || !r.reports.length) return;
   const token = await accessToken();
   const fmt = new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-  list.append(bookEl("h3", "section-title", "Report cards"));
+  list.append(bookEl("h3", "section-title", "Visit notes"));
   r.reports.slice(0, 10).forEach(function (rc, i) {
     const card = document.createElement("details");
     card.className = "rc-client";

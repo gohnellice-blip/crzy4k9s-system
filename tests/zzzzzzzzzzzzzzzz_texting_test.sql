@@ -83,7 +83,7 @@ set session_replication_role = origin;
 update public.requests set status = 'denied', message_to_client = 'We''re fully booked that week.' where id = '40000000-0000-0000-0000-00000000f7d5';
 select pg_temp.check('a declined request texts the staff''s note and the link to pick again',
   exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-00000000f7d5' and template = 'declined'
-          and body like 'Hi Texty, we can''t fit Biscuit in on % We''re fully booked that week. Please choose another time: https://%'));
+          and body like 'Hi Texty, thank you so much for thinking of us! Unfortunately we can''t fit Biscuit in on % We''re fully booked that week. We''d love to see you, so please choose another time that works for you: https://%'));
 
 -- A 1-hour reminder left waiting through a pause is dropped, not sent late
 insert into public.messages (client_id, appointment_id, direction, phone, body, template, status, send_after)
@@ -133,7 +133,7 @@ set role authenticated;
 select public.staff_send_text('10000000-0000-0000-0000-00000000f7d1', null, 'ready', '30000000-0000-0000-0000-00000000f7d1');
 select pg_temp.check('after START: "Ready for pickup" goes out now, naming the pet',
   exists (select 1 from public.messages where client_id = '10000000-0000-0000-0000-00000000f7d1' and template = 'ready'
-          and body like 'Hi Texty! Biscuit is all done and ready for pickup.%' and status = 'queued' and send_after <= now()));
+          and body like 'Hi Texty! Biscuit is all done and ready for pickup!%' and status = 'queued' and send_after <= now()));
 select public.staff_set_texting(false);
 do $$ begin
   perform public.staff_send_text('10000000-0000-0000-0000-00000000f7d1', 'hello');

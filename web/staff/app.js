@@ -336,7 +336,7 @@ async function openReportCard(a, pet, slot) {
     rcOptions = data?.value || null;
   }
   const opts = rcOptions && rcOptions[pet.species === 'cat' ? 'cat' : 'dog'];
-  if (!opts) { slot.replaceChildren(el('p', { class: 'error' }, 'Report card options are missing (run step 25).')); return; }
+  if (!opts) { slot.replaceChildren(el('p', { class: 'error' }, 'Visit notes options are missing (run step 25).')); return; }
   const { data: existing } = await db.from('client_reports').select('id, checks, body, recommendations, photo_paths, status')
     .eq('pet_id', pet.id).eq('appointment_id', a.id).eq('kind', 'report_card').maybeSingle();
   const checks = JSON.parse(JSON.stringify(existing?.checks || {}));
@@ -375,7 +375,7 @@ async function openReportCard(a, pet, slot) {
       if (up.error) { msg.textContent = 'Photo did not upload: ' + up.error.message; return; }
       photos = [...photos, path]; file.value = '';
     }
-    const row = { pet_id: pet.id, appointment_id: a.id, kind: 'report_card', title: 'Report card',
+    const row = { pet_id: pet.id, appointment_id: a.id, kind: 'report_card', title: 'Visit notes',
       checks, body: note.value.trim() || ' ', recommendations: care.join('\n'), photo_paths: photos, author_id: me.id,
       status: send ? 'sent' : (existing?.status || 'draft'), sent_at: send ? new Date().toISOString() : null, updated_at: new Date().toISOString() };
     const res = existing?.id ? await db.from('client_reports').update(row).eq('id', existing.id)
@@ -384,7 +384,7 @@ async function openReportCard(a, pet, slot) {
     slot.replaceChildren(el('p', { class: 'ok' }, send ? '✓ Sent to the client.' : '✓ Draft saved.'));
   };
   slot.replaceChildren(el('div', { class: 'rc-card' },
-    el('h4', {}, '📋 Report card for ' + pet.name + (existing?.status === 'sent' ? ' (already sent: sending again updates it)' : '')),
+    el('h4', {}, '📝 Visit notes for ' + pet.name + (existing?.status === 'sent' ? ' (already sent: sending again updates it)' : '')),
     allWell, sectionsBox,
     el('div', { class: 'mini-label' }, 'Home care'), careBox,
     note, el('div', { class: 'mini-label' }, 'After photo (optional)'), file, photoNote, msg,
@@ -490,7 +490,9 @@ async function openDetail(id) {
     mineLine && a.status === 'booked' && mineLine.actual_start && !mineLine.actual_end ? el('button', { class: 'big finish', onclick: tapThen('done') }, '✓ Done') : null,
     digits ? el('a', { class: 'd-btn', href: 'tel:' + digits }, '📞 Call') : null,
     digits ? el('button', { class: 'd-btn', onclick: () => openTexts({ client_id: a.client_id, phone: c.phone, name: [c.first_name, c.last_name].filter(Boolean).join(' ') }) }, '💬 Text') : null,
-    digits && ['booked', 'done'].includes(a.status) ? el('button', { class: 'd-btn', onclick: () => textReady(a) }, '🐾 Ready for pickup') : null);
+    digits && ['booked', 'done'].includes(a.status) ? el('button', { class: 'd-btn', onclick: () => textReady(a) }, '🐾 Ready for pickup') : null,
+    digits && a.status === 'booked' ? el('button', { class: 'd-btn', onclick: () => textEarlier(a) }, '⏰ Offer earlier time') : null,
+    digits && a.status === 'done' ? el('button', { class: 'd-btn', onclick: () => textDueVisit(a) }, '📅 Due for a visit') : null);
 
   // 3. Alerts first, so nothing important is buried.
   const alerts = [];
@@ -521,7 +523,7 @@ async function openDetail(id) {
     const notes = p.pet_care_notes || [];
     const rcSlot = el('div', { class: 'rc-slot' });
     const rcBtn = ['booked', 'done'].includes(a.status)
-      ? el('button', { class: 'd-btn rc-open', onclick: () => openReportCard(a, p, rcSlot) }, '📋 Report card') : null;
+      ? el('button', { class: 'd-btn rc-open', onclick: () => openReportCard(a, p, rcSlot) }, '📝 Visit notes') : null;
     return section(petIcon(p.species) + ' ' + p.name,
       rcBtn, rcSlot,
       el('div', { class: 'facts' },
@@ -943,7 +945,9 @@ function manageControls(a) {
       el('p', {}, 'Mark as a no-show? The full estimate is recorded as a fee on the client\'s account.'),
       el('button', { class: 'secondary', onclick: async () => {
         const r = await db.rpc('mark_no_show', { p_appointment: a.id });
-        if (r.error) msg.textContent = r.error.message; else { closeDetail(); load(); }
+        if (r.error) { msg.textContent = r.error.message; return; }
+        if (a.clients?.phone) await sendTemplate(a, 'no_show');
+        closeDetail(); load();
       } }, 'Yes, no-show'),
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'), msg));
   }
@@ -1485,7 +1489,10 @@ $('close-learn').addEventListener('click', () => { $('learn').hidden = true; doc
 // Everyone uses this screen, not the Quo app. Automatic texts go out on their own;
 // you can also type one, or tap "Ready for pickup" on an appointment.
 const TEXT_KIND = { approved: 'Booking approved', declined: 'Booking declined', moved: 'Moved', cancelled: 'Cancelled',
-  reminder_3day: '3-day reminder', reminder_1hr: '1-hour reminder', ready: 'Ready for pickup', typed: '' };
+  reminder_3day: '3-day reminder', reminder_1hr: '1-hour reminder', ready: 'Ready for pickup', typed: '',
+  request_received: 'Request received', plan_saved: 'Year plan booked', visit_notes: 'Visit notes', earlier: 'Earlier time offered',
+  no_show: 'Missed appointment', closed: 'Closed today', due_visit: 'Due for a visit', after_hours: 'Auto-reply: closed',
+  busy: 'Auto-reply: with pets', confirmed: 'Auto-reply: confirmed', change: 'Auto-reply: change or cancel', new_number: 'Auto-reply: new number' };
 const TEXT_STATUS = { queued: '⏳ waiting', sending: '⏳ sending', sent: '✓ sent', delivered: '✓✓ delivered',
   failed: '⚠ not sent', received: '' };
 const whenFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -1575,13 +1582,23 @@ $('close-texts').addEventListener('click', () => { $('texts').hidden = true; doc
 setInterval(() => { if (me && !document.hidden) countTexts(); }, 60000);
 
 // Called from an appointment: "Ready for pickup", or open that client's texts.
-async function textReady(a) {
-  if (!confirm('Text ' + ([a.clients?.first_name].filter(Boolean).join(' ') || 'the client') + ' that their pet is ready for pickup?')) return;
-  const { error } = await db.rpc('staff_send_text', { p_client: a.client_id, p_template: 'ready', p_appt: a.id });
-  if (error) { alert(error.message); return; }
+// Every button text: show the exact words first, then send.
+async function sendTemplate(a, template, detail = null) {
+  const { data: words, error: e1 } = await db.rpc('staff_preview_text', { p_client: a.client_id, p_template: template, p_appt: a.id, p_message: detail });
+  if (e1) { alert(e1.message); return false; }
+  if (!confirm('Send this text?\n\n' + words)) return false;
+  const { error } = await db.rpc('staff_send_template', { p_client: a.client_id, p_template: template, p_appt: a.id, p_message: detail });
+  if (error) { alert(error.message); return false; }
   await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {});
-  alert('Sent: ready for pickup.');
+  return true;
 }
+async function textReady(a) { if (await sendTemplate(a, 'ready')) alert('Sent: ready for pickup.'); }
+async function textEarlier(a) {
+  const when = prompt('Which earlier time can you offer? (e.g. "Tuesday, Dec 8 at 10:00 am")');
+  if (!when || !when.trim()) return;
+  if (await sendTemplate(a, 'earlier', when.trim())) alert('Sent. If they reply YES, move them with Edit > Move.');
+}
+async function textDueVisit(a) { if (await sendTemplate(a, 'due_visit')) alert('Sent.'); }
 
 // New text: find any client by name or phone, then open their conversation.
 let textSearchTimer = null;
@@ -1609,3 +1626,16 @@ $('texts-search').addEventListener('input', () => {
       : [el('p', { class: 'muted' }, 'No client found.')]);
   }, 250);
 });
+
+// Closed today (weather / emergency): cancels every booked visit that day with no fee and texts each client.
+async function closeThisDay() {
+  const reason = prompt('Close ' + day + '? Every booked appointment that day is cancelled with NO fee and each client gets a text.\n\nShort reason for the text (e.g. "snowstorm"):');
+  if (!reason || !reason.trim()) return;
+  if (!confirm('Last check: cancel ALL booked appointments on ' + day + ' (' + reason.trim() + ') and text the clients?')) return;
+  const { data, error } = await db.rpc('staff_close_day', { p_day: day, p_reason: reason.trim() });
+  if (error) { alert(error.message); return; }
+  await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {});
+  alert(data + ' appointment(s) cancelled and texted.');
+  load();
+}
+$('close-day').addEventListener('click', closeThisDay);
