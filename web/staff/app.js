@@ -255,6 +255,73 @@ async function tap(appointmentId, staffId, what) {
 }
 
 
+// ---------- report cards: quick taps, "All is well", home care, note, photo ----------
+let rcOptions = null;
+async function openReportCard(a, pet, slot) {
+  if (slot.childElementCount) { slot.replaceChildren(); return; }  // tap again to close
+  slot.replaceChildren(el('p', { class: 'muted' }, 'Loading...'));
+  if (!rcOptions) {
+    const { data } = await db.from('app_settings').select('value').eq('key', 'report_card_options').maybeSingle();
+    rcOptions = data?.value || null;
+  }
+  const opts = rcOptions && rcOptions[pet.species === 'cat' ? 'cat' : 'dog'];
+  if (!opts) { slot.replaceChildren(el('p', { class: 'error' }, 'Report card options are missing (run step 25).')); return; }
+  const { data: existing } = await db.from('client_reports').select('id, checks, body, recommendations, photo_paths, status')
+    .eq('pet_id', pet.id).eq('appointment_id', a.id).eq('kind', 'report_card').maybeSingle();
+  const checks = JSON.parse(JSON.stringify(existing?.checks || {}));
+  let care = (existing?.recommendations || '').split('\n').filter(Boolean);
+  let photos = existing?.photo_paths || [];
+  const chipsFor = (list, isOn, toggle) => el('div', { class: 'chips' }, ...list.map((o) => {
+    const b = el('button', { class: 'chip' + (isOn(o) ? ' on' : ''), type: 'button' }, o);
+    b.addEventListener('click', () => { toggle(o); b.classList.toggle('on', isOn(o)); });
+    return b;
+  }));
+  const sectionsBox = el('div');
+  const draw = () => sectionsBox.replaceChildren(...opts.sections.map((sec) => el('div', { class: 'rc-sec' },
+    el('div', { class: 'mini-label' }, sec.label),
+    chipsFor(sec.options, (o) => (checks[sec.key] || []).includes(o), (o) => {
+      const cur = checks[sec.key] || [];
+      // Picking the healthy answer clears the others; picking a concern clears "healthy".
+      checks[sec.key] = cur.includes(o) ? cur.filter((x) => x !== o)
+        : o === sec.well ? [o] : [...cur.filter((x) => x !== sec.well), o];
+      draw();
+    }))));
+  draw();
+  const allWell = el('button', { class: 'big finish', type: 'button' }, 'All is well ✓');
+  allWell.addEventListener('click', () => { opts.sections.forEach((sec) => { checks[sec.key] = [sec.well]; }); draw(); });
+  const careBox = chipsFor(opts.homeCare, (o) => care.includes(o), (o) => { care = care.includes(o) ? care.filter((x) => x !== o) : [...care, o]; });
+  const note = el('textarea', { rows: 3, placeholder: 'A personal note for the owner (optional)' });
+  note.value = existing?.body || '';
+  const file = el('input', { type: 'file', accept: 'image/*' });
+  const photoNote = el('p', { class: 'muted' }, photos.length ? photos.length + ' photo(s) attached' : '');
+  const msg = el('p', { class: 'error' });
+  const save = async (send) => {
+    msg.textContent = '';
+    if (send && !opts.sections.some((sec) => (checks[sec.key] || []).length)) { msg.textContent = 'Tap at least one answer (or All is well) first.'; return; }
+    if (file.files[0]) {
+      const path = a.client_id + '/' + pet.id + '/report-' + Date.now() + '.jpg';
+      const up = await db.storage.from('pet-uploads').upload(path, file.files[0], { contentType: file.files[0].type || 'image/jpeg' });
+      if (up.error) { msg.textContent = 'Photo did not upload: ' + up.error.message; return; }
+      photos = [...photos, path]; file.value = '';
+    }
+    const row = { pet_id: pet.id, appointment_id: a.id, kind: 'report_card', title: 'Report card',
+      checks, body: note.value.trim() || ' ', recommendations: care.join('\n'), photo_paths: photos, author_id: me.id,
+      status: send ? 'sent' : (existing?.status || 'draft'), sent_at: send ? new Date().toISOString() : null, updated_at: new Date().toISOString() };
+    const res = existing?.id ? await db.from('client_reports').update(row).eq('id', existing.id)
+                             : await db.from('client_reports').insert(row);
+    if (res.error) { msg.textContent = res.error.message; return; }
+    slot.replaceChildren(el('p', { class: 'ok' }, send ? '✓ Sent to the client.' : '✓ Draft saved.'));
+  };
+  slot.replaceChildren(el('div', { class: 'rc-card' },
+    el('h4', {}, '📋 Report card for ' + pet.name + (existing?.status === 'sent' ? ' (already sent: sending again updates it)' : '')),
+    allWell, sectionsBox,
+    el('div', { class: 'mini-label' }, 'Home care'), careBox,
+    note, el('div', { class: 'mini-label' }, 'After photo (optional)'), file, photoNote, msg,
+    el('div', { class: 'rc-buttons' },
+      el('button', { class: 'd-btn', type: 'button', onclick: () => save(false) }, 'Save draft'),
+      el('button', { class: 'big start', type: 'button', onclick: () => save(true) }, 'Send to client'))));
+}
+
 // ---------- appointment details (tap a card or a timeline block) ----------
 const shortDate = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: 'short', day: 'numeric' });
 const NOTE_NAMES = { coat_condition: 'Coat & skin', temperament: 'Temperament', handling: 'Handling', owner_wants: 'Owner wants', owner_does_not_want: 'Owner does NOT want', groomer_note: 'Groomer note' };
@@ -340,7 +407,11 @@ async function openDetail(id) {
     const h = Array.isArray(p.pet_health) ? p.pet_health[0] : p.pet_health;
     const missing = [!p.weight_lbs && 'weight', !p.breed && 'breed', !(p.birth_date || p.age_note) && 'age', !h?.vet_clinic && 'vet'].filter(Boolean);
     const notes = p.pet_care_notes || [];
+    const rcSlot = el('div', { class: 'rc-slot' });
+    const rcBtn = ['booked', 'done'].includes(a.status)
+      ? el('button', { class: 'd-btn rc-open', onclick: () => openReportCard(a, p, rcSlot) }, '📋 Report card') : null;
     return section(petIcon(p.species) + ' ' + p.name,
+      rcBtn, rcSlot,
       el('div', { class: 'facts' },
         fact('Breed', p.breed), fact('Weight', p.weight_lbs ? p.weight_lbs + ' lb' : '', p.weight_lbs ? '' : 'missing'),
         fact('Age', ageText(p)), fact('Vet', h?.vet_clinic, h?.vet_clinic ? '' : 'missing')),

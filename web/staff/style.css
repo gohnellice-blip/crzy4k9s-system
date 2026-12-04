@@ -293,3 +293,11 @@ label.check.ignore-rules:has(input:checked) { color: #b45309; font-weight: 700; 
 .upload-item { border-top: 1px solid #eee; padding: 0.5rem 0; }
 .upload-item p { margin: 0.2rem 0; }
 .upload-thumb { max-width: 100%; max-height: 260px; border-radius: 10px; display: block; margin-top: 0.3rem; }
+.rc-card { border: 2px solid var(--line, #ddd); border-radius: 14px; padding: 12px; margin-top: 10px; display: grid; gap: 8px; }
+.rc-card h4 { margin: 0; }
+.rc-card textarea { width: 100%; font: inherit; padding: 8px; border-radius: 10px; border: 1px solid #ccc; }
+.rc-sec { margin: 4px 0; }
+.rc-card .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rc-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
+.rc-open { margin-bottom: 6px; }
+.ok { color: #1a7f37; font-weight: 700; }
