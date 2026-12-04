@@ -6,10 +6,12 @@ reset role;
 insert into public.clients (id, first_name, phone, link_code) values ('10000000-0000-0000-0000-0000000000e9', 'Guide', '123', 'GUIDED2345');
 insert into public.pets (id, client_id, name, species, breed, weight_lbs, age_note) values
   ('20000000-0000-0000-0000-0000000000e9', '10000000-0000-0000-0000-0000000000e9', 'Gus', 'dog', 'Shih Tzu', 14, '4 years'),
+  ('20000000-0000-0000-0000-0000000000ed', '10000000-0000-0000-0000-0000000000e9', 'Duke', 'dog', 'Lab', 60, 'OVER 13 YEARS'),
+  ('20000000-0000-0000-0000-0000000000ee', '10000000-0000-0000-0000-0000000000e9', 'Ace', 'dog', 'Lab', 20, '6 MONTHS - 8 YEARS'),
   ('20000000-0000-0000-0000-0000000000ea', '10000000-0000-0000-0000-0000000000e9', 'Bigs', 'dog', 'Bernese', 90, '3 years'),
   ('20000000-0000-0000-0000-0000000000eb', '10000000-0000-0000-0000-0000000000e9', 'Pip', 'dog', 'Poodle', 6, '4 months'),
   ('20000000-0000-0000-0000-0000000000ec', '10000000-0000-0000-0000-0000000000e9', 'Mia', 'cat', 'Persian', 9, '15 years');
-insert into public.pet_health (pet_id, vet_clinic) select id, 'HLAH' from public.pets where client_id = '10000000-0000-0000-0000-0000000000e9';
+insert into public.pet_health (pet_id, vet_clinic, rabies_status) select id, 'HLAH', 'vaccinated' from public.pets where client_id = '10000000-0000-0000-0000-0000000000e9';
 set role anon;
 
 -- Phone numbers are checked.
@@ -23,7 +25,7 @@ reset role;
 select pg_temp.check('a refused form saves nothing (phone still the old one)',
   (select phone = '123' from public.clients where id = '10000000-0000-0000-0000-0000000000e9'));
 set role anon;
-select public.site_checkin('{"code":"GUIDED2345","kind":"profile","phone":"+1 (905) 555-0111","email":"g@g.ca","emergencyName":"Sam Smith","emergencyPhone":"905.555.0100"}');
+select public.site_checkin('{"code":"GUIDED2345","kind":"profile","phone":"+1 (905) 555-0111","email":"g@g.ca","address":"2 Main St","emergencyName":"Sam Smith","emergencyPhone":"905.555.0100"}');
 reset role;
 select pg_temp.check('good numbers are saved neatly',
   (select phone = '905-555-0111' and alternate_contact = 'Sam Smith, 905-555-0100' from public.clients where id = '10000000-0000-0000-0000-0000000000e9'));
@@ -112,3 +114,31 @@ reset role;
 select pg_temp.check('call request carries the answers and phone, and a double tap makes just one',
   (select count(*) = 1 and bool_and(details ->> 'answers' = 'Full groom · matting' and details ->> 'phone' = '905-555-0111')
      from public.requests where client_id = '10000000-0000-0000-0000-0000000000e9' and kind = 'callback'));
+
+-- Intake age/weight ranges, rabies, "does not want" (step 21).
+set role anon;
+select pg_temp.check('"6 MONTHS - 8 YEARS" is an adult, not a puppy (gets a real groom, not the Program)',
+  (select r -> 'service' ->> 'name' = 'Short Coat, up to 20 lb'
+     from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000ee","want":"full","coat":"short","lastGroom":"under2"}') r));
+select pg_temp.check('"OVER 13 YEARS" counts as a senior',
+  (select r -> 'reasons' ? 'senior' from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000ed","want":"bath","coat":"short","lastGroom":"under2"}') r));
+reset role;
+update public.pet_health set rabies_status = 'not_vaccinated' where pet_id = '20000000-0000-0000-0000-0000000000e9';
+set role anon;
+select pg_temp.check('a pet with no rabies vaccination can''t be booked online',
+  (select pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"nails"}') ->> 'error') = 'rabies');
+reset role;
+update public.pet_health set rabies_status = 'vaccinated' where pet_id = '20000000-0000-0000-0000-0000000000e9';
+update public.app_settings set value = to_jsonb('approve'::text) where key = 'client_booking';
+set role anon;
+create temp table gusn as select pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"nails"}') r;
+create temp table gslot as select d -> 'times' ->> 0 as t
+  from jsonb_array_elements(public.site_available('GUIDED2345', '20000000-0000-0000-0000-0000000000e9',
+         (select (r -> 'service' ->> 'id')::uuid from gusn), current_date + 1, 7) -> 'days') d
+ where jsonb_array_length(d -> 'times') > 0 limit 1;
+select public.site_book(jsonb_build_object('code', 'GUIDED2345', 'pet', '20000000-0000-0000-0000-0000000000e9',
+  'service', (select r -> 'service' ->> 'id' from gusn), 'start', (select t from gslot), 'dontWant', 'No shave please'));
+reset role;
+select pg_temp.check('"anything you don''t want" lands on the pet''s staff notes',
+  (select exists (select 1 from public.pet_care_notes where pet_id = '20000000-0000-0000-0000-0000000000e9'
+                    and kind = 'owner_does_not_want' and body = 'No shave please')));

@@ -3,11 +3,11 @@
 create or replace function pg_temp.check(label text, ok boolean) returns void language plpgsql as
   $$ begin raise notice '% %', case when ok then 'PASS' else 'FAIL' end, label; end $$;
 reset role;
-insert into public.clients (id, first_name, phone, email, alternate_contact, link_code)
-values ('10000000-0000-0000-0000-0000000000b7', 'Booker', '905-555-0177', 'b@b.ca', 'Sam 905-555-0100', 'BOOKER2345');
+insert into public.clients (id, first_name, phone, email, address, alternate_contact, link_code)
+values ('10000000-0000-0000-0000-0000000000b7', 'Booker', '905-555-0177', 'b@b.ca', '1 Main St', 'Sam 905-555-0100', 'BOOKER2345');
 insert into public.pets (id, client_id, name, species, breed, weight_lbs, age_note) values
   ('20000000-0000-0000-0000-0000000000b7', '10000000-0000-0000-0000-0000000000b7', 'Bo', 'dog', 'Beagle', 15, '3 years');
-insert into public.pet_health (pet_id, vet_clinic) values ('20000000-0000-0000-0000-0000000000b7', 'HLAH');
+insert into public.pet_health (pet_id, vet_clinic, rabies_status) values ('20000000-0000-0000-0000-0000000000b7', 'HLAH', 'vaccinated');
 create temp table svc as select id from public.services where name = 'Full Service, up to 20 lb';
 update public.services set online_bookable = true where id = (select id from svc);
 grant select on svc to anon;

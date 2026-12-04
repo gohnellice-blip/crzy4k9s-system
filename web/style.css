@@ -2071,3 +2071,7 @@ body.has-tabs .feed-back {
 .book-addpet > div > input, .book-addpet .combo input { display: block; width: 100%; }
 .book-addpet .book-ticks > label.tick { display: flex; margin: 0; font-weight: 600; }
 .book-addpet .tick input { width: 1.4rem; display: inline-block; }
+.book-textarea { width: 100%; font: inherit; padding: 0.6rem; border: 1px solid #cfcfcf; border-radius: 10px; margin-bottom: 1rem; }
+#checkin-fields .rabies-choice label.tick { display: flex; margin: 0; }
+#checkin-fields .rabies-choice input { display: inline-block; width: 1.4rem; }
+.book-home { margin: 1rem 0 0.5rem; }
