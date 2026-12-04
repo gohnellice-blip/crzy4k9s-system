@@ -508,3 +508,4 @@ header { background: var(--bg); padding: 4px 0 10px; }
 #texts-found { margin-top: 6px; }
 .line-item.not-charged span { text-decoration: line-through; color: #888; }
 .line-item.not-charged strong { color: #888; font-weight: 600; }
+.close-day { display: block; margin: 18px auto 6px; color: #b00020; }
