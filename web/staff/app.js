@@ -101,6 +101,7 @@ async function enter() {
   personalClientIds = new Set((ps.data || []).map((r) => r.personal_client_id).filter(Boolean));
   drawKey();
   loadMessages();
+  countTexts();
   $('who').textContent = 'Signed in as ' + me.display_name;
   show('day');
   await load();
@@ -488,7 +489,8 @@ async function openDetail(id) {
     mineLine && a.status === 'booked' && !mineLine.actual_start && new Date(a.ends_at) > new Date() ? el('button', { class: 'big start', onclick: tapThen('start') }, '▶ Start') : null,
     mineLine && a.status === 'booked' && mineLine.actual_start && !mineLine.actual_end ? el('button', { class: 'big finish', onclick: tapThen('done') }, '✓ Done') : null,
     digits ? el('a', { class: 'd-btn', href: 'tel:' + digits }, '📞 Call') : null,
-    digits ? el('a', { class: 'd-btn', href: 'sms:' + digits }, '💬 Text') : null);
+    digits ? el('button', { class: 'd-btn', onclick: () => openTexts({ client_id: a.client_id, phone: c.phone, name: [c.first_name, c.last_name].filter(Boolean).join(' ') }) }, '💬 Text') : null,
+    digits && ['booked', 'done'].includes(a.status) ? el('button', { class: 'd-btn', onclick: () => textReady(a) }, '🐾 Ready for pickup') : null);
 
   // 3. Alerts first, so nothing important is buried.
   const alerts = [];
@@ -1474,3 +1476,99 @@ $('open-learn').addEventListener('click', () => {
   $('learn').hidden = false; document.body.classList.add('detail-open');
 });
 $('close-learn').addEventListener('click', () => { $('learn').hidden = true; document.body.classList.remove('detail-open'); });
+
+// ---------- Texts with clients (sent through Quo; replies land here) ----------
+// Everyone uses this screen, not the Quo app. Automatic texts go out on their own;
+// you can also type one, or tap "Ready for pickup" on an appointment.
+const TEXT_KIND = { approved: 'Booking approved', declined: 'Booking declined', moved: 'Moved', cancelled: 'Cancelled',
+  reminder_3day: '3-day reminder', reminder_1hr: '1-hour reminder', ready: 'Ready for pickup', typed: '' };
+const TEXT_STATUS = { queued: '⏳ waiting', sending: '⏳ sending', sent: '✓ sent', delivered: '✓✓ delivered',
+  failed: '⚠ not sent', received: '' };
+const whenFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+let textThread = null; // { client_id, phone, name }
+
+async function countTexts() {
+  if (!me) return;
+  const { data } = await db.rpc('staff_text_threads');
+  const unread = (data || []).reduce((t, r) => t + r.unread, 0);
+  const failed = (data || []).reduce((t, r) => t + r.failed, 0);
+  $('text-count').hidden = !(unread || failed);
+  $('text-count').textContent = unread || (failed ? '!' : '');
+  return data || [];
+}
+async function textingOn() {
+  const { data } = await db.from('app_settings').select('value').eq('key', 'texting').maybeSingle();
+  return Boolean(data?.value?.enabled);
+}
+async function drawTextSwitch() {
+  const on = await textingOn();
+  $('texts-switch').replaceChildren(el('div', { class: 'texts-switch-row ' + (on ? 'on' : 'off') },
+    el('span', {}, on ? '🟢 Texting is ON: reminders and updates go out automatically.' : '⏸ Texting is PAUSED: nothing is sent.'),
+    el('button', { class: on ? 'secondary' : 'primary', onclick: async () => {
+      if (on && !confirm('Pause ALL texts? Reminders and updates stop until you switch it back on.')) return;
+      const { error } = await db.rpc('staff_set_texting', { p_on: !on });
+      if (error) alert(error.message);
+      drawTextSwitch();
+    } }, on ? 'Pause all texts' : 'Switch texting on')));
+}
+async function openTexts(client = null) {
+  $('texts').hidden = false; document.body.classList.add('detail-open');
+  drawTextSwitch();
+  if (client) return openTextThread(client);
+  $('texts-thread').hidden = true; $('texts-list').hidden = false; $('texts-title').textContent = 'Texts';
+  $('texts-list').replaceChildren(el('p', { class: 'muted' }, 'Loading...'));
+  const rows = await countTexts();
+  if (!rows.length) { $('texts-list').replaceChildren(el('p', { class: 'muted' }, 'No texts yet.')); return; }
+  $('texts-list').replaceChildren(...rows.map((r) => el('button', { class: 'text-row' + (r.unread ? ' unread' : ''),
+      onclick: () => openTextThread({ client_id: r.client_id, phone: r.phone, name: r.name }) },
+    el('div', { class: 'text-row-top' }, el('strong', {}, r.name || r.phone),
+      el('span', { class: 'muted' }, whenFmt.format(new Date(r.last_at)))),
+    el('div', { class: 'text-row-body' }, (r.last_dir === 'incoming' ? '' : 'You: ') + r.last_body),
+    r.unread ? el('span', { class: 'badge' }, String(r.unread)) : null,
+    r.failed ? el('span', { class: 'text-failed' }, '⚠ ' + r.failed + ' not sent') : null)));
+}
+async function openTextThread(t) {
+  textThread = t;
+  $('texts-list').hidden = true; $('texts-thread').hidden = false;
+  $('texts-title').textContent = t.name || t.phone;
+  $('texts-thread').replaceChildren(el('p', { class: 'muted' }, 'Loading...'));
+  const { data, error } = await db.rpc('staff_text_thread', { p_client: t.client_id, p_phone: t.client_id ? null : t.phone });
+  if (error) { $('texts-thread').replaceChildren(el('p', { class: 'error' }, error.message)); return; }
+  countTexts();
+  const box = el('textarea', { rows: 3, placeholder: 'Type a text to ' + (t.name || t.phone) + '...', maxlength: 600 });
+  const msg = el('p', { class: 'error' });
+  const send = async () => {
+    msg.textContent = '';
+    const { error: e } = await db.rpc('staff_send_text', { p_client: t.client_id, p_body: box.value });
+    if (e) { msg.textContent = e.message; return; }
+    await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {});
+    openTextThread(t);
+  };
+  const bubbles = (data || []).slice().reverse().map((m) => el('div', { class: 'bubble ' + (m.direction === 'incoming' ? 'in' : 'out') + (m.status === 'failed' ? ' failed' : '') },
+    TEXT_KIND[m.template] ? el('div', { class: 'bubble-kind' }, TEXT_KIND[m.template]) : null,
+    el('div', { class: 'bubble-text' }, m.body),
+    el('div', { class: 'bubble-meta' }, whenFmt.format(new Date(m.sent_at || m.send_after || m.created_at)),
+      m.direction === 'outgoing' ? ' · ' + (m.status === 'skipped' ? 'not sent: ' + (m.error || '') : (TEXT_STATUS[m.status] || m.status)) : ''),
+    m.status === 'failed' ? el('div', { class: 'bubble-fix' },
+      el('span', {}, m.error || ''),
+      el('button', { class: 'link', onclick: async () => { await db.rpc('staff_retry_text', { p_id: m.id }); await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {}); openTextThread(t); } }, 'Try again'),
+      el('button', { class: 'link', onclick: () => navigator.clipboard?.writeText(m.body) }, 'Copy the words')) : null));
+  const back = el('button', { class: 'link', onclick: () => openTexts() }, '‹ All texts');
+  $('texts-thread').replaceChildren(back,
+    el('div', { class: 'bubbles' }, ...(bubbles.length ? bubbles : [el('p', { class: 'muted' }, 'No texts with this client yet.')])),
+    t.client_id ? el('div', { class: 'text-compose' }, box, el('button', { class: 'primary', onclick: send }, 'Send text'), msg)
+      : el('p', { class: 'muted' }, 'This number isn\'t a client on file. Reply from your phone, or add them as a client first.'));
+  const list = $('texts-thread').querySelector('.bubbles'); list.scrollTop = list.scrollHeight;
+}
+$('open-texts').addEventListener('click', () => openTexts());
+$('close-texts').addEventListener('click', () => { $('texts').hidden = true; document.body.classList.remove('detail-open'); });
+setInterval(() => { if (me && !document.hidden) countTexts(); }, 60000);
+
+// Called from an appointment: "Ready for pickup", or open that client's texts.
+async function textReady(a) {
+  if (!confirm('Text ' + ([a.clients?.first_name].filter(Boolean).join(' ') || 'the client') + ' that their pet is ready for pickup?')) return;
+  const { error } = await db.rpc('staff_send_text', { p_client: a.client_id, p_template: 'ready', p_appt: a.id });
+  if (error) { alert(error.message); return; }
+  await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {});
+  alert('Sent: ready for pickup.');
+}
