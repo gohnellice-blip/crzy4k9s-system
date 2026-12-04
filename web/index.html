@@ -22,6 +22,13 @@
   <header id="brand-bar" class="brand-bar" hidden>
     <img src="images/logo-web.webp" alt="Crzy4k9s &amp; Cats 2 Dog &amp; Cat Grooming">
   </header>
+  <!-- My account tabs (signed-in clients): one place for home, pets, visits and policies -->
+  <nav id="acct-tabs" class="acct-tabs" hidden aria-label="My account">
+    <button type="button" data-acct="screen-returning"><span aria-hidden="true">🏠</span> Home</button>
+    <button type="button" data-acct="screen-profile"><span aria-hidden="true">🐾</span> My pets</button>
+    <button type="button" data-acct="screen-visits"><span aria-hidden="true">📋</span> Visits</button>
+    <button type="button" data-acct="screen-policies"><span aria-hidden="true">📄</span> Policies</button>
+  </nav>
 
   <main id="site">
 
@@ -594,7 +601,7 @@
 
     <!-- MY DETAILS & PETS (signed-in client): change anything, any time. Filled in by app.js. -->
     <section id="screen-profile" class="screen" hidden>
-      <h2 tabindex="-1">My details &amp; pets</h2>
+      <h2 tabindex="-1">My pets &amp; details</h2>
       <p id="profile-loading" class="status">Loading…</p>
       <form id="profile-form" class="form" novalidate hidden>
         <div id="profile-fields"></div>
@@ -705,13 +712,10 @@
           <h3 class="section-title">Notifications</h3>
           <ul id="notes-list" class="appt-list"></ul>
         </div>
-        <div class="button-stack">
-          <button type="button" class="skip" data-go="screen-profile">MY DETAILS &amp; PETS</button>
-          <button type="button" class="skip" data-go="screen-visits">VISITS &amp; BALANCE</button>
-          <button type="button" class="skip" data-go="screen-callback">REQUEST CALL</button>
-          <button type="button" class="skip" data-go="screen-policies">OUR POLICIES</button>
-          <button type="button" class="skip" data-go="screen-feedback">FEEDBACK</button>
-          <button type="button" id="client-signout" class="skip">Sign out on this device</button>
+        <div class="acct-more">
+          <button type="button" class="acct-link" data-go="screen-callback">📞 Request a call</button>
+          <button type="button" class="acct-link" data-go="screen-feedback">💬 Feedback</button>
+          <button type="button" id="client-signout" class="acct-link">Sign out</button>
         </div>
       </div>
 

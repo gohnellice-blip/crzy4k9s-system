@@ -193,6 +193,16 @@ function showScreen(id) {
     tab.classList.toggle("active", tab.dataset.tab === id);
   });
 
+  // My account tabs: Home, My pets, Visits, Policies (signed-in clients only).
+  const ACCT = ["screen-returning", "screen-profile", "screen-visits", "screen-policies"];
+  const inAcct = Boolean(returning && !returning.staff) && ACCT.indexOf(id) !== -1;
+  document.getElementById("acct-tabs").hidden = !inAcct;
+  document.body.classList.toggle("acct-mode", inAcct);
+  document.querySelectorAll("#acct-tabs button").forEach(function (b) {
+    b.classList.toggle("on", b.dataset.acct === id);
+    b.setAttribute("aria-current", b.dataset.acct === id ? "page" : "false");
+  });
+
   // Move focus to the screen's heading (helps screen readers).
   const heading = document.querySelector("#" + id + " h1, #" + id + " h2");
   if (heading) heading.focus();
@@ -205,6 +215,12 @@ function markChosenAnswers() {
     button.setAttribute("aria-pressed", picked ? "true" : "false");
   });
 }
+
+// Account tabs switch in place (Back still leaves the account).
+document.getElementById("acct-tabs").addEventListener("click", function (event) {
+  const b = event.target.closest("button[data-acct]");
+  if (b) location.replace("#" + b.dataset.acct);
+});
 
 // One click handler for every button on the page.
 document.addEventListener("click", function (event) {
