@@ -289,3 +289,4 @@ main#day { padding-bottom: 90px; }
 body.urgent-open { overflow: hidden; }
 label.check.ignore-rules { font-weight: 500; font-size: 14px; color: var(--muted); }
 label.check.ignore-rules:has(input:checked) { color: #b45309; font-weight: 700; }
+.booking-mode { background: var(--bg); border-radius: 12px; padding: 4px 12px 10px; margin-bottom: 10px; }
