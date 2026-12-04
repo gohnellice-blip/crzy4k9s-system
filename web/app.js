@@ -483,6 +483,8 @@ document.addEventListener("input", function (event) {
     const form = document.getElementById(id);
     form.addEventListener("submit", function (event) {
       event.preventDefault();
+      checkAddresses(form);
+      if (!form.reportValidity()) return;
       goTo(form.dataset.next);
     });
   });
@@ -1012,22 +1014,49 @@ function rabiesChoice(name) {
 function radioValue(name) { const el = document.querySelector("input[name='" + name + "']:checked"); return el ? el.value : ""; }
 // A real address: street number + street, and a postal code.
 const ADDRESS_MESSAGE = "Please enter your full address: street number and street, town, and postal code (e.g. 12 Main St, Holland Landing ON L9N 1A1).";
+// A street number then a street name; a unit first is fine ("5-11 Anchor Crt", "Unit 5, 11 Anchor Crt").
+const STREET_RE = /(^|[ ,#-])[0-9]+[A-Za-z]?[ ,]+[A-Za-z]{2,}/;
 function isValidAddress(text) {
   const a = String(text || "").trim();
-  return /^[0-9]+[A-Za-z]?[ ,-]+[A-Za-z]/.test(a) && /[A-Z][0-9][A-Z][ -]?[0-9][A-Z][0-9]/i.test(a) && a.length >= 15;
+  return STREET_RE.test(a) && /[A-Z][0-9][A-Z][ -]?[0-9][A-Z][0-9]/i.test(a) && a.length >= 15;
 }
 function addressInput(id) {
   const input = makeInput(id, "text", { maxlength: "300", autocomplete: "street-address", placeholder: "12 Main St, Holland Landing ON L9N 1A1" }, true);
   input.setAttribute("data-address", "");
   return input;
 }
+// What's still missing from an address, in plain words (shown under the box as they type).
+function addressMissing(text) {
+  const a = String(text || "").trim();
+  const miss = [];
+  if (!STREET_RE.test(a)) miss.push("the street number and street");
+  if (!/[A-Za-z]{3,}.*,?\s*[A-Za-z]{3,}/.test(a.replace(/^.*?[0-9]+[A-Za-z]?[ ,]+/, "")) || a.split(/[ ,]+/).length < 4) miss.push("your town");
+  if (!/[A-Z][0-9][A-Z][ -]?[0-9][A-Z][0-9]/i.test(a)) miss.push("your postal code (like L9N 1A1)");
+  return miss;
+}
+function addressHint(input) {
+  let hint = input.parentElement && input.parentElement.querySelector(".addr-hint");
+  if (!hint) {
+    hint = document.createElement("p"); hint.className = "addr-hint";
+    const list = input.nextElementSibling && input.nextElementSibling.classList.contains("combo-list") ? input.nextElementSibling : input;
+    list.insertAdjacentElement("afterend", hint);
+  }
+  const a = input.value.trim();
+  const miss = a && !isValidAddress(a) ? addressMissing(a) : [];
+  hint.textContent = miss.length ? "Please add " + miss.join(", ") + ". If it doesn't come up in the list, just type it in." : "";
+  hint.hidden = !miss.length;
+}
 document.addEventListener("input", function (event) {
   const input = event.target;
   if (!input.hasAttribute || !input.hasAttribute("data-address")) return;
   input.setCustomValidity(input.value.trim() === "" || isValidAddress(input.value) ? "" : ADDRESS_MESSAGE);
+  addressHint(input);
 });
 function checkAddresses(form) {
-  form.querySelectorAll("[data-address]").forEach((el) => el.setCustomValidity(el.value.trim() && !isValidAddress(el.value) ? ADDRESS_MESSAGE : ""));
+  form.querySelectorAll("[data-address]").forEach(function (el) {
+    el.setCustomValidity(el.value.trim() && !isValidAddress(el.value) ? ADDRESS_MESSAGE : "");
+    addressHint(el);
+  });
 }
 // ---------- Address suggestions as they type (Google Places) ----------
 // Loads Google's script only when someone starts typing an address. Picking a
@@ -1134,6 +1163,7 @@ function showCheckin() {
         const ad = addressInput("ci-address");
         if (n.have && n.have.address) ad.value = n.have.address;
         box.append(field("Home address", ad, "Street number and street, town, and postal code."));
+        if (ad.value) addressHint(ad);
       }
       if (missing.indexOf("emergency_contact") !== -1) {
         box.append(field("Emergency contact's name", makeInput("ci-emergency-name", "text", { maxlength: "150", placeholder: "e.g. Sam Smith" }, true),
@@ -1198,6 +1228,10 @@ document.getElementById("checkin-form").addEventListener("submit", function (eve
   form.querySelectorAll("[data-phone]").forEach((el) => el.setCustomValidity(el.value.trim() && !isValidPhone(el.value) ? PHONE_MESSAGE : ""));
   checkAddresses(form);
   if (!form.reportValidity()) return;
+  const adr = document.getElementById("ci-address");
+  if (adr && !isValidAddress(adr.value)) {
+    error.textContent = "Please add " + addressMissing(adr.value).join(", ") + " to your address."; error.hidden = false; adr.focus(); return;
+  }
   for (const pet of n.pets) {
     if (pet.missing.indexOf("age") !== -1 && !checkinValue("ci-age-" + pet.id) && !checkinValue("ci-ageyears-" + pet.id)) {
       error.textContent = "Please add " + pet.name + "'s birthday or approximate age."; error.hidden = false; return;
@@ -1256,7 +1290,11 @@ document.getElementById("checkin-save").addEventListener("click", async function
     returning.needs = result;
     if (checkinNeeded()) showCheckin(); else afterCheckin();
     window.scrollTo(0, 0);
-  } catch (e) { button.disabled = false; error.textContent = "Sorry, that didn't save. Please try again."; error.hidden = false; }
+  } catch (e) {
+    button.disabled = false;
+    error.textContent = "Sorry, that didn't save (" + (e && e.message ? e.message : "no connection") + "). Please try again, or call us at (905) 960-2142.";
+    error.hidden = false;
+  }
 });
 document.getElementById("agree-form").addEventListener("submit", async function (event) {
   event.preventDefault();
