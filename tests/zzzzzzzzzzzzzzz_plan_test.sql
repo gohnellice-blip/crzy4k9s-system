@@ -78,3 +78,42 @@ select pg_temp.check('a listed Saturday opens only inside its times',
 select pg_temp.check('no full service on Saturdays, even a listed one',
   (select count(*) = 0 from sat, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Full Service, up to 20 lb'), (select d from sat)) t));
 update public.app_settings set value = '[]'::jsonb where key = 'open_saturdays';
+
+-- Step 28: 50-60 lb dogs book online, over 60 consult; flags need the tick; groomer told about new clients.
+reset role;
+insert into public.pets (id, client_id, name, species, breed, weight_lbs, age_note) values
+  ('20000000-0000-0000-0000-0000000000c6', '10000000-0000-0000-0000-0000000000c5', 'Moose', 'dog', 'Lab', 55, '4 years'),
+  ('20000000-0000-0000-0000-0000000000c7', '10000000-0000-0000-0000-0000000000c5', 'Tank', 'dog', 'Mastiff', 70, '4 years');
+insert into public.pet_health (pet_id, vet_clinic, rabies_status) values
+  ('20000000-0000-0000-0000-0000000000c6', 'HLAH', 'vaccinated'), ('20000000-0000-0000-0000-0000000000c7', 'HLAH', 'vaccinated');
+insert into public.pet_health (pet_id, vet_clinic, rabies_status) values ('20000000-0000-0000-0000-0000000000c5', 'HLAH', 'vaccinated')
+on conflict (pet_id) do update set vet_clinic = 'HLAH', rabies_status = 'vaccinated';
+insert into public.agreements (client_id, policy_version, policies, signed_as, privacy_consent)
+values ('10000000-0000-0000-0000-0000000000c5', private.current_policy_version(), private.required_policies(), 'Planner', true);
+set role anon;
+select pg_temp.check('a 55 lb dog books the over-50 service online',
+  (select r -> 'service' ->> 'name' = 'Short Coat, over 50 lb'
+     from (select public.site_recommend('{"code":"PLANNER234","pet":"20000000-0000-0000-0000-0000000000c6","want":"full","coat":"short","lastGroom":"under2"}') r) x));
+select pg_temp.check('a 70 lb dog needs a consult first',
+  (select r ->> 'outcome' = 'look' and r -> 'reasons' ? 'big'
+     from (select public.site_recommend('{"code":"PLANNER234","pet":"20000000-0000-0000-0000-0000000000c7","want":"full","coat":"short","lastGroom":"under2"}') r) x));
+select pg_temp.check('a flagged result also offers the free consultation',
+  (select r -> 'consult' ->> 'name' = 'Consultation'
+     from (select public.site_recommend('{"code":"PLANNER234","pet":"20000000-0000-0000-0000-0000000000c6","want":"full","coat":"short","lastGroom":"under2","concerns":["matting"]}') r) x));
+create temp table mo as select public.site_recommend('{"code":"PLANNER234","pet":"20000000-0000-0000-0000-0000000000c6","want":"nails"}') r;
+create temp table mslot as select d -> 'times' ->> 0 as t
+  from jsonb_array_elements(public.site_available('PLANNER234', '20000000-0000-0000-0000-0000000000c6', (select (r -> 'service' ->> 'id')::uuid from mo), current_date + 1, 14) -> 'days') d
+ where jsonb_array_length(d -> 'times') > 0 limit 1;
+select pg_temp.check('a flagged booking without the pricing tick is refused',
+  (select public.site_book(jsonb_build_object('code', 'PLANNER234', 'pet', '20000000-0000-0000-0000-0000000000c6',
+     'service', (select r -> 'service' ->> 'id' from mo), 'start', (select t from mslot), 'flagged', true)) ->> 'error') = 'acknowledge');
+select public.site_book(jsonb_build_object('code', 'PLANNER234', 'pet', '20000000-0000-0000-0000-0000000000c6',
+  'service', (select r -> 'service' ->> 'id' from mo), 'start', (select t from mslot), 'flagged', true, 'acknowledged', true));
+reset role;
+select pg_temp.check('the groomer gets a "new client booked" message (first visit for Moose)',
+  exists (select 1 from public.staff_notes where body like '🆕 New client booked online:%Moose%' and to_id is not null));
+update public.app_settings set value = jsonb_build_array(jsonb_build_object('date', (select d from sat), 'from', '09:00', 'to', '17:00')) where key = 'open_saturdays';
+select pg_temp.check('Saturday: bath & tidy blocked, nails allowed',
+  (select count(*) = 0 from sat, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Bath and Tidy, up to 20 lb'), (select d from sat)) t)
+  and (select count(*) > 0 from sat, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (select d from sat)) t));
+update public.app_settings set value = '[]'::jsonb where key = 'open_saturdays';

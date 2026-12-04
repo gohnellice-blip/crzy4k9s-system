@@ -1239,8 +1239,47 @@ async function loadRequests() {
     .eq('done', false).order('created_at');
   if (error) { $('request-list').replaceChildren(el('p', { class: 'error' }, error.message)); return; }
   const modeBox = await bookingModeControl();
-  if (!data.length) { $('request-list').replaceChildren(modeBox, el('p', { class: 'muted' }, 'Nothing waiting. 🎉')); return; }
-  $('request-list').replaceChildren(modeBox, ...data.map(requestCard));
+  const satBox = await openSaturdaysControl();
+  if (!data.length) { $('request-list').replaceChildren(modeBox, satBox, el('p', { class: 'muted' }, 'Nothing waiting. 🎉')); return; }
+  $('request-list').replaceChildren(modeBox, satBox, ...data.map(requestCard));
+}
+
+// Open Saturdays (Ellice's nail days): the only Saturdays clients can book, and only inside these times.
+async function openSaturdaysControl() {
+  const { data } = await db.from('app_settings').select('value').eq('key', 'open_saturdays').maybeSingle();
+  let days = Array.isArray(data?.value) ? data.value : [];
+  const box = el('details', { class: 'card mode-box' });
+  const msg = el('p', { class: 'error' });
+  const list = el('div');
+  const save = async () => {
+    days.sort((a, b) => a.date.localeCompare(b.date));
+    const { error } = await db.from('app_settings').upsert({ key: 'open_saturdays', value: days });
+    msg.textContent = error ? error.message : '';
+    draw();
+  };
+  const draw = () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const upcoming = days.filter((d) => d.date >= today);
+    list.replaceChildren(...(upcoming.length ? upcoming.map((d) => el('div', { class: 'line-item small' },
+      el('span', {}, shortDate.format(new Date(d.date + 'T12:00:00')) + '  ·  ' + d.from + '–' + d.to),
+      el('button', { class: 'link', onclick: () => { days = days.filter((x) => x !== d); save(); } }, 'Remove')))
+      : [el('p', { class: 'muted' }, 'No Saturdays open. Clients can\'t book any Saturday.')]));
+  };
+  const date = el('input', { type: 'date' });
+  const from = el('input', { type: 'time', value: '09:00' });
+  const to = el('input', { type: 'time', value: '13:00' });
+  const add = el('button', { class: 'd-btn', onclick: () => {
+    if (!date.value) { msg.textContent = 'Pick the date.'; return; }
+    if (new Date(date.value + 'T12:00:00').getDay() !== 6) { msg.textContent = 'That date is not a Saturday.'; return; }
+    if (!(from.value < to.value)) { msg.textContent = 'The start time has to be before the end time.'; return; }
+    days = days.filter((x) => x.date !== date.value).concat([{ date: date.value, from: from.value, to: to.value }]);
+    save();
+  } }, 'Open this Saturday');
+  draw();
+  box.append(el('summary', {}, '🗓 Open Saturdays (nail days)'),
+    el('p', { class: 'muted' }, 'Clients can only book these Saturdays, between these times: nails, monthlys, puppy/kitten and consults.'),
+    list, el('div', { class: 'sat-add' }, date, from, to, add), msg);
+  return box;
 }
 
 function requestCard(r) {
