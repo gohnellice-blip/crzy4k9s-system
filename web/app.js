@@ -1875,13 +1875,58 @@ async function showVisits() {
       bookEl("p", "hint", "This is added to your next visit. Questions? Just ask us."));
     bal.hidden = false;
   }
+  await showReportCards(list);
   if (!r.visits.length) { list.append(bookEl("p", "text-block", "No past visits on file yet.")); return; }
+  list.append(bookEl("h3", "section-title", "Past visits"));
   const fmt = new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   r.visits.forEach(function (v) {
     const card = bookEl("div", "visit-card");
     card.append(bookEl("p", "visit-date", fmt.format(new Date(v.date + "T12:00:00Z"))));
     (v.items || []).forEach((i) => card.append(bookEl("p", null, [i.pet, i.service].filter(Boolean).join(" · "))));
     if (v.paid != null) card.append(bookEl("p", "hint", "Paid " + dollars(v.paid)));
+    list.append(card);
+  });
+}
+
+// Report cards from the groomer (newest first).
+const RC_LABELS = { coat: "Coat", skin: "Skin", ears: "Ears", eyes: "Eyes", nails: "Nails", sanitary: "Sanitary area", mood: "How they did" };
+async function showReportCards(list) {
+  let r;
+  try { r = await callSystem("site_reports", { p_code: LINK_CODE }, 20000); } catch (e) { r = { ok: false }; }
+  if (!r.ok || !r.reports.length) return;
+  const token = await accessToken();
+  const fmt = new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  list.append(bookEl("h3", "section-title", "Report cards"));
+  r.reports.slice(0, 10).forEach(function (rc, i) {
+    const card = document.createElement("details");
+    card.className = "rc-client";
+    if (i === 0) card.open = true;
+    const sum = document.createElement("summary");
+    sum.textContent = (rc.species === "cat" ? "🐱 " : "🐶 ") + rc.pet + " · " + fmt.format(new Date(rc.date + "T12:00:00Z"));
+    card.append(sum);
+    const grid = bookEl("dl", "review-list");
+    const keys = Object.keys(RC_LABELS).concat(Object.keys(rc.checks || {}).filter((k) => !(k in RC_LABELS)));
+    keys.filter((k) => rc.checks && rc.checks[k]).forEach(function (k) {
+      if (!(rc.checks[k] || []).length) return;
+      grid.append(bookEl("dt", null, RC_LABELS[k] || k), bookEl("dd", null, rc.checks[k].join(", ")));
+    });
+    card.append(grid);
+    if (rc.homeCare) {
+      card.append(bookEl("p", "book-label", "At home"));
+      const ul = bookEl("ul", "book-reasons");
+      rc.homeCare.split("\n").filter(Boolean).forEach((t) => ul.append(bookEl("li", null, t)));
+      card.append(ul);
+    }
+    if (rc.note && rc.note.trim()) card.append(bookEl("p", "text-block", "“" + rc.note.trim() + "”" + (rc.by ? " (" + rc.by + ")" : "")));
+    (rc.photos || []).forEach(function (path) {
+      if (!token) return;
+      const img = document.createElement("img"); img.className = "upload-thumb"; img.alt = rc.pet + " after the groom";
+      signedUrl(path, token).then((url) => { if (url) img.src = url; });
+      card.append(img);
+    });
+    const learn = bookEl("button", "link-button", "Learn more in Skin School"); learn.type = "button";
+    learn.addEventListener("click", function () { location.hash = "screen-feed"; });
+    card.append(learn);
     list.append(card);
   });
 }
