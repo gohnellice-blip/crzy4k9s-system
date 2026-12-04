@@ -287,3 +287,5 @@ main#day { padding-bottom: 90px; }
   background: #fff; color: #111; box-shadow: 0 6px 0 #111; font-family: "Fredoka", system-ui, sans-serif; }
 .urgent-more { margin-top: 14px; font-weight: 700; }
 body.urgent-open { overflow: hidden; }
+label.check.ignore-rules { font-weight: 500; font-size: 14px; color: var(--muted); }
+label.check.ignore-rules:has(input:checked) { color: #b45309; font-weight: 700; }
