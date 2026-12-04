@@ -238,12 +238,16 @@ window.addEventListener("hashchange", function () {
 // Clients can always type something that isn't listed.
 function comboItems(input) {
   if (input.dataset.combo === "vets") return VET_CLINICS;
+  // Boxes made for one pet (check-in, add a pet) say which list with data-species.
+  if (input.dataset.species) return input.dataset.species === "cat" ? CAT_BREEDS : DOG_BREEDS;
   return answers.petType === "CAT" ? CAT_BREEDS : DOG_BREEDS;
 }
 function squash(text) { return String(text).toLowerCase().replace(/[^a-z0-9]/g, ""); }
 
 function setUpCombos() {
-  document.querySelectorAll("[data-combo]").forEach(function (input) {
+  // Safe to call again after adding new boxes: each box is only set up once.
+  document.querySelectorAll("[data-combo]:not([data-combo-ready])").forEach(function (input) {
+    input.dataset.comboReady = "1";
     const box = input.closest(".combo");
     const list = document.createElement("ul");
     list.className = "combo-list";
@@ -267,6 +271,7 @@ function setUpCombos() {
         li.addEventListener("mousedown", function (e) {
           e.preventDefault();
           input.value = item;
+          input.dispatchEvent(new Event("change", { bubbles: true })); // so remembered answers update
           close();
         });
         list.appendChild(li);
@@ -845,17 +850,54 @@ function checkinNeeded() {
   const n = returning && returning.needs;
   return Boolean(n && n.ok && ((n.client_missing || []).length || (n.pets || []).length || n.policies_needed));
 }
+// Remembered answers: kept on this device until they're saved, so going back
+// or a refresh never loses what was typed. Cleared once it's sent.
+const DRAFT_KEY = "crzy4k9s-draft-" + LINK_CODE;
+function readDrafts() { try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || "{}") || {}; } catch (e) { return {}; } }
+function loadDraft(part) { return readDrafts()[part] || null; }
+function saveDraft(part, value) {
+  try {
+    const all = readDrafts();
+    if (value == null) delete all[part]; else all[part] = value;
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(all));
+  } catch (e) { /* private browsing: still works until the page closes */ }
+}
+// Saves every box inside `box` (by id) under one draft name, as the client types.
+function rememberBoxes(box, part) {
+  const save = function () {
+    const values = {};
+    box.querySelectorAll("input[id], textarea[id], select[id]").forEach(function (el) {
+      if (el.type === "radio" || el.type === "checkbox") { if (el.checked) values[el.id] = "1"; }
+      else if (el.value) values[el.id] = el.value;
+    });
+    saveDraft(part, values);
+  };
+  box.addEventListener("input", save);
+  box.addEventListener("change", save);
+}
+function restoreBoxes(box, part) {
+  const values = loadDraft(part) || {};
+  box.querySelectorAll("input[id], textarea[id], select[id]").forEach(function (el) {
+    if (!(el.id in values)) return;
+    if (el.type === "radio" || el.type === "checkbox") el.checked = true;
+    else el.value = values[el.id];
+  });
+}
+
 const FIELD_INFO = {
+  breed: { label: "Breed", combo: "breeds" },
   weight: { label: "Weight (lb)", type: "number", attrs: { min: "0.5", max: "250", step: "0.1", inputmode: "decimal" } },
   age: { label: "Birthday (or approximate age in years below)", type: "date" },
-  vet: { label: "Veterinary clinic", type: "text", attrs: { maxlength: "150", placeholder: "e.g. Holland Landing Animal Hospital" } },
+  vet: { label: "Veterinary clinic", combo: "vets" },
 };
 function field(labelText, input, hint) {
   const wrap = document.createElement("div");
   const label = document.createElement("label");
   label.textContent = labelText;
   label.htmlFor = input.id;
-  wrap.append(label, input);
+  // Searchable boxes sit inside a .combo wrapper (the list opens under them).
+  if (input.dataset.combo) { const c = document.createElement("div"); c.className = "combo"; c.append(input); wrap.append(label, c); }
+  else wrap.append(label, input);
   if (hint) { const h = document.createElement("p"); h.className = "hint"; h.textContent = hint; wrap.append(h); }
   return wrap;
 }
@@ -865,6 +907,19 @@ function makeInput(id, type, attrs, required) {
   Object.entries(attrs || {}).forEach(([k, v]) => input.setAttribute(k, v));
   return input;
 }
+// A searchable vet or breed box (pick from the list, or type your own).
+function comboInput(id, list, species, required) {
+  const input = makeInput(id, "text", { maxlength: list === "vets" ? "150" : "100", autocomplete: "off" }, required);
+  input.dataset.combo = list;
+  if (species) input.dataset.species = species;
+  return input;
+}
+function phoneInput(id, required) {
+  const input = makeInput(id, "tel", { maxlength: "20", autocomplete: "tel", inputmode: "tel", placeholder: "e.g. 905-555-0123" }, required);
+  input.setAttribute("data-phone", "");
+  return input;
+}
+
 function showCheckin() {
   const n = returning.needs;
   const needDetails = (n.client_missing || []).length || (n.pets || []).length;
@@ -872,25 +927,43 @@ function showCheckin() {
   document.getElementById("checkin-policies").hidden = Boolean(needDetails) || !n.policies_needed;
   if (needDetails) {
     const box = document.getElementById("checkin-fields");
+    document.getElementById("checkin-form").hidden = false;
+    document.getElementById("checkin-review").hidden = true;
     box.replaceChildren();
-    if ((n.client_missing || []).length) {
+    const missing = n.client_missing || [];
+    if (missing.length) {
       const h = document.createElement("h3"); h.className = "section-title"; h.textContent = "You"; box.append(h);
-      if (n.client_missing.indexOf("email") !== -1) box.append(field("Email", makeInput("ci-email", "email", { maxlength: "200", autocomplete: "email" }, true)));
-      if (n.client_missing.indexOf("emergency_contact") !== -1) box.append(field("Emergency contact (name and phone)",
-        makeInput("ci-emergency", "text", { maxlength: "200", placeholder: "e.g. Sam Smith 905-555-0123" }, true), "Someone we can reach if we can't reach you."));
+      if (missing.indexOf("phone") !== -1) {
+        const ph = phoneInput("ci-phone", true);
+        if (n.have && n.have.phone) ph.value = n.have.phone;
+        box.append(field("Phone number", ph, n.have && n.have.phone ? "The number we have doesn't look complete. Please check it." : null));
+      }
+      if (missing.indexOf("email") !== -1) {
+        const em = makeInput("ci-email", "email", { maxlength: "200", autocomplete: "email" }, true);
+        if (n.have && n.have.email) em.value = n.have.email;
+        box.append(field("Email", em));
+      }
+      if (missing.indexOf("emergency_contact") !== -1) {
+        box.append(field("Emergency contact's name", makeInput("ci-emergency-name", "text", { maxlength: "150", placeholder: "e.g. Sam Smith" }, true),
+          "Someone we can reach if we can't reach you."));
+        box.append(field("Emergency contact's phone", phoneInput("ci-emergency-phone", true)));
+      }
     }
     n.pets.forEach(function (pet) {
       const h = document.createElement("h3"); h.className = "section-title";
       h.textContent = (pet.species === "cat" ? "🐱 " : "🐶 ") + pet.name; box.append(h);
       pet.missing.forEach(function (what) {
         const info = FIELD_INFO[what];
-        const input = makeInput("ci-" + what + "-" + pet.id, info.type, info.attrs, what !== "age");
+        const id = "ci-" + what + "-" + pet.id;
+        const input = info.combo ? comboInput(id, info.combo, pet.species, true) : makeInput(id, info.type, info.attrs, what !== "age");
         if (what === "age") input.max = new Date().toISOString().slice(0, 10);
-        box.append(field(info.label, input));
+        box.append(field(info.label, input, info.combo ? "Not listed? Just type it in." : null));
         if (what === "age") box.append(field("Approximate age (years)", makeInput("ci-ageyears-" + pet.id, "number", { min: "0", max: "35", step: "0.5", inputmode: "decimal" }),
           "Fill in the birthday OR the approximate age."));
       });
     });
+    restoreBoxes(box, "checkin");
+    setUpCombos();
     const first = box.querySelector("input"); if (first) first.focus();
   } else if (n.policies_needed) {
     // The same policy wording as the new-client form, so there's only one version to keep up to date.
@@ -905,27 +978,82 @@ function showCheckin() {
     document.getElementById("agree-name").textContent = n.name || "";
   }
 }
-document.getElementById("checkin-form").addEventListener("submit", async function (event) {
+rememberBoxes(document.getElementById("checkin-fields"), "checkin");
+
+function checkinValue(id) { const el = document.getElementById(id); return el ? el.value.trim() : ""; }
+function checkinData() {
+  const n = returning.needs;
+  return { code: LINK_CODE, kind: "profile", phone: checkinValue("ci-phone"), email: checkinValue("ci-email"),
+    emergencyName: checkinValue("ci-emergency-name"), emergencyPhone: checkinValue("ci-emergency-phone"),
+    pets: n.pets.map((pet) => ({ id: pet.id, breed: checkinValue("ci-breed-" + pet.id), weight: checkinValue("ci-weight-" + pet.id),
+      birthDate: checkinValue("ci-age-" + pet.id), ageYears: checkinValue("ci-ageyears-" + pet.id), vet: checkinValue("ci-vet-" + pet.id) })) };
+}
+// Step 1: check the boxes, then show "Does this look right?"
+document.getElementById("checkin-form").addEventListener("submit", function (event) {
   event.preventDefault();
+  const form = event.target;
   const n = returning.needs;
   const error = document.getElementById("checkin-error");
   error.hidden = true;
-  const value = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ""; };
+  form.querySelectorAll("[data-phone]").forEach((el) => el.setCustomValidity(el.value.trim() && !isValidPhone(el.value) ? PHONE_MESSAGE : ""));
+  if (!form.reportValidity()) return;
   for (const pet of n.pets) {
-    if (pet.missing.indexOf("age") !== -1 && !value("ci-age-" + pet.id) && !value("ci-ageyears-" + pet.id)) {
+    if (pet.missing.indexOf("age") !== -1 && !checkinValue("ci-age-" + pet.id) && !checkinValue("ci-ageyears-" + pet.id)) {
       error.textContent = "Please add " + pet.name + "'s birthday or approximate age."; error.hidden = false; return;
     }
   }
-  const data = { code: LINK_CODE, kind: "profile", email: value("ci-email"), emergencyContact: value("ci-emergency"),
-    pets: n.pets.map((pet) => ({ id: pet.id, weight: value("ci-weight-" + pet.id), birthDate: value("ci-age-" + pet.id),
-      ageYears: value("ci-ageyears-" + pet.id), vet: value("ci-vet-" + pet.id) })) };
+  const d = checkinData();
+  const list = document.getElementById("checkin-review-list");
+  list.replaceChildren();
+  const row = function (label, value) {
+    if (!value) return;
+    const dt = document.createElement("dt"); dt.textContent = label;
+    const dd = document.createElement("dd"); dd.textContent = value;
+    list.append(dt, dd);
+  };
+  row("Phone", d.phone); row("Email", d.email);
+  row("Emergency contact", [d.emergencyName, d.emergencyPhone].filter(Boolean).join(", "));
+  n.pets.forEach(function (pet, i) {
+    const p = d.pets[i];
+    const age = p.birthDate ? "born " + p.birthDate : p.ageYears ? "about " + p.ageYears + " years" : "";
+    row((pet.species === "cat" ? "🐱 " : "🐶 ") + pet.name,
+      [p.breed, p.weight && p.weight + " lb", age, p.vet && "Vet: " + p.vet].filter(Boolean).join(" · "));
+  });
+  form.hidden = true;
+  document.getElementById("checkin-review").hidden = false;
+  document.getElementById("checkin-save-error").hidden = true;
+  window.scrollTo(0, 0);
+});
+function editCheckin() {
+  document.getElementById("checkin-review").hidden = true;
+  document.getElementById("checkin-form").hidden = false;
+}
+document.getElementById("checkin-edit").addEventListener("click", editCheckin);
+// Back: from "Does this look right?" to the form; from the form, home.
+document.getElementById("checkin-back").addEventListener("click", function () {
+  if (!document.getElementById("checkin-review").hidden) { editCheckin(); return; }
+  location.hash = "screen-welcome";
+});
+// Step 2: save. The system checks everything again (phone numbers, email).
+document.getElementById("checkin-save").addEventListener("click", async function () {
+  const button = this;
+  const error = document.getElementById("checkin-save-error");
+  error.hidden = true;
+  button.disabled = true;
+  const messages = {
+    phone: "That phone number doesn't look right. Tap EDIT to check it.",
+    emergency_phone: "The emergency contact's phone doesn't look right. Tap EDIT to check it.",
+    email: "That email doesn't look right. Tap EDIT to check it.",
+  };
   try {
-    const result = await callSystem("site_checkin", { p: data }, 20000);
-    if (!result.ok) { error.textContent = result.error === "email" ? "That email doesn't look right. Please check it." : "Sorry, that didn't save. Please try again."; error.hidden = false; return; }
+    const result = await callSystem("site_checkin", { p: checkinData() }, 20000);
+    button.disabled = false;
+    if (!result.ok) { error.textContent = messages[result.error] || "Sorry, that didn't save. Please try again."; error.hidden = false; return; }
+    saveDraft("checkin", null);
     returning.needs = result;
     if (checkinNeeded()) showCheckin(); else { location.replace("#screen-returning"); showScreen("screen-returning"); }
     window.scrollTo(0, 0);
-  } catch (e) { error.textContent = "Sorry, that didn't save. Please try again."; error.hidden = false; }
+  } catch (e) { button.disabled = false; error.textContent = "Sorry, that didn't save. Please try again."; error.hidden = false; }
 });
 document.getElementById("agree-form").addEventListener("submit", async function (event) {
   event.preventDefault();
@@ -944,8 +1072,11 @@ document.getElementById("agree-form").addEventListener("submit", async function 
   } catch (e) { error.textContent = "Sorry, that didn't save. Please try again."; error.hidden = false; }
 });
 
-// ---------------- Booking: only times that pass every rule ----------------
-const book = { options: null, pet: null, service: null, from: null, pick: null };
+// ---------------- Booking: questions pick the service, then only times that pass every rule ----------------
+// Clients never see the service menu. They answer a few questions; the system
+// (site_recommend) picks the service, or suggests a free consultation / a call
+// whenever there's any doubt.
+const book = { options: null, pet: null, a: {}, trail: [], service: null, serviceName: "", from: null };
 const dayLabel = new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const timeLabel = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return (h % 12 || 12) + ":" + String(m).padStart(2, "0") + (h < 12 ? " a.m." : " p.m."); };
 const dollars = (n) => "$" + Number(n).toFixed(2);
@@ -953,53 +1084,328 @@ function isoDay(offset) { const d = new Date(); d.setDate(d.getDate() + offset);
 function addIsoDays(day, n) { const d = new Date(day + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
 function bookEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
+const isPuppy = (pet) => pet && pet.months != null && pet.months <= 8;
+const WANTS = {
+  full: { label: "Full groom", sub: "The works: bath, coat care or haircut" },
+  bath: { label: "Bath & tidy", sub: "A bath and a neaten-up between full grooms" },
+  nails: { label: "Nails only", sub: null },
+  nails_plus: { label: "Nails, eyes & ears", sub: null },
+  ebb: { label: "Everything but the bath", sub: "Nails, brushing, sanitary trim, eye and ear care, and more" },
+  unsure: { label: "Not sure, help me choose", sub: null },
+};
+const HELPS = {
+  coat: "Their coat is long, tangled or out of shape",
+  fresh: "They need a freshen-up between grooms",
+  nails: "Just the nails, eyes and ears",
+  talk: "I'd rather talk to someone",
+};
+const COATS = {
+  dog: {
+    short: { label: "Short & smooth", sub: "e.g. Lab, Beagle, Boxer, Pug" },
+    shedding: { label: "Thick, and sheds a lot", sub: "e.g. Husky, Shepherd, Golden Retriever" },
+    curly_dense: { label: "Curly or wavy, hardly sheds", sub: "e.g. Poodle, Doodle, Bichon" },
+    full: { label: "Grows long and gets haircuts", sub: "e.g. Shih Tzu, Yorkie, Schnauzer" },
+  },
+  cat: {
+    short_hair: { label: "Short hair", sub: null },
+    long_hair: { label: "Long hair", sub: "e.g. Persian, Maine Coon, Ragdoll" },
+    hairless: { label: "Hairless", sub: "e.g. Sphynx" },
+  },
+};
+const CONCERNS = {
+  matting: "Tangles or matting",
+  skin: "Itchy, red, flaky or sore skin, or new lumps",
+  nervous: "Nervous or scared, or has snapped at a groomer",
+  health: "A health change or new medication",
+};
+const LAST_GROOM = { under2: "Under 2 months ago", "2to4": "2 to 4 months ago", over4: "Over 4 months ago", never: "Never" };
+const REASONS = {
+  matting: "Tangles or matting need a hands-on look, so we can plan the gentlest way through them.",
+  skin: "We'd like to see the skin first, and we may suggest checking with your vet.",
+  health: "A health change or new medication: we'd like to hear about it first.",
+  nervous: "Nervous pets do best with a plan we make together.",
+  senior: "Pets over 13 get a gentler, senior-friendly plan.",
+  big: "Dogs over 50 lb are booked after a quick look.",
+  long_time: "It's been a while since the last groom, so we'd like to see the coat first.",
+  coat: "We'd like to see the coat first.",
+  talk: "Happy to talk it through!",
+};
+// Best guess from the breed (the client can always pick another).
+function guessCoat(pet) {
+  const valid = COATS[pet.species] || {};
+  if (valid[pet.coat]) return pet.coat;
+  const b = (pet.breed || "").toLowerCase();
+  if (pet.species === "cat") {
+    if (/sphynx|hairless/.test(b)) return "hairless";
+    if (/persian|maine|ragdoll|himalayan|norwegian|siberian|long/.test(b) || /long/.test(pet.coat || "")) return "long_hair";
+    if (/short/.test(b) || /short/.test(pet.coat || "")) return "short_hair";
+    return "";
+  }
+  if (/poo|oodle|bichon|doodle/.test(b)) return "curly_dense";
+  if (/shih|york|maltese|schnau|lhasa|havanese|westie|west highland/.test(b)) return "full";
+  if (/husky|shepherd|golden|malamute|samoyed|pomeranian|corgi|akita|chow|bernese|collie|sheltie|newfoundland/.test(b)) return "shedding";
+  if (/lab|beagle|boxer|pug|bulldog|dachshund|chihuahua|pit|vizsla|dalmatian|doberman|boston|pointer/.test(b)) return "short";
+  return "";
+}
+// What the client actually picked, after "not sure".
+function effectiveWant() {
+  const a = book.a;
+  if (a.want !== "unsure") return a.want;
+  return { coat: "full", fresh: "bath", nails: "nails_plus", talk: "talk" }[a.help] || "";
+}
+function answersText() {
+  const a = book.a, pet = book.pet;
+  const species = pet && pet.species === "cat" ? "cat" : "dog";
+  return [
+    a.want && "Wants: " + (isPuppy(pet) && a.want === "full" ? (species === "cat" ? "Kitten" : "Puppy") + " Program" : WANTS[a.want].label),
+    a.help && "Help: " + HELPS[a.help],
+    a.coat && "Coat: " + ((COATS[species][a.coat] || {}).label || a.coat),
+    a.concernsDone && "Anything new: " + ((a.concerns || []).map((c) => CONCERNS[c]).join(", ") || "Nothing new"),
+    a.lastGroom && "Last groom: " + LAST_GROOM[a.lastGroom],
+  ].filter(Boolean).join(" · ");
+}
+function rememberBooking() { saveDraft("book", { pet: book.pet && book.pet.id, a: book.a, trail: book.trail }); }
+
 async function showBooking() {
   const err = document.getElementById("book-error");
   err.hidden = true;
-  document.getElementById("book-confirm").hidden = true;
   if (!book.options) {
     document.getElementById("book-loading").hidden = false;
-    document.getElementById("book-area").hidden = true;
+    document.getElementById("book-step").replaceChildren();
+    document.getElementById("book-times-area").hidden = true;
     try { book.options = await callSystem("site_booking_options", { p_code: LINK_CODE }, 20000); } catch (e) { book.options = { ok: false }; }
     document.getElementById("book-loading").hidden = true;
+    // Pick up where they left off.
+    const draft = loadDraft("book");
+    if (book.options.ok && draft && draft.trail && draft.trail.length) {
+      book.pet = book.options.pets.find((p) => p.id === draft.pet) || null;
+      if (book.pet || draft.trail[draft.trail.length - 1] === "addpet") { book.a = draft.a || {}; book.trail = draft.trail; }
+    }
   }
   const o = book.options;
-  if (!o.ok || !o.pets.length) {
+  if (!o.ok) {
     if (o.error === "checkin") { location.replace("#screen-checkin"); return; }
-    err.textContent = o.ok ? "There are no pets on your file yet. Please call us." : "Sorry, booking isn't available right now. Please call us at (905)-960-2142.";
+    err.textContent = "Sorry, booking isn't available right now. Please call us at (905)-960-2142.";
     err.hidden = false; return;
   }
-  document.getElementById("book-area").hidden = false;
-  const pets = document.getElementById("book-pets");
-  pets.replaceChildren(...o.pets.map(function (pet) {
-    const b = bookEl("button", "book-chip", (pet.species === "cat" ? "🐱 " : "🐶 ") + pet.name);
-    b.type = "button";
-    b.addEventListener("click", function () { choosePet(pet); });
-    return b;
-  }));
-  choosePet(book.pet ? o.pets.find((p) => p.id === book.pet.id) || o.pets[0] : o.pets[0]);
+  if (!book.trail.length) book.trail = ["pet"];
+  drawStep();
 }
-function choosePet(pet) {
-  book.pet = pet;
-  document.querySelectorAll("#book-pets .book-chip").forEach((b, i) => b.classList.toggle("on", book.options.pets[i].id === pet.id));
-  const sel = document.getElementById("book-service");
-  sel.replaceChildren(...pet.services.map(function (s) {
-    const o = bookEl("option", null, s.name + (pet.suggested === s.id ? "  (last time)" : ""));
-    o.value = s.id; return o;
-  }));
-  if (pet.suggested && pet.services.some((s) => s.id === pet.suggested)) sel.value = pet.suggested;
-  book.service = sel.value;
+function goStep(step) { book.trail.push(step); rememberBooking(); drawStep(); window.scrollTo(0, 0); }
+document.getElementById("book-back").addEventListener("click", function () {
+  if (book.trail.length > 1) { book.trail.pop(); rememberBooking(); drawStep(); window.scrollTo(0, 0); }
+  else location.hash = "screen-returning";
+});
+// Big tappable answer buttons.
+function choiceButtons(items, onPick, current) {
+  const stack = bookEl("div", "button-stack book-choices");
+  Object.keys(items).forEach(function (key) {
+    const item = typeof items[key] === "string" ? { label: items[key] } : items[key];
+    const b = bookEl("button", "pill choice book-choice");
+    b.type = "button";
+    b.append(bookEl("span", "book-choice-main", item.label));
+    if (item.sub) b.append(bookEl("span", "book-choice-sub", item.sub));
+    if (current === key) b.setAttribute("aria-pressed", "true");
+    b.addEventListener("click", function () { onPick(key); });
+    stack.append(b);
+  });
+  return stack;
+}
+function stepTitle(text) { const h = bookEl("h3", "book-q", text); h.tabIndex = -1; return h; }
+
+function drawStep() {
+  const step = book.trail[book.trail.length - 1];
+  const box = document.getElementById("book-step");
+  document.getElementById("book-times-area").hidden = true;
+  document.getElementById("book-error").hidden = true;
+  const pet = book.pet;
+  const name = pet ? pet.name : "";
+  box.replaceChildren();
+
+  if (step === "pet") {
+    box.append(stepTitle("Who's coming in?"));
+    const pets = bookEl("div", "button-stack book-choices");
+    book.options.pets.forEach(function (p) {
+      const b = bookEl("button", "pill choice book-choice", (p.species === "cat" ? "🐱 " : "🐶 ") + p.name);
+      b.type = "button";
+      if (pet && pet.id === p.id) b.setAttribute("aria-pressed", "true");
+      b.addEventListener("click", function () {
+        if (!book.pet || book.pet.id !== p.id) book.a = {};
+        book.pet = p; goStep("want");
+      });
+      pets.append(b);
+    });
+    const add = bookEl("button", "skip", "+ ADD A NEW PET");
+    add.type = "button";
+    add.addEventListener("click", function () { goStep("addpet"); });
+    pets.append(add);
+    box.append(pets);
+    return;
+  }
+
+  if (step === "addpet") { drawAddPet(box); return; }
+
+  if (step === "want") {
+    box.append(stepTitle("What would you like for " + name + "?"));
+    let items;
+    if (isPuppy(pet)) {
+      box.append(bookEl("p", "text-block", (pet.species === "cat" ? "Kittens" : "Puppies") + " up to 8 months start with our "
+        + (pet.species === "cat" ? "Kitten" : "Puppy") + " Program: a gentle, happy introduction to grooming."));
+      items = { full: { label: (pet.species === "cat" ? "Kitten" : "Puppy") + " Program", sub: null }, nails: WANTS.nails };
+    } else {
+      items = Object.assign({}, WANTS);
+      if (pet.species === "cat") delete items.bath;
+    }
+    box.append(choiceButtons(items, function (key) {
+      book.a = { want: key };
+      if (key === "unsure") return goStep("help");
+      goStep(needsCoat() ? "coat" : "concerns");
+    }, book.a.want));
+    return;
+  }
+
+  if (step === "help") {
+    box.append(stepTitle("What's on your mind for " + name + "?"));
+    box.append(choiceButtons(HELPS, function (key) {
+      book.a.help = key; delete book.a.coat; delete book.a.concerns; delete book.a.concernsDone; delete book.a.lastGroom;
+      if (key === "talk") return goStep("result");
+      goStep(needsCoat() ? "coat" : "concerns");
+    }, book.a.help));
+    return;
+  }
+
+  if (step === "coat") {
+    box.append(stepTitle("Which best describes " + name + "'s coat?"));
+    const guess = book.a.coat || guessCoat(pet);
+    if (guess && !book.a.coat) box.append(bookEl("p", "hint", "We've highlighted our best guess from the breed. Tap the one that fits."));
+    box.append(choiceButtons(COATS[pet.species], function (key) { book.a.coat = key; goStep("concerns"); }, guess));
+    return;
+  }
+
+  if (step === "concerns") {
+    box.append(stepTitle("Anything new with " + name + " right now?"));
+    box.append(bookEl("p", "hint", "Tick any that apply. Leave them all blank if nothing's new."));
+    const ticks = bookEl("div", "book-ticks");
+    const chosen = book.a.concerns || [];
+    Object.keys(CONCERNS).forEach(function (key) {
+      const label = bookEl("label", "tick");
+      const input = document.createElement("input");
+      input.type = "checkbox"; input.value = key; input.checked = chosen.indexOf(key) !== -1;
+      label.append(input, bookEl("span", null, CONCERNS[key]));
+      ticks.append(label);
+    });
+    box.append(ticks);
+    const next = bookEl("button", "pill", "NEXT");
+    next.type = "button";
+    next.addEventListener("click", function () {
+      book.a.concerns = Array.from(ticks.querySelectorAll("input:checked")).map((i) => i.value);
+      book.a.concernsDone = true;
+      goStep(needsLastGroom() ? "last" : "result");
+    });
+    box.append(next);
+    return;
+  }
+
+  if (step === "last") {
+    box.append(stepTitle("When was " + name + "'s last professional groom?"));
+    box.append(choiceButtons(LAST_GROOM, function (key) { book.a.lastGroom = key; goStep("result"); }, book.a.lastGroom));
+    return;
+  }
+
+  if (step === "result") { drawResult(box); return; }
+  if (step === "times") { drawTimesStep(box); return; }
+}
+function needsCoat() {
+  const w = effectiveWant();
+  return (w === "full" || w === "bath") && !isPuppy(book.pet);
+}
+function needsLastGroom() {
+  const w = effectiveWant();
+  return (w === "full" || w === "bath") && !isPuppy(book.pet) && book.pet.groomDays == null;
+}
+
+async function drawResult(box) {
+  box.append(bookEl("p", "status", "Finding the right fit for " + book.pet.name + "…"));
+  const a = book.a;
+  let r;
+  try {
+    r = await callSystem("site_recommend", { p: { code: LINK_CODE, pet: book.pet.id, want: a.want, help: a.help || "",
+      coat: a.coat || "", concerns: a.concerns || [], lastGroom: a.lastGroom || "" } }, 20000);
+  } catch (e) { r = { ok: false }; }
+  if (book.trail[book.trail.length - 1] !== "result") return; // they tapped Back while waiting
+  box.replaceChildren();
+  if (!r.ok) { box.append(bookEl("p", "status", "Sorry, something went wrong. Please try again, or call us at (905)-960-2142.")); return; }
+  if (r.outcome === "book") {
+    book.service = r.service.id; book.serviceName = r.service.name;
+    box.append(stepTitle("Here's what fits " + book.pet.name));
+    const card = bookEl("div", "book-pick");
+    card.append(bookEl("p", "book-confirm-title", r.service.name));
+    card.append(bookEl("p", "hint", "Estimates are shown with each time, before you book."));
+    box.append(card);
+    showTimes();
+    return;
+  }
+  // Any doubt: a look first.
+  box.append(stepTitle("Let's take a quick look first"));
+  box.append(bookEl("p", "text-block", "So we can plan the safest, most comfortable visit for " + book.pet.name + ":"));
+  const ul = bookEl("ul", "book-reasons");
+  (r.reasons || []).forEach((k) => ul.append(bookEl("li", null, REASONS[k] || REASONS.talk)));
+  box.append(ul);
+  const stack = bookEl("div", "button-stack");
+  if (r.consult) {
+    const c = bookEl("button", "pill", "BOOK A FREE CONSULTATION");
+    c.type = "button";
+    c.addEventListener("click", function () { book.service = r.consult.id; book.serviceName = r.consult.name; goStep("times"); });
+    stack.append(c);
+  }
+  stack.append(callMeButton());
+  box.append(stack);
+}
+function drawTimesStep(box) {
+  box.append(stepTitle(book.serviceName + " for " + book.pet.name));
+  showTimes();
+}
+// One tap: we call them, with everything they've answered so far.
+function callMeButton() {
+  const b = bookEl("button", "skip", "REQUEST A CALL INSTEAD");
+  b.type = "button";
+  b.addEventListener("click", async function () {
+    b.disabled = true; b.textContent = "Sending…";
+    let r;
+    try { r = await callSystem("site_call_me", { p: { code: LINK_CODE, pet: book.pet ? book.pet.name : "", answers: answersText() } }, 20000); } catch (e) { r = { ok: false }; }
+    if (!r.ok) { b.disabled = false; b.textContent = "REQUEST A CALL INSTEAD"; document.getElementById("book-error").textContent = "Sorry, that didn't send. Please call us at (905)-960-2142."; document.getElementById("book-error").hidden = false; return; }
+    finishBooking([bookEl("p", "book-confirm-title", "✓ Call requested!"),
+      bookEl("p", null, "We'll call you soon. Everything you told us came through, so there's no need to repeat it.")]);
+  });
+  return b;
+}
+function finishBooking(parts) {
+  saveDraft("book", null); saveDraft("addpet", null);
+  refreshHomeLater = true;
+  book.trail = ["pet"]; book.a = {}; book.options = null;
+  const box = document.getElementById("book-step");
+  const done = bookEl("div", "book-confirm");
+  done.append(...parts);
+  const home = bookEl("button", "pill", "BACK TO MY PAGE");
+  home.type = "button";
+  home.addEventListener("click", function () { location.hash = "screen-returning"; });
+  done.append(home);
+  box.replaceChildren(done);
+  document.getElementById("book-times-area").hidden = true;
+  window.scrollTo(0, 0);
+}
+
+function showTimes() {
+  document.getElementById("book-times-area").hidden = false;
   book.from = isoDay(1);
   loadTimes();
 }
-document.getElementById("book-service").addEventListener("change", function (e) { book.service = e.target.value; book.from = isoDay(1); loadTimes(); });
 document.getElementById("book-prev").addEventListener("click", function () { if (book.from > isoDay(1)) { book.from = addIsoDays(book.from, -7); if (book.from < isoDay(1)) book.from = isoDay(1); loadTimes(); } });
 document.getElementById("book-next").addEventListener("click", function () { if (book.from < isoDay(54)) { book.from = addIsoDays(book.from, 7); loadTimes(); } });
 
 async function loadTimes() {
   const box = document.getElementById("book-days");
   document.getElementById("book-confirm").hidden = true;
-  if (!book.service) { box.replaceChildren(bookEl("p", "status", "There are no online services for this pet. Please send us a request.")); return; }
   box.replaceChildren(bookEl("p", "status", "Finding open times…"));
   document.getElementById("book-prev").disabled = book.from <= isoDay(1);
   document.getElementById("book-range").textContent = dayLabel.format(new Date(book.from + "T12:00:00Z")) + " – " + dayLabel.format(new Date(addIsoDays(book.from, 6) + "T12:00:00Z"));
@@ -1007,7 +1413,10 @@ async function loadTimes() {
   try { r = await callSystem("site_available", { p_code: LINK_CODE, p_pet: book.pet.id, p_service: book.service, p_from: book.from, p_days: 7 }, 30000); } catch (e) { r = { ok: false }; }
   if (!r.ok) { box.replaceChildren(bookEl("p", "status", "Sorry, we couldn't load times. Please try again.")); return; }
   const open = r.days.filter((d) => d.times.length);
-  if (!open.length) { box.replaceChildren(bookEl("p", "status", "No open times this week. Tap \"Later\" to see the next week.")); return; }
+  if (!open.length) {
+    box.replaceChildren(bookEl("p", "status", "No open times this week. Tap \"Later\" to see the next week."), callMeButton());
+    return;
+  }
   box.replaceChildren(...open.map(function (d) {
     const day = bookEl("div", "book-day");
     day.append(bookEl("div", "book-day-name", dayLabel.format(new Date(d.date + "T12:00:00Z"))));
@@ -1025,15 +1434,16 @@ async function loadTimes() {
 function pickBookTime(day, t, button) {
   document.querySelectorAll(".book-time.on").forEach((b) => b.classList.remove("on"));
   button.classList.add("on");
-  const service = book.pet.services.find((s) => s.id === book.service);
-  const instant = book.options.mode === "instant";
+  // A pet's first visit always waits for a yes from us.
+  const instant = book.options.mode !== "approve" && book.pet.seen;
   const box = document.getElementById("book-confirm");
-  const notes = bookEl("textarea"); notes.rows = 2; notes.maxLength = 500; notes.placeholder = "Anything we should know? (optional)";
-  const go = bookEl("button", "pill", book.options.mode === "approve" ? "SEND BOOKING REQUEST" : "BOOK IT");
+  const notes = bookEl("textarea"); notes.rows = 2; notes.maxLength = 500; notes.placeholder = "Anything else we should know? (optional)";
+  const label = instant ? "BOOK IT" : "SEND BOOKING REQUEST";
+  const go = bookEl("button", "pill", label);
   go.type = "button";
   const msg = bookEl("p", "status"); msg.hidden = true;
   box.replaceChildren(
-    bookEl("p", "book-confirm-title", (book.pet.species === "cat" ? "🐱 " : "🐶 ") + book.pet.name + " · " + service.name),
+    bookEl("p", "book-confirm-title", (book.pet.species === "cat" ? "🐱 " : "🐶 ") + book.pet.name + " · " + book.serviceName),
     bookEl("p", null, dayLabel.format(new Date(day.date + "T12:00:00Z")) + " at " + timeLabel(t.slice(11))),
     bookEl("p", null, "Estimate: " + dollars(day.estimate) + " plus HST" + (day.timing ? " (" + day.timing + " pricing, as it's been a while since the last visit)" : "")),
     notes, go, msg);
@@ -1042,19 +1452,106 @@ function pickBookTime(day, t, button) {
   go.addEventListener("click", async function () {
     go.disabled = true; go.textContent = "Sending…";
     let r;
-    try { r = await callSystem("site_book", { p: { code: LINK_CODE, pet: book.pet.id, service: book.service, start: t, notes: notes.value.trim() } }, 30000); } catch (e) { r = { ok: false }; }
+    try { r = await callSystem("site_book", { p: { code: LINK_CODE, pet: book.pet.id, service: book.service, start: t, notes: notes.value.trim(), answers: answersText() } }, 30000); } catch (e) { r = { ok: false }; }
     if (!r.ok) {
       msg.textContent = r.error === "taken" ? "Sorry, that time was just taken. Please pick another." : "Sorry, that didn't go through. Please try again or call us.";
-      msg.hidden = false; go.disabled = false; go.textContent = instant ? "BOOK IT" : "SEND BOOKING REQUEST";
+      msg.hidden = false; go.disabled = false; go.textContent = label;
       if (r.error === "taken") loadTimes();
       return;
     }
-    refreshHomeLater = true;
-    box.replaceChildren(
+    finishBooking([
       bookEl("p", "book-confirm-title", r.status === "booked" ? "✓ You're booked!" : "✓ Request sent!"),
       bookEl("p", null, r.pet + " · " + r.service + ", " + r.when + "."),
-      bookEl("p", null, r.status === "booked" ? "See you then! It's on your appointments now." : "We'll confirm it shortly. You'll see the answer under Notifications on your page."));
-    document.getElementById("book-days").replaceChildren();
+      bookEl("p", null, r.status === "booked" ? "See you then! It's on your appointments now." : "We'll confirm it shortly. You'll see the answer under Notifications on your page.")]);
+  });
+}
+
+// ---------- Add a new pet (same questions as the new-client form) ----------
+function drawAddPet(box) {
+  box.append(stepTitle("Add a new pet"));
+  const form = document.createElement("form");
+  form.className = "form book-addpet"; form.noValidate = true;
+  const nm = makeInput("ap-name", "text", { maxlength: "60", autocomplete: "off" }, true);
+  form.append(field("Pet's name", nm));
+  // Dog or cat
+  const kind = bookEl("div", "book-ticks");
+  kind.append(bookEl("p", "book-label", "Dog or cat?"));
+  ["dog", "cat"].forEach(function (sp) {
+    const label = bookEl("label", "tick");
+    const input = document.createElement("input");
+    input.type = "radio"; input.name = "ap-species"; input.id = "ap-species-" + sp; input.value = sp; input.required = true;
+    label.append(input, bookEl("span", null, sp === "dog" ? "🐶 Dog" : "🐱 Cat"));
+    kind.append(label);
+  });
+  form.append(kind);
+  const breed = comboInput("ap-breed", "breeds", "dog", true);
+  form.append(field("Breed", breed, "Not listed? Just type it in."));
+  const bd = makeInput("ap-birth", "date", {}, false); bd.max = new Date().toISOString().slice(0, 10);
+  form.append(field("Birthday (or approximate age in years below)", bd));
+  form.append(field("Approximate age (years)", makeInput("ap-years", "number", { min: "0", max: "35", step: "0.5", inputmode: "decimal" }), "Fill in the birthday OR the approximate age."));
+  form.append(field("Weight (lb)", makeInput("ap-weight", "number", { min: "0.5", max: "250", step: "0.1", inputmode: "decimal" }, true)));
+  form.append(field("Veterinary clinic", comboInput("ap-vet", "vets", null, true), "Not listed? Just type it in."));
+  const rab = bookEl("div", "book-ticks");
+  rab.append(bookEl("p", "book-label", "Rabies vaccination up to date?"));
+  [["yes", "Yes"], ["vet_note", "No, but I have a vet note"], ["no", "No"]].forEach(function (r) {
+    const label = bookEl("label", "tick");
+    const input = document.createElement("input");
+    input.type = "radio"; input.name = "ap-rabies"; input.id = "ap-rabies-" + r[0]; input.value = r[0]; input.required = true;
+    label.append(input, bookEl("span", null, r[1]));
+    rab.append(label);
+  });
+  form.append(rab);
+  const vetNote = bookEl("p", "text-block", "If your pet's rabies vaccine isn't up to date, we'll need a note from your vet confirming your pet shouldn't be vaccinated and is healthy and well enough to be safely groomed.");
+  vetNote.hidden = true;
+  form.append(vetNote);
+  const save = bookEl("button", "pill", "ADD PET");
+  save.type = "submit";
+  const err = bookEl("p", "status"); err.hidden = true;
+  form.append(save, err);
+  box.append(form);
+
+  restoreBoxes(form, "addpet");
+  rememberBoxes(form, "addpet");
+  const syncSpecies = function () {
+    const cat = document.getElementById("ap-species-cat").checked;
+    breed.dataset.species = cat ? "cat" : "dog";
+    vetNote.hidden = !document.getElementById("ap-rabies-vet_note").checked;
+  };
+  form.addEventListener("change", syncSpecies);
+  syncSpecies();
+  setUpCombos();
+
+  form.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    err.hidden = true;
+    if (!form.reportValidity()) return;
+    const v = (id) => document.getElementById(id).value.trim();
+    if (!v("ap-birth") && !v("ap-years")) { err.textContent = "Please add the birthday or approximate age."; err.hidden = false; return; }
+    const rabies = (form.querySelector("input[name=ap-rabies]:checked") || {}).value;
+    if (rabies === "no") {
+      // Same answer as the new-client form.
+      box.replaceChildren(stepTitle("Rabies vaccination"),
+        bookEl("p", "text-block", "I'm sorry, unfortunately we cannot offer service without rabies vaccination, or your vet certifying their health and well being. Once you've had the opportunity to have your pet assessed please give us a call!"),
+        callMeButton());
+      return;
+    }
+    save.disabled = true; save.textContent = "Saving…";
+    let r;
+    try {
+      r = await callSystem("site_add_pet", { p: { code: LINK_CODE, name: v("ap-name"), species: form.querySelector("input[name=ap-species]:checked").value,
+        breed: v("ap-breed"), birthDate: v("ap-birth"), ageYears: v("ap-years"), weight: v("ap-weight"), vet: v("ap-vet"), rabies: rabies } }, 20000);
+    } catch (e) { r = { ok: false }; }
+    save.disabled = false; save.textContent = "ADD PET";
+    if (!r.ok) {
+      err.textContent = r.error === "missing" ? "Please fill in every box." : r.error === "toomany" ? "Please call us to add more pets." : "Sorry, that didn't save. Please try again.";
+      err.hidden = false; return;
+    }
+    saveDraft("addpet", null);
+    book.options.pets.push(r.pet);
+    book.pet = r.pet; book.a = {};
+    book.trail = ["pet", "want"];  // Back from here goes to the pet list, not the form again
+    refreshHomeLater = true;
+    rememberBooking(); drawStep(); window.scrollTo(0, 0);
   });
 }
 
