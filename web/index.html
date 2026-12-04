@@ -164,9 +164,9 @@
       <h2 tabindex="-1">AGE</h2>
       <div class="button-stack">
         <button type="button" class="pill choice" data-answer="age" data-value="5 MONTHS AND UNDER" data-free data-go="screen-puppy">5 MONTHS AND UNDER</button>
-        <button type="button" class="pill choice" data-answer="age" data-value="6 MONTHS - 8 YEARS" data-go="screen-weight">6 MONTHS - 8 YEARS</button>
-        <button type="button" class="pill choice" data-answer="age" data-value="OVER 8-13 YRS" data-go="screen-weight">OVER 8-13 YRS</button>
-        <button type="button" class="pill choice" data-answer="age" data-value="OVER 13 YEARS" data-consult data-go="screen-weight">OVER 13 YEARS</button>
+        <button type="button" class="pill choice" data-answer="age" data-value="6 MONTHS - 8 YEARS" data-go="screen-wants">6 MONTHS - 8 YEARS</button>
+        <button type="button" class="pill choice" data-answer="age" data-value="OVER 8-13 YRS" data-go="screen-wants">OVER 8-13 YRS</button>
+        <button type="button" class="pill choice" data-answer="age" data-value="OVER 13 YEARS" data-consult data-go="screen-wants">OVER 13 YEARS</button>
       </div>
       <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
       <button type="button" class="back" data-back>Back</button>
@@ -191,7 +191,21 @@
         <p>This allows us to offer a brief and positive experience for your pet to build upon</p>
       </div>
       <div class="button-stack">
-        <button type="button" class="pill" data-go="screen-weight">NEXT</button>
+        <button type="button" class="pill" data-go="screen-temperament">NEXT</button>
+      </div>
+      <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- What they're looking for, asked early so we only ask what matters:
+         nails only skips weight, coat and grooming history; monthlys skip coat and history. -->
+    <section id="screen-wants" class="screen" hidden>
+      <h2 tabindex="-1">WHAT ARE YOU LOOKING FOR?</h2>
+      <div class="button-stack">
+        <button type="button" class="pill choice" data-answer="wants" data-value="FULL SERVICE" data-go="screen-weight">FULL SERVICE GROOM</button>
+        <button type="button" class="pill choice" data-answer="wants" data-value="MONTHLY MAINTENANCE" data-go="screen-weight">MONTHLY MAINTENANCE (NO BATH)</button>
+        <button type="button" class="pill choice" data-answer="wants" data-value="NAILS ONLY" data-go="screen-temperament">NAILS ONLY</button>
+        <button type="button" class="pill choice" data-answer="wants" data-value="NOT SURE" data-go="screen-weight">NOT SURE YET</button>
       </div>
       <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
       <button type="button" class="back" data-back>Back</button>
