@@ -29,6 +29,7 @@
     <header>
       <div class="who"><span id="who"></span>
         <span><button id="open-requests" class="link">Requests <span id="req-count" class="badge" hidden></span></button>
+        &nbsp; <button id="open-prices" class="link">Price changes</button>
         &nbsp; <button id="sign-out" class="link">Sign out</button></span></div>
       <div class="nav">
         <button id="prev" aria-label="Previous day">&lsaquo;</button>
@@ -127,12 +128,14 @@
     </section>
     <div id="timeline" class="timeline" hidden></div>
     <div id="month" class="month" hidden></div>
+    <div id="kind-key" class="kind-key"></div>
     <section id="list" aria-live="polite"></section>
     <p id="empty" class="muted" hidden>Nothing booked this day.</p>
     <button id="make-test" class="secondary">Add test appointments to this day</button>
     <p id="status" class="muted"></p>
   </main>
 
+  <div id="detail" class="detail" hidden></div>
   <script type="module" src="app.js"></script>
 </body>
 </html>
