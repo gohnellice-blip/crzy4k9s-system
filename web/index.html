@@ -527,7 +527,14 @@
 
       <!-- After SEND REQUEST works: the form closes and this shows instead. -->
       <div id="intake-done" class="done-panel" hidden>
-        <p class="status">Thank you! We'll call/text you at our soonest convenience!</p>
+        <p class="status">Thank you! We've got your details.</p>
+        <!-- Straight on to booking: we email a sign-in code to the address they just gave. -->
+        <div class="book-confirm intake-next">
+          <p class="book-confirm-title">Ready to book your first visit?</p>
+          <p>We'll email a sign-in code to <b id="intake-email-shown"></b>. Enter it and you can pick a time right away.</p>
+          <button type="button" id="intake-book" class="pill">BOOK MY FIRST VISIT</button>
+          <p class="hint">Prefer to talk first? No problem: we'll call or text you at our soonest convenience.</p>
+        </div>
 
         <!-- Forgot something? Added to the same request in the Sheet. -->
         <form id="intake-note-form" class="form">
@@ -543,7 +550,7 @@
           <p>While you wait, explore our tips on skin, coat and grooming!</p>
           <button type="button" class="pill" data-go="screen-feed">READ OUR POSTS</button>
         </div>
-        <p class="hint">Next time, sign in with the email you just gave us to see your appointments and book online.</p>
+        <p class="hint">Any time after this, sign in with the email you just gave us to see your appointments and book online.</p>
         <button type="button" class="skip" data-home>BACK TO HOME</button>
       </div>
       <button type="button" class="back" id="intake-back" data-back>Back</button>

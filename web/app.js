@@ -782,6 +782,7 @@ intakeForm.addEventListener("submit", async function (event) {
     document.querySelectorAll("#screen-consent > h2, #screen-consent > .text-block, #intake-back")
       .forEach(function (el) { el.hidden = true; });
     document.getElementById("intake-done").hidden = false;
+    showIntakeNext();
     window.scrollTo(0, 0);
   } else {
     showStatus(statusIds, "intake-error");
@@ -2004,6 +2005,26 @@ async function showReportCards(list) {
     list.append(card);
   });
 }
+
+// ---------------- New client → first booking ----------------
+// After the new-client form: sign in with the email they just gave, then the
+// usual check-in (only what's still missing) and straight into booking.
+let pendingSigninEmail = "";
+function showIntakeNext() {
+  const email = (document.getElementById("d-email") || {}).value || "";
+  document.getElementById("intake-email-shown").textContent = email.trim();
+}
+document.getElementById("intake-book").addEventListener("click", function () {
+  pendingSigninEmail = ((document.getElementById("d-email") || {}).value || "").trim().toLowerCase();
+  location.hash = "screen-returning";
+  setTimeout(function () {
+    const box = document.getElementById("signin-email");
+    if (!box || !pendingSigninEmail) return;
+    box.value = pendingSigninEmail;
+    pendingSigninEmail = "";
+    document.getElementById("signin-email-form").requestSubmit();
+  }, 300);
+});
 
 // ---------------- Sign-in screens ----------------
 let signinEmail = "";
