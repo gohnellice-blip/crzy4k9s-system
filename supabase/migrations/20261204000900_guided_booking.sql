@@ -328,7 +328,10 @@ begin
      order by sort_order limit 1;
     return jsonb_build_object('ok', true, 'outcome', 'look', 'reasons', to_jsonb(reasons),
       'consult', case when consult.id is null then null
-                      else jsonb_build_object('id', consult.id, 'name', consult.name, 'price', consult.base_price) end);
+                      else jsonb_build_object('id', consult.id, 'name', consult.name, 'price', consult.base_price) end,
+      -- Detailed or extensive consults are billed: shown as a note, from the price list.
+      'paidConsultPrice', (select base_price from public.services where active and category = 'consult' and base_price > 0
+                            order by sort_order limit 1));
   end if;
   return jsonb_build_object('ok', true, 'outcome', 'book',
     'service', jsonb_build_object('id', svc.id, 'name', svc.name, 'price', svc.base_price, 'minutes', svc.planned_minutes));
