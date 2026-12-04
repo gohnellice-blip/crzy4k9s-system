@@ -194,9 +194,13 @@ function showScreen(id) {
   });
 
   // My account tabs: Home, My pets, Visits, Policies (signed-in clients only).
-  const ACCT = ["screen-returning", "screen-profile", "screen-visits", "screen-policies"];
+  const ACCT = ["screen-returning", "screen-book", "screen-profile", "screen-visits", "screen-policies", "screen-feed"];
   const inAcct = Boolean(returning && !returning.staff) && ACCT.indexOf(id) !== -1;
   document.getElementById("acct-tabs").hidden = !inAcct;
+  // Signed-in clients use the tabs at the top instead of the old bottom bar.
+  if (inAcct) { document.getElementById("tabbar").hidden = true; document.body.classList.remove("has-tabs"); }
+  const pol = document.querySelector("#profile-form .profile-policies");
+  if (pol) pol.hidden = profilePart !== "me";
   document.body.classList.toggle("acct-mode", inAcct);
   document.querySelectorAll("#acct-tabs button").forEach(function (b) {
     const on = b.dataset.acct === id && (!b.dataset.part || b.dataset.part === profilePart);
@@ -222,6 +226,7 @@ document.getElementById("acct-tabs").addEventListener("click", function (event) 
   const b = event.target.closest("button[data-acct]");
   if (!b) return;
   if (b.dataset.part) profilePart = b.dataset.part;
+  if (b.dataset.acct === "screen-book") book.move = null;
   if (location.hash === "#" + b.dataset.acct) showScreen(b.dataset.acct);  // Me ↔ My pets on the same screen
   else location.replace("#" + b.dataset.acct);
 });
