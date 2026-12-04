@@ -251,3 +251,4 @@ label.check.ellice { color: var(--ellice); } label.check.shauntra { color: var(-
 .d-close { flex: none; }
 .d-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
 .d-actions .big, .d-btn { flex: none; font-size: 16px; padding: 11px 6px; }
+.d-actions .big { min-width: 0; width: 100%; }
