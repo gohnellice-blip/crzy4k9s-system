@@ -490,7 +490,7 @@
 
         <label class="tick policy">
           <input type="checkbox" name="policy" value="Disclosure of concerns" required>
-          <b>Disclosure of concerns:</b> I agree to disclose any concerns about my pet's health, behaviour or comfort to Crzy4k9s &amp; Cats 2 prior to service, and following service if necessary, so that appropriate care can be provided.
+          <span><b>Disclosure of concerns:</b> I agree to disclose any concerns about my pet's health, behaviour or comfort to Crzy4k9s &amp; Cats 2 prior to service, and following service if necessary, so that appropriate care can be provided.</span>
         </label>
 
         <label class="tick policy">
@@ -548,6 +548,41 @@
     </section>
 
     <!-- ============ OTHER SCREENS ============ -->
+
+    <!-- CHECK-IN (personal link): required before anything else.
+         1) any missing details  2) our current policies. Filled in by app.js. -->
+    <section id="screen-checkin" class="screen" hidden>
+      <div id="checkin-details" hidden>
+        <h2 tabindex="-1">We seem to be missing some details!</h2>
+        <p class="text-block">This only takes a moment, and helps us give your pet the right care.</p>
+        <form id="checkin-form" class="form">
+          <div id="checkin-fields"></div>
+          <button type="submit" class="pill">CONTINUE</button>
+          <p id="checkin-error" class="status" hidden></p>
+        </form>
+      </div>
+      <div id="checkin-policies" hidden>
+        <h2 tabindex="-1">Our policies</h2>
+        <p class="text-block">We're asking every client, new and long-time, to read and agree to our current policies, so we're all on the same page. Thank you!</p>
+        <form id="agree-form" class="form">
+          <label class="tick">
+            <input id="agree-privacy" type="checkbox" required>
+            <span>I agree to Crzy4k9s &amp; Cats 2 collecting and using my information and my pet's information to book and care for my pet. It is never shared or sold.</span>
+          </label>
+          <h3 class="policies-title">Policies</h3>
+          <div id="agree-list"></div>
+          <label for="agree-notes">Emergency notes (optional)</label>
+          <textarea id="agree-notes" rows="3"></textarea>
+          <p class="hint">Preferred emergency veterinary hospital, or anything a veterinarian should know about your pet.</p>
+          <label class="tick policy signature">
+            <input id="agree-sign" type="checkbox" required>
+            <span>I, <b id="agree-name"></b>, agree to the above.</span>
+          </label>
+          <button type="submit" class="pill">I AGREE</button>
+          <p id="agree-error" class="status" hidden></p>
+        </form>
+      </div>
+    </section>
 
     <!-- Existing/returning client.
          With a personal link (?c=CODE): shows their upcoming appointments.

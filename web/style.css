@@ -2027,3 +2027,8 @@ body.has-tabs .feed-back {
   font-size: 0.85rem;
   opacity: 0.75;
 }
+
+/* Check-in: one field per line, full width */
+#checkin-fields label { display: block; margin: 14px 0 6px; font-weight: 600; }
+#checkin-fields input { display: block; width: 100%; }
+#checkin-fields .section-title { margin-top: 22px; }
