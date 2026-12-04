@@ -147,3 +147,55 @@ h1, h2, .nav .date-label, .pet, .time, .chip, .big { font-family: "Fredoka", sys
 .chip { padding: 6px 11px; font-size: 14px; }
 .m-tag small { font-weight: 400; }
 @media (max-width: 480px) { .m-tag small { display: block; font-size: 9px; } .m-cell { padding: 2px; } .m-tag { padding: 1px 2px; } }
+
+/* ---------- appointment kinds (DaySmart colours) ---------- */
+:root {
+  --k-shedding: #f97316; --k-nails: #8b5cf6; --k-feline: #ef4444; --k-strip: #16a34a; --k-personal: #0d9488;
+  --k-newclient: #facc15; --k-block: #9ca3af; --k-closed: #111111; --k-dog: #38bdf8;
+}
+.k-shedding { --k: var(--k-shedding); --k-soft: #ffedd5; }
+.k-nails    { --k: var(--k-nails);    --k-soft: #ede9fe; }
+.k-feline   { --k: var(--k-feline);   --k-soft: #fee2e2; }
+.k-strip    { --k: var(--k-strip);    --k-soft: #dcfce7; }
+.k-personal { --k: var(--k-personal); --k-soft: #ccfbf1; }
+.k-newclient{ --k: var(--k-newclient);--k-soft: #fef9c3; }
+.k-block    { --k: var(--k-block);    --k-soft: #f3f4f6; }
+.k-closed   { --k: var(--k-closed);   --k-soft: #e5e5e5; }
+.k-dog      { --k: var(--k-dog);      --k-soft: #e0f2fe; }
+.kind-tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--k-soft); color: #111; border: 2px solid var(--k); white-space: nowrap; }
+.kind-key { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 2px; }
+.kind-key .kind-tag { font-size: 11px; padding: 0 6px; }
+.card.appt, .card.personal { border-left: 10px solid var(--k, var(--line)); }
+.card.personal { background: #fff; }
+.card.running { outline: 3px solid var(--ok); }
+.card.finished { opacity: .85; }
+.card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.card.appt { cursor: pointer; }
+.tap-hint { font-size: 12px; text-align: right; }
+.tl-block[class*=" k-"], .tl-block[class^="k-"] { background: var(--k-soft); border-left: 6px solid var(--k); }
+.tl-block.personal.k-block { background: repeating-linear-gradient(45deg, #f3f4f6, #f3f4f6 6px, #e5e7eb 6px, #e5e7eb 12px); }
+.tl-block.running { outline: 3px solid var(--ok); }
+
+/* ---------- details sheet ---------- */
+body.detail-open { overflow: hidden; }
+.detail { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,.45); overflow-y: auto; padding: 12px; }
+.detail-card { max-width: 620px; margin: 0 auto 40px; background: #fff; border: 2px solid var(--black); border-top: 10px solid var(--k, var(--red)); border-radius: 16px; padding: 14px 16px; }
+.d-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.d-head h2 { font-size: 24px; margin: 4px 0 6px; }
+.d-when { color: var(--muted); font-size: 14px; }
+.d-close { border: 2px solid var(--black); background: #fff; border-radius: 50%; width: 40px; height: 40px; font-size: 18px; flex: none; }
+.d-sec { border-top: 1px solid var(--line); padding: 10px 0 4px; }
+.d-sec h3 { font-family: "Fredoka", system-ui, sans-serif; font-size: 17px; margin: 0 0 6px; color: var(--red); }
+.d-row { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 15px; }
+.d-row span { color: var(--muted); }
+.d-row strong { text-align: right; }
+.d-row.total { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 6px; }
+.d-name { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+.d-contact { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.pill-link { display: inline-block; padding: 8px 14px; border: 2px solid var(--black); border-radius: 999px; color: var(--black); text-decoration: none; font-weight: 600; box-shadow: 0 3px 0 var(--black); }
+.d-note { background: var(--bg); border-radius: 10px; padding: 8px 10px; margin: 6px 0; font-size: 14px; white-space: pre-wrap; }
+.d-missing { color: #92400e; background: #fef3c7; border-radius: 10px; padding: 6px 10px; font-size: 13px; }
+.d-fee { color: #fff; background: var(--red); border-radius: 10px; padding: 6px 10px; font-weight: 700; }
+.d-notes summary { cursor: pointer; color: var(--red); font-weight: 600; margin: 6px 0; }
+.d-notes p { white-space: pre-wrap; font-size: 14px; }
+.card.personal.k-block, .card.personal.k-personal { border-left-color: var(--k); }

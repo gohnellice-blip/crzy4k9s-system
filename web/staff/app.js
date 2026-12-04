@@ -19,6 +19,8 @@ const saved = (k, d) => { try { return localStorage.getItem('c4k9.' + k) ?? d; }
 const remember = (k, v) => { try { localStorage.setItem('c4k9.' + k, v); } catch { /* ignore */ } };
 let showMine = saved('showMine', 'true') === 'true';
 let personalToday = []; // personal time on the day showing
+let personalClientIds = new Set(); // staff's own "personal" client records
+let firstVisitClients = new Set(); // clients with no completed visit before this day
 
 // ---------- dates in Toronto time ----------
 function todayInToronto() {
@@ -94,6 +96,9 @@ async function enter() {
     $('login-error').hidden = false; show('login'); return;
   }
   me = staff;
+  const ps = await db.from('staff').select('personal_client_id');
+  personalClientIds = new Set((ps.data || []).map((r) => r.personal_client_id).filter(Boolean));
+  drawKey();
   $('who').textContent = 'Signed in as ' + me.display_name;
   show('day');
   await load();
@@ -125,6 +130,7 @@ async function load() {
   $('view-timeline').classList.toggle('on', view === 'timeline');
   $('view-month').classList.toggle('on', view === 'month');
   $('month').hidden = view !== 'month';
+  $('kind-key').hidden = view === 'month';
   if (view === 'month') {
     $('timeline').hidden = true; $('list').hidden = true; $('empty').hidden = true;
     $('date-label').textContent = monthFmt.format(torontoMidnight(day.slice(0, 8) + '01').getTime() + 12 * 3600000);
@@ -135,7 +141,7 @@ async function load() {
   const from = torontoMidnight(day).toISOString();
   const to = torontoMidnight(addDays(day, 1)).toISOString();
   const { data, error } = await db.from('appointments')
-    .select(`id, starts_at, ends_at, status, notes,
+    .select(`id, client_id, starts_at, ends_at, status, notes,
              clients ( first_name, last_name ),
              appointment_items ( description, quoted_price, planned_minutes, pets ( name, species ) ),
              appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) )`)
@@ -146,6 +152,13 @@ async function load() {
   const off = await db.from('time_off').select('id, staff_id, starts_at, ends_at, reason, staff ( display_name )')
     .lt('starts_at', to).gt('ends_at', from).order('starts_at');
   personalToday = (off.data || []).filter((t) => !showMine || t.staff_id === me.id);
+  const ids = [...new Set(data.map((a) => a.client_id))];
+  firstVisitClients = new Set();
+  if (ids.length) {
+    const seen = await db.from('appointments').select('client_id').in('client_id', ids).eq('status', 'done').lt('starts_at', from);
+    const had = new Set((seen.data || []).map((r) => r.client_id));
+    firstVisitClients = new Set(ids.filter((id) => !had.has(id)));
+  }
   const rows = showMine ? data.filter((a) => a.appointment_staff.some((s) => s.staff_id === me.id)) : data;
   $('timeline').hidden = view !== 'timeline';
   $('list').hidden = view !== 'list';
@@ -156,8 +169,8 @@ async function load() {
 function personalCard(t) {
   const name = t.staff?.display_name || '';
   const box = el('div');
-  const card = el('article', { class: 'card personal' + (name === 'Shauntra' ? ' shauntra' : ' ellice') },
-    el('div', { class: 'time' }, timeFmt.format(new Date(t.starts_at)) + ' – ' + timeFmt.format(new Date(t.ends_at))),
+  const card = el('article', { class: 'card personal k-' + blockKind(t) + (name === 'Shauntra' ? ' shauntra' : ' ellice') },
+    el('div', { class: 'card-top' }, el('span', { class: 'time' }, timeFmt.format(new Date(t.starts_at)) + ' – ' + timeFmt.format(new Date(t.ends_at))), kindTag(blockKind(t))),
     el('div', { class: 'pet' }, 'Personal · ' + name),
     t.reason ? el('div', { class: 'line' }, t.reason) : null,
     el('div', { class: 'small-actions' }, el('button', { class: 'link', onclick: () => {
@@ -186,14 +199,17 @@ function render(rows) {
     const price = a.appointment_items.reduce((t, i) => t + Number(i.quoted_price || 0), 0);
     const pets = [...new Set(a.appointment_items.map((i) => i.pets ? i.pets.name + (i.pets.species === 'cat' ? ' (cat)' : ' (dog)') : ''))].filter(Boolean).join(', ');
 
-    const card = el('article', { id: 'appt-' + a.id, class: 'card' + (running ? ' running' : '') + (finished ? ' done' : '') + (a.id === justBooked ? ' new' : '') },
-      el('div', { class: 'time' }, timeFmt.format(new Date(a.starts_at)) + ' – ' + timeFmt.format(new Date(a.ends_at))),
+    const kind = kindOf(a);
+    const card = el('article', { id: 'appt-' + a.id, class: 'card appt k-' + kind + (running ? ' running' : '') + (finished ? ' finished' : '') + (a.id === justBooked ? ' new' : ''),
+      onclick: (e) => { if (!e.target.closest('button, input, a, select, label')) openDetail(a.id); } },
+      el('div', { class: 'card-top' }, el('span', { class: 'time' }, timeFmt.format(new Date(a.starts_at)) + ' – ' + timeFmt.format(new Date(a.ends_at))), kindTag(kind)),
       el('div', { class: 'pet' }, pets || 'No pet listed'),
       ...a.appointment_items.map((i) => el('div', { class: 'line' }, i.description + '  ' + money(i.quoted_price))),
       el('div', { class: 'line' }, 'Client: ' + [a.clients?.first_name, a.clients?.last_name].filter(Boolean).join(' ')),
       el('div', { class: 'line' }, 'With: ', ...a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean)
         .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n))),
       el('div', { class: 'line' }, 'Booked time: ' + planned + ' min · Estimate: ' + money(price)),
+      el('div', { class: 'line tap-hint' }, 'Tap for details'),
     );
 
     // Buttons for each groomer on this appointment that I'm allowed to record times for:
@@ -237,6 +253,93 @@ async function tap(appointmentId, staffId, what) {
 }
 
 
+// ---------- appointment details (tap a card or a timeline block) ----------
+const shortDate = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: 'short', day: 'numeric' });
+const NOTE_NAMES = { coat_condition: 'Coat & skin', temperament: 'Temperament', handling: 'Handling', owner_wants: 'Owner wants', owner_does_not_want: 'Owner does NOT want', groomer_note: 'Groomer note' };
+function ageText(p) {
+  if (p.birth_date) {
+    const months = Math.floor((Date.now() - new Date(p.birth_date + 'T12:00:00Z')) / (30.44 * 86400000));
+    return months < 24 ? months + ' months' : Math.floor(months / 12) + ' years';
+  }
+  return p.age_note || '';
+}
+async function openDetail(id) {
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading...')));
+  const { data: a, error } = await db.from('appointments')
+    .select(`id, client_id, starts_at, ends_at, status, notes, source, cancel_reason,
+             clients ( id, first_name, last_name, phone, email, address, alternate_contact, text_consent, staff_notes ),
+             appointment_items ( id, description, quoted_price, final_price, planned_minutes, pet_id,
+               pets ( id, name, species, breed, weight_lbs, birth_date, age_note, coat_type,
+                      pet_health ( vet_clinic, vet_notes, rabies_status, rabies_expires ),
+                      pet_care_notes ( kind, body, created_at ) ) ),
+             appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) )`)
+    .eq('id', id).single();
+  if (error) { box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'error' }, 'Could not open it: ' + error.message), closeBtn())); return; }
+  const c = a.clients || {};
+  const pets = [...new Map(a.appointment_items.filter((i) => i.pets).map((i) => [i.pets.id, i.pets])).values()];
+  const [hist, fees] = await Promise.all([
+    db.from('appointments').select('starts_at, status, appointment_items ( description, final_price, quoted_price, pet_id )')
+      .eq('client_id', a.client_id).eq('status', 'done').lt('starts_at', a.starts_at).order('starts_at', { ascending: false }).limit(6),
+    db.from('balances').select('kind, amount, reason, created_at').eq('client_id', a.client_id).eq('status', 'open'),
+  ]);
+  const kind = kindOf(a);
+  const digits = (c.phone || '').replace(/\D/g, '');
+  const price = a.appointment_items.reduce((t, i) => t + Number(i.quoted_price || 0), 0);
+  const section = (title, ...kids) => el('section', { class: 'd-sec' }, el('h3', {}, title), ...kids);
+  const row = (label, value) => (value ? el('div', { class: 'd-row' }, el('span', {}, label), el('strong', {}, value)) : null);
+
+  const card = el('div', { class: 'detail-card k-' + kind },
+    el('div', { class: 'd-head' }, el('div', {},
+        el('div', { class: 'd-when' }, dateFmt.format(new Date(a.starts_at)) + ' · ' + timeFmt.format(new Date(a.starts_at)) + ' – ' + timeFmt.format(new Date(a.ends_at))),
+        el('h2', {}, pets.map((p) => petIcon(p.species) + ' ' + p.name).join(', ') || 'No pet listed'),
+        el('div', {}, kindTag(kind), ' ', ...a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean)
+          .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n)))),
+      closeBtn()),
+    section('Services',
+      ...a.appointment_items.map((i) => el('div', { class: 'd-row' }, el('span', {}, i.description + (i.planned_minutes ? ' · ' + i.planned_minutes + ' min' : '')),
+        el('strong', {}, money(i.final_price ?? i.quoted_price)))),
+      el('div', { class: 'd-row total' }, el('span', {}, 'Estimate'), el('strong', {}, money(price))),
+      a.notes ? el('p', { class: 'd-note' }, a.notes) : null),
+    section('Client',
+      el('div', { class: 'd-name' }, [c.first_name, c.last_name].filter(Boolean).join(' ')),
+      digits ? el('div', { class: 'd-contact' },
+        el('a', { class: 'pill-link', href: 'tel:' + digits }, '📞 Call ' + c.phone),
+        el('a', { class: 'pill-link', href: 'sms:' + digits }, '💬 Text')) : el('p', { class: 'muted' }, 'No phone on file'),
+      row('Email', c.email), row('Address', c.address), row('Other contact', c.alternate_contact),
+      row('Text reminders', c.text_consent ? 'Yes' : 'No'),
+      (fees.data || []).length ? el('p', { class: 'd-fee' }, 'Owing: ' + money(fees.data.reduce((t, f) => t + Number(f.amount), 0))) : null,
+      c.staff_notes ? el('details', { class: 'd-notes' }, el('summary', {}, 'Client notes'), el('p', {}, c.staff_notes)) : null),
+    ...pets.map((p) => {
+      const h = Array.isArray(p.pet_health) ? p.pet_health[0] : p.pet_health;
+      const missing = [!p.weight_lbs && 'weight', !p.breed && 'breed', !(p.birth_date || p.age_note) && 'age', !h?.vet_clinic && 'vet'].filter(Boolean);
+      return section(petIcon(p.species) + ' ' + p.name,
+        row('Breed', p.breed), row('Weight', p.weight_lbs ? p.weight_lbs + ' lb' : ''), row('Age', ageText(p)),
+        row('Coat', p.coat_type), row('Vet', h?.vet_clinic), row('Health notes', h?.vet_notes),
+        missing.length ? el('p', { class: 'd-missing' }, 'Missing: ' + missing.join(', ')) : null,
+        ...(p.pet_care_notes || []).map((n) => el('p', { class: 'd-note' }, el('strong', {}, (NOTE_NAMES[n.kind] || 'Note') + ': '), n.body)));
+    }),
+    section('Last visits',
+      ...((hist.data || []).length ? hist.data.map((h) => el('div', { class: 'd-row' },
+        el('span', {}, shortDate.format(new Date(h.starts_at)) + ' · ' + h.appointment_items.map((i) => i.description).join(' + ')),
+        el('strong', {}, money(h.appointment_items.reduce((t, i) => t + Number(i.final_price ?? i.quoted_price ?? 0), 0)))))
+        : [el('p', { class: 'muted' }, 'No earlier visits on file.')])),
+  );
+  if (a.status === 'booked') card.append(section('Change this appointment', manageControls(a)));
+  box.replaceChildren(card);
+  box.scrollTop = 0;
+}
+// Colour key under the day, so the colours never have to be memorised.
+function drawKey() {
+  $('kind-key').replaceChildren(...Object.keys(KINDS).map((k) => kindTag(k)));
+}
+function closeBtn() {
+  return el('button', { class: 'd-close', 'aria-label': 'Close', onclick: closeDetail }, '✕');
+}
+function closeDetail() { $('detail').hidden = true; document.body.classList.remove('detail-open'); }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('detail').hidden) closeDetail(); });
+
 // ---------- move, cancel, no-show (inline, no pop-up dialogs) ----------
 function manageControls(a) {
   const box = el('div');
@@ -255,7 +358,7 @@ function manageControls(a) {
       el('button', { class: 'secondary', onclick: async () => {
         if (!input.value) { msg.textContent = 'Pick a date and time.'; return; }
         const { error } = await db.rpc('move_appointment', { p_appointment: a.id, p_new_start: new Date(input.value).toISOString() });
-        if (error) msg.textContent = error.message; else load();
+        if (error) msg.textContent = error.message; else { closeDetail(); load(); }
       } }, 'Move it'),
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'), msg));
   }
@@ -272,7 +375,7 @@ function manageControls(a) {
       reason,
       el('button', { class: 'secondary', onclick: async () => {
         const r = await db.rpc('cancel_appointment', { p_appointment: a.id, p_confirmed_fee: p.fee_amount, p_reason: reason.value || null });
-        if (r.error) msg.textContent = r.error.message; else load();
+        if (r.error) msg.textContent = r.error.message; else { closeDetail(); load(); }
       } }, 'Confirm cancel'),
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Keep it'), msg));
   }
@@ -282,7 +385,7 @@ function manageControls(a) {
       el('p', {}, 'Mark as a no-show? The full estimate is recorded as a fee on the client\'s account.'),
       el('button', { class: 'secondary', onclick: async () => {
         const r = await db.rpc('mark_no_show', { p_appointment: a.id });
-        if (r.error) msg.textContent = r.error.message; else load();
+        if (r.error) msg.textContent = r.error.message; else { closeDetail(); load(); }
       } }, 'Yes, no-show'),
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'), msg));
   }
@@ -297,6 +400,35 @@ const bk = { client: null, pets: [], services: [], pet: null, level: 0, late: 0,
 const CATEGORY_NAMES = { groom: 'Full grooms', bath_tidy: 'Bath & tidy', specialist: 'Specialist', nails: 'Nails', add_on: 'Add-ons', program: 'Programs', consult: 'Consults' };
 const TIMING_HELP = { 0: 'Up to 1 week late.', 10: '8 days to 4 weeks late (+22% of base).', 40: '5 or more weeks late (+55% of base).' };
 const petIcon = (sp) => (sp === 'cat' ? '🐱' : '🐶');
+
+// ---------- what KIND of appointment (the colours used in DaySmart) ----------
+// Groomers keep their own colours on name tags and column headings
+// (Ellice purple, Shauntra red); the card or block colour shows the kind.
+const KINDS = {
+  closed:   { label: 'Closed' },
+  personal: { label: 'Personal' },
+  block:    { label: 'Time block' },
+  newclient:{ label: 'New client' },
+  strip:    { label: 'Hand strip' },
+  shedding: { label: 'Shedding' },
+  feline:   { label: 'Feline' },
+  nails:    { label: 'Nail trim' },
+  dog:      { label: 'Full service dog' },
+};
+function kindOf(a) {
+  if (a.status === 'done') return 'closed';
+  if (personalClientIds.has(a.client_id)) return 'personal';
+  if (firstVisitClients.has(a.client_id)) return 'newclient';
+  const words = a.appointment_items.map((i) => (i.description || '').toLowerCase());
+  const all = words.join(' ');
+  if (/strip/.test(all)) return 'strip';
+  if (/shed|undercoat/.test(all)) return 'shedding';
+  if (a.appointment_items.some((i) => i.pets?.species === 'cat') || /feline|cat\b/.test(all)) return 'feline';
+  if (words.length && words.every((w) => /nail/.test(w))) return 'nails';
+  return 'dog';
+}
+const blockKind = (t) => (/time block|not working|christmas|holiday|closed/i.test(t.reason || '') ? 'block' : 'personal');
+const kindTag = (k) => el('span', { class: 'kind-tag k-' + k }, KINDS[k].label);
 
 // Segmented buttons (level, timing, groomer, dog/cat): one is "on" at a time.
 function segment(id, onPick) {
@@ -587,17 +719,17 @@ function drawTimeline(rows) {
       const state = mine.actual_end ? ' done' : mine.actual_start ? ' running' : '';
       const pets = [...new Set(a.appointment_items.map((i) => i.pets ? petIcon(i.pets.species) + ' ' + i.pets.name : ''))].filter(Boolean).join(', ');
       col.append(el('button', {
-        class: 'tl-block' + state + (a.id === justBooked ? ' new' : '') + (name === 'Shauntra' ? ' shauntra' : ''),
+        class: 'tl-block k-' + kindOf(a) + state + (a.id === justBooked ? ' new' : ''),
         style: 'top:' + top + 'px;height:' + h + 'px',
-        onclick: () => { view = 'list'; load().then(() => document.getElementById('appt-' + a.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' })); },
+        onclick: () => openDetail(a.id),
       }, el('strong', {}, timeFmt.format(new Date(a.starts_at)) + ' ' + pets),
          el('span', {}, a.appointment_items.map((i) => i.description).join(' + '))));
     }
     for (const t of personalToday.filter((x) => (x.staff?.display_name || 'Groomer') === name)) {
       const top = Math.max(0, (hourOf(t.starts_at) - OPEN_HOUR) * PX_PER_HOUR);
       const h = Math.max(22, (hourOf(t.ends_at) - hourOf(t.starts_at)) * PX_PER_HOUR - 2);
-      col.append(el('div', { class: 'tl-block personal' + (name === 'Shauntra' ? ' shauntra' : ''), style: 'top:' + top + 'px;height:' + h + 'px' },
-        el('strong', {}, timeFmt.format(new Date(t.starts_at)) + ' Personal'), el('span', {}, t.reason || '')));
+      col.append(el('div', { class: 'tl-block personal k-' + blockKind(t), style: 'top:' + top + 'px;height:' + h + 'px' },
+        el('strong', {}, timeFmt.format(new Date(t.starts_at)) + ' ' + KINDS[blockKind(t)].label), el('span', {}, t.reason || '')));
     }
     return col;
   });
