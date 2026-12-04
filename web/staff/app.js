@@ -14,7 +14,10 @@ const $ = (id) => document.getElementById(id);
 
 let me = null;          // { id, display_name }
 let day = todayInToronto();
-let showMine = true;
+// Remembered on this phone/computer between visits (falls back quietly if storage is blocked).
+const saved = (k, d) => { try { return localStorage.getItem('c4k9.' + k) ?? d; } catch { return d; } };
+const remember = (k, v) => { try { localStorage.setItem('c4k9.' + k, v); } catch { /* ignore */ } };
+let showMine = saved('showMine', 'true') === 'true';
 let personalToday = []; // personal time on the day showing
 
 // ---------- dates in Toronto time ----------
@@ -33,12 +36,18 @@ function torontoMidnight(dateStr) {
   const guess = new Date(dateStr + 'T00:00:00Z');
   return new Date(guess.getTime() - offsetMinutes(guess) * 60000);
 }
+function addMonths(dateStr, n) {
+  const [y, m] = dateStr.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1, 12));
+  return d.toISOString().slice(0, 10);
+}
 function addDays(dateStr, n) {
   const d = new Date(dateStr + 'T12:00:00Z');
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
 const timeFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+const monthFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, month: 'long', year: 'numeric' });
 const dateFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, weekday: 'long', month: 'short', day: 'numeric' });
 const money = (n) => (n == null ? '' : '$' + Number(n).toFixed(2));
 const minutesBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 60000);
@@ -91,11 +100,11 @@ async function enter() {
 }
 
 // ---------- the day ----------
-$('prev').addEventListener('click', () => { day = addDays(day, -1); $('booked-banner').hidden = true; load(); });
-$('next').addEventListener('click', () => { day = addDays(day, 1); $('booked-banner').hidden = true; load(); });
+$('prev').addEventListener('click', () => { day = view === 'month' ? addMonths(day, -1) : addDays(day, -1); $('booked-banner').hidden = true; load(); });
+$('next').addEventListener('click', () => { day = view === 'month' ? addMonths(day, 1) : addDays(day, 1); $('booked-banner').hidden = true; load(); });
 $('today').addEventListener('click', () => { day = todayInToronto(); load(); });
-$('show-mine').addEventListener('click', () => { showMine = true; load(); });
-$('show-all').addEventListener('click', () => { showMine = false; load(); });
+$('show-mine').addEventListener('click', () => { showMine = true; remember('showMine', true); load(); });
+$('show-all').addEventListener('click', () => { showMine = false; remember('showMine', false); load(); });
 $('make-test').addEventListener('click', async () => {
   $('status').textContent = 'Adding test appointments...';
   const { data, error } = await db.rpc('create_test_day', { p_day: day });
@@ -114,6 +123,15 @@ async function load() {
   $('show-all').classList.toggle('on', !showMine);
   $('view-list').classList.toggle('on', view === 'list');
   $('view-timeline').classList.toggle('on', view === 'timeline');
+  $('view-month').classList.toggle('on', view === 'month');
+  $('month').hidden = view !== 'month';
+  if (view === 'month') {
+    $('timeline').hidden = true; $('list').hidden = true; $('empty').hidden = true;
+    $('date-label').textContent = monthFmt.format(torontoMidnight(day.slice(0, 8) + '01').getTime() + 12 * 3600000);
+    await drawMonth();
+    countRequests();
+    return;
+  }
   const from = torontoMidnight(day).toISOString();
   const to = torontoMidnight(addDays(day, 1)).toISOString();
   const { data, error } = await db.from('appointments')
@@ -173,7 +191,8 @@ function render(rows) {
       el('div', { class: 'pet' }, pets || 'No pet listed'),
       ...a.appointment_items.map((i) => el('div', { class: 'line' }, i.description + '  ' + money(i.quoted_price))),
       el('div', { class: 'line' }, 'Client: ' + [a.clients?.first_name, a.clients?.last_name].filter(Boolean).join(' ')),
-      el('div', { class: 'line' }, 'With: ' + a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean).join(' and ')),
+      el('div', { class: 'line' }, 'With: ', ...a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean)
+        .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n))),
       el('div', { class: 'line' }, 'Booked time: ' + planned + ' min · Estimate: ' + money(price)),
     );
 
@@ -468,9 +487,71 @@ async function book(startIso, button, msg) {
 
 // ---------- timeline view: the day at a glance, one column per groomer ----------
 const OPEN_HOUR = 9, CLOSE_HOUR = 20, PX_PER_HOUR = 56;
-let view = 'list';
-$('view-list').addEventListener('click', () => { view = 'list'; load(); });
-$('view-timeline').addEventListener('click', () => { view = 'timeline'; load(); });
+let view = saved('view', 'list');
+if (!['list', 'timeline', 'month'].includes(view)) view = 'list';
+$('view-list').addEventListener('click', () => { view = 'list'; remember('view', view); remember('dayView', view); load(); });
+$('view-timeline').addEventListener('click', () => { view = 'timeline'; remember('view', view); remember('dayView', view); load(); });
+$('view-month').addEventListener('click', () => { view = 'month'; remember('view', view); load(); });
+
+// ---------- month ----------
+// One square per day: how many appointments and booked hours each groomer has,
+// and whether anyone has personal time. Tap a day to open it.
+async function drawMonth() {
+  const first = day.slice(0, 8) + '01';
+  const next = addMonths(first, 1);
+  const from = torontoMidnight(first).toISOString();
+  const to = torontoMidnight(next).toISOString();
+  const box = $('month');
+  box.replaceChildren(el('p', { class: 'muted' }, 'Loading the month...'));
+  const [ap, off] = await Promise.all([
+    db.from('appointments').select('starts_at, ends_at, status, appointment_staff ( staff_id, staff ( display_name ) )')
+      .gte('starts_at', from).lt('starts_at', to).in('status', ['booked', 'done']),
+    db.from('time_off').select('staff_id, starts_at, ends_at, staff ( display_name )').lt('starts_at', to).gt('ends_at', from),
+  ]);
+  if (ap.error) { box.replaceChildren(el('p', { class: 'error' }, 'Could not load the month: ' + ap.error.message)); return; }
+  const dayKey = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(iso));
+  const tally = {}; // date -> name -> { n, mins }
+  for (const a of ap.data) {
+    for (const s of a.appointment_staff) {
+      if (showMine && s.staff_id !== me.id) continue;
+      const name = s.staff?.display_name || 'Groomer';
+      const t = ((tally[dayKey(a.starts_at)] ??= {})[name] ??= { n: 0, mins: 0 });
+      t.n += 1; t.mins += minutesBetween(a.starts_at, a.ends_at);
+    }
+  }
+  const offDays = {}; // date -> set of names
+  for (const t of off.data || []) {
+    if (showMine && t.staff_id !== me.id) continue;
+    for (let d = dayKey(t.starts_at); d <= dayKey(new Date(new Date(t.ends_at) - 1)) && d < next; d = addDays(d, 1)) {
+      (offDays[d] ??= new Set()).add(t.staff?.display_name || 'Groomer');
+    }
+  }
+  const today = todayInToronto();
+  const lead = new Date(first + 'T12:00:00Z').getUTCDay(); // 0 = Sunday
+  const cells = [];
+  for (let i = 0; i < lead; i++) cells.push(el('div', { class: 'm-cell empty' }));
+  for (let d = first; d < next; d = addDays(d, 1)) {
+    const people = tally[d] || {};
+    const names = Object.keys(people).sort();
+    cells.push(el('button', {
+      class: 'm-cell' + (d === today ? ' today' : '') + (d === day ? ' picked' : ''),
+      onclick: () => { day = d; view = saved('dayView', 'list'); remember('view', view); load(); },
+    },
+      el('span', { class: 'm-num' }, String(Number(d.slice(8)))),
+      ...names.map((n) => el('span', { class: 'm-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') },
+        (showMine ? '' : n[0]) + people[n].n,
+        el('small', {}, ' ' + Math.round(people[n].mins / 6) / 10 + 'h'))),
+      ...[...(offDays[d] || [])].map((n) => el('span', { class: 'm-off ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') },
+        (showMine ? '' : n[0] + ' ') + 'off')),
+    ));
+  }
+  box.replaceChildren(
+    el('div', { class: 'm-head' }, ...['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => el('span', {}, w))),
+    el('div', { class: 'm-grid' }, ...cells),
+    el('p', { class: 'line m-key' }, showMine
+      ? 'Each day: number of appointments and booked hours. Striped = personal time. Tap a day to open it.'
+      : 'E = Ellice, S = Shauntra: number of appointments and booked hours. Striped = personal time. Tap a day to open it.'));
+}
 function hourOf(iso) {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(iso));
   const h = Number(parts.find((p) => p.type === 'hour').value), m = Number(parts.find((p) => p.type === 'minute').value);
