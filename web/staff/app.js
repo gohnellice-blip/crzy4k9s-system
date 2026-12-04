@@ -1056,13 +1056,28 @@ async function countRequests() {
 $('open-requests').addEventListener('click', () => { $('requests').hidden = false; loadRequests(); });
 $('close-requests').addEventListener('click', () => { $('requests').hidden = true; });
 
+// Online booking setting: approve each one, instant for pets seen in the last 8 weeks, or instant for all.
+async function bookingModeControl() {
+  const { data } = await db.from('app_settings').select('value').eq('key', 'client_booking').maybeSingle();
+  let mode = data?.value || 'approve';
+  const opts = [['approve', 'I approve each one'], ['instant_on_plan', 'Instant for on-plan pets'], ['instant', 'Instant for everyone']];
+  const seg = el('div', { class: 'seg' }, ...opts.map(([v, t]) => el('button', { class: v === mode ? 'on' : '', onclick: async (e) => {
+    const { error } = await db.from('app_settings').upsert({ key: 'client_booking', value: v });
+    if (error) { $('status').textContent = error.message; return; }
+    mode = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
+  } }, t)));
+  return el('div', { class: 'booking-mode' }, el('p', { class: 'mini-label' }, 'Online booking by clients'), seg,
+    el('p', { class: 'line' }, 'On-plan = the pet had a completed visit in the last 8 weeks. Clients only ever see times that pass every booking rule.'));
+}
+
 async function loadRequests() {
   const { data, error } = await db.from('requests')
     .select('id, kind, status, details, message_to_client, created_at, appointment_id, clients ( id, first_name, last_name, phone, link_code )')
     .eq('done', false).order('created_at');
   if (error) { $('request-list').replaceChildren(el('p', { class: 'error' }, error.message)); return; }
-  if (!data.length) { $('request-list').replaceChildren(el('p', { class: 'muted' }, 'Nothing waiting. 🎉')); return; }
-  $('request-list').replaceChildren(...data.map(requestCard));
+  const modeBox = await bookingModeControl();
+  if (!data.length) { $('request-list').replaceChildren(modeBox, el('p', { class: 'muted' }, 'Nothing waiting. 🎉')); return; }
+  $('request-list').replaceChildren(modeBox, ...data.map(requestCard));
 }
 
 function requestCard(r) {
@@ -1076,7 +1091,8 @@ function requestCard(r) {
     el('div', { class: 'pet' }, who || 'No name given'),
     line('Phone', r.clients?.phone || d.phone),
     line('Appointment', d.summary), line('Notice', d.notice),
-    line('Pet', d.pet), line('Service', d.service),
+    line('Pet', d.pet), line('Service', d.service), line('Online', d.booked),
+    d.estimate != null ? line('Estimate', money(d.estimate)) : null,
     line('Works', d.bookingWorks), line('Does not work', d.bookingNot),
     line('Call back', d.callbackTime), line('Notes', d.notes), line('Match', d.match),
     line('Emergency notes', d.emergencyNotes),
@@ -1097,7 +1113,17 @@ function requestCard(r) {
   }
   if ((r.kind === 'appointment' || r.kind === 'cancel') && r.status === 'pending') {
     const buttons = el('div', { class: 'actions' });
-    if (r.kind === 'appointment') {
+    if (r.kind === 'appointment' && r.appointment_id) {
+      // Booked online: approving re-checks the time and books it; declining frees it.
+      const online = async (yes) => {
+        const { error } = await db.rpc('answer_client_booking', { p_request: r.id, p_approve: yes, p_message: msg.value.trim() || null });
+        if (error) { err.textContent = error.message; return; }
+        loadRequests(); load();
+      };
+      buttons.append(
+        el('button', { class: 'big finish', onclick: () => online(true) }, 'Approve & book'),
+        el('button', { class: 'big deny', onclick: () => online(false) }, 'Decline'));
+    } else if (r.kind === 'appointment') {
       buttons.append(
         el('button', { class: 'big finish', onclick: () => answer('approved') }, 'Approve'),
         el('button', { class: 'big deny', onclick: () => answer('denied') }, 'Deny'));

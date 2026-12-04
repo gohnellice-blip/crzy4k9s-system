@@ -549,6 +549,28 @@
 
     <!-- ============ OTHER SCREENS ============ -->
 
+    <!-- BOOK (personal link): only times that pass every rule. Filled in by app.js. -->
+    <section id="screen-book" class="screen" hidden>
+      <h2 tabindex="-1">Book an appointment</h2>
+      <p id="book-loading" class="status">Loading…</p>
+      <div id="book-area" hidden>
+        <p class="book-label">Who's coming in?</p>
+        <div id="book-pets" class="book-chips"></div>
+        <label class="book-label" for="book-service">Service</label>
+        <select id="book-service" class="book-select"></select>
+        <p class="book-label">Pick a time</p>
+        <div class="book-week">
+          <button type="button" id="book-prev" class="book-nav">‹ Earlier</button>
+          <span id="book-range"></span>
+          <button type="button" id="book-next" class="book-nav">Later ›</button>
+        </div>
+        <div id="book-days"></div>
+        <div id="book-confirm" class="book-confirm" hidden></div>
+      </div>
+      <p id="book-error" class="status" hidden></p>
+      <p class="hint book-fallback">Can't find a time that works? <a href="#screen-request">Send us a request</a> and we'll find one together.</p>
+    </section>
+
     <!-- CHECK-IN (personal link): required before anything else.
          1) any missing details  2) our current policies. Filled in by app.js. -->
     <section id="screen-checkin" class="screen" hidden>
@@ -908,7 +930,7 @@
     <button type="button" class="tab tab-staff tab-alerts" data-tab="screen-alerts" aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true" class="tab-icon"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><span id="alert-count" class="tab-badge" hidden></span></button>
     <button type="button" class="tab tab-staff" data-tab="screen-returning" aria-label="Personal"><svg viewBox="0 0 24 24" aria-hidden="true" class="tab-icon"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="9.5" r="3.2"/><path d="M5.8 19.2c1.3-2.9 3.6-4.4 6.2-4.4s4.9 1.5 6.2 4.4"/></svg></button>
     <button type="button" class="tab tab-client" data-tab="screen-returning" aria-label="Home"><svg viewBox="0 0 24 24" aria-hidden="true" class="tab-icon"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg></button>
-    <button type="button" class="tab tab-plus tab-client" data-tab="screen-request" aria-label="Request an appointment">+</button>
+    <button type="button" class="tab tab-plus tab-client" data-tab="screen-book" aria-label="Book an appointment">+</button>
     <button type="button" class="tab" data-tab="screen-feed" aria-label="Skin Care School"><svg viewBox="0 0 24 24" aria-hidden="true" class="tab-icon"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z"/><path d="M12 6.5v13"/></svg></button>
   </nav>
 

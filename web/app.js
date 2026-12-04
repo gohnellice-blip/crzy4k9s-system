@@ -85,11 +85,14 @@ function showScreen(id) {
   if (id === "screen-pet-type") document.getElementById("more-pets-hint").hidden = pets.length > 0;
   if (id === "screen-consent") fillSignName();
   if (id === "screen-cancel" && !cancelling) id = "screen-returning"; // nothing picked to cancel
-  const APP_SCREENS = ["screen-returning", "screen-request", "screen-feed", "screen-work", "screen-alerts"];
+  const APP_SCREENS = ["screen-returning", "screen-request", "screen-book", "screen-feed", "screen-work", "screen-alerts"];
   // Check-in comes first: missing details, then policies, before anything else on their link.
   if (returning && !returning.staff && checkinNeeded() && (APP_SCREENS.indexOf(id) !== -1 || id === "screen-cancel")) id = "screen-checkin";
   if (id === "screen-checkin" && !(returning && !returning.staff && checkinNeeded())) id = "screen-returning";
   if (id === "screen-checkin") showCheckin();
+  if (id === "screen-book" && !returning) id = "screen-returning";
+  if (id === "screen-book" && returning && returning.staff) id = "screen-work";
+  if (id === "screen-book") showBooking();
   if ((id === "screen-request" || id === "screen-work" || id === "screen-alerts") && !returning) id = "screen-returning"; // clients only (posts are open to everyone)
   const isStaff = Boolean(returning && returning.staff);
   if (id === "screen-work" && !isStaff) id = "screen-returning";  // WORK is for Staff 1 / Staff 2 only
@@ -912,6 +915,120 @@ document.getElementById("agree-form").addEventListener("submit", async function 
     window.scrollTo(0, 0);
   } catch (e) { error.textContent = "Sorry, that didn't save. Please try again."; error.hidden = false; }
 });
+
+// ---------------- Booking: only times that pass every rule ----------------
+const book = { options: null, pet: null, service: null, from: null, pick: null };
+const dayLabel = new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const timeLabel = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return (h % 12 || 12) + ":" + String(m).padStart(2, "0") + (h < 12 ? " a.m." : " p.m."); };
+const dollars = (n) => "$" + Number(n).toFixed(2);
+function isoDay(offset) { const d = new Date(); d.setDate(d.getDate() + offset); return d.toLocaleDateString("en-CA", { timeZone: "America/Toronto" }); }
+function addIsoDays(day, n) { const d = new Date(day + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function bookEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+async function showBooking() {
+  const err = document.getElementById("book-error");
+  err.hidden = true;
+  document.getElementById("book-confirm").hidden = true;
+  if (!book.options) {
+    document.getElementById("book-loading").hidden = false;
+    document.getElementById("book-area").hidden = true;
+    try { book.options = await callSystem("site_booking_options", { p_code: LINK_CODE }, 20000); } catch (e) { book.options = { ok: false }; }
+    document.getElementById("book-loading").hidden = true;
+  }
+  const o = book.options;
+  if (!o.ok || !o.pets.length) {
+    if (o.error === "checkin") { location.replace("#screen-checkin"); return; }
+    err.textContent = o.ok ? "There are no pets on your file yet. Please call us." : "Sorry, booking isn't available right now. Please call us at (905)-960-2142.";
+    err.hidden = false; return;
+  }
+  document.getElementById("book-area").hidden = false;
+  const pets = document.getElementById("book-pets");
+  pets.replaceChildren(...o.pets.map(function (pet) {
+    const b = bookEl("button", "book-chip", (pet.species === "cat" ? "🐱 " : "🐶 ") + pet.name);
+    b.type = "button";
+    b.addEventListener("click", function () { choosePet(pet); });
+    return b;
+  }));
+  choosePet(book.pet ? o.pets.find((p) => p.id === book.pet.id) || o.pets[0] : o.pets[0]);
+}
+function choosePet(pet) {
+  book.pet = pet;
+  document.querySelectorAll("#book-pets .book-chip").forEach((b, i) => b.classList.toggle("on", book.options.pets[i].id === pet.id));
+  const sel = document.getElementById("book-service");
+  sel.replaceChildren(...pet.services.map(function (s) {
+    const o = bookEl("option", null, s.name + (pet.suggested === s.id ? "  (last time)" : ""));
+    o.value = s.id; return o;
+  }));
+  if (pet.suggested && pet.services.some((s) => s.id === pet.suggested)) sel.value = pet.suggested;
+  book.service = sel.value;
+  book.from = isoDay(1);
+  loadTimes();
+}
+document.getElementById("book-service").addEventListener("change", function (e) { book.service = e.target.value; book.from = isoDay(1); loadTimes(); });
+document.getElementById("book-prev").addEventListener("click", function () { if (book.from > isoDay(1)) { book.from = addIsoDays(book.from, -7); if (book.from < isoDay(1)) book.from = isoDay(1); loadTimes(); } });
+document.getElementById("book-next").addEventListener("click", function () { if (book.from < isoDay(54)) { book.from = addIsoDays(book.from, 7); loadTimes(); } });
+
+async function loadTimes() {
+  const box = document.getElementById("book-days");
+  document.getElementById("book-confirm").hidden = true;
+  if (!book.service) { box.replaceChildren(bookEl("p", "status", "There are no online services for this pet. Please send us a request.")); return; }
+  box.replaceChildren(bookEl("p", "status", "Finding open times…"));
+  document.getElementById("book-prev").disabled = book.from <= isoDay(1);
+  document.getElementById("book-range").textContent = dayLabel.format(new Date(book.from + "T12:00:00Z")) + " – " + dayLabel.format(new Date(addIsoDays(book.from, 6) + "T12:00:00Z"));
+  let r;
+  try { r = await callSystem("site_available", { p_code: LINK_CODE, p_pet: book.pet.id, p_service: book.service, p_from: book.from, p_days: 7 }, 30000); } catch (e) { r = { ok: false }; }
+  if (!r.ok) { box.replaceChildren(bookEl("p", "status", "Sorry, we couldn't load times. Please try again.")); return; }
+  const open = r.days.filter((d) => d.times.length);
+  if (!open.length) { box.replaceChildren(bookEl("p", "status", "No open times this week. Tap \"Later\" to see the next week.")); return; }
+  box.replaceChildren(...open.map(function (d) {
+    const day = bookEl("div", "book-day");
+    day.append(bookEl("div", "book-day-name", dayLabel.format(new Date(d.date + "T12:00:00Z"))));
+    const times = bookEl("div", "book-times");
+    d.times.forEach(function (t) {
+      const b = bookEl("button", "book-time", timeLabel(t.slice(11)));
+      b.type = "button";
+      b.addEventListener("click", function () { pickBookTime(d, t, b); });
+      times.append(b);
+    });
+    day.append(times);
+    return day;
+  }));
+}
+function pickBookTime(day, t, button) {
+  document.querySelectorAll(".book-time.on").forEach((b) => b.classList.remove("on"));
+  button.classList.add("on");
+  const service = book.pet.services.find((s) => s.id === book.service);
+  const instant = book.options.mode === "instant";
+  const box = document.getElementById("book-confirm");
+  const notes = bookEl("textarea"); notes.rows = 2; notes.maxLength = 500; notes.placeholder = "Anything we should know? (optional)";
+  const go = bookEl("button", "pill", book.options.mode === "approve" ? "SEND BOOKING REQUEST" : "BOOK IT");
+  go.type = "button";
+  const msg = bookEl("p", "status"); msg.hidden = true;
+  box.replaceChildren(
+    bookEl("p", "book-confirm-title", (book.pet.species === "cat" ? "🐱 " : "🐶 ") + book.pet.name + " · " + service.name),
+    bookEl("p", null, dayLabel.format(new Date(day.date + "T12:00:00Z")) + " at " + timeLabel(t.slice(11))),
+    bookEl("p", null, "Estimate: " + dollars(day.estimate) + " plus HST" + (day.timing ? " (" + day.timing + " pricing, as it's been a while since the last visit)" : "")),
+    notes, go, msg);
+  box.hidden = false;
+  box.scrollIntoView({ behavior: "smooth", block: "center" });
+  go.addEventListener("click", async function () {
+    go.disabled = true; go.textContent = "Sending…";
+    let r;
+    try { r = await callSystem("site_book", { p: { code: LINK_CODE, pet: book.pet.id, service: book.service, start: t, notes: notes.value.trim() } }, 30000); } catch (e) { r = { ok: false }; }
+    if (!r.ok) {
+      msg.textContent = r.error === "taken" ? "Sorry, that time was just taken. Please pick another." : "Sorry, that didn't go through. Please try again or call us.";
+      msg.hidden = false; go.disabled = false; go.textContent = instant ? "BOOK IT" : "SEND BOOKING REQUEST";
+      if (r.error === "taken") loadTimes();
+      return;
+    }
+    refreshHomeLater = true;
+    box.replaceChildren(
+      bookEl("p", "book-confirm-title", r.status === "booked" ? "✓ You're booked!" : "✓ Request sent!"),
+      bookEl("p", null, r.pet + " · " + r.service + ", " + r.when + "."),
+      bookEl("p", null, r.status === "booked" ? "See you then! It's on your appointments now." : "We'll confirm it shortly. You'll see the answer under Notifications on your page."));
+    document.getElementById("book-days").replaceChildren();
+  });
+}
 
 async function loadReturning() {
   if (!LINK_CODE) return showReturningPart("ret-lost");
@@ -1969,7 +2086,7 @@ document.querySelectorAll("form").forEach(checkRequiredGroups);
 
 // Answers are lost on refresh, so a refresh in the middle of the
 // questions starts again at the welcome screen.
-const START_SCREENS = ["screen-checkin", "screen-welcome", "screen-pet-type", "screen-callback", "screen-feedback", "screen-returning", "screen-work", "screen-alerts", "screen-staff-login", "screen-feed", "screen-code-login"];
+const START_SCREENS = ["screen-book", "screen-checkin", "screen-welcome", "screen-pet-type", "screen-callback", "screen-feedback", "screen-returning", "screen-work", "screen-alerts", "screen-staff-login", "screen-feed", "screen-code-login"];
 if (!LINK_CODE && !location.hash && (rememberedStaff() || rememberedClient())) {
   // Opened plainly (or from the home-screen icon) on a device that remembers them.
   location.replace(location.pathname + "?c=" + encodeURIComponent(rememberedStaff() || rememberedClient()) +
