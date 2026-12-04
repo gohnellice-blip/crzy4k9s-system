@@ -566,6 +566,16 @@
       <button type="button" class="back" id="book-back">Back</button>
     </section>
 
+    <!-- OUR POLICIES: always here to read. Filled in by app.js from the same
+         wording clients agree to, so there's only one version to keep up to date. -->
+    <section id="screen-policies" class="screen" hidden>
+      <h2 tabindex="-1">Our policies</h2>
+      <p class="text-block">These are the policies every client agrees to. Questions? Just ask, we're happy to talk them through.</p>
+      <div id="policies-list" class="policies-read"></div>
+      <p id="policies-version" class="hint"></p>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
     <!-- CHECK-IN (personal link): required before anything else.
          1) any missing details  2) our current policies. Filled in by app.js. -->
     <section id="screen-checkin" class="screen" hidden>
@@ -648,6 +658,7 @@
         </div>
         <div class="button-stack">
           <button type="button" class="skip" data-go="screen-callback">REQUEST CALL</button>
+          <button type="button" class="skip" data-go="screen-policies">OUR POLICIES</button>
           <button type="button" class="skip" data-go="screen-feedback">FEEDBACK</button>
           <button type="button" id="client-signout" class="skip">Sign out on this device</button>
         </div>
@@ -670,7 +681,8 @@
           <label for="signin-code">Code from the email</label>
           <input id="signin-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required>
           <button type="submit" class="pill">SIGN IN</button>
-          <button type="button" id="signin-restart" class="skip">Use a different email</button>
+          <button type="button" id="signin-resend" class="skip">SEND ME A NEW CODE</button>
+          <button type="button" id="signin-restart" class="link-button">Use a different email</button>
         </form>
         <p id="signin-status" class="status" hidden></p>
 
@@ -962,6 +974,7 @@
     <p>45 Grist Mill Rd, East Gwillimbury, ON Unit #11</p>
     <p><a href="tel:+19059602142">(905)-960-2142</a></p>
     <p><a href="https://www.instagram.com/crzy4k9scats2/" target="_blank" rel="noopener">Instagram: @crzy4k9scats2</a></p>
+    <p><button type="button" class="staff-link" data-go="screen-policies">Our policies</button></p>
     <p><button type="button" class="staff-link" data-go="screen-staff-login">Staff</button></p>
   </footer>
 
