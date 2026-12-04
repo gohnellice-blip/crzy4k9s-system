@@ -558,6 +558,21 @@ async function loadMessages() {
       el('div', { class: 'msg-from' }, (m.urgent ? '❗ ' : '✉ ') + (m.author?.display_name || 'Message') + ' · ' + timeFmt.format(new Date(m.created_at))),
       el('div', { class: 'msg-body' }, m.body)),
     el('button', { class: 'msg-ok', onclick: async () => { await db.rpc('ack_staff_message', { p_id: m.id }); loadMessages(); } }, 'Got it ✓'))));
+  // Urgent: takes over the whole screen until "Got it".
+  const urgentOne = forMe.find((m) => m.urgent);
+  const over = $('urgent-overlay');
+  over.hidden = !urgentOne;
+  document.body.classList.toggle('urgent-open', !!urgentOne);
+  if (urgentOne) {
+    const from = urgentOne.author?.display_name || 'Message';
+    over.className = 'urgent-overlay' + (from === 'Shauntra' ? ' from-shauntra' : ' from-ellice');
+    over.replaceChildren(el('div', { class: 'urgent-inner' },
+      el('div', { class: 'urgent-label' }, '❗ URGENT from ' + from),
+      el('div', { class: 'urgent-time' }, timeFmt.format(new Date(urgentOne.created_at))),
+      el('div', { class: 'urgent-body' }, urgentOne.body),
+      el('button', { class: 'urgent-ok', onclick: async () => { await db.rpc('ack_staff_message', { p_id: urgentOne.id }); loadMessages(); } }, 'Got it ✓'),
+      forMe.filter((m) => m.urgent).length > 1 ? el('div', { class: 'urgent-more' }, '+ ' + (forMe.filter((m) => m.urgent).length - 1) + ' more urgent') : null));
+  }
   const fresh = forMe.filter((m) => !seenMessageIds.has(m.id));
   if (fresh.length && seenMessageIds.size) {
     try { navigator.vibrate?.(fresh.some((m) => m.urgent) ? [300, 150, 300] : 200); } catch { /* not supported */ }
@@ -568,7 +583,7 @@ async function loadMessages() {
   $('open-message').dataset.sent = JSON.stringify(data.filter((m) => m.author_id === me.id).slice(0, 5).map((m) => ({
     body: m.body, at: m.created_at, seen: m.done ? (m.done_by_staff?.display_name || 'Seen') + ' ' + timeFmt.format(new Date(m.done_at)) : '' })));
 }
-setInterval(() => { if (!document.hidden) loadMessages(); }, 30000);
+setInterval(() => { if (!document.hidden) loadMessages(); }, 15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) loadMessages(); });
 
 $('open-message').addEventListener('click', async () => {
