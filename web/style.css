@@ -2178,3 +2178,21 @@ body.acct-mode #notes-list li { border: 0 !important; border-radius: 18px; backg
   .brand-bar img { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%);
                    mask-image: linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%); }
 }
+
+/* ---- Skin and Coat School: each post is its own page ---- */
+.post-back { display: none; }
+#screen-feed.reading .post-back { display: inline-flex; align-items: center; gap: 4px; margin: 4px 0 12px; padding: 8px 14px;
+  border: 2px solid var(--black); border-radius: 999px; background: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+#screen-feed.reading > h2, #screen-feed.reading .feed-tools { display: none; }
+#screen-feed.reading .post:not(.reading) { display: none !important; }
+#screen-feed.reading .post.reading { box-shadow: none; border-width: 0; border-radius: 0; background: transparent; }
+#screen-feed.reading .post.reading summary { cursor: default; border-bottom: 0; }
+#screen-feed.reading .post.reading .post-banner { border-radius: 16px; overflow: hidden; }
+#screen-feed.reading .post.reading .post-banner.has-photo { height: auto; max-height: 420px; }
+#screen-feed.reading .post.reading .post-title { font-size: 1.7rem; }
+.post:not(.reading) .post-body { display: none; }
+@media (min-width: 900px) { body.acct-mode #screen-feed.reading { max-width: 760px; } }
+
+/* ---- Shown inside the staff page ---- */
+body.embed .brand-bar, body.embed #tabbar, body.embed #acct-tabs, body.embed .site-footer { display: none !important; }
+#screen-feed.reading .post.reading .post-banner.has-photo img { height: auto; max-height: 420px; object-fit: cover; }

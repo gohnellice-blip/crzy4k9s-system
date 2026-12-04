@@ -35,7 +35,7 @@
         <button id="view-timeline"><span aria-hidden="true">🕘</span> Timeline</button>
         <button id="view-month"><span aria-hidden="true">📅</span> Month</button>
         <button id="open-requests"><span aria-hidden="true">📥</span> Requests <span id="req-count" class="badge" hidden></span></button>
-        <a href="../#screen-feed" target="_blank" rel="noopener"><span aria-hidden="true">📚</span> Learn</a>
+        <button id="open-learn"><span aria-hidden="true">📚</span> Learn</button>
         <button id="open-prices"><span aria-hidden="true">💲</span> Prices</button>
       </nav>
       <div class="nav">
@@ -141,6 +141,10 @@
   </main>
 
   <div id="detail" class="detail" hidden></div>
+  <div id="learn" class="learn" hidden>
+    <div class="learn-bar"><button id="close-learn" class="ghost small">‹ Back to the schedule</button><strong>Skin and Coat School</strong></div>
+    <iframe id="learn-frame" title="Skin and Coat School"></iframe>
+  </div>
   <div id="urgent-overlay" class="urgent-overlay" hidden></div>
   <script type="module" src="app.js"></script>
 </body>

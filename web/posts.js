@@ -23,6 +23,7 @@ const POSTS = [
   {
     "title": "Fleas: why a flea bath isn't enough",
     "date": "2026-12-01",
+    "low": true,
     "tags": [
       "Dog Grooming",
       "Cat Grooming",
