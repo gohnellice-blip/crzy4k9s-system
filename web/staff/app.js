@@ -223,7 +223,9 @@ function render(rows) {
     for (const s of controllable) {
       const label = s.staff_id === me.id ? '' : ' for ' + (s.staff?.display_name || 'groomer');
       const actions = el('div', { class: 'actions' });
-      if (!s.actual_start) {
+      if (!s.actual_start && new Date(a.ends_at) < new Date()) {
+        actions.append(el('button', { class: 'big missed', onclick: () => openDetail(a.id) }, '⏱ Add times' + label));
+      } else if (!s.actual_start) {
         actions.append(el('button', { class: 'big start', onclick: () => tap(a.id, s.staff_id, 'start') }, 'Start' + label));
       } else if (!s.actual_end) {
         actions.append(
@@ -449,7 +451,7 @@ async function openDetail(id) {
 
   // 2. Big buttons: the things you do most.
   const actions = el('div', { class: 'd-actions' },
-    mineLine && a.status === 'booked' && !mineLine.actual_start ? el('button', { class: 'big start', onclick: tapThen('start') }, '▶ Start') : null,
+    mineLine && a.status === 'booked' && !mineLine.actual_start && new Date(a.ends_at) > new Date() ? el('button', { class: 'big start', onclick: tapThen('start') }, '▶ Start') : null,
     mineLine && a.status === 'booked' && mineLine.actual_start && !mineLine.actual_end ? el('button', { class: 'big finish', onclick: tapThen('done') }, '✓ Done') : null,
     digits ? el('a', { class: 'd-btn', href: 'tel:' + digits }, '📞 Call') : null,
     digits ? el('a', { class: 'd-btn', href: 'sms:' + digits }, '💬 Text') : null);
@@ -518,6 +520,9 @@ async function openDetail(id) {
       el('strong', {}, money(h.appointment_items.reduce((t, i) => t + Number(i.final_price ?? i.quoted_price ?? 0), 0)))))
       : [el('p', { class: 'muted' }, 'No earlier visits on file.')]));
 
+  // 7c. Actual times: fill in or fix Start/Done afterwards (e.g. you were at the door, not the screen).
+  const timesBox = ['booked', 'done'].includes(a.status) ? timesSection(a, section) : null;
+
   // 8. Changes: closed until you ask for them.
   const changes = a.status === 'booked'
     ? el('details', { class: 'd-box d-edit' }, el('summary', {}, '✏️ Edit, close or cancel this appointment'), editControls(a, pets),
@@ -541,10 +546,58 @@ async function openDetail(id) {
 
   const card = el('div', { class: 'detail-card k-' + kind }, head, actions,
     alerts.length ? el('div', { class: 'alerts' }, ...alerts) : null,
-    services, ...petBoxes, fromClient, planBox, client, history, changes);
+    services, timesBox, ...petBoxes, fromClient, planBox, client, history, changes);
   box.replaceChildren(card);
   box.scrollTop = 0;
 }
+// ---------- Actual times, set or fixed after the visit ----------
+// Same rules as the Start/Done buttons: your own line always; Ellice can also do Shauntra's.
+// The database checks this too, and that Done comes after Start.
+const hhmm = (iso) => { const d = new Date(iso); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+function atTime(dayIso, hm) {
+  const d = new Date(dayIso); const [h, m] = hm.split(':').map(Number);
+  d.setHours(h, m, 0, 0); return d.toISOString();
+}
+function timesSection(a, section) {
+  const lines = a.appointment_staff.filter((s) => s.staff_id === me.id || me.can_track_others);
+  if (!lines.length) return null;
+  const booked = minutesBetween(a.starts_at, a.ends_at);
+  const missing = lines.some((s) => !s.actual_start || !s.actual_end) && new Date(a.ends_at) < new Date();
+  const rows = lines.map((s) => {
+    const start = el('input', { type: 'time', step: 300, value: s.actual_start ? hhmm(s.actual_start) : '' });
+    const end = el('input', { type: 'time', step: 300, value: s.actual_end ? hhmm(s.actual_end) : '' });
+    const msg = el('p', { class: 'error' });
+    const took = el('p', { class: 'muted' });
+    const showTook = () => {
+      if (!start.value || !end.value) { took.textContent = 'Booked for ' + booked + ' min.'; return; }
+      const mins = minutesBetween(atTime(a.starts_at, start.value), atTime(a.starts_at, end.value));
+      took.textContent = mins > 0 ? 'Took ' + mins + ' min (booked ' + booked + ').' : '';
+    };
+    start.addEventListener('input', showTook); end.addEventListener('input', showTook); showTook();
+    const save = async () => {
+      msg.textContent = '';
+      if (!start.value) { msg.textContent = 'Put in the start time.'; return; }
+      if (end.value && end.value <= start.value) { msg.textContent = 'Done has to be after Start.'; return; }
+      const change = { actual_start: atTime(a.starts_at, start.value), actual_end: end.value ? atTime(a.starts_at, end.value) : null };
+      const { error } = await db.from('appointment_staff').update(change).eq('appointment_id', a.id).eq('staff_id', s.staff_id);
+      if (error) { msg.textContent = 'Could not save: ' + error.message; return; }
+      openDetail(a.id); load();
+    };
+    const who = s.staff_id === me.id ? '' : (s.staff?.display_name || 'Groomer') + ': ';
+    return el('div', { class: 'times-row' },
+      who ? el('div', { class: 'mini-label' }, who) : null,
+      el('div', { class: 'row2' },
+        el('label', { class: 'mini-label' }, 'Started', start),
+        el('label', { class: 'mini-label' }, 'Done', end)),
+      took,
+      el('div', { class: 'rc-buttons' },
+        el('button', { class: 'link', type: 'button', onclick: () => { start.value = hhmm(a.starts_at); end.value = hhmm(a.ends_at); showTook(); } }, 'Fill in the booked times'),
+        el('button', { class: 'secondary', type: 'button', onclick: save }, 'Save times')),
+      msg);
+  });
+  return section(missing ? '⏱ Times — not recorded yet' : '⏱ Times', ...rows);
+}
+
 // Colour key under the day, so the colours never have to be memorised.
 function drawKey() {
   $('kind-key').replaceChildren(...Object.keys(KINDS).map((k) => kindTag(k)));

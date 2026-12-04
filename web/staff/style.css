@@ -433,3 +433,9 @@ header { background: var(--bg); padding: 4px 0 10px; }
 #view-timeline { border-radius: 0; }
 #show-mine, #show-all, #view-list, #view-timeline, #view-month { margin: 0 -3px 0 0; }
 .brand-bar img { height: 84px; }
+
+/* Times filled in after the visit */
+.times-row { border-top: 1px dashed #ddd; padding-top: 8px; margin-top: 8px; }
+.times-row:first-of-type { border-top: 0; margin-top: 0; }
+.times-row input[type=time] { width: 100%; font-size: 18px; padding: 8px; }
+.big.missed { background: #fff; color: #111; border: 2px dashed #888; }
