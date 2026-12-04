@@ -1282,8 +1282,8 @@ async function countRequests() {
   const { count } = await db.from('requests').select('id', { count: 'exact', head: true }).eq('done', false);
   $('req-count').hidden = !count; $('req-count').textContent = count || '';
 }
-$('open-requests').addEventListener('click', () => { $('requests').hidden = false; loadRequests(); });
-$('close-requests').addEventListener('click', () => { $('requests').hidden = true; });
+$('open-requests').addEventListener('click', () => { const open = $('requests').hidden; $('requests').hidden = !open; $('open-requests').classList.toggle('on', open); if (open) loadRequests(); });
+$('close-requests').addEventListener('click', () => { $('requests').hidden = true; $('open-requests').classList.remove('on'); });
 
 // Online booking setting: approve each one, instant for pets seen in the last 8 weeks, or instant for all.
 async function bookingModeControl() {

@@ -2153,3 +2153,28 @@ body.acct-mode .file-input { max-width: 100%; }
 body.acct-mode #notes-list li { border: 0 !important; border-radius: 18px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 18px rgba(0,0,0,.06); }
 .acct-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 600px; }
 .acct-tabs button { font-size: 12px; padding: 8px 2px; }
+
+/* ---- Logo across the whole top: soft, blurred fur fills the sides; logo sharp in the middle ---- */
+.brand-bar { max-width: none !important; width: 100%; border-bottom: 0 !important; position: relative; overflow: hidden;
+  display: flex; justify-content: center; background: #fff; }
+.brand-bar::before { content: ""; position: absolute; inset: 0 0 8.1% 0; background: url("images/fur-side.webp") repeat-x center / auto 100%; opacity: .55; }
+.brand-bar::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 8.1%; background: var(--red); }
+.brand-bar img { position: relative; z-index: 1; width: 100% !important; max-width: 640px; height: auto; }
+@media (min-width: 700px) { .brand-bar img { max-width: 560px; } }
+
+/* ---- Account tabs: 6 across (Home, Book, Me, My pets, Visits, Learn) ---- */
+.acct-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; max-width: 640px !important; }
+.acct-tabs .acct-book span { color: var(--red); }
+.profile-policies { display: block; margin: 14px auto 0; }
+
+/* ---- Desktop: a centred column that looks intentional ---- */
+@media (min-width: 900px) {
+  body.acct-mode main, body.acct-mode .screen { max-width: 680px; margin-left: auto; margin-right: auto; }
+  body.acct-mode #screen-feed { max-width: 920px; }
+  .acct-tabs { margin-top: 16px; }
+}
+@media (min-width: 700px) {
+  /* blend the logo's left/right edges into the soft background */
+  .brand-bar img { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%);
+                   mask-image: linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%); }
+}

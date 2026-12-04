@@ -25,10 +25,11 @@
   <!-- My account tabs (signed-in clients): one place for home, pets, visits and policies -->
   <nav id="acct-tabs" class="acct-tabs" hidden aria-label="My account">
     <button type="button" data-acct="screen-returning"><span aria-hidden="true">🏠</span> Home</button>
+    <button type="button" data-acct="screen-book" class="acct-book"><span aria-hidden="true">➕</span> Book</button>
     <button type="button" data-acct="screen-profile" data-part="me"><span aria-hidden="true">🙂</span> Me</button>
     <button type="button" data-acct="screen-profile" data-part="pets"><span aria-hidden="true">🐾</span> My pets</button>
     <button type="button" data-acct="screen-visits"><span aria-hidden="true">📋</span> Visits</button>
-    <button type="button" data-acct="screen-policies"><span aria-hidden="true">📄</span> Policies</button>
+    <button type="button" data-acct="screen-feed"><span aria-hidden="true">📚</span> Learn</button>
   </nav>
 
   <main id="site">
@@ -608,6 +609,7 @@
         <div id="profile-fields"></div>
         <button type="submit" class="pill">SAVE CHANGES</button>
         <p id="profile-msg" class="status" hidden></p>
+        <button type="button" class="acct-link profile-policies" data-go="screen-policies">📄 Our policies</button>
       </form>
       <button type="button" class="back" data-back>Back</button>
     </section>
