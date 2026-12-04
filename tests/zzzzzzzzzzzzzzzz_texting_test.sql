@@ -85,12 +85,17 @@ select pg_temp.check('a declined request texts the staff''s note and the link to
   exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-00000000f7d5' and template = 'declined'
           and body like 'Hi Texty, we can''t fit Biscuit in on % We''re fully booked that week. Please choose another time: https://%'));
 
+-- A 1-hour reminder left waiting through a pause is dropped, not sent late
+insert into public.messages (client_id, appointment_id, direction, phone, body, template, status, send_after)
+values ('10000000-0000-0000-0000-00000000f7d1', '30000000-0000-0000-0000-00000000f7d2', 'outgoing', '+19055550161', 'late', 'reminder_1hr', 'queued', now() - interval '2 hours');
 -- The sender
 set role service_role;
 create temp table due as select * from public.texts_take_due(50);
 select pg_temp.check('sender gets the due texts from the Quo number, marked "sending"',
   (select count(*) > 0 and bool_and(sender = '+13658252913') from due)
   and not exists (select 1 from public.messages m join due d on d.id = m.id where m.status <> 'sending'));
+select pg_temp.check('a stale 1-hour reminder is dropped, not sent late',
+  exists (select 1 from public.messages where body = 'late' and status = 'cancelled') and not exists (select 1 from due d join public.messages m on m.id = d.id where m.body = 'late'));
 select pg_temp.check('a second sender run gets nothing twice', not exists (select 1 from public.texts_take_due(50) t join due d on d.id = t.id));
 select public.texts_mark((select id from due limit 1), true, 'AC-test-1');
 select pg_temp.check('sent texts are marked sent with Quo''s id', exists (select 1 from public.messages where quo_message_id = 'AC-test-1' and status = 'sent'));

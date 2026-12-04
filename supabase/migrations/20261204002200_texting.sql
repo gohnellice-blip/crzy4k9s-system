@@ -252,6 +252,12 @@ begin
   -- Texts stuck in 'sending' for 10 minutes (a crash mid-send) go back in line once; never more than 3 tries.
   update public.messages m set status = 'queued'
    where m.status = 'sending' and m.sent_at is null and m.send_after < now() - interval '10 minutes' and m.tries < 3;
+  -- Stale after a pause: a 1-hour reminder more than 30 minutes late, or any text about a visit that has started.
+  update public.messages m set status = 'cancelled', error = 'Too late to be useful (texting was paused)'
+   where m.status = 'queued' and m.direction = 'outgoing'
+     and ((m.template = 'reminder_1hr' and m.send_after < now() - interval '30 minutes')
+       or (m.template in ('reminder_3day', 'reminder_1hr', 'approved', 'moved')
+           and exists (select 1 from public.appointments a where a.id = m.appointment_id and a.starts_at <= now())));
   return query
   update public.messages m set status = 'sending', tries = m.tries + 1
    where m.id in (select q.id from public.messages q
