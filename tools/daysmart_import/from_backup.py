@@ -61,6 +61,7 @@ SERVICE_LENGTHS = [
     ("medium", 120), ("small", 90),
 ]
 EMPLOYEE_TO_STAFF = {"ellice gohn": "Ellice", "nail trimming": "Ellice", "shauntra gohn": "Shauntra"}
+STAFF_RECORDS = {"ellice gohn", "shauntra gohn"}
 PERSONAL_NAMES = re.compile(r"^(staff \d+|appointment|404 dental)$", re.I)
 TABLES = {"tblClients", "tblPets", "tblPetsVets", "tblClientNotes", "tblTicketsSummary",
           "tblTicketsRow", "tblTicketsHistory"}
@@ -310,6 +311,8 @@ def main():
         status = "passed_away" if yes(p.get("fldDead")) else (
             "archived" if yes(p.get("fldInactive")) or clients[cid]["status"] == "archived" else "active")
         species = {"dog": "dog", "cat": "cat"}.get(clean(p.get("fldType")).lower(), "other")
+        if species == "other" and clients[cid]["_name"].lower() in STAFF_RECORDS:
+            continue  # personal appointments saved as "pets" on Ellice's/Shauntra's own records
         pid = sid("pet", key)
         flags = defaultdict(list)
         for col, words, kind in PET_FLAGS:
