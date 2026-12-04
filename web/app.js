@@ -943,7 +943,7 @@ function rabiesChoice(name) {
   wrap.className = "book-ticks rabies-choice";
   const p = document.createElement("p"); p.className = "book-label"; p.textContent = "Rabies vaccination up to date?";
   wrap.append(p);
-  [["yes", "Yes"], ["vet_note", "No, but I have a vet note"], ["no", "No"]].forEach(function (r) {
+  [["yes", "Yes"], ["vet_note", "No, my vet advised against it"], ["no", "No"]].forEach(function (r) {
     const label = document.createElement("label"); label.className = "tick";
     const input = document.createElement("input");
     input.type = "radio"; input.name = name; input.id = name + "-" + r[0]; input.value = r[0]; input.required = true;
@@ -957,7 +957,7 @@ function rabiesChoice(name) {
     note.hidden = !v || v === "yes";
     note.textContent = v === "no"
       ? "We can't offer service without rabies vaccination, or your vet certifying your pet's health and well being. You can still finish signing in; please give us a call once your pet has been assessed."
-      : "We'll need a note from your vet confirming your pet shouldn't be vaccinated and is healthy and well enough to be safely groomed.";
+      : "We'll need to speak with your vet to confirm, or receive a note from them, that your pet shouldn't be vaccinated and is healthy and well enough to be safely groomed.";
   });
   return wrap;
 }
@@ -1099,7 +1099,7 @@ document.getElementById("checkin-form").addEventListener("submit", function (eve
     const age = p.birthDate ? "born " + p.birthDate : p.ageYears ? "about " + p.ageYears + " years" : "";
     row((pet.species === "cat" ? "🐱 " : "🐶 ") + pet.name,
       [p.breed, p.weight && p.weight + " lb", age, p.vet && "Vet: " + p.vet,
-       p.rabies && "Rabies: " + { yes: "up to date", vet_note: "vet note", no: "not vaccinated" }[p.rabies]].filter(Boolean).join(" · "));
+       p.rabies && "Rabies: " + { yes: "up to date", vet_note: "vet advised against it (we'll confirm with your vet)", no: "not vaccinated" }[p.rabies]].filter(Boolean).join(" · "));
   });
   form.hidden = true;
   document.getElementById("checkin-review").hidden = false;
@@ -1561,17 +1561,17 @@ function finishBooking(parts) {
 
 function showTimes() {
   document.getElementById("book-times-area").hidden = false;
-  book.from = isoDay(1);
+  book.from = isoDay(0);
   loadTimes();
 }
-document.getElementById("book-prev").addEventListener("click", function () { if (book.from > isoDay(1)) { book.from = addIsoDays(book.from, -7); if (book.from < isoDay(1)) book.from = isoDay(1); loadTimes(); } });
+document.getElementById("book-prev").addEventListener("click", function () { if (book.from > isoDay(0)) { book.from = addIsoDays(book.from, -7); if (book.from < isoDay(0)) book.from = isoDay(0); loadTimes(); } });
 document.getElementById("book-next").addEventListener("click", function () { if (book.from < isoDay(54)) { book.from = addIsoDays(book.from, 7); loadTimes(); } });
 
 async function loadTimes() {
   const box = document.getElementById("book-days");
   document.getElementById("book-confirm").hidden = true;
   box.replaceChildren(bookEl("p", "status", "Finding open times…"));
-  document.getElementById("book-prev").disabled = book.from <= isoDay(1);
+  document.getElementById("book-prev").disabled = book.from <= isoDay(0);
   document.getElementById("book-range").textContent = dayLabel.format(new Date(book.from + "T12:00:00Z")) + " – " + dayLabel.format(new Date(addIsoDays(book.from, 6) + "T12:00:00Z"));
   let r;
   try { r = await callSystem("site_available", { p_code: LINK_CODE, p_pet: book.pet.id, p_service: book.service, p_from: book.from, p_days: 7 }, 30000); } catch (e) { r = { ok: false }; }
@@ -1705,7 +1705,7 @@ function drawAddPet(box) {
   form.append(field("Veterinary clinic", comboInput("ap-vet", "vets", null, true), "Not listed? Just type it in."));
   const rab = bookEl("div", "book-ticks");
   rab.append(bookEl("p", "book-label", "Rabies vaccination up to date?"));
-  [["yes", "Yes"], ["vet_note", "No, but I have a vet note"], ["no", "No"]].forEach(function (r) {
+  [["yes", "Yes"], ["vet_note", "No, my vet advised against it"], ["no", "No"]].forEach(function (r) {
     const label = bookEl("label", "tick");
     const input = document.createElement("input");
     input.type = "radio"; input.name = "ap-rabies"; input.id = "ap-rabies-" + r[0]; input.value = r[0]; input.required = true;
@@ -1713,7 +1713,7 @@ function drawAddPet(box) {
     rab.append(label);
   });
   form.append(rab);
-  const vetNote = bookEl("p", "text-block", "If your pet's rabies vaccine isn't up to date, we'll need a note from your vet confirming your pet shouldn't be vaccinated and is healthy and well enough to be safely groomed.");
+  const vetNote = bookEl("p", "text-block", "We'll need to speak with your vet to confirm, or receive a note from them, that your pet shouldn't be vaccinated and is healthy and well enough to be safely groomed.");
   vetNote.hidden = true;
   form.append(vetNote);
   const save = bookEl("button", "pill", "ADD PET");
@@ -1914,7 +1914,7 @@ function uploadsBox(pet) {
 function rabiesProofBox(pet) {
   const wrap = bookEl("div", "uploads-box");
   wrap.append(bookEl("p", "book-label", "Rabies proof for " + pet.name),
-    bookEl("p", "hint", "Upload a photo or PDF of the certificate or vet note, or we can call your vet to confirm. Whichever you prefer."));
+    bookEl("p", "hint", "Upload a photo or PDF of the vaccine certificate or a note from your vet, or we can call your vet to confirm. Whichever you prefer."));
   const files = fileInput("image/*,application/pdf");
   const signin = bookEl("p", "hint", "To upload, sign in with your email."); signin.setAttribute("data-needs-signin", "");
   const up = bookEl("button", "skip", "UPLOAD PROOF"); up.type = "button";
