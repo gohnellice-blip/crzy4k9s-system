@@ -566,6 +566,27 @@
       <button type="button" class="back" id="book-back">Back</button>
     </section>
 
+    <!-- MY DETAILS & PETS (signed-in client): change anything, any time. Filled in by app.js. -->
+    <section id="screen-profile" class="screen" hidden>
+      <h2 tabindex="-1">My details &amp; pets</h2>
+      <p id="profile-loading" class="status">Loading…</p>
+      <form id="profile-form" class="form" novalidate hidden>
+        <div id="profile-fields"></div>
+        <button type="submit" class="pill">SAVE CHANGES</button>
+        <p id="profile-msg" class="status" hidden></p>
+      </form>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- VISITS & BALANCE (signed-in client): past visits and any open fees. Read only. -->
+    <section id="screen-visits" class="screen" hidden>
+      <h2 tabindex="-1">Visits &amp; balance</h2>
+      <p id="visits-loading" class="status">Loading…</p>
+      <div id="visits-balance" class="book-confirm" hidden></div>
+      <div id="visits-list"></div>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
     <!-- OUR POLICIES: always here to read. Filled in by app.js from the same
          wording clients agree to, so there's only one version to keep up to date. -->
     <section id="screen-policies" class="screen" hidden>
@@ -657,6 +678,8 @@
           <ul id="notes-list" class="appt-list"></ul>
         </div>
         <div class="button-stack">
+          <button type="button" class="skip" data-go="screen-profile">MY DETAILS &amp; PETS</button>
+          <button type="button" class="skip" data-go="screen-visits">VISITS &amp; BALANCE</button>
           <button type="button" class="skip" data-go="screen-callback">REQUEST CALL</button>
           <button type="button" class="skip" data-go="screen-policies">OUR POLICIES</button>
           <button type="button" class="skip" data-go="screen-feedback">FEEDBACK</button>
