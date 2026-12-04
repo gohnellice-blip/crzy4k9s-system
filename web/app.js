@@ -10,10 +10,38 @@ const SUPABASE_URL = "https://eknmgqzhvutcqrbwzdnt.supabase.co";
 const SUPABASE_KEY = "sb_publishable_InNHFo0qIJCBQwnaUNQrHQ_9WPNPmBz";
 
 // Calls one of the two doors and gives back its answer.
+/* ---------------- Client sign-in (email + 6-digit code) ---------------- */
+// The session is kept on this device so clients stay signed in.
+const AUTH_KEY = "crzy4k9s-auth";
+function savedAuth() { try { return JSON.parse(localStorage.getItem(AUTH_KEY) || "null"); } catch (e) { return null; } }
+function saveAuth(a) {
+  try {
+    if (a) localStorage.setItem(AUTH_KEY, JSON.stringify({ access_token: a.access_token, refresh_token: a.refresh_token,
+      expires_at: a.expires_at || Math.floor(Date.now() / 1000) + (a.expires_in || 3600) }));
+    else localStorage.removeItem(AUTH_KEY);
+  } catch (e) { /* private browsing: signed in for this visit only */ }
+}
+async function authFetch(path, body) {
+  const r = await fetch(SUPABASE_URL + "/auth/v1/" + path, { method: "POST", headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY }, body: JSON.stringify(body) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.msg || data.error_description || data.message || "error");
+  return data;
+}
+async function accessToken() {
+  let a = savedAuth();
+  if (!a) return null;
+  if (a.expires_at - 60 < Date.now() / 1000) {
+    try { a = await authFetch("token?grant_type=refresh_token", { refresh_token: a.refresh_token }); saveAuth(a); }
+    catch (e) { saveAuth(null); return null; }
+  }
+  return a.access_token;
+}
+
 async function callSystem(name, args, timeoutMs) {
+  const token = await accessToken();
   const options = {
     method: "POST",
-    headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY },
+    headers: Object.assign({ "Content-Type": "application/json", apikey: SUPABASE_KEY }, token ? { Authorization: "Bearer " + token } : {}),
     body: JSON.stringify(args),
   };
   if (timeoutMs) options.signal = AbortSignal.timeout(timeoutMs);
@@ -1030,6 +1058,48 @@ function pickBookTime(day, t, button) {
   });
 }
 
+// ---------------- Sign-in screens ----------------
+let signinEmail = "";
+function signinStatus(text) { const p = document.getElementById("signin-status"); p.textContent = text || ""; p.hidden = !text; }
+document.getElementById("signin-email-form").addEventListener("submit", async function (event) {
+  event.preventDefault();
+  signinEmail = document.getElementById("signin-email").value.trim().toLowerCase();
+  signinStatus("Sending your code…");
+  try {
+    await authFetch("otp", { email: signinEmail, create_user: true });
+    document.getElementById("signin-sent-to").textContent = signinEmail;
+    document.getElementById("signin-email-form").hidden = true;
+    document.getElementById("signin-code-form").hidden = false;
+    signinStatus("");
+    document.getElementById("signin-code").focus();
+  } catch (e) {
+    signinStatus(/rate|seconds/i.test(e.message) ? "Please wait a minute, then try again." : "Sorry, we couldn't send the code. Please try again, or call us at (905)-960-2142.");
+  }
+});
+document.getElementById("signin-restart").addEventListener("click", function () {
+  document.getElementById("signin-code-form").hidden = true;
+  document.getElementById("signin-email-form").hidden = false;
+  signinStatus("");
+});
+document.getElementById("signin-code-form").addEventListener("submit", async function (event) {
+  event.preventDefault();
+  signinStatus("Checking…");
+  try {
+    const session = await authFetch("verify", { type: "email", email: signinEmail, token: document.getElementById("signin-code").value.trim() });
+    saveAuth(session);
+  } catch (e) { signinStatus("That code didn't work or has expired. Check it, or use a different email to get a new one."); return; }
+  const mine = await callSystem("claim_my_client", {}, 20000).catch(() => ({ ok: false }));
+  if (mine.ok) {
+    rememberClient(mine.code);
+    location.replace(location.pathname + "?c=" + encodeURIComponent(mine.code) + "#screen-returning");
+    return;
+  }
+  saveAuth(null);
+  signinStatus(mine.error === "notfound"
+    ? "We couldn't find that email on file. New to us? Tap \"Start here\" below. Already a client? Open \"No email on file\" below and we'll add it."
+    : "Sorry, something went wrong. Please try again, or call us at (905)-960-2142.");
+});
+
 async function loadReturning() {
   if (!LINK_CODE) return showReturningPart("ret-lost");
   if (returning && !refreshHomeLater) return showReturningPart("ret-found");
@@ -1548,6 +1618,7 @@ document.getElementById("staff-signout").addEventListener("click", function () {
 });
 document.getElementById("client-signout").addEventListener("click", function () {
   forgetClient();
+  saveAuth(null);
   location.href = location.pathname;
 });
 document.getElementById("month-prev").addEventListener("click", function () { moveMonth(-1); });

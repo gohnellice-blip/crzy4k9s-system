@@ -538,10 +538,7 @@
           <p>While you wait, explore our tips on skin, coat and grooming!</p>
           <button type="button" class="pill" data-go="screen-feed">READ OUR POSTS</button>
         </div>
-        <div class="explore-box">
-          <p>Received your personal code? Enter it here to see your details!</p>
-          <button type="button" class="pill" data-go="screen-code-login">ENTER MY CODE</button>
-        </div>
+        <p class="hint">Next time, sign in with the email you just gave us to see your appointments and book online.</p>
         <button type="button" class="skip" data-home>BACK TO HOME</button>
       </div>
       <button type="button" class="back" id="intake-back" data-back>Back</button>
@@ -650,8 +647,25 @@
 
       <!-- No link, or the link didn't work -->
       <div id="ret-lost" hidden>
-        <h2 tabindex="-1">Let's get you into your account!</h2>
-        <p class="text-block">Every client has their own personal link to their account, no password needed. Lost it, or never received one? Enter your pet's name and the last 4 digits of your phone number, and we'll text it to you!</p>
+        <h2 tabindex="-1">Sign in</h2>
+        <p class="text-block">No password needed. Enter the email we have on file and we'll email you a 6-digit code.</p>
+        <form id="signin-email-form" class="form">
+          <label for="signin-email">Email</label>
+          <input id="signin-email" type="email" autocomplete="email" required>
+          <button type="submit" class="pill">EMAIL ME A CODE</button>
+        </form>
+        <form id="signin-code-form" class="form" hidden>
+          <p class="text-block">We sent a code to <b id="signin-sent-to"></b>. It can take a minute; check your junk folder too.</p>
+          <label for="signin-code">6-digit code</label>
+          <input id="signin-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+          <button type="submit" class="pill">SIGN IN</button>
+          <button type="button" id="signin-restart" class="skip">Use a different email</button>
+        </form>
+        <p id="signin-status" class="status" hidden></p>
+
+        <details class="signin-help">
+          <summary>No email on file, or it isn't working?</summary>
+          <p class="text-block">Enter your pet's name and the last 4 digits of your phone number, and we'll get you set up.</p>
         <form id="lost-form" class="form">
           <label for="lost-pet">Pet's name</label>
           <input id="lost-pet" name="petName" type="text" required>
@@ -670,14 +684,12 @@
           <p id="lost-success" class="status" hidden>Thank you! We'll call/text you at our soonest convenience!</p>
           <p id="lost-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905)-960-2142.</p>
         </form>
+        </details>
         <div class="explore-box" data-explore hidden>
         <p>While you wait, explore our tips on skin, coat and grooming!</p>
         <button type="button" class="pill" data-go="screen-feed">READ OUR POSTS</button>
       </div>
-        <div class="explore-box">
-          <p>Received your personal code? Enter it here to see your details!</p>
-          <button type="button" class="pill" data-go="screen-code-login">ENTER MY CODE</button>
-        </div>
+        <p class="hint">New to Crzy4k9s &amp; Cats 2? <a href="#screen-pet-type">Start here</a>.</p>
       </div>
 
       <button type="button" class="back" data-back>Back</button>
