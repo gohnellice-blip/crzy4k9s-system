@@ -13,7 +13,7 @@
 </head>
 <body>
   <header class="brand-bar"><img src="../images/logo-web.webp" alt="Crzy4k9s &amp; Cats 2 Dog &amp; Cat Grooming"></header>
-  <div id="test-banner">Staff only: real client information. Texts to clients are not switched on yet.</div>
+  <div id="test-banner">Staff only: real client information.</div>
 
   <main id="login" hidden>
     <h1 class="center">Staff sign in</h1>
@@ -35,6 +35,7 @@
         <button id="view-timeline"><span aria-hidden="true">🕘</span> Timeline</button>
         <button id="view-month"><span aria-hidden="true">📅</span> Month</button>
         <button id="open-requests"><span aria-hidden="true">📥</span> Requests <span id="req-count" class="badge" hidden></span></button>
+        <button id="open-texts"><span aria-hidden="true">💬</span> Texts <span id="text-count" class="badge" hidden></span></button>
         <button id="open-learn"><span aria-hidden="true">📚</span> Learn</button>
         <button id="open-prices"><span aria-hidden="true">💲</span> Prices</button>
       </nav>
@@ -141,6 +142,14 @@
   </main>
 
   <div id="detail" class="detail" hidden></div>
+  <div id="texts" class="learn texts" hidden>
+    <div class="learn-bar"><button id="close-texts" class="ghost small">‹ Back to the schedule</button><strong id="texts-title">Texts</strong></div>
+    <div class="texts-body">
+      <div id="texts-switch" class="texts-switch"></div>
+      <div id="texts-list"></div>
+      <div id="texts-thread" hidden></div>
+    </div>
+  </div>
   <div id="learn" class="learn" hidden>
     <div class="learn-bar"><button id="close-learn" class="ghost small">‹ Back to the schedule</button><strong>Skin and Coat School</strong></div>
     <iframe id="learn-frame" title="Skin and Coat School"></iframe>

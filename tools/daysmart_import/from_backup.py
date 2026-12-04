@@ -164,7 +164,7 @@ class Writer:
             self.n += 1
             name = f"{self.n:02d}_{label}" + (f"_part{part}" if part > 1 or size > MAX_FILE_BYTES else "") + ".sql"
             with open(os.path.join(self.folder, name), "w", encoding="utf-8") as f:
-                f.write(header + "begin;\n" + PREFLIGHT + "\n".join(chunk) + "\n" + footer + "commit;\n")
+                f.write(header + "begin;\n" + "set local app.no_texts = 'on';  -- a DaySmart refresh never texts clients\n" + PREFLIGHT + "\n".join(chunk) + "\n" + footer + "commit;\n")
             self.files.append(name)
             part, chunk, size = part + 1, [], 0
 
