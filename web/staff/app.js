@@ -526,8 +526,18 @@ async function openDetail(id) {
 
   // 7b. Plan the year (pre-booked schedule) from this visit.
   const planSlot = el('div', { class: 'rc-slot' });
+  // Only offer "Plan the year" when nothing is booked after this visit (already pre-booked clients don't need it).
+  let bookedAhead = null;
+  if (['booked', 'done'].includes(a.status) && pets.length) {
+    const later = await db.from('appointments').select('starts_at, appointment_items!inner(pet_id)')
+      .in('appointment_items.pet_id', pets.map((p) => p.id)).eq('status', 'booked').gt('starts_at', a.starts_at)
+      .order('starts_at', { ascending: false }).limit(1);
+    bookedAhead = later.data?.[0]?.starts_at || null;
+  }
   const planBox = ['booked', 'done'].includes(a.status) && pets.length
-    ? section('🗓 Pre-booked schedule', el('button', { class: 'd-btn', onclick: () => openPlanYear(a, pets, planSlot) }, 'Plan the year'), planSlot) : null;
+    ? section('🗓 Pre-booked schedule', bookedAhead
+        ? el('p', { class: 'muted' }, 'Already booked ahead until ' + shortDate.format(new Date(bookedAhead)) + '. "Plan the year" shows on their last booked visit.')
+        : el('button', { class: 'd-btn', onclick: () => openPlanYear(a, pets, planSlot) }, 'Plan the year'), planSlot) : null;
 
   const card = el('div', { class: 'detail-card k-' + kind }, head, actions,
     alerts.length ? el('div', { class: 'alerts' }, ...alerts) : null,

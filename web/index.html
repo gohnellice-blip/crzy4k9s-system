@@ -111,7 +111,7 @@
       <div class="button-stack">
         <button type="button" class="pill choice" data-answer="rabies" data-value="YES" data-go="screen-vet">YES</button>
         <button type="button" class="pill choice" data-answer="rabies" data-value="NO" data-go="screen-rabies-no">NO</button>
-        <button type="button" class="pill choice" data-answer="rabies" data-value="VET NOTE" data-go="screen-vet">VET NOTE</button>
+        <button type="button" class="pill choice" data-answer="rabies" data-value="VET NOTE" data-go="screen-vet">NO, MY VET ADVISED AGAINST IT</button>
       </div>
       <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
       <button type="button" class="back" data-back>Back</button>
@@ -130,7 +130,7 @@
     <section id="screen-vet" class="screen" hidden>
       <h2 tabindex="-1">WHICH VET CLINIC?</h2>
       <!-- Shown only when VET NOTE was picked -->
-      <p id="vet-note-text" class="text-block" hidden>If your pet's rabies vaccine isn't up to date, we'll need a note from your vet confirming your pet shouldn't be vaccinated and is healthy and well enough to be safely groomed.</p>
+      <p id="vet-note-text" class="text-block" hidden>We'll need to speak with your vet to confirm, or receive a note from them, that your pet shouldn't be vaccinated and is healthy and well enough to be safely groomed.</p>
       <form id="vet-form" class="form" data-next="screen-breed">
         <label for="vet-clinic" class="visually-hidden">WHICH VET CLINIC?</label>
         <!-- Searchable menu: the list opens when tapped and narrows as they type (app.js "combo"). -->

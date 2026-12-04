@@ -134,3 +134,19 @@ select pg_temp.check('a Saturday with nail trims booked opens for nails, inside 
      from sat, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (select d from sat)) t));
 select pg_temp.check('…but still no full service that day',
   (select count(*) = 0 from sat, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Full Service, up to 20 lb'), (select d from sat)) t));
+
+-- Step 30: minimum notice and same-day booking.
+reset role;
+select pg_temp.check('no client time is sooner than the notice (3 h nails)',
+  (select coalesce(bool_and(t >= now() + interval '3 hours'), true)
+     from private.client_starts('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (now() at time zone 'America/Toronto')::date) t));
+select pg_temp.check('full service needs 24 hours'' notice',
+  (select coalesce(bool_and(t >= now() + interval '24 hours'), true)
+     from private.client_starts('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Full Service, up to 20 lb'), (now() at time zone 'America/Toronto')::date + 1) t));
+create temp table nsvc as select id from public.services where name = 'Nail Trim, single';
+grant select on nsvc to anon;
+set role anon;
+select pg_temp.check('open times can include today',
+  (select (r -> 'days' -> 0 ->> 'date')::date = (now() at time zone 'America/Toronto')::date
+     from (select public.site_available('PLANNER234', '20000000-0000-0000-0000-0000000000c6', (select id from nsvc), current_date - 1, 2) r) x));
+reset role;
