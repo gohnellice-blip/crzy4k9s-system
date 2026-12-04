@@ -26,7 +26,8 @@ const json = (body: unknown, status = 200) =>
 
 // ---------- 1. Send what's due ----------
 async function sendDue() {
-  const key = Deno.env.get("QUO_API_KEY");
+  // Pasted keys sometimes pick up spaces, line breaks or invisible characters: keep only key characters.
+  const key = (Deno.env.get("QUO_API_KEY") ?? "").replace(/[^\x21-\x7E]/g, "");
   if (!key) return { sent: 0, failed: 0, note: "QUO_API_KEY is not set" };
   const { data: due, error } = await db.rpc("texts_take_due", { p_limit: 20 });
   if (error) throw new Error(error.message);
