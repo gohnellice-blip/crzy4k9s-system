@@ -6,13 +6,17 @@
   <meta name="robots" content="noindex">
   <title>Crzy4k9s Staff</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="../images/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Crzy4k9s Staff">
+  <meta name="theme-color" content="#d60613">
 </head>
 <body>
+  <header class="brand-bar"><img src="../images/logo-web.webp" alt="Crzy4k9s &amp; Cats 2 Dog &amp; Cat Grooming"></header>
   <div id="test-banner">Staff only: real client information. Texts to clients are not switched on yet.</div>
 
   <main id="login" hidden>
-    <h1>Crzy4k9s &amp; Cats 2</h1>
-    <p class="sub">Staff sign in</p>
+    <h1 class="center">Staff sign in</h1>
     <form id="login-form">
       <label>Email <input type="email" id="email" autocomplete="username" required></label>
       <label>Password <input type="password" id="password" autocomplete="current-password" required></label>
@@ -37,6 +41,7 @@
         <span class="spacer"></span>
         <button id="view-list" class="chip on">List</button>
         <button id="view-timeline" class="chip">Timeline</button>
+        <button id="view-month" class="chip">Month</button>
       </div>
     </header>
     <section id="requests" class="card" hidden>
@@ -71,7 +76,7 @@
           <button id="change-client" class="link" hidden>Change</button></div>
         <div id="client-pick">
           <input id="client-search" placeholder="Type a name to search">
-          <p class="line">Real clients are not in the new system yet, so use a TEST client or add a new one.</p>
+          <p class="line">Search by the client's first or last name.</p>
           <div id="client-results" class="tiles"></div>
           <button id="new-client-btn" class="link">+ New client</button>
           <div id="new-client" class="mini-form" hidden>
@@ -121,6 +126,7 @@
       </div>
     </section>
     <div id="timeline" class="timeline" hidden></div>
+    <div id="month" class="month" hidden></div>
     <section id="list" aria-live="polite"></section>
     <p id="empty" class="muted" hidden>Nothing booked this day.</p>
     <button id="make-test" class="secondary">Add test appointments to this day</button>
