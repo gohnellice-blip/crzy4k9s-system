@@ -8,6 +8,9 @@
 // The key is the public (publishable) one: the database decides what it may do.
 const SUPABASE_URL = "https://eknmgqzhvutcqrbwzdnt.supabase.co";
 const SUPABASE_KEY = "sb_publishable_InNHFo0qIJCBQwnaUNQrHQ_9WPNPmBz";
+// Google address lookup (Places API New). A browser key: it only works on our own
+// sites (website restriction in Google Cloud) and has a daily cap, so it is safe here.
+const GOOGLE_MAPS_KEY = "AIzaSyBGYfqAlP444EVHa9RkGgC1Nr4mb-yo9NY";
 
 // Calls one of the two doors and gives back its answer.
 /* ---------------- Client sign-in (email + code; Supabase sends 6 or 8 digits) ---------------- */
@@ -998,6 +1001,78 @@ document.addEventListener("input", function (event) {
 function checkAddresses(form) {
   form.querySelectorAll("[data-address]").forEach((el) => el.setCustomValidity(el.value.trim() && !isValidAddress(el.value) ? ADDRESS_MESSAGE : ""));
 }
+// ---------- Address suggestions as they type (Google Places) ----------
+// Loads Google's script only when someone starts typing an address. Picking a
+// suggestion fills in the full address with the postal code. If Google can't be
+// reached, the box simply works as a normal text box.
+let placesReady = null;
+function loadPlaces() {
+  if (placesReady) return placesReady;
+  placesReady = new Promise(function (resolve, reject) {
+    if (window.google && google.maps && google.maps.importLibrary) return resolve();
+    window.__placesLoaded = resolve;
+    const s = document.createElement("script");
+    s.src = "https://maps.googleapis.com/maps/api/js?key=" + GOOGLE_MAPS_KEY + "&v=weekly&loading=async&callback=__placesLoaded";
+    s.async = true; s.onerror = reject;
+    document.head.append(s);
+  }).then(() => google.maps.importLibrary("places"));
+  placesReady.catch(() => { placesReady = null; });
+  return placesReady;
+}
+function attachAddressLookup(input) {
+  if (input.dataset.lookup) return;
+  input.dataset.lookup = "1";
+  input.setAttribute("autocomplete", "off");  // our suggestions instead of the browser's
+  const list = document.createElement("ul");
+  list.className = "combo-list"; list.hidden = true;
+  input.insertAdjacentElement("afterend", list);
+  let token = null, timer = null, lastQuery = "";
+  const close = () => { list.hidden = true; list.replaceChildren(); };
+  input.addEventListener("input", function () {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 4 || isValidAddress(q)) { close(); return; }
+    timer = setTimeout(async function () {
+      try {
+        const places = await loadPlaces();
+        if (!token) token = new places.AutocompleteSessionToken();
+        lastQuery = q;
+        const { suggestions } = await places.AutocompleteSuggestion.fetchAutocompleteSuggestions({
+          input: q, sessionToken: token, includedRegionCodes: ["ca"],
+          locationBias: { lat: 44.10, lng: -79.49 }, // Holland Landing area first
+        });
+        if (input.value.trim() !== lastQuery) return;
+        const items = (suggestions || []).map((x) => x.placePrediction).filter(Boolean).slice(0, 5);
+        if (!items.length) { close(); return; }
+        list.replaceChildren(...items.map(function (pred) {
+          const li = document.createElement("li");
+          li.textContent = pred.text.toString().replace(/, Canada$/, "");
+          li.addEventListener("mousedown", async function (e) {
+            e.preventDefault();
+            try {
+              const place = pred.toPlace();
+              await place.fetchFields({ fields: ["formattedAddress"] });
+              input.value = (place.formattedAddress || li.textContent).replace(/, Canada$/, "");
+            } catch (err) { input.value = li.textContent; }
+            token = null;  // one lookup session per address
+            close();
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+            input.dispatchEvent(new Event("change", { bubbles: true }));
+            if (!isValidAddress(input.value)) input.setCustomValidity(ADDRESS_MESSAGE);
+          });
+          return li;
+        }));
+        list.hidden = false;
+      } catch (err) { close(); }
+    }, 250);
+  });
+  input.addEventListener("blur", () => setTimeout(close, 150));
+}
+document.addEventListener("focusin", function (event) {
+  const t = event.target;
+  if (t && t.hasAttribute && t.hasAttribute("data-address")) attachAddressLookup(t);
+});
+
 function phoneInput(id, required) {
   const input = makeInput(id, "tel", { maxlength: "20", autocomplete: "tel", inputmode: "tel", placeholder: "e.g. 905-555-0123" }, required);
   input.setAttribute("data-phone", "");
