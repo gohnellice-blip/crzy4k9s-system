@@ -1,5 +1,22 @@
 # DaySmart import tool
 
+## Recommended: from the full DaySmart backup (`from_backup.py`)
+DaySmart's "Pet Cloud Backup" (.xml) holds the whole database, so it fills in what the reports can't:
+phones, emails, addresses, text-reminder consent, staff notes, pet weights, birthdays, vets,
+DaySmart checkboxes as staff-only notes, future appointments with DaySmart's own booked times,
+Ellice's and Shauntra's time blocks (as personal time) and completed visits since March 2024.
+Past cancels and no-shows are left out on purpose: the new fee rules start fresh.
+
+```
+python tools/daysmart_import/from_backup.py --backup BACKUP.xml --out "C:\path\outside\project" [--waivers submissions.csv] [--from 2026-12-04]
+```
+It writes numbered `.sql` files to paste into the Supabase SQL Editor in order, plus `09_check_it_worked.sql`,
+`review.csv` and `summary.txt`. Every insert only fills blanks and IDs come from DaySmart IDs, so loading a
+fresh backup later adds what's new without duplicating or overwriting anything edited in the new system.
+First real load: December 3, 2026 (1,752 clients, 2,262 pets, 304 upcoming, 2,930 past visits, 253 time blocks).
+
+## Older: from DaySmart reports (`prepare.py`)
+
 Turns your DaySmart exports into clean files, one per database table, ready to load into Supabase.
 
 ## What it does
