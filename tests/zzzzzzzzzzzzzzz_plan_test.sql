@@ -4,7 +4,7 @@ create or replace function pg_temp.check(label text, ok boolean) returns void la
   $$ begin raise notice '% %', case when ok then 'PASS' else 'FAIL' end, label; end $$;
 reset role;
 insert into public.clients (id, first_name, phone, email, address, alternate_contact, link_code)
-values ('10000000-0000-0000-0000-0000000000c5', 'Planner', '905-555-0195', 'pl@x.ca', '6 Main St', 'Sam, 905-555-0100', 'PLANNER234');
+values ('10000000-0000-0000-0000-0000000000c5', 'Planner', '905-555-0195', 'pl@x.ca', '6 Main St, Holland Landing ON L9N 1A1', 'Sam, 905-555-0100', 'PLANNER234');
 insert into public.pets (id, client_id, name, species, breed, weight_lbs, age_note) values
   ('20000000-0000-0000-0000-0000000000c5', '10000000-0000-0000-0000-0000000000c5', 'Biscuit', 'dog', 'Bichon', 15, '4 years');
 create temp table svc as select id from public.services where name = 'Full Service, up to 20 lb';
@@ -50,3 +50,31 @@ select pg_temp.check('staff are told it was approved (and about the moved visit)
   exists (select 1 from public.requests where client_id = '10000000-0000-0000-0000-0000000000c5' and details ->> 'summary' like 'Approved the pre-booked schedule: 9 visits booked, 1 moved%'));
 set role anon;
 select pg_temp.check('no plans left waiting', (select jsonb_array_length(public.site_plans('PLANNER234') -> 'plans') = 0));
+
+-- Snug client times and limited Saturdays (step 27).
+reset role;
+select pg_temp.check('address check: a real address passes, "1 Main" and missing postal codes don''t',
+  private.valid_address('45 Grist Mill Rd, Holland Landing ON L9N 1A1') and not private.valid_address('1 Main')
+  and not private.valid_address('45 Grist Mill Rd, Holland Landing'));
+create temp table busy_day as select private.local_date(min(a.starts_at)) as d
+  from public.appointments a join public.appointment_items i on i.appointment_id = a.id
+ where i.pet_id = '20000000-0000-0000-0000-0000000000c5' and a.status = 'booked' and extract(dow from private.local_date(a.starts_at)) between 1 and 5;
+select pg_temp.check('no gaps: on a day with a booking, clients only see times touching it',
+  (select bool_and(exists (select 1 from public.appointments a join public.appointment_staff s on s.appointment_id = a.id
+                            where a.status in ('booked', 'done') and (a.ends_at between t - interval '15 minutes' and t
+                                   or a.starts_at between t + interval '30 minutes' and t + interval '4 hours')))
+     from busy_day, private.client_starts('20000000-0000-0000-0000-0000000000c5',
+            (select id from public.services where name = 'Nail Trim, single'), (select d from busy_day)) t));
+select pg_temp.check('no gaps: staff still see every open time',
+  (select count(*) from busy_day, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (select d from busy_day)) t)
+  > (select count(*) from busy_day, private.client_starts('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (select d from busy_day)) t));
+create temp table sat as select current_date + 7 + ((6 - extract(dow from current_date + 7)::integer + 7) % 7) as d;
+select pg_temp.check('Saturdays are closed unless listed',
+  (select count(*) = 0 from sat, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (select d from sat)) t));
+update public.app_settings set value = jsonb_build_array(jsonb_build_object('date', (select d from sat), 'from', '10:00', 'to', '13:00')) where key = 'open_saturdays';
+select pg_temp.check('a listed Saturday opens only inside its times',
+  (select count(*) > 0 and bool_and(private.local_time(t) >= '10:00' and private.local_time(t) < '13:00')
+     from sat, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (select d from sat)) t));
+select pg_temp.check('no full service on Saturdays, even a listed one',
+  (select count(*) = 0 from sat, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Full Service, up to 20 lb'), (select d from sat)) t));
+update public.app_settings set value = '[]'::jsonb where key = 'open_saturdays';

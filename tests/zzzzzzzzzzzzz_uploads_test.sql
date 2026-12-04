@@ -5,7 +5,7 @@ create or replace function pg_temp.check(label text, ok boolean) returns void la
 reset role;
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a7', 'up@x.ca');
 insert into public.clients (id, first_name, phone, email, address, alternate_contact, link_code, auth_user_id)
-values ('10000000-0000-0000-0000-0000000000a7', 'Uploader', '905-555-0197', 'up@x.ca', '5 Main St', 'Sam, 905-555-0100', 'UPLOAD2345', '00000000-0000-0000-0000-0000000000a7');
+values ('10000000-0000-0000-0000-0000000000a7', 'Uploader', '905-555-0197', 'up@x.ca', '5 Main St, Holland Landing ON L9N 1A1', 'Sam, 905-555-0100', 'UPLOAD2345', '00000000-0000-0000-0000-0000000000a7');
 insert into public.pets (id, client_id, name, species, breed, weight_lbs, age_note) values
   ('20000000-0000-0000-0000-0000000000a7', '10000000-0000-0000-0000-0000000000a7', 'Pixel', 'dog', 'Pug', 18, '2 years');
 insert into public.pet_health (pet_id, vet_clinic, rabies_status) values ('20000000-0000-0000-0000-0000000000a7', 'HLAH', 'vet_note');

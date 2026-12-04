@@ -4,7 +4,7 @@ create or replace function pg_temp.check(label text, ok boolean) returns void la
   $$ begin raise notice '% %', case when ok then 'PASS' else 'FAIL' end, label; end $$;
 reset role;
 insert into public.clients (id, first_name, phone, email, address, alternate_contact, link_code)
-values ('10000000-0000-0000-0000-0000000000c3', 'Mover', '905-555-0193', 'm@x.ca', '4 Main St', 'Sam, 905-555-0100', 'MOVERS2345');
+values ('10000000-0000-0000-0000-0000000000c3', 'Mover', '905-555-0193', 'm@x.ca', '4 Main St, Holland Landing ON L9N 1A1', 'Sam, 905-555-0100', 'MOVERS2345');
 insert into public.pets (id, client_id, name, species, breed, weight_lbs, age_note) values
   ('20000000-0000-0000-0000-0000000000c3', '10000000-0000-0000-0000-0000000000c3', 'Milo', 'dog', 'Beagle', 20, '3 years');
 insert into public.pet_health (pet_id, vet_clinic, rabies_status) values ('20000000-0000-0000-0000-0000000000c3', 'HLAH', 'vaccinated');
@@ -20,7 +20,7 @@ set role anon;
 create temp table svc as select (public.site_recommend('{"code":"MOVERS2345","pet":"20000000-0000-0000-0000-0000000000c3","want":"nails"}') -> 'service' ->> 'id')::uuid as id;
 create temp table days as select d ->> 'date' as day, d -> 'times' as times
   from jsonb_array_elements(public.site_available('MOVERS2345', '20000000-0000-0000-0000-0000000000c3', (select id from svc), current_date + 5, 14) -> 'days') d
- where jsonb_array_length(d -> 'times') > 1;
+ where jsonb_array_length(d -> 'times') > 0;
 create temp table b as select public.site_book(jsonb_build_object('code', 'MOVERS2345', 'pet', '20000000-0000-0000-0000-0000000000c3',
   'service', (select id from svc), 'start', (select times ->> 0 from days order by day limit 1))) r;
 select pg_temp.check('booked (to move it next)', (select r ->> 'status' = 'booked' from b));
@@ -35,7 +35,7 @@ select pg_temp.check('another client can''t move it',
 select pg_temp.check('a time that isn''t open is refused',
   (select public.site_move(jsonb_build_object('code', 'MOVERS2345', 'ticket', (select id from appt), 'start', (select day from days order by day limit 1) || 'T03:00')) ->> 'error') = 'taken');
 create temp table mv as select public.site_move(jsonb_build_object('code', 'MOVERS2345', 'ticket', (select id from appt),
-  'start', (select times ->> 1 from days order by day desc limit 1))) r;
+  'start', (select times ->> 0 from days order by day desc limit 1))) r;
 select pg_temp.check('moved to an open time', (select (r ->> 'ok')::boolean and not (r ->> 'shortNotice')::boolean from mv));
 reset role;
 select pg_temp.check('the same appointment moved (not cancelled), and staff can see it',

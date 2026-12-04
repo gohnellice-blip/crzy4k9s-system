@@ -962,6 +962,25 @@ function rabiesChoice(name) {
   return wrap;
 }
 function radioValue(name) { const el = document.querySelector("input[name='" + name + "']:checked"); return el ? el.value : ""; }
+// A real address: street number + street, and a postal code (used for welfare checks).
+const ADDRESS_MESSAGE = "Please enter your full address: street number and street, town, and postal code (e.g. 12 Main St, Holland Landing ON L9N 1A1).";
+function isValidAddress(text) {
+  const a = String(text || "").trim();
+  return /^[0-9]+[A-Za-z]?[ ,-]+[A-Za-z]/.test(a) && /[A-Z][0-9][A-Z][ -]?[0-9][A-Z][0-9]/i.test(a) && a.length >= 15;
+}
+function addressInput(id) {
+  const input = makeInput(id, "text", { maxlength: "300", autocomplete: "street-address", placeholder: "12 Main St, Holland Landing ON L9N 1A1" }, true);
+  input.setAttribute("data-address", "");
+  return input;
+}
+document.addEventListener("input", function (event) {
+  const input = event.target;
+  if (!input.hasAttribute || !input.hasAttribute("data-address")) return;
+  input.setCustomValidity(input.value.trim() === "" || isValidAddress(input.value) ? "" : ADDRESS_MESSAGE);
+});
+function checkAddresses(form) {
+  form.querySelectorAll("[data-address]").forEach((el) => el.setCustomValidity(el.value.trim() && !isValidAddress(el.value) ? ADDRESS_MESSAGE : ""));
+}
 function phoneInput(id, required) {
   const input = makeInput(id, "tel", { maxlength: "20", autocomplete: "tel", inputmode: "tel", placeholder: "e.g. 905-555-0123" }, required);
   input.setAttribute("data-phone", "");
@@ -992,7 +1011,9 @@ function showCheckin() {
         box.append(field("Email", em));
       }
       if (missing.indexOf("address") !== -1) {
-        box.append(field("Home address", makeInput("ci-address", "text", { maxlength: "300", autocomplete: "street-address", placeholder: "Street, town, postal code" }, true)));
+        const ad = addressInput("ci-address");
+        if (n.have && n.have.address) ad.value = n.have.address;
+        box.append(field("Home address", ad, "We need your full address in case of a welfare check, or if a pet isn't picked up."));
       }
       if (missing.indexOf("emergency_contact") !== -1) {
         box.append(field("Emergency contact's name", makeInput("ci-emergency-name", "text", { maxlength: "150", placeholder: "e.g. Sam Smith" }, true),
@@ -1055,6 +1076,7 @@ document.getElementById("checkin-form").addEventListener("submit", function (eve
   const error = document.getElementById("checkin-error");
   error.hidden = true;
   form.querySelectorAll("[data-phone]").forEach((el) => el.setCustomValidity(el.value.trim() && !isValidPhone(el.value) ? PHONE_MESSAGE : ""));
+  checkAddresses(form);
   if (!form.reportValidity()) return;
   for (const pet of n.pets) {
     if (pet.missing.indexOf("age") !== -1 && !checkinValue("ci-age-" + pet.id) && !checkinValue("ci-ageyears-" + pet.id)) {
@@ -1104,6 +1126,7 @@ document.getElementById("checkin-save").addEventListener("click", async function
     phone: "That phone number doesn't look right. Tap EDIT to check it.",
     emergency_phone: "The emergency contact's phone doesn't look right. Tap EDIT to check it.",
     email: "That email doesn't look right. Tap EDIT to check it.",
+    address: "We need your full address (street number and street, town, postal code). Tap EDIT to check it.",
   };
   try {
     const result = await callSystem("site_checkin", { p: checkinData() }, 20000);
@@ -1178,6 +1201,15 @@ const CONCERNS = {
   health: "A health change or new medication",
 };
 const LAST_GROOM = { under2: "Under 2 months ago", "2to4": "2 to 4 months ago", over4: "Over 4 months ago", never: "Never" };
+const FLAG_TEXT = {
+  matting: "Tangles or matting (extra time or a different plan may be needed)",
+  skin: "The skin concern (we may suggest checking with your vet)",
+  health: "The health change or new medication",
+  nervous: "Nerves: we'll plan a gentle, go-slow visit",
+  senior: "A senior-friendly plan",
+  big: "Size (dogs over 50 lb)",
+  long_time: "The coat, since it's been a while",
+};
 const REASONS = {
   matting: "Tangles or matting need a hands-on look, so we can plan the gentlest way through them.",
   skin: "We'd like to see the skin first, and we may suggest checking with your vet.",
@@ -1453,6 +1485,15 @@ async function drawResult(box) {
     box.append(stepTitle("Here's what fits " + book.pet.name));
     const card = bookEl("div", "book-pick");
     card.append(bookEl("p", "book-confirm-title", r.service.name));
+    book.flags = (r.flags || []).filter((f) => FLAG_TEXT[f]);
+    if (book.flags.length) {
+      const note = bookEl("div", "notice-box");
+      note.append(bookEl("p", null, "Thanks for letting us know. We'll take a close look at:"));
+      const ul = bookEl("ul", "book-reasons");
+      book.flags.forEach((f) => ul.append(bookEl("li", null, FLAG_TEXT[f])));
+      note.append(ul, bookEl("p", null, "We'll confirm your booking ourselves, and let you know if anything changes the plan or the estimate."));
+      card.append(note);
+    }
     card.append(bookEl("p", "hint", "Estimates are shown with each time, before you book."));
     box.append(card);
     showTimes();
@@ -1551,7 +1592,7 @@ function pickBookTime(day, t, button) {
   button.classList.add("on");
   if (book.move) return pickMoveTime(day, t);
   // A pet's first visit always waits for a yes from us.
-  const instant = book.options.mode !== "approve" && book.pet.seen;
+  const instant = book.options.mode !== "approve" && book.pet.seen && !(book.flags && book.flags.length);
   const box = document.getElementById("book-confirm");
   const notes = bookEl("textarea"); notes.rows = 2; notes.maxLength = 500; notes.placeholder = "Anything else we should know? (optional)";
   const label = instant ? "BOOK IT" : "SEND BOOKING REQUEST";
@@ -1571,7 +1612,8 @@ function pickBookTime(day, t, button) {
   go.addEventListener("click", async function () {
     go.disabled = true; go.textContent = "Sending…";
     let r;
-    try { r = await callSystem("site_book", { p: { code: LINK_CODE, pet: book.pet.id, service: book.service, start: t, notes: notes.value.trim(), answers: answersText(), dontWant: (book.a.dontWant || "").trim(), earlier: earlierBox.checked } }, 30000); } catch (e) { r = { ok: false }; }
+    try { r = await callSystem("site_book", { p: { code: LINK_CODE, pet: book.pet.id, service: book.service, start: t, notes: notes.value.trim(), answers: answersText(), dontWant: (book.a.dontWant || "").trim(), earlier: earlierBox.checked,
+      flagged: Boolean(book.flags && book.flags.length), flagText: (book.flags || []).map((f) => FLAG_TEXT[f]).join("; ") } }, 30000); } catch (e) { r = { ok: false }; }
     if (!r.ok) {
       msg.textContent = r.error === "taken" ? "Sorry, that time was just taken. Please pick another."
         : r.error === "rabies" ? "We can't book this pet online without rabies vaccination. Please call us."
@@ -1728,7 +1770,7 @@ async function showProfile() {
   const ph = phoneInput("pf-phone", true); ph.value = profile.phone; box.append(field("Phone number", ph));
   const em = makeInput("pf-email", "email", { maxlength: "200", autocomplete: "email" }, true); em.value = profile.email;
   box.append(field("Email", em, "This is also the email you sign in with."));
-  const ad = makeInput("pf-address", "text", { maxlength: "300", autocomplete: "street-address" }, true); ad.value = profile.address;
+  const ad = addressInput("pf-address"); ad.value = profile.address;
   box.append(field("Home address", ad));
   box.append(bookEl("p", "hint", "Emergency contact on file: " + (profile.emergency || "none")));
   box.append(field("New emergency contact's name (only to change it)", makeInput("pf-emergency-name", "text", { maxlength: "150" }, false)));
@@ -1911,6 +1953,7 @@ document.getElementById("profile-form").addEventListener("submit", async functio
   const msg = document.getElementById("profile-msg");
   msg.hidden = true;
   form.querySelectorAll("[data-phone]").forEach((el) => el.setCustomValidity(el.value.trim() && !isValidPhone(el.value) ? PHONE_MESSAGE : ""));
+  checkAddresses(form);
   if (!form.reportValidity()) return;
   const v = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ""; };
   const changed = (now, was) => (now !== String(was == null ? "" : was) ? now : "");
@@ -1927,7 +1970,7 @@ document.getElementById("profile-form").addEventListener("submit", async functio
   let r;
   try { r = await callSystem("site_update_profile", { p: data }, 20000); } catch (e) { r = { ok: false }; }
   button.disabled = false;
-  const errors = { phone: "That phone number doesn't look right.", emergency_phone: "The emergency contact's phone doesn't look right.", email: "That email doesn't look right." };
+  const errors = { phone: "That phone number doesn't look right.", emergency_phone: "The emergency contact's phone doesn't look right.", email: "That email doesn't look right.", address: ADDRESS_MESSAGE };
   if (!r.ok) { msg.textContent = errors[r.error] || "Sorry, that didn't save. Please try again."; msg.hidden = false; return; }
   book.options = null;  // booking uses the new weight, etc.
   await showProfile();

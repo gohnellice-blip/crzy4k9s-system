@@ -12,7 +12,7 @@ select pg_temp.check('a new link needs email, address, emergency contact, and th
 select pg_temp.check('a wrong code gets nothing', (select public.site_needs('WRONGCODE1') ->> 'ok') = 'false');
 select pg_temp.check('a bad email is refused',
   (select public.site_checkin('{"code":"CHECKIN234","kind":"profile","email":"nope"}') ->> 'error') = 'email');
-select public.site_checkin(jsonb_build_object('code', 'CHECKIN234', 'kind', 'profile', 'email', 'a@b.ca', 'address', '1 Main St, Holland Landing', 'emergencyContact', 'Sam 905-555-0100',
+select public.site_checkin(jsonb_build_object('code', 'CHECKIN234', 'kind', 'profile', 'email', 'a@b.ca', 'address', '1 Main St, Holland Landing ON L9N 1A1', 'emergencyContact', 'Sam 905-555-0100',
   'pets', jsonb_build_array(jsonb_build_object('id', '20000000-0000-0000-0000-0000000000f1', 'breed', 'Beagle', 'weight', '18', 'ageYears', '4', 'vet', 'HLAH', 'rabies', 'yes'))));
 select pg_temp.check('details saved: nothing missing any more',
   (select jsonb_array_length(n -> 'pets') = 0 and jsonb_array_length(n -> 'client_missing') = 0 from (select public.site_needs('CHECKIN234') n) x));
@@ -33,5 +33,5 @@ select pg_temp.check('a new policy version asks everyone again',
 update public.app_settings set value = to_jsonb('Policies v2 - 2026-12-03'::text) where key = 'policy_version';
 reset role;
 select pg_temp.check('check-in saved the address and rabies',
-  (select address = '1 Main St, Holland Landing' from public.clients where id = '10000000-0000-0000-0000-0000000000f1')
+  (select address = '1 Main St, Holland Landing ON L9N 1A1' from public.clients where id = '10000000-0000-0000-0000-0000000000f1')
   and (select rabies_status = 'vaccinated' from public.pet_health where pet_id = '20000000-0000-0000-0000-0000000000f1'));

@@ -1257,7 +1257,7 @@ function requestCard(r) {
     line('Pet', d.pet), line('Service', d.service), line('Online', d.booked),
     d.estimate != null ? line('Estimate', money(d.estimate)) : null,
     line('Works', d.bookingWorks), line('Does not work', d.bookingNot),
-    line('Call back', d.callbackTime), line('Their answers', d.answers), line('Does not want', d.dontWant), line('Earlier time', d.earlier), line('Notes', d.notes), line('Match', d.match),
+    line('Call back', d.callbackTime), line('⚑ Look at', d.flags), line('Their answers', d.answers), line('Does not want', d.dontWant), line('Earlier time', d.earlier), line('Notes', d.notes), line('Match', d.match),
     line('Emergency notes', d.emergencyNotes),
     ...(Array.isArray(d.pets) ? d.pets.map((p) => line((p.type === 'CAT' ? '🐱 ' : '🐶 ') + (p.name || 'Pet'),
       [p.breed, p.age, p.weight, p.coat, p.service, p.concerns && 'Concerns: ' + p.concerns, p.dontWant && 'Does not want: ' + p.dontWant].filter(Boolean).join(' · '))) : []),
