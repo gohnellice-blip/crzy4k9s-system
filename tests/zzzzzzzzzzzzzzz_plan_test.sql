@@ -117,3 +117,20 @@ select pg_temp.check('Saturday: bath & tidy blocked, nails allowed',
   (select count(*) = 0 from sat, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Bath and Tidy, up to 20 lb'), (select d from sat)) t)
   and (select count(*) > 0 from sat, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (select d from sat)) t));
 update public.app_settings set value = '[]'::jsonb where key = 'open_saturdays';
+
+-- Step 29: a Saturday with nail trims already booked is a nail day.
+reset role;
+select pg_temp.check('an empty Saturday is still closed',
+  (select count(*) = 0 from sat, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (select d from sat)) t));
+insert into public.appointments (id, client_id, starts_at, ends_at, status)
+values ('30000000-0000-0000-0000-0000000000c7', '10000000-0000-0000-0000-0000000000c5',
+        ((select d from sat)::timestamp + time '10:00') at time zone 'America/Toronto', ((select d from sat)::timestamp + time '10:15') at time zone 'America/Toronto', 'booked');
+insert into public.appointment_items (appointment_id, pet_id, service_id, description)
+select '30000000-0000-0000-0000-0000000000c7', '20000000-0000-0000-0000-0000000000c6', id, name from public.services where name = 'Nail Trim, single';
+insert into public.appointment_staff (appointment_id, staff_id)
+select '30000000-0000-0000-0000-0000000000c7', staff_id from private.groomers_for((select id from public.services where name = 'Nail Trim, single'), 'dog') where role = 'lead' limit 1;
+select pg_temp.check('a Saturday with nail trims booked opens for nails, inside 10:00-4:00 only',
+  (select count(*) > 0 and bool_and(private.local_time(t) >= '10:00' and private.local_time(t) < '16:00')
+     from sat, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (select d from sat)) t));
+select pg_temp.check('…but still no full service that day',
+  (select count(*) = 0 from sat, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Full Service, up to 20 lb'), (select d from sat)) t));
