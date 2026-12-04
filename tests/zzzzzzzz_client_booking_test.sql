@@ -14,7 +14,7 @@ grant select on svc to anon;
 set role anon;
 select pg_temp.check('booking waits until policies are agreed',
   (select public.site_booking_options('BOOKER2345') ->> 'error') = 'checkin');
-select public.site_checkin('{"code":"BOOKER2345","kind":"agree","policies":["Cancellation","Late arrival","Grooming and handling","Disclosure of concerns","Emergency veterinary care"],"signedAs":"Booker","privacy":true}');
+select public.site_checkin('{"code":"BOOKER2345","kind":"agree","policies":["Cancellation","Late arrival","Grooming and handling","Disclosure of concerns","Emergency veterinary care","Veterinary contact"],"signedAs":"Booker","privacy":true}');
 select pg_temp.check('the dog gets dog services that fit its weight',
   (select exists (select 1 from jsonb_array_elements(public.site_booking_options('BOOKER2345') -> 'pets' -> 0 -> 'services') s where s ->> 'name' = 'Full Service, up to 20 lb')));
 grant select on svc to anon;
