@@ -2090,3 +2090,10 @@ body.has-tabs .feed-back {
 .visit-date { font-weight: 700; }
 .book-confirm .tick { margin: 0.6rem 0; }
 #visits-list { text-align: left; width: 100%; }
+.uploads-box { border: 2px dashed #d9d9d9; border-radius: 14px; padding: 0.8rem; margin: 1rem 0; }
+.uploads-box .book-label { margin-top: 0; }
+.file-input { display: block; margin: 0.4rem 0 0.6rem; }
+#profile-fields .file-input { width: auto; }
+.upload-row { border-top: 1px solid #eee; padding: 0.4rem 0; }
+.upload-row p { margin: 0.2rem 0; }
+.upload-thumb { max-width: 100%; max-height: 220px; border-radius: 10px; display: block; margin-top: 0.3rem; }

@@ -21,16 +21,16 @@ select pg_temp.check('another household''s pet can''t be changed',
      'pets', jsonb_build_array(jsonb_build_object('id', '20000000-0000-0000-0000-0000000000d1', 'weight', '99')))) ->> 'ok') = 'true'));
 select pg_temp.check('policies must all be ticked',
   (select public.site_checkin('{"code":"CHECKIN234","kind":"agree","policies":["Cancellation"],"signedAs":"Checkin","privacy":true}') ->> 'error') = 'policies');
-select public.site_checkin('{"code":"CHECKIN234","kind":"agree","policies":["Cancellation","Late arrival","Grooming and handling","Disclosure of concerns","Emergency veterinary care"],"signedAs":"Checkin","privacy":true}');
+select public.site_checkin('{"code":"CHECKIN234","kind":"agree","policies":["Cancellation","Late arrival","Grooming and handling","Disclosure of concerns","Emergency veterinary care","Veterinary contact"],"signedAs":"Checkin","privacy":true}');
 select pg_temp.check('after agreeing, policies are no longer needed',
   (select (public.site_needs('CHECKIN234') ->> 'policies_needed')::boolean = false));
 reset role;
 select pg_temp.check('the other household''s pet weight was not touched',
   (select weight_lbs is distinct from 99 from public.pets where id = '20000000-0000-0000-0000-0000000000d1'));
-update public.app_settings set value = to_jsonb('Policies v2'::text) where key = 'policy_version';
+update public.app_settings set value = to_jsonb('Policies v9 test'::text) where key = 'policy_version';
 select pg_temp.check('a new policy version asks everyone again',
   (select (public.site_needs('CHECKIN234') ->> 'policies_needed')::boolean));
-update public.app_settings set value = to_jsonb('Policies v1 - 2026-11-29'::text) where key = 'policy_version';
+update public.app_settings set value = to_jsonb('Policies v2 - 2026-12-03'::text) where key = 'policy_version';
 reset role;
 select pg_temp.check('check-in saved the address and rabies',
   (select address = '1 Main St, Holland Landing' from public.clients where id = '10000000-0000-0000-0000-0000000000f1')

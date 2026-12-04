@@ -36,7 +36,7 @@ insert into r select 'intake', public.site_post('{
            "service":"Full groom","concerns":"","dontWant":"","recommendation":"Full groom"},
           {"name":"Tom","type":"CAT","rabies":"NO","vetClinic":"","breed":"DSH","age":"5","weight":"","coat":"Short",
            "history":"","temperament":"","service":"Nails","concerns":"","dontWant":"","recommendation":""}],
-  "policies":["Cancellation","Late arrival","Grooming and handling","Disclosure of concerns","Emergency veterinary care"],
+  "policies":["Cancellation","Late arrival","Grooming and handling","Disclosure of concerns","Emergency veterinary care","Veterinary contact"],
   "signedAs":"Jane Smith","policyVersion":"Policies v1 - 2026-11-29","privacyConsent":true,"website":""}');
 insert into r select 'intake no policies', public.site_post('{"type":"intake","name":"A B","phone":"1","pets":[{"name":"X","type":"DOG"}],"policies":["Cancellation"],"signedAs":"A B","privacyConsent":true}');
 insert into r select 'intake note', public.site_post(jsonb_build_object('type', 'intake note',
@@ -65,7 +65,7 @@ select pg_temp.check('intake saves both pets with health and notes',
          and p.client_id = (select id from public.clients where first_name = 'TEST Jane')) = 'vaccinated');
 select pg_temp.check('intake saves the signed policies',
   exists (select 1 from public.agreements a join public.clients c on c.id = a.client_id
-           where c.first_name = 'TEST Jane' and a.signed_as = 'Jane Smith' and cardinality(a.policies) = 5));
+           where c.first_name = 'TEST Jane' and a.signed_as = 'Jane Smith' and cardinality(a.policies) = 6));
 select pg_temp.check('intake without every policy is refused', (select result ->> 'ok' from r where label = 'intake no policies') = 'false');
 select pg_temp.check('forgotten note joins the same request (phone checked)',
   (select result ->> 'ok' from r where label = 'intake note') = 'true'

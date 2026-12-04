@@ -290,3 +290,6 @@ body.urgent-open { overflow: hidden; }
 label.check.ignore-rules { font-weight: 500; font-size: 14px; color: var(--muted); }
 label.check.ignore-rules:has(input:checked) { color: #b45309; font-weight: 700; }
 .booking-mode { background: var(--bg); border-radius: 12px; padding: 4px 12px 10px; margin-bottom: 10px; }
+.upload-item { border-top: 1px solid #eee; padding: 0.5rem 0; }
+.upload-item p { margin: 0.2rem 0; }
+.upload-thumb { max-width: 100%; max-height: 260px; border-radius: 10px; display: block; margin-top: 0.3rem; }

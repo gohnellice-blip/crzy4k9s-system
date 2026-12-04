@@ -281,11 +281,19 @@ async function openDetail(id) {
   if (error) { box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'error' }, 'Could not open it: ' + error.message), closeBtn())); return; }
   const c = a.clients || {};
   const pets = [...new Map(a.appointment_items.filter((i) => i.pets).map((i) => [i.pets.id, i.pets])).values()];
-  const [hist, fees] = await Promise.all([
+  const [hist, fees, ups] = await Promise.all([
     db.from('appointments').select('starts_at, status, appointment_items ( description, final_price, quoted_price, pet_id )')
       .eq('client_id', a.client_id).eq('status', 'done').lt('starts_at', a.starts_at).order('starts_at', { ascending: false }).limit(6),
     db.from('balances').select('kind, amount, reason, created_at').eq('client_id', a.client_id).eq('status', 'open'),
+    // Notes and photos the client sent about these pets (this visit, or the last 4 months).
+    pets.length ? db.from('pet_uploads').select('id, pet_id, appointment_id, kind, path, note, created_at')
+      .in('pet_id', pets.map((p) => p.id)).gte('created_at', new Date(Date.now() - 120 * 86400000).toISOString())
+      .order('created_at', { ascending: false }).limit(30) : Promise.resolve({ data: [] }),
   ]);
+  const upList = ups.data || [];
+  const paths = upList.filter((u) => u.path).map((u) => u.path);
+  const signed = paths.length ? ((await db.storage.from('pet-uploads').createSignedUrls(paths, 3600)).data || []) : [];
+  const urlFor = (path) => (signed.find((x) => x.path === path) || {}).signedUrl;
   const kind = kindOf(a);
   const digits = (c.phone || '').replace(/\D/g, '');
   const price = a.appointment_items.reduce((t, i) => t + Number(i.quoted_price || 0), 0);
@@ -341,6 +349,20 @@ async function openDetail(id) {
         el('div', { class: 'care-note' }, el('span', {}, NOTE_NAMES[n.kind] || 'Note'), n.body.replace(/^(DaySmart checkboxes: |From DaySmart: )/, '')))) : null);
   });
 
+  // 5b. What the client sent: notes, photos, rabies proof.
+  const UP_NAMES = { note: '📝 Note', photo: '📷 Photo', vaccine_proof: '💉 Rabies proof', vet_call: '📞 Call their vet to confirm rabies' };
+  const fromClient = upList.length ? section('From the client',
+    ...upList.map((u) => {
+      const pet = pets.find((p) => p.id === u.pet_id);
+      const url = u.path ? urlFor(u.path) : null;
+      const isPdf = (u.path || '').toLowerCase().endsWith('.pdf');
+      return el('div', { class: 'upload-item' },
+        el('div', { class: 'mini-label' }, UP_NAMES[u.kind] + (pet ? ' · ' + pet.name : '') + ' · ' + shortDate.format(new Date(u.created_at))
+          + (u.appointment_id === a.id ? ' · for this visit' : '')),
+        u.note ? el('p', {}, u.note) : null,
+        url ? el('a', { href: url, target: '_blank', rel: 'noopener' }, isPdf ? 'Open the PDF' : el('img', { src: url, alt: 'Photo from the client', class: 'upload-thumb' })) : null);
+    })) : null;
+
   // 6. Client: name and contact, notes tucked away.
   const client = section('Client',
     el('div', { class: 'd-name' }, [c.first_name, c.last_name].filter(Boolean).join(' ')),
@@ -365,7 +387,7 @@ async function openDetail(id) {
 
   const card = el('div', { class: 'detail-card k-' + kind }, head, actions,
     alerts.length ? el('div', { class: 'alerts' }, ...alerts) : null,
-    services, ...petBoxes, client, history, changes);
+    services, ...petBoxes, fromClient, client, history, changes);
   box.replaceChildren(card);
   box.scrollTop = 0;
 }

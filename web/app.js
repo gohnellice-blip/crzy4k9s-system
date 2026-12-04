@@ -77,7 +77,7 @@ let petIndex = 0; // which pet the questions are about right now (0 = first pet)
 
 // Change this whenever the policy wording on the last screen changes,
 // so your sheet shows which version each client agreed to.
-const POLICY_VERSION = "Policies v1 - 2026-11-29";
+const POLICY_VERSION = "Policies v2 - 2026-12-03";
 
 // How many screens deep the client is (so Back never leaves the site).
 let depth = 0;
@@ -1542,7 +1542,8 @@ function pickBookTime(day, t, button) {
     finishBooking([
       bookEl("p", "book-confirm-title", r.status === "booked" ? "✓ You're booked!" : "✓ Request sent!"),
       bookEl("p", null, r.pet + " · " + r.service + ", " + r.when + "."),
-      bookEl("p", null, r.status === "booked" ? "See you then! It's on your appointments now." : "We'll confirm it shortly. You'll see the answer under Notifications on your page.")]);
+      bookEl("p", null, r.status === "booked" ? "See you then! It's on your appointments now." : "We'll confirm it shortly. You'll see the answer under Notifications on your page."),
+      bookEl("p", "hint", "Anything you'd like us to see first? Add a note or photo under My details & pets.")]);
   });
 }
 
@@ -1672,10 +1673,137 @@ async function showProfile() {
     const map = { vaccinated: "yes", vet_note: "vet_note", not_vaccinated: "no" };
     if (map[pet.rabies]) rab.querySelector("#pf-rabies-" + pet.id + "-" + map[pet.rabies]).checked = true;
     box.append(rab);
+    if (pet.rabies !== "vaccinated") box.append(rabiesProofBox(pet));
+    box.append(uploadsBox(pet));
     box.append(petGoneBox(pet));
   });
   setUpCombos();
   form.hidden = false;
+  loadUploads();
+}
+
+// ---------- Notes, photos and rabies proof (photos need a proper sign-in) ----------
+let uploadsInfo = null;
+async function loadUploads() {
+  try { uploadsInfo = await callSystem("site_uploads", { p_code: LINK_CODE }, 20000); } catch (e) { uploadsInfo = { ok: false }; }
+  if (!uploadsInfo.ok) return;
+  const token = await accessToken();
+  const names = { note: "📝 Note", photo: "📷 Photo", vaccine_proof: "💉 Rabies proof", vet_call: "📞 Asked us to call your vet" };
+  document.querySelectorAll("[data-uploads-for]").forEach(async function (list) {
+    const items = uploadsInfo.items.filter((u) => u.pet === list.dataset.uploadsFor).slice(0, 12);
+    list.replaceChildren(...items.map(function (u) {
+      const row = bookEl("div", "upload-row");
+      row.append(bookEl("span", "hint", names[u.kind] + " · " + u.date), u.note ? bookEl("p", null, u.note) : "");
+      if (u.path && token && !/\.pdf$/i.test(u.path)) {
+        const img = document.createElement("img"); img.className = "upload-thumb"; img.alt = "Your photo";
+        signedUrl(u.path, token).then((url) => { if (url) img.src = url; });
+        row.append(img);
+      }
+      return row;
+    }));
+  });
+  document.querySelectorAll("[data-needs-signin]").forEach((el) => (el.hidden = uploadsInfo.signedIn));
+  document.querySelectorAll("[data-file-input]").forEach((el) => (el.disabled = !uploadsInfo.signedIn));
+}
+async function signedUrl(path, token) {
+  try {
+    const r = await fetch(SUPABASE_URL + "/storage/v1/object/sign/pet-uploads/" + path, { method: "POST",
+      headers: { "Content-Type": "application/json", apikey: SUPABASE_KEY, Authorization: "Bearer " + token }, body: JSON.stringify({ expiresIn: 3600 }) });
+    const d = await r.json();
+    return d.signedURL ? SUPABASE_URL + "/storage/v1" + d.signedURL : null;
+  } catch (e) { return null; }
+}
+// Photos are shrunk on the phone before sending (quicker, and plenty for us to see).
+function shrinkImage(file) {
+  return new Promise(function (resolve) {
+    if (!/^image\//.test(file.type)) return resolve(file);
+    const img = new Image();
+    img.onload = function () {
+      const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((b) => resolve(b || file), "image/jpeg", 0.85);
+      URL.revokeObjectURL(img.src);
+    };
+    img.onerror = function () { resolve(file); };
+    img.src = URL.createObjectURL(file);
+  });
+}
+async function sendFiles(pet, files, kind, note, status) {
+  const token = await accessToken();
+  if (!token || !uploadsInfo || !uploadsInfo.signedIn) { status.textContent = "Please sign in with your email to send photos."; status.hidden = false; return false; }
+  for (const file of Array.from(files).slice(0, 3)) {
+    if (file.size > 25 * 1024 * 1024) { status.textContent = "That file is too big. Please try a smaller one."; status.hidden = false; return false; }
+    const blob = await shrinkImage(file);
+    const pdf = file.type === "application/pdf";
+    const path = uploadsInfo.clientId + "/" + pet.id + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + (pdf ? ".pdf" : ".jpg");
+    const r = await fetch(SUPABASE_URL + "/storage/v1/object/pet-uploads/" + path, { method: "POST",
+      headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + token, "Content-Type": pdf ? "application/pdf" : "image/jpeg", "x-upsert": "false" }, body: blob });
+    if (!r.ok) { status.textContent = "Sorry, that photo didn't send. Please try again."; status.hidden = false; return false; }
+    const saved = await callSystem("site_add_upload", { p: { code: LINK_CODE, pet: pet.id, kind: kind, path: path, note: note } }, 20000).catch(() => ({ ok: false }));
+    if (!saved.ok) { status.textContent = "Sorry, that didn't save. Please try again."; status.hidden = false; return false; }
+    note = "";  // the note goes with the first photo only
+  }
+  return true;
+}
+function fileInput(accept) {
+  const f = document.createElement("input"); f.type = "file"; f.accept = accept; f.multiple = accept.indexOf("pdf") === -1;
+  f.setAttribute("data-file-input", ""); f.className = "file-input";
+  return f;
+}
+function uploadsBox(pet) {
+  const wrap = bookEl("div", "uploads-box");
+  wrap.append(bookEl("p", "book-label", "Notes & photos for us"),
+    bookEl("p", "hint", "Anything you'd like us to see before " + pet.name + "'s next visit, like a spot you're worried about. It's added to their next appointment."));
+  const note = document.createElement("textarea"); note.rows = 2; note.maxLength = 1000; note.className = "book-textarea";
+  note.placeholder = "Write a note (optional)";
+  const files = fileInput("image/*");
+  const signin = bookEl("p", "hint", "To add photos, sign in with your email (Sign out, then sign in)."); signin.setAttribute("data-needs-signin", "");
+  const send = bookEl("button", "skip", "SEND TO US"); send.type = "button";
+  const status = bookEl("p", "status"); status.hidden = true;
+  const list = bookEl("div", "upload-list"); list.dataset.uploadsFor = pet.id;
+  send.addEventListener("click", async function () {
+    status.hidden = true;
+    const text = note.value.trim();
+    if (!text && !files.files.length) { status.textContent = "Add a note or a photo first."; status.hidden = false; return; }
+    send.disabled = true; send.textContent = "Sending…";
+    let ok;
+    if (files.files.length) ok = await sendFiles(pet, files.files, "photo", text, status);
+    else {
+      const r = await callSystem("site_add_upload", { p: { code: LINK_CODE, pet: pet.id, kind: "note", note: text } }, 20000).catch(() => ({ ok: false }));
+      ok = r.ok; if (!ok) { status.textContent = "Sorry, that didn't send. Please try again."; status.hidden = false; }
+    }
+    send.disabled = false; send.textContent = "SEND TO US";
+    if (ok) { note.value = ""; files.value = ""; status.textContent = "✓ Sent! Thank you."; status.hidden = false; loadUploads(); }
+  });
+  wrap.append(note, files, signin, send, status, list);
+  return wrap;
+}
+function rabiesProofBox(pet) {
+  const wrap = bookEl("div", "uploads-box");
+  wrap.append(bookEl("p", "book-label", "Rabies proof for " + pet.name),
+    bookEl("p", "hint", "Upload a photo or PDF of the certificate or vet note, or we can call your vet to confirm. Whichever you prefer."));
+  const files = fileInput("image/*,application/pdf");
+  const signin = bookEl("p", "hint", "To upload, sign in with your email."); signin.setAttribute("data-needs-signin", "");
+  const up = bookEl("button", "skip", "UPLOAD PROOF"); up.type = "button";
+  const call = bookEl("button", "link-button", "Please call my vet to confirm instead"); call.type = "button";
+  const status = bookEl("p", "status"); status.hidden = true;
+  up.addEventListener("click", async function () {
+    if (!files.files.length) { status.textContent = "Choose the photo or PDF first."; status.hidden = false; return; }
+    up.disabled = true;
+    const ok = await sendFiles(pet, [files.files[0]], "vaccine_proof", "", status);
+    up.disabled = false;
+    if (ok) { files.value = ""; status.textContent = "✓ Thank you! We'll check it."; status.hidden = false; loadUploads(); }
+  });
+  call.addEventListener("click", async function () {
+    call.disabled = true;
+    const r = await callSystem("site_add_upload", { p: { code: LINK_CODE, pet: pet.id, kind: "vet_call" } }, 20000).catch(() => ({ ok: false }));
+    status.textContent = r.ok ? "✓ Got it. We'll call your vet to confirm." : "Sorry, that didn't send. Please try again.";
+    status.hidden = false; if (!r.ok) call.disabled = false; else loadUploads();
+  });
+  wrap.append(files, signin, up, call, status);
+  return wrap;
 }
 // "Has passed away" / "no longer with me", asked gently and confirmed first.
 function petGoneBox(pet) {
@@ -2881,7 +3009,7 @@ document.querySelectorAll("form").forEach(checkRequiredGroups);
 
 // Answers are lost on refresh, so a refresh in the middle of the
 // questions starts again at the welcome screen.
-const START_SCREENS = ["screen-policies", "screen-book", "screen-checkin", "screen-welcome", "screen-pet-type", "screen-callback", "screen-feedback", "screen-returning", "screen-work", "screen-alerts", "screen-staff-login", "screen-feed", "screen-code-login"];
+const START_SCREENS = ["screen-policies", "screen-profile", "screen-visits", "screen-book", "screen-checkin", "screen-welcome", "screen-pet-type", "screen-callback", "screen-feedback", "screen-returning", "screen-work", "screen-alerts", "screen-staff-login", "screen-feed", "screen-code-login"];
 if (!LINK_CODE && !location.hash && (rememberedStaff() || rememberedClient())) {
   // Opened plainly (or from the home-screen icon) on a device that remembers them.
   location.replace(location.pathname + "?c=" + encodeURIComponent(rememberedStaff() || rememberedClient()) +
