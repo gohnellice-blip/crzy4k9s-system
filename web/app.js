@@ -230,6 +230,13 @@ document.addEventListener("click", function (event) {
     return;
   }
 
+  // MOVE: booking opens on that appointment's times.
+  if (button.dataset.move) {
+    book.move = { ticket: button.dataset.move, loaded: null };
+    goTo("screen-book");
+    return;
+  }
+
   // A "CANCEL REQUEST" button remembers which appointment it belongs to.
   if (button.dataset.ticket) {
     cancelling = returning.appointments.filter(function (a) {
@@ -1127,7 +1134,7 @@ document.getElementById("agree-form").addEventListener("submit", async function 
 // Clients never see the service menu. They answer a few questions; the system
 // (site_recommend) picks the service, or suggests a free consultation / a call
 // whenever there's any doubt.
-const book = { options: null, pet: null, a: {}, trail: [], service: null, serviceName: "", from: null };
+const book = { options: null, pet: null, a: {}, trail: [], service: null, serviceName: "", from: null, move: null };
 const dayLabel = new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const timeLabel = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return (h % 12 || 12) + ":" + String(m).padStart(2, "0") + (h < 12 ? " a.m." : " p.m."); };
 const dollars = (n) => "$" + Number(n).toFixed(2);
@@ -1223,6 +1230,7 @@ function rememberBooking() { saveDraft("book", { pet: book.pet && book.pet.id, a
 async function showBooking() {
   const err = document.getElementById("book-error");
   err.hidden = true;
+  if (book.move) return showMove();
   if (!book.options) {
     document.getElementById("book-loading").hidden = false;
     document.getElementById("book-step").replaceChildren();
@@ -1245,8 +1253,39 @@ async function showBooking() {
   if (!book.trail.length) book.trail = ["pet"];
   drawStep();
 }
+// ---------- Move an appointment: same pet and service, new time ----------
+async function showMove() {
+  const box = document.getElementById("book-step");
+  const err = document.getElementById("book-error");
+  document.getElementById("book-times-area").hidden = true;
+  document.getElementById("book-loading").hidden = true;
+  if (!book.move.loaded) {
+    box.replaceChildren(bookEl("p", "status", "Loading…"));
+    let r;
+    try { r = await callSystem("site_move_options", { p_code: LINK_CODE, p_appt: book.move.ticket }, 20000); } catch (e) { r = { ok: false }; }
+    if (!book.move) return;
+    if (!r.ok) {
+      box.replaceChildren();
+      err.textContent = r.error === "call" ? "This visit has more than one pet or service, so please call us to move it: (905)-960-2142."
+        : "Sorry, that appointment can't be moved online. Please call us at (905)-960-2142.";
+      err.hidden = false; return;
+    }
+    book.move.loaded = r;
+  }
+  const m = book.move.loaded;
+  book.pet = m.pet; book.service = m.service.id; book.serviceName = m.service.name;
+  box.replaceChildren(stepTitle("Move " + m.pet.name + "'s " + m.service.name),
+    bookEl("p", "text-block", "Currently: " + m.when + ". Pick a new time below. Your current time stays booked until the new one is confirmed."));
+  if (m.notice !== "ok") {
+    box.append(bookEl("p", "notice-box", m.notice === "under24"
+      ? "This is less than 24 hours' notice, so a fee of up to 100% of the appointment cost may apply (see our cancellation policy)."
+      : "This is less than 48 hours' notice, so a fee of up to 50% of the appointment cost may apply (see our cancellation policy)."));
+  }
+  showTimes();
+}
 function goStep(step) { book.trail.push(step); rememberBooking(); drawStep(); window.scrollTo(0, 0); }
 document.getElementById("book-back").addEventListener("click", function () {
+  if (book.move) { book.move = null; location.hash = "screen-returning"; return; }
   if (book.trail.length > 1) { book.trail.pop(); rememberBooking(); drawStep(); window.scrollTo(0, 0); }
   else location.hash = "screen-returning";
 });
@@ -1509,6 +1548,7 @@ async function loadTimes() {
 function pickBookTime(day, t, button) {
   document.querySelectorAll(".book-time.on").forEach((b) => b.classList.remove("on"));
   button.classList.add("on");
+  if (book.move) return pickMoveTime(day, t);
   // A pet's first visit always waits for a yes from us.
   const instant = book.options.mode !== "approve" && book.pet.seen;
   const box = document.getElementById("book-confirm");
@@ -1544,6 +1584,40 @@ function pickBookTime(day, t, button) {
       bookEl("p", null, r.pet + " · " + r.service + ", " + r.when + "."),
       bookEl("p", null, r.status === "booked" ? "See you then! It's on your appointments now." : "We'll confirm it shortly. You'll see the answer under Notifications on your page."),
       bookEl("p", "hint", "Anything you'd like us to see first? Add a note or photo under My details & pets.")]);
+  });
+}
+
+function pickMoveTime(day, t) {
+  const m = book.move.loaded;
+  const box = document.getElementById("book-confirm");
+  const go = bookEl("button", "pill", "MOVE TO THIS TIME"); go.type = "button";
+  const msg = bookEl("p", "status"); msg.hidden = true;
+  const parts = [bookEl("p", "book-confirm-title", (m.pet.species === "cat" ? "🐱 " : "🐶 ") + m.pet.name + " · " + m.service.name),
+    bookEl("p", null, "New time: " + dayLabel.format(new Date(day.date + "T12:00:00Z")) + " at " + timeLabel(t.slice(11)))];
+  let ack = null;
+  if (m.notice !== "ok") {
+    const label = bookEl("label", "tick"); ack = document.createElement("input"); ack.type = "checkbox";
+    label.append(ack, bookEl("span", null, "I understand a short-notice fee may apply."));
+    parts.push(label);
+  }
+  box.replaceChildren(...parts, go, msg);
+  box.hidden = false;
+  box.scrollIntoView({ behavior: "smooth", block: "center" });
+  go.addEventListener("click", async function () {
+    if (ack && !ack.checked) { msg.textContent = "Please tick the box to confirm you've read the notice."; msg.hidden = false; return; }
+    go.disabled = true; go.textContent = "Moving…";
+    let r;
+    try { r = await callSystem("site_move", { p: { code: LINK_CODE, ticket: m.ticket, start: t, acknowledged: Boolean(ack && ack.checked) } }, 30000); } catch (e) { r = { ok: false }; }
+    if (!r.ok) {
+      msg.textContent = r.error === "taken" ? "Sorry, that time was just taken. Please pick another." : "Sorry, that didn't go through. Please try again or call us.";
+      msg.hidden = false; go.disabled = false; go.textContent = "MOVE TO THIS TIME";
+      if (r.error === "taken") loadTimes();
+      return;
+    }
+    book.move = null;
+    finishBooking([bookEl("p", "book-confirm-title", "✓ Moved!"),
+      bookEl("p", null, r.pet + " · " + r.service + ", now " + r.when + "."),
+      bookEl("p", null, r.shortNotice ? "Because it's short notice, we'll be in touch about any fee." : "Your page shows the new time.")]);
   });
 }
 
@@ -2137,7 +2211,12 @@ function showAppointments() {
       cancel.textContent = "CANCEL REQUEST";
       cancel.dataset.ticket = appt.ticket;
       cancel.dataset.go = "screen-cancel";
-      item.append(what, cancel);
+      const move = document.createElement("button");
+      move.type = "button";
+      move.className = "skip";
+      move.textContent = "MOVE";
+      move.dataset.move = appt.ticket;
+      item.append(what, move, cancel);
       body.appendChild(item);
     });
     card.appendChild(body);
