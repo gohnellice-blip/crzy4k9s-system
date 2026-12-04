@@ -2052,3 +2052,22 @@ body.has-tabs .feed-back {
 .book-confirm-title { font-weight: 800; font-size: 1.1rem; margin: 0 0 0.3rem; }
 .book-fallback { margin-top: 1.5rem; text-align: center; }
 .signin-help { margin-top: 1.5rem; } .signin-help summary { cursor: pointer; font-weight: 700; color: var(--red); }
+
+/* ---------- Guided booking questions ---------- */
+.book-q { font-size: 1.2rem; font-weight: 800; margin: 1rem 0 0.75rem; }
+.book-choices { margin-top: 0.5rem; }
+.book-choice { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; border-radius: 22px; }
+.book-choice-sub { font-size: 0.85rem; font-weight: 500; opacity: 0.9; letter-spacing: 0; }
+.book-ticks { display: grid; gap: 0.75rem; margin: 0.75rem 0 1rem; }
+.book-reasons { margin: 0.5rem 0 1.25rem; padding-left: 1.2rem; display: grid; gap: 0.4rem; }
+.book-pick { border: 3px solid var(--black); border-radius: 16px; padding: 0.8rem 1rem; margin-bottom: 1rem; background: #fff8f8; }
+
+/* ---------- Check-in: "Does this look right?" ---------- */
+.review-list { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 0.9rem; margin: 0.75rem 0 1.25rem; }
+.review-list dt { font-weight: 700; }
+.review-list dd { margin: 0; overflow-wrap: anywhere; }
+/* Add a pet: same stacked boxes as check-in */
+.book-addpet > div > label { display: block; margin: 14px 0 6px; font-weight: 600; }
+.book-addpet > div > input, .book-addpet .combo input { display: block; width: 100%; }
+.book-addpet .book-ticks > label.tick { display: flex; margin: 0; font-weight: 600; }
+.book-addpet .tick input { width: 1.4rem; display: inline-block; }

@@ -546,15 +546,13 @@
 
     <!-- ============ OTHER SCREENS ============ -->
 
-    <!-- BOOK (personal link): only times that pass every rule. Filled in by app.js. -->
+    <!-- BOOK (personal link): a few questions pick the right service, then only
+         times that pass every rule. Filled in by app.js. -->
     <section id="screen-book" class="screen" hidden>
       <h2 tabindex="-1">Book an appointment</h2>
       <p id="book-loading" class="status">Loading…</p>
-      <div id="book-area" hidden>
-        <p class="book-label">Who's coming in?</p>
-        <div id="book-pets" class="book-chips"></div>
-        <label class="book-label" for="book-service">Service</label>
-        <select id="book-service" class="book-select"></select>
+      <div id="book-step"></div>
+      <div id="book-times-area" hidden>
         <p class="book-label">Pick a time</p>
         <div class="book-week">
           <button type="button" id="book-prev" class="book-nav">‹ Earlier</button>
@@ -565,7 +563,7 @@
         <div id="book-confirm" class="book-confirm" hidden></div>
       </div>
       <p id="book-error" class="status" hidden></p>
-      <p class="hint book-fallback">Can't find a time that works? <a href="#screen-request">Send us a request</a> and we'll find one together.</p>
+      <button type="button" class="back" id="book-back">Back</button>
     </section>
 
     <!-- CHECK-IN (personal link): required before anything else.
@@ -574,11 +572,22 @@
       <div id="checkin-details" hidden>
         <h2 tabindex="-1">We seem to be missing some details!</h2>
         <p class="text-block">This only takes a moment, and helps us give your pet the right care.</p>
-        <form id="checkin-form" class="form">
+        <form id="checkin-form" class="form" novalidate>
           <div id="checkin-fields"></div>
           <button type="submit" class="pill">CONTINUE</button>
           <p id="checkin-error" class="status" hidden></p>
         </form>
+        <!-- "Does this look right?" before anything is saved -->
+        <div id="checkin-review" hidden>
+          <h3 class="section-title">Does this look right?</h3>
+          <dl id="checkin-review-list" class="review-list"></dl>
+          <div class="button-stack">
+            <button type="button" id="checkin-save" class="pill">YES, SAVE</button>
+            <button type="button" id="checkin-edit" class="skip">EDIT</button>
+          </div>
+          <p id="checkin-save-error" class="status" hidden></p>
+        </div>
+        <button type="button" class="back" id="checkin-back">Back</button>
       </div>
       <div id="checkin-policies" hidden>
         <h2 tabindex="-1">Our policies</h2>
@@ -600,6 +609,7 @@
           <button type="submit" class="pill">I AGREE</button>
           <p id="agree-error" class="status" hidden></p>
         </form>
+        <button type="button" class="back" data-home>Back</button>
       </div>
     </section>
 

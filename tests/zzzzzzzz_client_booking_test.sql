@@ -5,8 +5,8 @@ create or replace function pg_temp.check(label text, ok boolean) returns void la
 reset role;
 insert into public.clients (id, first_name, phone, email, alternate_contact, link_code)
 values ('10000000-0000-0000-0000-0000000000b7', 'Booker', '905-555-0177', 'b@b.ca', 'Sam 905-555-0100', 'BOOKER2345');
-insert into public.pets (id, client_id, name, species, weight_lbs, age_note) values
-  ('20000000-0000-0000-0000-0000000000b7', '10000000-0000-0000-0000-0000000000b7', 'Bo', 'dog', 15, '3 years');
+insert into public.pets (id, client_id, name, species, breed, weight_lbs, age_note) values
+  ('20000000-0000-0000-0000-0000000000b7', '10000000-0000-0000-0000-0000000000b7', 'Bo', 'dog', 'Beagle', 15, '3 years');
 insert into public.pet_health (pet_id, vet_clinic) values ('20000000-0000-0000-0000-0000000000b7', 'HLAH');
 create temp table svc as select id from public.services where name = 'Full Service, up to 20 lb';
 update public.services set online_bookable = true where id = (select id from svc);
@@ -37,6 +37,8 @@ select pg_temp.check('Ellice approves: it is booked and the client sees her mess
   (select a.status = 'booked' from public.appointments a where a.client_id = '10000000-0000-0000-0000-0000000000b7')
   and (select status = 'approved' and message_to_client = 'See you then!' from public.requests where client_id = '10000000-0000-0000-0000-0000000000b7'));
 update public.app_settings set value = to_jsonb('instant'::text) where key = 'client_booking';
+-- Instant only once the pet has been seen: count the approved visit as done.
+update public.appointments set status = 'done' where client_id = '10000000-0000-0000-0000-0000000000b7';
 set role anon;
 create temp table res2 as select public.site_book(jsonb_build_object('code', 'BOOKER2345', 'pet', '20000000-0000-0000-0000-0000000000b7',
   'service', (select id from svc), 'start', (select d -> 'times' ->> 0 from days, jsonb_array_elements(r -> 'days') d
