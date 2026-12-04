@@ -1467,3 +1467,10 @@ function requestCard(r) {
 setInterval(() => { if (me && !$('day').hidden && $('booking').hidden) load(); }, 60000);
 
 start();
+
+// ---------- Skin and Coat School, inside the staff page (no new tab) ----------
+$('open-learn').addEventListener('click', () => {
+  if (!$('learn-frame').src) $('learn-frame').src = '../?embed=1#screen-feed';
+  $('learn').hidden = false; document.body.classList.add('detail-open');
+});
+$('close-learn').addEventListener('click', () => { $('learn').hidden = true; document.body.classList.remove('detail-open'); });

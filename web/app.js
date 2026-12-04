@@ -155,6 +155,7 @@ function showScreen(id) {
   if (id === "screen-request" && isStaff) id = "screen-work";     // staff don't use +
   if (id === "screen-alerts" && !(isStaff && returning.staff.alerts)) id = isStaff ? "screen-work" : "screen-returning"; // Staff 2 only
   if (id === "screen-work") showWork();
+  if (id === "screen-feed" && !(history.state && history.state.post)) closePost();
   if (id === "screen-alerts") showAlerts();
   if (id === "screen-staff-login" && !returning && rememberedStaff() && !STAFF_LOGIN) {
     location.href = location.pathname + "?c=" + encodeURIComponent(rememberedStaff()) + "&staff=1";
@@ -227,6 +228,7 @@ document.getElementById("acct-tabs").addEventListener("click", function (event) 
   if (!b) return;
   if (b.dataset.part) profilePart = b.dataset.part;
   if (b.dataset.acct === "screen-book") book.move = null;
+  if (b.dataset.acct === "screen-feed" && reading()) { history.back(); return; }
   if (location.hash === "#" + b.dataset.acct) showScreen(b.dataset.acct);  // Me ↔ My pets on the same screen
   else location.replace("#" + b.dataset.acct);
 });
@@ -294,6 +296,7 @@ document.addEventListener("click", function (event) {
 });
 
 // When the # changes (our buttons or the phone's back button), show that screen.
+if (/[?&]embed=1/.test(location.search)) document.body.classList.add("embed");
 window.addEventListener("hashchange", function () {
   showScreen(currentScreenId());
 });
@@ -3065,7 +3068,7 @@ function buildFeed() {
   const feed = document.getElementById("feed-list");
   const kind = feedKind;
   feed.innerHTML = "";
-  POSTS.slice().sort(function (a, b) { return b.date.localeCompare(a.date); })
+  POSTS.slice().sort(function (a, b) { return (a.low ? 1 : 0) - (b.low ? 1 : 0) || b.date.localeCompare(a.date); })
     .filter(function (post) { return postIsFor(post, kind); })
     .forEach(function (post) {
       const say = function (text) { return forSide(text, kind); };
@@ -3138,6 +3141,10 @@ function buildFeed() {
       }
       summary.append(banner, meta);
       item.appendChild(summary);
+      summary.addEventListener("click", function (event) {
+        event.preventDefault(); // no expanding in the list: the post opens as its own page
+        if (!item.classList.contains("reading")) openPost(item, true);
+      });
 
       const body = document.createElement("div");
       body.className = "post-body";
@@ -3218,8 +3225,8 @@ function buildFeed() {
               let target = find();
               if (target && target.hidden) { document.getElementById("feed-search").value = ""; filterFeed(); }
               if (!target) return;
-              target.open = true;
-              target.scrollIntoView({ behavior: "smooth", block: "start" });
+              closePost();
+              openPost(target, true);
             });
           } else {
             link.href = block.linkUrl;
@@ -3234,6 +3241,40 @@ function buildFeed() {
       feed.appendChild(item);
     });
 }
+
+/* ---------------- One post, full page ---------------- */
+// Tap a post in the list: it fills the page. Back (the button or the phone's own) returns to the list
+// at the same spot.
+let listScroll = 0;
+function reading() { return document.getElementById("screen-feed").classList.contains("reading"); }
+function openPost(item, addToHistory) {
+  const screen = document.getElementById("screen-feed");
+  if (!reading()) listScroll = window.scrollY;
+  Array.prototype.forEach.call(document.querySelectorAll("#feed-list .post.reading"), function (d) { d.classList.remove("reading"); d.open = false; });
+  item.classList.add("reading");
+  item.open = true;
+  screen.classList.add("reading");
+  if (addToHistory) history.pushState({ post: item.dataset.title }, "", location.href);
+  window.scrollTo(0, 0);
+}
+function closePost() {
+  const screen = document.getElementById("screen-feed");
+  if (!screen || !reading()) return;
+  Array.prototype.forEach.call(document.querySelectorAll("#feed-list .post.reading"), function (d) { d.classList.remove("reading"); d.open = false; });
+  screen.classList.remove("reading");
+  window.scrollTo(0, listScroll);
+}
+// The phone's back button (or ours) while reading: back to the list. Forward again: the post.
+window.addEventListener("popstate", function (event) {
+  if (currentScreenId() !== "screen-feed") return;
+  const want = event.state && event.state.post;
+  if (!want) { closePost(); return; }
+  const item = Array.prototype.find.call(document.querySelectorAll("#feed-list .post"), function (d) { return d.dataset.title === want; });
+  if (item) openPost(item, false);
+});
+document.getElementById("post-back").addEventListener("click", function () {
+  if (history.state && history.state.post) history.back(); else closePost();
+});
 
 /* ---------------- Photo viewer (gallery) ---------------- */
 
