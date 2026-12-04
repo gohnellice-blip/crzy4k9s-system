@@ -57,8 +57,8 @@ select pg_temp.check('4-month puppy asking for a groom → Puppy/Kitten Program 
      from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000eb","want":"full","coat":"curly_dense"}') r));
 
 -- Any doubt → a look first.
-select pg_temp.check('matting → look first, with a free consultation offered',
-  (select r ->> 'outcome' = 'look' and r -> 'reasons' ? 'matting' and r -> 'consult' ->> 'name' = 'Consultation'
+select pg_temp.check('matting → look first, with a free consultation offered (and the $50 note)',
+  (select r ->> 'outcome' = 'look' and r -> 'reasons' ? 'matting' and r -> 'consult' ->> 'name' = 'Consultation' and (r ->> 'paidConsultPrice')::numeric = 50
      from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"full","coat":"full","lastGroom":"under2","concerns":["matting"]}') r));
 select pg_temp.check('skin concerns → look first, even for nails',
   (select r ->> 'outcome' = 'look' and r -> 'reasons' ? 'skin'

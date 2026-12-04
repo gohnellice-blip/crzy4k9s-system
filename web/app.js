@@ -1357,6 +1357,8 @@ async function drawResult(box) {
     c.type = "button";
     c.addEventListener("click", function () { book.service = r.consult.id; book.serviceName = r.consult.name; goStep("times"); });
     stack.append(c);
+    if (r.paidConsultPrice) stack.append(bookEl("p", "hint", "Quick consultations are free. Detailed or extensive consultations are "
+      + dollars(r.paidConsultPrice) + " plus HST."));
   }
   stack.append(callMeButton());
   box.append(stack);
