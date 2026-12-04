@@ -392,6 +392,40 @@ async function openReportCard(a, pet, slot) {
       el('button', { class: 'big start', type: 'button', onclick: () => save(true) }, 'Send to client'))));
 }
 
+// ---------- kept prices (a pet's own full groom / bath & tidy price) ----------
+function keptPriceBox(pet, kept) {
+  const box = el('div', { class: 'kept-box' });
+  const get = (k) => kept.find((x) => x.kind === k);
+  const draw = () => {
+    const g = get('groom'), b = get('bath_tidy');
+    box.replaceChildren(
+      el('span', { class: 'mini-label' }, '💲 Kept price'),
+      el('span', {}, g || b ? [g && 'Full groom ' + money(g.price), b && 'Bath & tidy ' + money(b.price)].filter(Boolean).join(' · ') : 'Menu prices'),
+      el('button', { class: 'mini', onclick: edit }, g || b ? 'Change' : 'Set'));
+  };
+  const edit = () => {
+    const gi = el('input', { type: 'number', step: '0.01', min: '0', placeholder: 'Menu price', value: get('groom')?.price ?? '' });
+    const bi = el('input', { type: 'number', step: '0.01', min: '0', placeholder: 'Menu price', value: get('bath_tidy')?.price ?? '' });
+    const msg = el('p', { class: 'error' });
+    const save = async () => {
+      for (const [kind, input] of [['groom', gi], ['bath_tidy', bi]]) {
+        const v = input.value.trim();
+        const res = v === '' ? await db.from('pet_kept_prices').delete().eq('pet_id', pet.id).eq('kind', kind)
+          : await db.from('pet_kept_prices').upsert({ pet_id: pet.id, kind, price: Number(v), source: 'staff', updated_by: me.id, updated_at: new Date().toISOString() });
+        if (res.error) { msg.textContent = res.error.message; return; }
+        kept = kept.filter((x) => x.kind !== kind).concat(v === '' ? [] : [{ pet_id: pet.id, kind, price: Number(v) }]);
+      }
+      draw();
+    };
+    box.replaceChildren(el('div', { class: 'kept-edit' },
+      el('label', {}, 'Full groom $', gi), el('label', {}, 'Bath & tidy $', bi),
+      el('p', { class: 'muted' }, 'Leave a box empty to use the menu price. Applies to new bookings; booked visits keep their price.'),
+      el('div', { class: 'rc-buttons' }, el('button', { class: 'd-btn', onclick: save }, 'Save'), el('button', { class: 'mini', onclick: draw }, 'Cancel')), msg));
+  };
+  draw();
+  return box;
+}
+
 // ---------- appointment details (tap a card or a timeline block) ----------
 const shortDate = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: 'short', day: 'numeric' });
 const NOTE_NAMES = { coat_condition: 'Coat & skin', temperament: 'Temperament', handling: 'Handling', owner_wants: 'Owner wants', owner_does_not_want: 'Owner does NOT want', groomer_note: 'Groomer note' };
@@ -473,6 +507,8 @@ async function openDetail(id) {
     el('div', { class: 'line-item total' }, el('span', {}, 'Estimate (before tax)'), el('strong', {}, money(price))));
 
   // 5. Each pet: key facts in a grid, then notes grouped.
+  const keptRes = pets.length ? await db.from('pet_kept_prices').select('pet_id, kind, price, source').in('pet_id', pets.map((p) => p.id)) : { data: [] };
+  const keptAll = keptRes.data || [];
   const petBoxes = pets.map((p) => {
     const h = Array.isArray(p.pet_health) ? p.pet_health[0] : p.pet_health;
     const missing = [!p.weight_lbs && 'weight', !p.breed && 'breed', !(p.birth_date || p.age_note) && 'age', !h?.vet_clinic && 'vet'].filter(Boolean);
@@ -486,6 +522,7 @@ async function openDetail(id) {
         fact('Breed', p.breed), fact('Weight', p.weight_lbs ? p.weight_lbs + ' lb' : '', p.weight_lbs ? '' : 'missing'),
         fact('Age', ageText(p)), fact('Vet', h?.vet_clinic, h?.vet_clinic ? '' : 'missing')),
       missing.length ? el('p', { class: 'd-missing' }, 'Ask the owner for: ' + missing.join(', ')) : null,
+      keptPriceBox(p, keptAll.filter((k) => k.pet_id === p.id)),
       notes.length ? el('div', { class: 'care-notes' }, ...notes.map((n) =>
         el('div', { class: 'care-note' }, el('span', {}, NOTE_NAMES[n.kind] || 'Note'), n.body.replace(/^(DaySmart checkboxes: |From DaySmart: )/, '')))) : null);
   });
