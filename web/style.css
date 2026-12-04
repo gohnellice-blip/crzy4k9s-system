@@ -2102,3 +2102,52 @@ body.has-tabs .feed-back {
 .plan-card { margin: 1rem 0; }
 .notice-box { background: #fff3cd; border: 2px solid #e0b100; border-radius: 12px; padding: 0.7rem 0.9rem; }
 .ack-tick { margin: 0.6rem 0; }
+
+/* =====================================================================
+   My account (signed-in clients): tabs + a softer, modern look (Dec 4)
+   ===================================================================== */
+.acct-tabs { position: sticky; top: 0; z-index: 30; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
+  max-width: 560px; margin: 10px auto 0; padding: 4px; background: #f1f1f4; border-radius: 16px; }
+.acct-tabs button { border: 0; background: none; border-radius: 12px; padding: 9px 4px; font: inherit; font-size: 13px; font-weight: 700;
+  color: #4b4b55; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.acct-tabs button span { font-size: 18px; line-height: 1; }
+.acct-tabs button.on { background: #fff; color: var(--red); box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 12px rgba(0,0,0,.08); }
+body.acct-mode { background: #f6f6f8; }
+body.acct-mode #screen-returning .back, body.acct-mode #screen-profile .back,
+body.acct-mode #screen-visits .back, body.acct-mode #screen-policies .back { display: none; }
+body.acct-mode .screen h2 { font-size: 1.5rem; }
+
+/* Home: pet card, book button, appointments, notifications as soft cards */
+body.acct-mode .pet-card { border: 0; border-radius: 22px; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 10px 30px rgba(0,0,0,.07); overflow: hidden; background: #fff; }
+body.acct-mode .pet-banner { height: 70px; }
+body.acct-mode .pet-avatar { width: 84px; height: 84px; }
+body.acct-mode .book-home { box-shadow: 0 8px 20px rgba(214,6,19,.25); border: 0; border-radius: 16px; }
+body.acct-mode .appt-list li, body.acct-mode .appt-list li.day-item { border: 0; border-radius: 18px; background: #fff;
+  box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 18px rgba(0,0,0,.06); }
+body.acct-mode .appts-title, body.acct-mode .section-title { font-size: 1.1rem; margin-top: 1.4rem; }
+body.acct-mode .notice { border-radius: 14px; }
+.acct-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 1.6rem 0 0.5rem; }
+.acct-link { border: 1px solid #e4e4ea; background: #fff; border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px;
+  font-weight: 600; color: #2b2b33; cursor: pointer; }
+.acct-link:hover { color: var(--red); }
+
+/* My pets: each section a white card */
+body.acct-mode #profile-form { background: #fff; border-radius: 20px; padding: 6px 16px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 8px 24px rgba(0,0,0,.06); }
+body.acct-mode #profile-fields .section-title { border-top: 1px solid #eee; padding-top: 18px; }
+body.acct-mode #profile-fields .section-title:first-child { border-top: 0; padding-top: 6px; }
+body.acct-mode #profile-fields input, body.acct-mode #profile-fields textarea { border: 1px solid #dcdce3; border-radius: 12px; }
+body.acct-mode .uploads-box { border: 1px dashed #d6d6de; background: #fafafc; border-radius: 16px; }
+
+/* Visits: balance, report cards and past visits as cards */
+body.acct-mode #visits-balance { border: 0; border-radius: 18px; background: #fff4f4; box-shadow: inset 0 0 0 1px #ffd3d3; }
+body.acct-mode .rc-client { border: 0; border-radius: 18px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 18px rgba(0,0,0,.06); }
+body.acct-mode #visits-list .visit-card { background: #fff; border: 0; border-radius: 16px; padding: 12px 14px; margin: 8px 0;
+  box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 12px rgba(0,0,0,.05); }
+body.acct-mode .policy-item { background: #fff; border-radius: 14px; padding: 12px 14px; border-left: 4px solid var(--red);
+  box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.acct-tabs { position: static; }
+body.acct-mode #screen-returning .notice { display: none; }
+body.acct-mode .screen { padding-bottom: 110px; }
+body.acct-mode .appt-list li.note-item { border: 0; border-radius: 18px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 18px rgba(0,0,0,.06); }
+body.acct-mode .file-input { max-width: 100%; }
+body.acct-mode #notes-list li { border: 0 !important; border-radius: 18px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 18px rgba(0,0,0,.06); }
