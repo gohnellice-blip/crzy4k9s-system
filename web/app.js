@@ -104,7 +104,19 @@ function goTo(id) {
 }
 
 // Show one screen and hide the rest.
+function showPolicies() {
+  const list = document.getElementById("policies-list");
+  if (list.children.length) return;
+  document.querySelectorAll("#intake-form .tick.policy input[name=policy]").forEach(function (input) {
+    const item = document.createElement("div");
+    item.className = "policy-item";
+    item.innerHTML = input.parentElement.querySelector("span").innerHTML;  // our own fixed wording
+    list.append(item);
+  });
+  document.getElementById("policies-version").textContent = "Current version: " + POLICY_VERSION;
+}
 function showScreen(id) {
+  if (id === "screen-policies") showPolicies();
   if (id === "screen-breed") document.getElementById("breed").dataset.combo = "breeds"; // cat or dog list chosen when opened
   if (id === "screen-estimate") showEstimate();
   if (id === "screen-pets") showPets();
@@ -1624,9 +1636,33 @@ document.getElementById("signin-email-form").addEventListener("submit", async fu
     document.getElementById("signin-email-form").hidden = true;
     document.getElementById("signin-code-form").hidden = false;
     signinStatus("");
+    resendCountdown(60);
     document.getElementById("signin-code").focus();
   } catch (e) {
     signinStatus(/rate|seconds/i.test(e.message) ? "Please wait a minute, then try again." : "Sorry, we couldn't send the code. Please try again, or call us at (905)-960-2142.");
+  }
+});
+// A new code (the old one stops working). Supabase allows one a minute, so the button counts down.
+let resendTimer = null;
+function resendCountdown(seconds) {
+  const b = document.getElementById("signin-resend");
+  clearInterval(resendTimer);
+  const tick = function () {
+    if (seconds <= 0) { clearInterval(resendTimer); b.disabled = false; b.textContent = "SEND ME A NEW CODE"; return; }
+    b.disabled = true; b.textContent = "New code available in " + seconds + "s"; seconds--;
+  };
+  tick(); resendTimer = setInterval(tick, 1000);
+}
+document.getElementById("signin-resend").addEventListener("click", async function () {
+  signinStatus("Sending a new code…");
+  try {
+    await authFetch("otp", { email: signinEmail, create_user: true });
+    document.getElementById("signin-code").value = "";
+    signinStatus("New code sent! Use the newest email; older codes no longer work.");
+    resendCountdown(60);
+    document.getElementById("signin-code").focus();
+  } catch (e) {
+    signinStatus(/rate|seconds/i.test(e.message) ? "Please wait a minute, then tap again." : "Sorry, we couldn't send the code. Please try again, or call us at (905)-960-2142.");
   }
 });
 document.getElementById("signin-restart").addEventListener("click", function () {
@@ -1640,7 +1676,7 @@ document.getElementById("signin-code-form").addEventListener("submit", async fun
   try {
     const session = await authFetch("verify", { type: "email", email: signinEmail, token: document.getElementById("signin-code").value.replace(/\D/g, "") });
     saveAuth(session);
-  } catch (e) { signinStatus("That code didn't work or has expired. Check it, or use a different email to get a new one."); return; }
+  } catch (e) { signinStatus("That code didn't work or has expired. Check it, or tap \"Send me a new code\"."); return; }
   const mine = await callSystem("claim_my_client", {}, 20000).catch(() => ({ ok: false }));
   if (mine.ok) {
     rememberClient(mine.code);
@@ -2710,7 +2746,7 @@ document.querySelectorAll("form").forEach(checkRequiredGroups);
 
 // Answers are lost on refresh, so a refresh in the middle of the
 // questions starts again at the welcome screen.
-const START_SCREENS = ["screen-book", "screen-checkin", "screen-welcome", "screen-pet-type", "screen-callback", "screen-feedback", "screen-returning", "screen-work", "screen-alerts", "screen-staff-login", "screen-feed", "screen-code-login"];
+const START_SCREENS = ["screen-policies", "screen-book", "screen-checkin", "screen-welcome", "screen-pet-type", "screen-callback", "screen-feedback", "screen-returning", "screen-work", "screen-alerts", "screen-staff-login", "screen-feed", "screen-code-login"];
 if (!LINK_CODE && !location.hash && (rememberedStaff() || rememberedClient())) {
   // Opened plainly (or from the home-screen icon) on a device that remembers them.
   location.replace(location.pathname + "?c=" + encodeURIComponent(rememberedStaff() || rememberedClient()) +

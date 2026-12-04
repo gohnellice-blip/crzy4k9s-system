@@ -2075,3 +2075,6 @@ body.has-tabs .feed-back {
 #checkin-fields .rabies-choice label.tick { display: flex; margin: 0; }
 #checkin-fields .rabies-choice input { display: inline-block; width: 1.4rem; }
 .book-home { margin: 1rem 0 0.5rem; }
+.policies-read { display: grid; gap: 0.9rem; margin: 1rem 0; }
+.policy-item { border-left: 4px solid var(--red); padding: 0.2rem 0 0.2rem 0.8rem; line-height: 1.5; }
+.link-button { background: none; border: none; text-decoration: underline; font: inherit; color: inherit; padding: 0.5rem; cursor: pointer; }
