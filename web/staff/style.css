@@ -502,3 +502,9 @@ header { background: var(--bg); padding: 4px 0 10px; }
 .text-compose textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 10px; border-radius: 12px; border: 2px solid #ccc; }
 .text-compose button { margin-top: 8px; }
 .texts-switch-row.test { background: #eef0ff; }
+
+.texts-new { margin-bottom: 12px; }
+.texts-new input { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 12px; border-radius: 12px; border: 2px solid #ccc; }
+#texts-found { margin-top: 6px; }
+.line-item.not-charged span { text-decoration: line-through; color: #888; }
+.line-item.not-charged strong { color: #888; font-weight: 600; }

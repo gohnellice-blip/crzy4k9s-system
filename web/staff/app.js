@@ -146,7 +146,7 @@ async function load() {
   const { data, error } = await db.from('appointments')
     .select(`id, client_id, starts_at, ends_at, status, notes,
              clients ( first_name, last_name ),
-             appointment_items ( description, quoted_price, planned_minutes, pets ( name, species ) ),
+             appointment_items ( description, quoted_price, final_price, planned_minutes, pets ( name, species ) ),
              appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) )`)
     .gte('starts_at', from).lt('starts_at', to)
     .in('status', ['booked', 'done'])
@@ -200,7 +200,7 @@ function render(rows) {
     const running = a.appointment_staff.some((s) => s.actual_start && !s.actual_end);
     const finished = a.appointment_staff.length > 0 && a.appointment_staff.every((s) => s.actual_end);
     const planned = a.appointment_items.reduce((t, i) => t + (i.planned_minutes || 0), 0);
-    const price = a.appointment_items.reduce((t, i) => t + Number(i.quoted_price || 0), 0);
+    const price = a.appointment_items.reduce((t, i) => t + Number(i.final_price ?? i.quoted_price ?? 0), 0);
     const pets = [...new Set(a.appointment_items.map((i) => i.pets ? (i.pets.species === 'cat' ? '🐱 ' : '🐶 ') + i.pets.name : ''))].filter(Boolean).join('  ');
 
     const kind = kindOf(a);
@@ -468,7 +468,7 @@ async function openDetail(id) {
   const urlFor = (path) => (signed.find((x) => x.path === path) || {}).signedUrl;
   const kind = kindOf(a);
   const digits = (c.phone || '').replace(/\D/g, '');
-  const price = a.appointment_items.reduce((t, i) => t + Number(i.quoted_price || 0), 0);
+  const price = a.appointment_items.reduce((t, i) => t + Number(i.final_price ?? i.quoted_price ?? 0), 0);
   const section = (title, ...kids) => el('section', { class: 'd-box' }, el('h3', {}, title), ...kids);
   const fact = (label, value, cls = '') => el('div', { class: 'fact ' + cls }, el('span', {}, label), el('strong', {}, value || '—'));
   const owing = (fees.data || []).reduce((t, f) => t + Number(f.amount), 0);
@@ -503,10 +503,14 @@ async function openDetail(id) {
 
   // 4. Today's services and estimate.
   const services = section('Today',
-    ...a.appointment_items.map((i) => el('div', { class: 'line-item' },
+    ...a.appointment_items.map((i) => el('div', { class: 'line-item' + (i.final_price != null && Number(i.final_price) === 0 && Number(i.quoted_price) > 0 ? ' not-charged' : '') },
       el('span', {}, i.description, i.planned_minutes ? el('small', {}, '  ' + i.planned_minutes + ' min') : null),
-      el('strong', {}, money(i.final_price ?? i.quoted_price)))),
-    el('div', { class: 'line-item total' }, el('span', {}, 'Estimate (before tax)'), el('strong', {}, money(price))));
+      el('strong', {}, i.final_price != null && Number(i.final_price) === 0 && Number(i.quoted_price) > 0 ? 'not charged' : money(i.final_price ?? i.quoted_price)))),
+    ...(a.status === 'done'
+      ? [el('div', { class: 'line-item total' }, el('span', {}, 'Charged (before tax)'), el('strong', {}, money(price))),
+         el('div', { class: 'line-item' }, el('span', {}, 'HST 13%'), el('strong', {}, money(Math.round(price * 0.13 * 100) / 100))),
+         el('div', { class: 'line-item total' }, el('span', {}, 'Total with tax'), el('strong', {}, money(Math.round(price * 1.13 * 100) / 100)))]
+      : [el('div', { class: 'line-item total' }, el('span', {}, 'Estimate (before tax)'), el('strong', {}, money(price)))]));
 
   // 5. Each pet: key facts in a grid, then notes grouped.
   const keptRes = pets.length ? await db.from('pet_kept_prices').select('pet_id, kind, price, source').in('pet_id', pets.map((p) => p.id)) : { data: [] };
@@ -1521,7 +1525,7 @@ async function openTexts(client = null) {
   $('texts').hidden = false; document.body.classList.add('detail-open');
   drawTextSwitch();
   if (client) return openTextThread(client);
-  $('texts-thread').hidden = true; $('texts-list').hidden = false; $('texts-title').textContent = 'Texts';
+  $('texts-thread').hidden = true; $('texts-list').hidden = false; $('texts-new').hidden = false; $('texts-title').textContent = 'Texts';
   $('texts-list').replaceChildren(el('p', { class: 'muted' }, 'Loading...'));
   const rows = await countTexts();
   if (!rows.length) { $('texts-list').replaceChildren(el('p', { class: 'muted' }, 'No texts yet.')); return; }
@@ -1535,7 +1539,7 @@ async function openTexts(client = null) {
 }
 async function openTextThread(t) {
   textThread = t;
-  $('texts-list').hidden = true; $('texts-thread').hidden = false;
+  $('texts-list').hidden = true; $('texts-new').hidden = true; $('texts-thread').hidden = false;
   $('texts-title').textContent = t.name || t.phone;
   $('texts-thread').replaceChildren(el('p', { class: 'muted' }, 'Loading...'));
   const { data, error } = await db.rpc('staff_text_thread', { p_client: t.client_id, p_phone: t.client_id ? null : t.phone });
@@ -1578,3 +1582,30 @@ async function textReady(a) {
   await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {});
   alert('Sent: ready for pickup.');
 }
+
+// New text: find any client by name or phone, then open their conversation.
+let textSearchTimer = null;
+$('texts-search').addEventListener('input', () => {
+  clearTimeout(textSearchTimer);
+  const q = $('texts-search').value.trim();
+  if (q.length < 2) { $('texts-found').replaceChildren(); return; }
+  textSearchTimer = setTimeout(async () => {
+    const digits = q.replace(/\D/g, '');
+    let query = db.from('clients').select('id, first_name, last_name, phone, text_consent').eq('status', 'active').limit(8);
+    if (digits.length >= 3) query = query.ilike('phone', '%' + digits.slice(-4) + '%');
+    else {
+      const [a, b] = q.split(/\s+/);
+      query = b ? query.ilike('first_name', a + '%').ilike('last_name', b + '%')
+                : query.or(`first_name.ilike.${a}%,last_name.ilike.${a}%`);
+    }
+    const { data } = await query.order('first_name');
+    if ($('texts-search').value.trim() !== q) return;
+    $('texts-found').replaceChildren(...(data || []).length ? data.map((c) => el('button', { class: 'text-row', onclick: () => {
+        $('texts-search').value = ''; $('texts-found').replaceChildren();
+        openTextThread({ client_id: c.id, phone: c.phone, name: [c.first_name, c.last_name].filter(Boolean).join(' ') });
+      } },
+      el('div', { class: 'text-row-top' }, el('strong', {}, [c.first_name, c.last_name].filter(Boolean).join(' ')), el('span', { class: 'muted' }, c.phone || 'no phone')),
+      c.text_consent ? null : el('div', { class: 'text-row-body' }, 'Text reminders are off for this client (you can still text them)')))
+      : [el('p', { class: 'muted' }, 'No client found.')]);
+  }, 250);
+});
