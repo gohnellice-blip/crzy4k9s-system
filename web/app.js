@@ -1919,6 +1919,8 @@ async function showProfile() {
   box.append(bookEl("p", "hint", "Emergency contact on file: " + (profile.emergency || "none")));
   box.append(field("New emergency contact's name (only to change it)", makeInput("pf-emergency-name", "text", { maxlength: "150" }, false)));
   box.append(field("New emergency contact's phone", phoneInput("pf-emergency-phone", false)));
+  const textsCard = document.createElement("div"); textsCard.className = "texts-card";
+  box.append(textsCard); drawTextsCard(textsCard);
   }
   { const box = petsBox;
   if (!profile.pets.length) box.append(bookEl("p", "text-block", "No pets on file yet. Add one when you book."));
@@ -3438,3 +3440,42 @@ if (!LINK_CODE && !location.hash && (rememberedStaff() || rememberedClient())) {
 
 // Show the right screen when the page first opens.
 unlockSite();
+
+/* ---------------- Text reminders (Me tab) ---------------- */
+// On by default. Switching them off needs a tick: no reminders means the client keeps track,
+// and the cancellation policy still applies.
+async function drawTextsCard(card) {
+  card.replaceChildren(bookEl("p", "status", "Loading…"));
+  let t;
+  try { t = await callSystem("site_texts", { p_code: LINK_CODE }, 15000); } catch (e) { t = { ok: false }; }
+  if (!t.ok) { card.replaceChildren(); return; }
+  const h = document.createElement("h3"); h.className = "section-title"; h.textContent = "Text reminders";
+  const status = bookEl("p", "texts-state " + (t.on ? "on" : "off"), t.on
+    ? "On. We text " + (t.phone || "your phone") + " 3 days before and 1 hour before each visit, plus updates about your bookings."
+    : "Off. You won't get reminders before your appointments.");
+  card.replaceChildren(h, status);
+  const btn = function (label, cls, fn) { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = label; b.addEventListener("click", fn); return b; };
+  const save = async function (on, understood) {
+    let r;
+    try { r = await callSystem("site_set_texts", { p: { code: LINK_CODE, on: on, understood: Boolean(understood) } }, 15000); } catch (e) { r = { ok: false }; }
+    if (!r.ok) { card.append(bookEl("p", "status error", "Sorry, that didn't save. Please try again.")); return; }
+    drawTextsCard(card);
+  };
+  if (t.on) {
+    card.append(btn("Turn off text reminders", "acct-link", function () {
+      const box = document.createElement("div"); box.className = "texts-off-box";
+      box.append(bookEl("p", "text-block", "Without text reminders, you won't be reminded before your appointments. You're responsible for keeping track of your booked appointments."));
+      box.append(bookEl("p", "text-block", "Our cancellation policy still applies: less than 48 hours' notice may be charged up to 50% of the appointment cost, less than 24 hours' notice up to 100%, and missed appointments (no-shows) 100%."));
+      const lab = document.createElement("label"); lab.className = "check";
+      const tick = document.createElement("input"); tick.type = "checkbox";
+      lab.append(tick, document.createTextNode(" I understand I won't get reminders, and that I'm responsible for my appointments and any cancellation or missed-appointment fees."));
+      const off = btn("Turn off reminders", "pill", function () { if (!tick.checked) { tick.focus(); lab.classList.add("needs"); return; } save(false, true); });
+      const keep = btn("Keep them on", "acct-link", function () { drawTextsCard(card); });
+      box.append(lab, off, keep);
+      card.replaceChildren(h, status, box);
+    }));
+  } else {
+    if (t.stopped) card.append(bookEl("p", "hint", "You replied STOP to one of our texts. To get texts again, tap below and also text START to (365) 825-2913."));
+    card.append(btn("Turn text reminders on", "pill", function () { save(true); }));
+  }
+}
