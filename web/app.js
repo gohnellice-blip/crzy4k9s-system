@@ -962,7 +962,7 @@ function rabiesChoice(name) {
   return wrap;
 }
 function radioValue(name) { const el = document.querySelector("input[name='" + name + "']:checked"); return el ? el.value : ""; }
-// A real address: street number + street, and a postal code (used for welfare checks).
+// A real address: street number + street, and a postal code.
 const ADDRESS_MESSAGE = "Please enter your full address: street number and street, town, and postal code (e.g. 12 Main St, Holland Landing ON L9N 1A1).";
 function isValidAddress(text) {
   const a = String(text || "").trim();
@@ -1013,7 +1013,7 @@ function showCheckin() {
       if (missing.indexOf("address") !== -1) {
         const ad = addressInput("ci-address");
         if (n.have && n.have.address) ad.value = n.have.address;
-        box.append(field("Home address", ad, "We need your full address in case of a welfare check, or if a pet isn't picked up."));
+        box.append(field("Home address", ad, "Street number and street, town, and postal code."));
       }
       if (missing.indexOf("emergency_contact") !== -1) {
         box.append(field("Emergency contact's name", makeInput("ci-emergency-name", "text", { maxlength: "150", placeholder: "e.g. Sam Smith" }, true),
@@ -1491,7 +1491,15 @@ async function drawResult(box) {
       note.append(bookEl("p", null, "Thanks for letting us know. We'll take a close look at:"));
       const ul = bookEl("ul", "book-reasons");
       book.flags.forEach((f) => ul.append(bookEl("li", null, FLAG_TEXT[f])));
-      note.append(ul, bookEl("p", null, "We'll confirm your booking ourselves, and let you know if anything changes the plan or the estimate."));
+      note.append(ul, bookEl("p", null, "You can book below (we'll confirm it ourselves), or start with a FREE consultation for a more accurate estimate."));
+      const opts = bookEl("div", "button-stack");
+      if (r.consult) {
+        const c = bookEl("button", "skip", "BOOK A FREE CONSULTATION INSTEAD"); c.type = "button";
+        c.addEventListener("click", function () { book.service = r.consult.id; book.serviceName = r.consult.name; book.flags = []; goStep("times"); });
+        opts.append(c);
+      }
+      opts.append(callMeButton());
+      note.append(opts);
       card.append(note);
     }
     card.append(bookEl("p", "hint", "Estimates are shown with each time, before you book."));
@@ -1599,6 +1607,11 @@ function pickBookTime(day, t, button) {
   const go = bookEl("button", "pill", label);
   go.type = "button";
   const msg = bookEl("p", "status"); msg.hidden = true;
+  let ack = null, ackLabel = null;
+  if (book.flags && book.flags.length) {
+    ackLabel = bookEl("label", "tick ack-tick"); ack = document.createElement("input"); ack.type = "checkbox";
+    ackLabel.append(ack, bookEl("span", null, "I understand my pet's price may be higher than this estimate, and that the concerns above may limit what can be safely done on the day. A FREE consultation is available first if I'd prefer."));
+  }
   const earlier = bookEl("label", "tick");
   const earlierBox = document.createElement("input"); earlierBox.type = "checkbox";
   earlier.append(earlierBox, bookEl("span", null, "Let me know if an earlier time opens up"));
@@ -1606,14 +1619,15 @@ function pickBookTime(day, t, button) {
     bookEl("p", "book-confirm-title", (book.pet.species === "cat" ? "🐱 " : "🐶 ") + book.pet.name + " · " + book.serviceName),
     bookEl("p", null, dayLabel.format(new Date(day.date + "T12:00:00Z")) + " at " + timeLabel(t.slice(11))),
     bookEl("p", null, "Estimate: " + dollars(day.estimate) + " plus HST" + (day.timing ? " (" + day.timing + " pricing, as it's been a while since the last visit)" : "")),
-    notes, earlier, go, msg);
+    notes, ackLabel, earlier, go, msg);
   box.hidden = false;
   box.scrollIntoView({ behavior: "smooth", block: "center" });
   go.addEventListener("click", async function () {
+    if (ack && !ack.checked) { msg.textContent = "Please tick the box about pricing and limitations first."; msg.hidden = false; return; }
     go.disabled = true; go.textContent = "Sending…";
     let r;
     try { r = await callSystem("site_book", { p: { code: LINK_CODE, pet: book.pet.id, service: book.service, start: t, notes: notes.value.trim(), answers: answersText(), dontWant: (book.a.dontWant || "").trim(), earlier: earlierBox.checked,
-      flagged: Boolean(book.flags && book.flags.length), flagText: (book.flags || []).map((f) => FLAG_TEXT[f]).join("; ") } }, 30000); } catch (e) { r = { ok: false }; }
+      flagged: Boolean(book.flags && book.flags.length), acknowledged: Boolean(ack && ack.checked), flagText: (book.flags || []).map((f) => FLAG_TEXT[f]).join("; ") } }, 30000); } catch (e) { r = { ok: false }; }
     if (!r.ok) {
       msg.textContent = r.error === "taken" ? "Sorry, that time was just taken. Please pick another."
         : r.error === "rabies" ? "We can't book this pet online without rabies vaccination. Please call us."

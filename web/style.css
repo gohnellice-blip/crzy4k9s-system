@@ -2101,3 +2101,4 @@ body.has-tabs .feed-back {
 .rc-client summary { font-weight: 800; cursor: pointer; }
 .plan-card { margin: 1rem 0; }
 .notice-box { background: #fff3cd; border: 2px solid #e0b100; border-radius: 12px; padding: 0.7rem 0.9rem; }
+.ack-tick { margin: 0.6rem 0; }

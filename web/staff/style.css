@@ -304,3 +304,5 @@ label.check.ignore-rules:has(input:checked) { color: #b45309; font-weight: 700; 
 .plan-row { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; padding: 4px 0; border-top: 1px solid #eee; }
 .plan-row small { grid-column: 1 / -1; }
 .rc-card select, .plan-time { font: inherit; padding: 6px; border-radius: 8px; border: 1px solid #ccc; }
+.sat-add { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.sat-add input { font: inherit; padding: 6px; border-radius: 8px; border: 1px solid #ccc; }
