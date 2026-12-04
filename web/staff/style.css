@@ -301,3 +301,6 @@ label.check.ignore-rules:has(input:checked) { color: #b45309; font-weight: 700; 
 .rc-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
 .rc-open { margin-bottom: 6px; }
 .ok { color: #1a7f37; font-weight: 700; }
+.plan-row { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; padding: 4px 0; border-top: 1px solid #eee; }
+.plan-row small { grid-column: 1 / -1; }
+.rc-card select, .plan-time { font: inherit; padding: 6px; border-radius: 8px; border: 1px solid #ccc; }

@@ -255,6 +255,71 @@ async function tap(appointmentId, staffId, what) {
 }
 
 
+// ---------- Plan the year: same groomer, same weekday and time, every few weeks ----------
+const localInput = (iso) => {
+  const d = new Date(iso); const pad = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+};
+async function openPlanYear(a, pets, slot) {
+  if (slot.childElementCount) { slot.replaceChildren(); return; }
+  const item = a.appointment_items.find((i) => i.service_id && i.pet_id) || a.appointment_items[0];
+  let pet = pets.find((p) => p.id === item?.pet_id) || pets[0];
+  const { data: svcs } = await db.from('services').select('id, name, species, category').eq('active', true)
+    .in('category', ['groom', 'bath_tidy', 'nails', 'program']).order('sort_order');
+  const petSel = el('select', {}, ...pets.map((p) => el('option', { value: p.id }, p.name)));
+  const svcSel = el('select');
+  const fillSvcs = () => {
+    svcSel.replaceChildren(...(svcs || []).filter((x) => x.species === 'any' || x.species === pet.species)
+      .map((x) => el('option', { value: x.id }, x.name)));
+    if (item?.service_id && (svcs || []).some((x) => x.id === item.service_id)) svcSel.value = item.service_id;
+  };
+  petSel.value = pet.id; fillSvcs();
+  petSel.addEventListener('change', () => { pet = pets.find((p) => p.id === petSel.value); fillSvcs(); });
+  const isNails = () => ((svcs || []).find((x) => x.id === svcSel.value) || {}).category === 'nails';
+  const weeks = el('select', {}, ...[4, 5, 6, 8].map((w) => el('option', { value: w }, 'Every ' + w + ' weeks')));
+  weeks.value = isNails() ? '4' : '6';
+  svcSel.addEventListener('change', () => { weeks.value = isNails() ? '4' : '6'; });
+  const staffId = a.appointment_staff[0]?.staff_id || null;
+  const list = el('div', { class: 'plan-list' });
+  const msg = el('p', { class: 'error' });
+  const preview = async () => {
+    msg.textContent = ''; list.replaceChildren(el('p', { class: 'muted' }, 'Finding the times... (this checks every rule, give it a few seconds)'));
+    const w = Number(weeks.value);
+    const first = new Date(new Date(a.starts_at).getTime() + w * 7 * 86400000).toISOString();
+    const { data, error } = await db.rpc('plan_year_preview', { p_pet: pet.id, p_service: svcSel.value, p_staff: staffId,
+      p_first: first, p_weeks: w, p_count: Math.round(52 / w) });
+    if (error) { list.replaceChildren(); msg.textContent = error.message; return; }
+    list.replaceChildren(...data.map((v, i) => el('div', { class: 'plan-row' },
+      el('span', { class: 'mini-label' }, 'Visit ' + (i + 1)),
+      (() => { const inp = el('input', { type: 'datetime-local', class: 'plan-time' }); if (v.proposed) inp.value = localInput(v.proposed); return inp; })(),
+      v.note ? el('small', { class: v.proposed ? 'muted' : 'error' }, v.note) : null,
+      el('button', { class: 'link', type: 'button', onclick: (e) => e.target.closest('.plan-row').remove() }, 'Remove'))));
+    list.append(el('div', { class: 'rc-buttons' },
+      el('button', { class: 'big start', type: 'button', onclick: () => save(false) }, 'Send to client to approve'),
+      el('button', { class: 'd-btn', type: 'button', onclick: () => save(true) }, 'Book them all now')));
+  };
+  const save = async (bookNow) => {
+    const times = [...list.querySelectorAll('.plan-time')].map((i) => i.value).filter(Boolean).map((v) => new Date(v).toISOString());
+    if (!times.length) { msg.textContent = 'Add at least one visit.'; return; }
+    msg.textContent = '';
+    const { data, error } = await db.rpc('plan_year_save', { p_pet: pet.id, p_service: svcSel.value, p_staff: staffId,
+      p_weeks: Number(weeks.value), p_times: times, p_book_now: bookNow });
+    if (error) { msg.textContent = error.message; return; }
+    if (bookNow) {
+      const missed = (data.visits || []).filter((v) => !v.booked).length;
+      slot.replaceChildren(el('p', { class: 'ok' }, '✓ Booked ' + (times.length - missed) + ' visits.' + (missed ? ' ' + missed + ' had no open time nearby: book those by hand.' : '')));
+      load();
+    } else {
+      slot.replaceChildren(el('p', { class: 'ok' }, '✓ Sent. ' + pet.name + "'s owner will see the list on their page to approve."));
+    }
+  };
+  slot.replaceChildren(el('div', { class: 'rc-card' },
+    el('div', { class: 'mini-label' }, 'Pet'), petSel, el('div', { class: 'mini-label' }, 'Service'), svcSel,
+    el('div', { class: 'mini-label' }, 'How often'), weeks,
+    el('p', { class: 'muted' }, 'Same groomer, weekday and time as this visit, for the next year. Every date is checked against the booking rules.'),
+    el('button', { class: 'd-btn', type: 'button', onclick: preview }, 'Show the dates'), list, msg));
+}
+
 // ---------- report cards: quick taps, "All is well", home care, note, photo ----------
 let rcOptions = null;
 async function openReportCard(a, pet, slot) {
@@ -456,9 +521,14 @@ async function openDetail(id) {
         el('div', { class: 'danger-zone' }, el('p', { class: 'mini-label' }, 'Move, cancel or no-show'), manageControls(a)))
     : null;
 
+  // 7b. Plan the year (pre-booked schedule) from this visit.
+  const planSlot = el('div', { class: 'rc-slot' });
+  const planBox = ['booked', 'done'].includes(a.status) && pets.length
+    ? section('🗓 Pre-booked schedule', el('button', { class: 'd-btn', onclick: () => openPlanYear(a, pets, planSlot) }, 'Plan the year'), planSlot) : null;
+
   const card = el('div', { class: 'detail-card k-' + kind }, head, actions,
     alerts.length ? el('div', { class: 'alerts' }, ...alerts) : null,
-    services, ...petBoxes, fromClient, client, history, changes);
+    services, ...petBoxes, fromClient, planBox, client, history, changes);
   box.replaceChildren(card);
   box.scrollTop = 0;
 }

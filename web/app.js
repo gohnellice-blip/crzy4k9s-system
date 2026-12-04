@@ -2228,6 +2228,47 @@ function showAppointments() {
   });
   document.getElementById("ret-none").hidden = visible.length > 0;
   showNotifications();
+  showPlans();
+}
+
+// ---------------- Pre-booked schedule: approve the year ahead ----------------
+async function showPlans() {
+  const box = document.getElementById("plans-box");
+  if (!LINK_CODE || (returning && returning.staff)) { box.hidden = true; return; }
+  let r;
+  try { r = await callSystem("site_plans", { p_code: LINK_CODE }, 20000); } catch (e) { r = { ok: false }; }
+  if (!r.ok || !r.plans.length) { box.hidden = true; return; }
+  box.replaceChildren(...r.plans.map(function (pl) {
+    const card = bookEl("div", "book-confirm plan-card");
+    card.append(bookEl("p", "book-confirm-title", "Your year ahead for " + (pl.species === "cat" ? "🐱 " : "🐶 ") + pl.pet),
+      bookEl("p", null, pl.service + ", every " + pl.weeks + " weeks" + (pl.groomer ? " with " + pl.groomer : "") + ". Estimate " + dollars(pl.estimate) + " plus HST per visit."));
+    const ul = bookEl("ul", "book-reasons");
+    pl.visits.forEach((v) => ul.append(bookEl("li", null, v)));
+    card.append(ul, bookEl("p", "hint", "Pre-booking keeps " + pl.pet + "'s coat and skin on track and saves you rebooking every visit. Our cancellation policy applies to each visit."));
+    const msg = bookEl("p", "status"); msg.hidden = true;
+    const yes = bookEl("button", "pill", "APPROVE ALL"); yes.type = "button";
+    const no = bookEl("button", "skip", "I NEED CHANGES"); no.type = "button";
+    const note = bookEl("textarea", "book-textarea"); note.rows = 2; note.maxLength = 1000; note.hidden = true;
+    note.placeholder = "Which dates don't work, or what would work better?";
+    const sendNote = bookEl("button", "skip", "SEND"); sendNote.type = "button"; sendNote.hidden = true;
+    const answer = async function (approve) {
+      yes.disabled = no.disabled = sendNote.disabled = true;
+      let a;
+      try { a = await callSystem("site_plan_answer", { p: { code: LINK_CODE, plan: pl.id, approve: approve, note: note.value.trim() } }, 60000); } catch (e) { a = { ok: false }; }
+      if (!a.ok) { msg.textContent = "Sorry, that didn't go through. Please try again or call us."; msg.hidden = false; yes.disabled = no.disabled = sendNote.disabled = false; return; }
+      card.replaceChildren(bookEl("p", "book-confirm-title", approve ? "✓ All booked!" : "✓ Thanks, we'll be in touch"),
+        bookEl("p", null, approve
+          ? a.booked + " visits are on your appointments now." + (a.moved ? " " + a.moved + " had to move to the closest open time." : "") + (a.missed ? " We'll call you about " + a.missed + " that need a different date." : "")
+          : "We'll look at your note and adjust the dates with you."));
+      if (approve) { refreshHomeLater = true; setTimeout(loadReturning, 1500); }
+    };
+    yes.addEventListener("click", () => answer(true));
+    no.addEventListener("click", () => { note.hidden = false; sendNote.hidden = false; no.hidden = true; note.focus(); });
+    sendNote.addEventListener("click", () => answer(false));
+    card.append(yes, no, note, sendNote, msg);
+    return card;
+  }));
+  box.hidden = false;
 }
 
 // Pet portfolio: buttons to switch pets (2 or more), and the chosen pet's card.
