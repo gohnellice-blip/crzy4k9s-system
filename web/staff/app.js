@@ -100,6 +100,7 @@ async function enter() {
   const ps = await db.from('staff').select('personal_client_id');
   personalClientIds = new Set((ps.data || []).map((r) => r.personal_client_id).filter(Boolean));
   drawKey();
+  loadMessages();
   $('who').textContent = 'Signed in as ' + me.display_name;
   show('day');
   await load();
@@ -534,6 +535,75 @@ async function showPriceChanges() {
       el('div', { class: 'line' }, c.reason + (c.note ? ': ' + c.note : '')))),
     (data || []).length ? null : el('p', { class: 'muted' }, 'No price changes in the last 2 weeks.')));
 }
+
+// ---------- messages between Ellice and Shauntra ----------
+// New messages sit at the top of the screen (urgent ones in red) until the
+// person taps "Got it". The screen checks for new ones every 30 seconds and
+// whenever the app is reopened.
+const QUICK_MESSAGES = ['Your client is here', 'Running late', 'Client is running late', 'Can you call me?', 'Pick-up is ready', 'Need a hand when you have a sec'];
+let staffList = [];
+let seenMessageIds = new Set();
+async function loadMessages() {
+  if (!me) return;
+  const since = new Date(Date.now() - 7 * 86400000).toISOString();
+  const { data, error } = await db.from('staff_notes')
+    .select('id, body, urgent, created_at, done, done_at, to_id, author_id, author:staff!staff_notes_author_id_fkey ( display_name ), done_by_staff:staff!staff_notes_done_by_fkey ( display_name )')
+    .gte('created_at', since).order('created_at', { ascending: false }).limit(40);
+  if (error) return;
+  const forMe = data.filter((m) => !m.done && m.author_id !== me.id && (!m.to_id || m.to_id === me.id));
+  const banner = $('msg-banner');
+  banner.hidden = !forMe.length;
+  banner.replaceChildren(...forMe.map((m) => el('div', { class: 'msg' + (m.urgent ? ' urgent' : '') + (m.author?.display_name === 'Shauntra' ? ' from-shauntra' : ' from-ellice') },
+    el('div', { class: 'msg-text' },
+      el('div', { class: 'msg-from' }, (m.urgent ? '❗ ' : '✉ ') + (m.author?.display_name || 'Message') + ' · ' + timeFmt.format(new Date(m.created_at))),
+      el('div', { class: 'msg-body' }, m.body)),
+    el('button', { class: 'msg-ok', onclick: async () => { await db.rpc('ack_staff_message', { p_id: m.id }); loadMessages(); } }, 'Got it ✓'))));
+  const fresh = forMe.filter((m) => !seenMessageIds.has(m.id));
+  if (fresh.length && seenMessageIds.size) {
+    try { navigator.vibrate?.(fresh.some((m) => m.urgent) ? [300, 150, 300] : 200); } catch { /* not supported */ }
+  }
+  for (const m of forMe) seenMessageIds.add(m.id);
+  if (!seenMessageIds.size) seenMessageIds.add('started');
+  document.title = (forMe.length ? '(' + forMe.length + ') ' : '') + 'Crzy4k9s Staff';
+  $('open-message').dataset.sent = JSON.stringify(data.filter((m) => m.author_id === me.id).slice(0, 5).map((m) => ({
+    body: m.body, at: m.created_at, seen: m.done ? (m.done_by_staff?.display_name || 'Seen') + ' ' + timeFmt.format(new Date(m.done_at)) : '' })));
+}
+setInterval(() => { if (!document.hidden) loadMessages(); }, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loadMessages(); });
+
+$('open-message').addEventListener('click', async () => {
+  if (!staffList.length) staffList = (await db.from('staff').select('id, display_name').eq('active', true).order('display_name')).data || [];
+  const others = staffList.filter((s) => s.id !== me.id);
+  let to = others.length === 1 ? others[0].id : '';
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  const text = el('textarea', { rows: '3', placeholder: 'Type a message...' });
+  const urgent = el('input', { type: 'checkbox' });
+  const msg = el('p', { class: 'error' });
+  const toSeg = el('div', { class: 'seg' }, ...[...others, { id: '', display_name: 'Both' }].filter((s) => s.id || others.length > 1).map((s) =>
+    el('button', { class: s.id === to ? 'on' : '', onclick: (e) => { to = s.id; for (const b of toSeg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget); } }, s.display_name)));
+  const send = async (body) => {
+    body = (body || '').trim();
+    if (!body) { msg.textContent = 'Type a message or tap a quick one.'; return; }
+    const { error } = await db.from('staff_notes').insert({ author_id: me.id, body: body.slice(0, 500), to_id: to || null, urgent: urgent.checked });
+    if (error) { msg.textContent = error.message; return; }
+    closeDetail(); loadMessages();
+    $('status').textContent = 'Message sent.';
+  };
+  const sent = JSON.parse($('open-message').dataset.sent || '[]');
+  box.replaceChildren(el('div', { class: 'detail-card msg-card' },
+    el('div', { class: 'd-top' }, el('div', { class: 'd-top-text' }, el('h2', {}, '✉ Message')), closeBtn()),
+    el('div', { class: 'd-box' },
+      el('p', { class: 'mini-label' }, 'To'), toSeg,
+      el('p', { class: 'mini-label' }, 'Quick message (sends right away)'),
+      el('div', { class: 'quick-msgs' }, ...QUICK_MESSAGES.map((q) => el('button', { class: 'chip', onclick: () => send(q) }, q))),
+      el('p', { class: 'mini-label' }, 'Or write your own'), text,
+      el('label', { class: 'check urgent-check' }, urgent, ' Urgent (shows in red at the top of their screen)'),
+      el('button', { class: 'primary', onclick: () => send(text.value) }, 'Send'), msg),
+    sent.length ? el('div', { class: 'd-box' }, el('h3', {}, 'You sent'), ...sent.map((m) => el('div', { class: 'line-item small' },
+      el('span', {}, el('b', {}, timeFmt.format(new Date(m.at))), '  ' + m.body), el('strong', {}, m.seen ? '✓ ' + m.seen : 'Not seen yet')))) : null));
+  text.focus();
+});
 
 function closeBtn() {
   return el('button', { class: 'd-close', 'aria-label': 'Close', onclick: closeDetail }, '✕');
