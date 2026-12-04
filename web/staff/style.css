@@ -252,3 +252,23 @@ label.check.ellice { color: var(--ellice); } label.check.shauntra { color: var(-
 .d-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
 .d-actions .big, .d-btn { flex: none; font-size: 16px; padding: 11px 6px; }
 .d-actions .big { min-width: 0; width: 100%; }
+
+/* ---------- messages ---------- */
+.msg-banner { position: sticky; top: 0; z-index: 5; display: grid; gap: 6px; padding: 8px 0; background: #fff; }
+.msg { display: flex; align-items: center; gap: 10px; border: 3px solid var(--black); border-left-width: 10px; border-radius: 14px; padding: 10px 12px;
+  background: #fff8e1; box-shadow: 0 4px 0 var(--black); }
+.msg.from-ellice { border-left-color: var(--ellice); }
+.msg.from-shauntra { border-left-color: var(--red); }
+.msg.urgent { background: var(--red); color: #fff; animation: msgpulse 1.4s ease-in-out 3; }
+@keyframes msgpulse { 50% { transform: scale(1.02); } }
+.msg-text { flex: 1; min-width: 0; }
+.msg-from { font-size: 13px; font-weight: 700; opacity: .85; }
+.msg-body { font-family: "Fredoka", system-ui, sans-serif; font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
+.msg-ok { flex: none; border: 2px solid var(--black); background: #fff; color: var(--black); border-radius: 999px; padding: 10px 14px; font-weight: 700; box-shadow: 0 3px 0 var(--black); }
+.msg-btn { position: fixed; right: 14px; bottom: 16px; z-index: 15; border: 2px solid var(--black); background: var(--red); color: #fff; border-radius: 999px;
+  padding: 14px 20px; font-size: 17px; font-weight: 700; font-family: "Fredoka", system-ui, sans-serif; box-shadow: 0 4px 0 var(--black); }
+.quick-msgs { display: flex; flex-wrap: wrap; gap: 6px; }
+.quick-msgs .chip { font-size: 15px; padding: 9px 12px; }
+.msg-card textarea { width: 100%; font: inherit; font-size: 17px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
+.urgent-check { color: var(--red); }
+main#day { padding-bottom: 90px; }
