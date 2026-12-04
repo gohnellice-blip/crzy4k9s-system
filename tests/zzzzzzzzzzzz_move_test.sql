@@ -1,0 +1,55 @@
+-- Tests: clients moving an appointment.
+\set ON_ERROR_STOP on
+create or replace function pg_temp.check(label text, ok boolean) returns void language plpgsql as
+  $$ begin raise notice '% %', case when ok then 'PASS' else 'FAIL' end, label; end $$;
+reset role;
+insert into public.clients (id, first_name, phone, email, address, alternate_contact, link_code)
+values ('10000000-0000-0000-0000-0000000000c3', 'Mover', '905-555-0193', 'm@x.ca', '4 Main St', 'Sam, 905-555-0100', 'MOVERS2345');
+insert into public.pets (id, client_id, name, species, breed, weight_lbs, age_note) values
+  ('20000000-0000-0000-0000-0000000000c3', '10000000-0000-0000-0000-0000000000c3', 'Milo', 'dog', 'Beagle', 20, '3 years');
+insert into public.pet_health (pet_id, vet_clinic, rabies_status) values ('20000000-0000-0000-0000-0000000000c3', 'HLAH', 'vaccinated');
+insert into public.agreements (client_id, policy_version, policies, signed_as, privacy_consent)
+values ('10000000-0000-0000-0000-0000000000c3', private.current_policy_version(), private.required_policies(), 'Mover', true);
+update public.app_settings set value = to_jsonb('instant'::text) where key = 'client_booking';
+-- seen before, so instant booking works
+insert into public.appointments (id, client_id, starts_at, ends_at, status) values
+  ('30000000-0000-0000-0000-0000000000c3', '10000000-0000-0000-0000-0000000000c3', now() - interval '40 days', now() - interval '40 days' + interval '1 hour', 'done');
+insert into public.appointment_items (appointment_id, pet_id, service_id, description)
+select '30000000-0000-0000-0000-0000000000c3', '20000000-0000-0000-0000-0000000000c3', id, name from public.services where name = 'Nail Trim, single';
+set role anon;
+create temp table svc as select (public.site_recommend('{"code":"MOVERS2345","pet":"20000000-0000-0000-0000-0000000000c3","want":"nails"}') -> 'service' ->> 'id')::uuid as id;
+create temp table days as select d ->> 'date' as day, d -> 'times' as times
+  from jsonb_array_elements(public.site_available('MOVERS2345', '20000000-0000-0000-0000-0000000000c3', (select id from svc), current_date + 5, 14) -> 'days') d
+ where jsonb_array_length(d -> 'times') > 1;
+create temp table b as select public.site_book(jsonb_build_object('code', 'MOVERS2345', 'pet', '20000000-0000-0000-0000-0000000000c3',
+  'service', (select id from svc), 'start', (select times ->> 0 from days order by day limit 1))) r;
+select pg_temp.check('booked (to move it next)', (select r ->> 'status' = 'booked' from b));
+reset role;
+create temp table appt as select id, starts_at from public.appointments where client_id = '10000000-0000-0000-0000-0000000000c3' and status = 'booked';
+grant select on appt, days to anon;
+set role anon;
+select pg_temp.check('move options: same pet and service, plenty of notice',
+  (select r -> 'pet' ->> 'name' = 'Milo' and r ->> 'notice' = 'ok' from (select public.site_move_options('MOVERS2345', (select id from appt)) r) x));
+select pg_temp.check('another client can''t move it',
+  (select public.site_move_options('ACCOUNT234', (select id from appt)) ->> 'ok') = 'false');
+select pg_temp.check('a time that isn''t open is refused',
+  (select public.site_move(jsonb_build_object('code', 'MOVERS2345', 'ticket', (select id from appt), 'start', (select day from days order by day limit 1) || 'T03:00')) ->> 'error') = 'taken');
+create temp table mv as select public.site_move(jsonb_build_object('code', 'MOVERS2345', 'ticket', (select id from appt),
+  'start', (select times ->> 1 from days order by day desc limit 1))) r;
+select pg_temp.check('moved to an open time', (select (r ->> 'ok')::boolean and not (r ->> 'shortNotice')::boolean from mv));
+reset role;
+select pg_temp.check('the same appointment moved (not cancelled), and staff can see it',
+  (select count(*) = 1 and bool_and(a.starts_at <> appt.starts_at and a.status = 'booked') from public.appointments a, appt
+    where a.client_id = '10000000-0000-0000-0000-0000000000c3' and a.status <> 'done')
+  and exists (select 1 from public.requests where client_id = '10000000-0000-0000-0000-0000000000c3' and details ->> 'summary' like 'Moved from %'));
+-- Short notice: needs the fee acknowledged, and goes to staff.
+update public.appointments set starts_at = now() + interval '20 hours', ends_at = now() + interval '21 hours'
+ where id = (select id from appt);
+set role anon;
+select pg_temp.check('under 48 hours: must acknowledge the fee first',
+  (select public.site_move(jsonb_build_object('code', 'MOVERS2345', 'ticket', (select id from appt),
+     'start', (select times ->> 0 from days order by day limit 1))) ->> 'error') = 'acknowledge');
+select pg_temp.check('move options say it''s under 24 hours',
+  (select public.site_move_options('MOVERS2345', (select id from appt)) ->> 'notice') = 'under24');
+reset role;
+update public.app_settings set value = to_jsonb('approve'::text) where key = 'client_booking';
