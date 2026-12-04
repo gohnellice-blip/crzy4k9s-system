@@ -4,7 +4,7 @@ create or replace function pg_temp.check(label text, ok boolean) returns void la
   $$ begin raise notice '% %', case when ok then 'PASS' else 'FAIL' end, label; end $$;
 reset role;
 insert into public.clients (id, first_name, phone, email, address, alternate_contact, link_code)
-values ('10000000-0000-0000-0000-0000000000d9', 'Acct', '905-555-0190', 'acct@x.ca', '3 Main St', 'Sam, 905-555-0100', 'ACCOUNT234');
+values ('10000000-0000-0000-0000-0000000000d9', 'Acct', '905-555-0190', 'acct@x.ca', '3 Main St, Holland Landing ON L9N 1A1', 'Sam, 905-555-0100', 'ACCOUNT234');
 insert into public.pets (id, client_id, name, species, breed, weight_lbs, age_note, coat_type) values
   ('20000000-0000-0000-0000-0000000000d9', '10000000-0000-0000-0000-0000000000d9', 'Rufus', 'dog', 'Shih Tzu', 18, '5 years', 'full'),
   ('20000000-0000-0000-0000-0000000000da', '10000000-0000-0000-0000-0000000000d9', 'Old Tom', 'cat', 'DSH', 10, '18 years', null);
@@ -20,7 +20,7 @@ insert into public.payments (appointment_id, client_id, amount, method) values (
 insert into public.balances (client_id, kind, amount, reason) values ('10000000-0000-0000-0000-0000000000d9', 'cancellation_fee', 55, 'Less than 48 hours notice');
 set role anon;
 select pg_temp.check('my details: what we have on file, with pets',
-  (select r ->> 'address' = '3 Main St' and jsonb_array_length(r -> 'pets') = 2 from (select public.site_profile('ACCOUNT234') r) x));
+  (select r ->> 'address' = '3 Main St, Holland Landing ON L9N 1A1' and jsonb_array_length(r -> 'pets') = 2 from (select public.site_profile('ACCOUNT234') r) x));
 select pg_temp.check('updating details: a bad phone is refused',
   (select public.site_update_profile('{"code":"ACCOUNT234","phone":"12"}') ->> 'error') = 'phone');
 select public.site_update_profile('{"code":"ACCOUNT234","phone":"905 555 0191","pets":[{"id":"20000000-0000-0000-0000-0000000000d9","weight":"24"}]}');
@@ -40,8 +40,8 @@ select pg_temp.check('booking options name last time''s service',
 select pg_temp.check('same as last time, but Rufus now weighs 24 lb → Full Service up to 30 lb',
   (select r -> 'service' ->> 'name' = 'Full Service, up to 30 lb'
      from (select public.site_recommend('{"code":"ACCOUNT234","pet":"20000000-0000-0000-0000-0000000000d9","want":"same","concerns":[]}') r) x));
-select pg_temp.check('same as last time still looks first when there''s matting',
-  (select r ->> 'outcome' = 'look'
+select pg_temp.check('same as last time with matting: bookable, flagged',
+  (select r -> 'flags' ? 'matting'
      from (select public.site_recommend('{"code":"ACCOUNT234","pet":"20000000-0000-0000-0000-0000000000d9","want":"same","concerns":["matting"]}') r) x));
 select pg_temp.check('no last time on record → asks the questions instead',
   (select public.site_recommend('{"code":"ACCOUNT234","pet":"20000000-0000-0000-0000-0000000000da","want":"same"}') ->> 'error') = 'nosame');

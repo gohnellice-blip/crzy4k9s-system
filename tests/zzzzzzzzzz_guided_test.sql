@@ -25,7 +25,7 @@ reset role;
 select pg_temp.check('a refused form saves nothing (phone still the old one)',
   (select phone = '123' from public.clients where id = '10000000-0000-0000-0000-0000000000e9'));
 set role anon;
-select public.site_checkin('{"code":"GUIDED2345","kind":"profile","phone":"+1 (905) 555-0111","email":"g@g.ca","address":"2 Main St","emergencyName":"Sam Smith","emergencyPhone":"905.555.0100"}');
+select public.site_checkin('{"code":"GUIDED2345","kind":"profile","phone":"+1 (905) 555-0111","email":"g@g.ca","address":"2 Main St, Holland Landing ON L9N 1A1","emergencyName":"Sam Smith","emergencyPhone":"905.555.0100"}');
 reset role;
 select pg_temp.check('good numbers are saved neatly',
   (select phone = '905-555-0111' and alternate_contact = 'Sam Smith, 905-555-0100' from public.clients where id = '10000000-0000-0000-0000-0000000000e9'));
@@ -59,20 +59,20 @@ select pg_temp.check('4-month puppy asking for a groom → Puppy/Kitten Program 
      from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000eb","want":"full","coat":"curly_dense"}') r));
 
 -- Any doubt → a look first.
-select pg_temp.check('matting → look first, with a free consultation offered (and the $50 note)',
-  (select r ->> 'outcome' = 'look' and r -> 'reasons' ? 'matting' and r -> 'consult' ->> 'name' = 'Consultation' and (r ->> 'paidConsultPrice')::numeric = 50
+select pg_temp.check('matting → can still book; matting comes to us as a flag',
+  (select r ->> 'outcome' = 'book' and r -> 'flags' ? 'matting'
      from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"full","coat":"full","lastGroom":"under2","concerns":["matting"]}') r));
-select pg_temp.check('skin concerns → look first, even for nails',
-  (select r ->> 'outcome' = 'look' and r -> 'reasons' ? 'skin'
+select pg_temp.check('skin concerns → can book nails, flagged for us',
+  (select r ->> 'outcome' = 'book' and r -> 'flags' ? 'skin'
      from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"nails","concerns":["skin"]}') r));
-select pg_temp.check('dog over 50 lb → look first',
-  (select r -> 'reasons' ? 'big' from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000ea","want":"bath","coat":"shedding","lastGroom":"under2"}') r));
-select pg_temp.check('over 13 years → look first',
-  (select r -> 'reasons' ? 'senior' from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000ec","want":"full","coat":"long_hair","lastGroom":"under2"}') r));
-select pg_temp.check('never groomed / over 4 months → look first',
-  (select r -> 'reasons' ? 'long_time' from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"full","coat":"full","lastGroom":"over4"}') r));
-select pg_temp.check('"I''d rather talk to someone" → look first',
-  (select r -> 'reasons' ? 'talk' from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"unsure","help":"talk"}') r));
+select pg_temp.check('dog over 50 lb → no online service yet, so a look first',
+  (select r ->> 'outcome' = 'look' from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000ea","want":"bath","coat":"shedding","lastGroom":"under2"}') r));
+select pg_temp.check('over 13 years → bookable, flagged senior',
+  (select r -> 'flags' ? 'senior' from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000ec","want":"full","coat":"long_hair","lastGroom":"under2"}') r));
+select pg_temp.check('never groomed / over 4 months → bookable, flagged',
+  (select r -> 'flags' ? 'long_time' from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"full","coat":"full","lastGroom":"over4"}') r));
+select pg_temp.check('"I''d rather talk to someone" → look first, free consult (and the $50 note)',
+  (select r -> 'reasons' ? 'talk' and r -> 'consult' ->> 'name' = 'Consultation' and (r ->> 'paidConsultPrice')::numeric = 50 from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"unsure","help":"talk"}') r));
 select pg_temp.check('another household''s pet gets nothing',
   (select pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000b7","want":"nails"}') ->> 'error') = 'pet');
 
@@ -121,7 +121,7 @@ select pg_temp.check('"6 MONTHS - 8 YEARS" is an adult, not a puppy (gets a real
   (select r -> 'service' ->> 'name' = 'Short Coat, up to 20 lb'
      from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000ee","want":"full","coat":"short","lastGroom":"under2"}') r));
 select pg_temp.check('"OVER 13 YEARS" counts as a senior',
-  (select r -> 'reasons' ? 'senior' from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000ed","want":"bath","coat":"short","lastGroom":"under2"}') r));
+  (select r -> 'flags' ? 'senior' from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000ed","want":"bath","coat":"short","lastGroom":"under2"}') r));
 reset role;
 update public.pet_health set rabies_status = 'not_vaccinated' where pet_id = '20000000-0000-0000-0000-0000000000e9';
 set role anon;
