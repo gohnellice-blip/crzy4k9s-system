@@ -2151,3 +2151,5 @@ body.acct-mode .screen { padding-bottom: 110px; }
 body.acct-mode .appt-list li.note-item { border: 0; border-radius: 18px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 18px rgba(0,0,0,.06); }
 body.acct-mode .file-input { max-width: 100%; }
 body.acct-mode #notes-list li { border: 0 !important; border-radius: 18px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 18px rgba(0,0,0,.06); }
+.acct-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 600px; }
+.acct-tabs button { font-size: 12px; padding: 8px 2px; }

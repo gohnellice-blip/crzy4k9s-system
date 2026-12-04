@@ -199,8 +199,9 @@ function showScreen(id) {
   document.getElementById("acct-tabs").hidden = !inAcct;
   document.body.classList.toggle("acct-mode", inAcct);
   document.querySelectorAll("#acct-tabs button").forEach(function (b) {
-    b.classList.toggle("on", b.dataset.acct === id);
-    b.setAttribute("aria-current", b.dataset.acct === id ? "page" : "false");
+    const on = b.dataset.acct === id && (!b.dataset.part || b.dataset.part === profilePart);
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-current", on ? "page" : "false");
   });
 
   // Move focus to the screen's heading (helps screen readers).
@@ -219,7 +220,10 @@ function markChosenAnswers() {
 // Account tabs switch in place (Back still leaves the account).
 document.getElementById("acct-tabs").addEventListener("click", function (event) {
   const b = event.target.closest("button[data-acct]");
-  if (b) location.replace("#" + b.dataset.acct);
+  if (!b) return;
+  if (b.dataset.part) profilePart = b.dataset.part;
+  if (location.hash === "#" + b.dataset.acct) showScreen(b.dataset.acct);  // Me ↔ My pets on the same screen
+  else location.replace("#" + b.dataset.acct);
 });
 
 // One click handler for every button on the page.
@@ -1876,8 +1880,9 @@ function drawAddPet(box) {
   });
 }
 
-// ---------------- My details & pets (change anything, any time) ----------------
+// ---------------- Me / My pets (change anything, any time) ----------------
 let profile = null;
+let profilePart = "me";  // which tab: "me" (their details) or "pets"
 async function showProfile() {
   const form = document.getElementById("profile-form");
   const msg = document.getElementById("profile-msg");
@@ -1889,7 +1894,15 @@ async function showProfile() {
   if (!profile.ok) { msg.textContent = "Sorry, we couldn't load your details. Please try again."; msg.hidden = false; form.hidden = false; return; }
   const box = document.getElementById("profile-fields");
   box.replaceChildren();
-  const h = document.createElement("h3"); h.className = "section-title"; h.textContent = "You"; box.append(h);
+  const pluralPets = profile.pets.length === 1 ? "My pet" : "My pets";
+  document.getElementById("profile-title").textContent = profilePart === "pets" ? pluralPets : "My details";
+  const petsTab = document.querySelector('#acct-tabs button[data-part="pets"]');
+  if (petsTab) petsTab.lastChild.textContent = " " + pluralPets;
+  const meBox = document.createElement("div"); meBox.hidden = profilePart !== "me";
+  const petsBox = document.createElement("div"); petsBox.hidden = profilePart !== "pets";
+  // Only the open tab's boxes are on the page (so the other tab's boxes can't block saving).
+  box.append(profilePart === "pets" ? petsBox : meBox);
+  { const box = meBox;
   const ph = phoneInput("pf-phone", true); ph.value = profile.phone; box.append(field("Phone number", ph));
   const em = makeInput("pf-email", "email", { maxlength: "200", autocomplete: "email" }, true); em.value = profile.email;
   box.append(field("Email", em, "This is also the email you sign in with."));
@@ -1898,6 +1911,9 @@ async function showProfile() {
   box.append(bookEl("p", "hint", "Emergency contact on file: " + (profile.emergency || "none")));
   box.append(field("New emergency contact's name (only to change it)", makeInput("pf-emergency-name", "text", { maxlength: "150" }, false)));
   box.append(field("New emergency contact's phone", phoneInput("pf-emergency-phone", false)));
+  }
+  { const box = petsBox;
+  if (!profile.pets.length) box.append(bookEl("p", "text-block", "No pets on file yet. Add one when you book."));
   profile.pets.forEach(function (pet) {
     const ph3 = document.createElement("h3"); ph3.className = "section-title";
     ph3.textContent = (pet.species === "cat" ? "🐱 " : "🐶 ") + pet.name; box.append(ph3);
@@ -1917,6 +1933,7 @@ async function showProfile() {
     box.append(uploadsBox(pet));
     box.append(petGoneBox(pet));
   });
+  }
   setUpCombos();
   form.hidden = false;
   loadUploads();

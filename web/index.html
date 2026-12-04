@@ -25,7 +25,8 @@
   <!-- My account tabs (signed-in clients): one place for home, pets, visits and policies -->
   <nav id="acct-tabs" class="acct-tabs" hidden aria-label="My account">
     <button type="button" data-acct="screen-returning"><span aria-hidden="true">🏠</span> Home</button>
-    <button type="button" data-acct="screen-profile"><span aria-hidden="true">🐾</span> My pets</button>
+    <button type="button" data-acct="screen-profile" data-part="me"><span aria-hidden="true">🙂</span> Me</button>
+    <button type="button" data-acct="screen-profile" data-part="pets"><span aria-hidden="true">🐾</span> My pets</button>
     <button type="button" data-acct="screen-visits"><span aria-hidden="true">📋</span> Visits</button>
     <button type="button" data-acct="screen-policies"><span aria-hidden="true">📄</span> Policies</button>
   </nav>
@@ -601,7 +602,7 @@
 
     <!-- MY DETAILS & PETS (signed-in client): change anything, any time. Filled in by app.js. -->
     <section id="screen-profile" class="screen" hidden>
-      <h2 tabindex="-1">My pets &amp; details</h2>
+      <h2 id="profile-title" tabindex="-1">My details</h2>
       <p id="profile-loading" class="status">Loading…</p>
       <form id="profile-form" class="form" novalidate hidden>
         <div id="profile-fields"></div>
