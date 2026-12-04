@@ -99,8 +99,18 @@ function route(id) {
 
 // Go forward to a screen.
 function goTo(id) {
+  id = skipIrrelevant(id);
   depth++;
   location.hash = route(id); // changing the # also makes the phone's back button work
+}
+
+// New-client form: don't ask what doesn't matter for what they want.
+// Nails only: no weight, coat or grooming history. Monthlys: no coat or history.
+function skipIrrelevant(id) {
+  const w = answers.wants || "";
+  if (w === "NAILS ONLY" && (id === "screen-weight" || id === "screen-coat" || id === "screen-history")) return "screen-temperament";
+  if (w === "MONTHLY MAINTENANCE" && (id === "screen-coat" || id === "screen-history")) return "screen-temperament";
+  return id;
 }
 
 // Show one screen and hide the rest.
@@ -209,6 +219,13 @@ document.addEventListener("click", function (event) {
     answers[key + "Price"] = button.dataset.price || "";
     // Cat or dog: switches the cat/dog track (see "Cat / dog tracks" in style.css).
     if (key === "petType") document.body.dataset.track = button.dataset.value.toLowerCase();
+    // Pre-tick the matching service type on the "What I'm hoping for" screen.
+    if (key === "wants") {
+      const map = { "FULL SERVICE": "Full service", "MONTHLY MAINTENANCE": "Monthly maintenance", "NAILS ONLY": "A la carte" };
+      document.querySelectorAll('#preferences-form input[name="service"]').forEach(function (box) {
+        box.checked = box.value === map[button.dataset.value];
+      });
+    }
   }
 
 
@@ -668,7 +685,7 @@ function petIcon(type) {
 }
 
 // The screens that are about one pet (after its name is known).
-const PET_SCREENS = ["screen-rabies", "screen-rabies-no", "screen-vet", "screen-breed", "screen-age",
+const PET_SCREENS = ["screen-rabies", "screen-rabies-no", "screen-vet", "screen-breed", "screen-age", "screen-wants",
   "screen-puppy", "screen-weight", "screen-coat", "screen-history", "screen-temperament",
   "screen-preferences", "screen-estimate"];
 
@@ -1418,7 +1435,8 @@ function drawStep() {
     box.append(bookEl("p", "hint", "Tick any that apply. Leave them all blank if nothing's new."));
     const ticks = bookEl("div", "book-ticks");
     const chosen = book.a.concerns || [];
-    Object.keys(CONCERNS).forEach(function (key) {
+    const nailsOnly = ["nails", "nails_plus"].indexOf(effectiveWant()) !== -1 || (book.a.want === "same" && /nail/i.test(book.pet.lastService || "") && !/extraordinaire/i.test(book.pet.lastService || ""));
+    Object.keys(CONCERNS).filter((k) => !(nailsOnly && k === "matting")).forEach(function (key) {
       const label = bookEl("label", "tick");
       const input = document.createElement("input");
       input.type = "checkbox"; input.value = key; input.checked = chosen.indexOf(key) !== -1;
