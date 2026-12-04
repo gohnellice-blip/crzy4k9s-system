@@ -1496,20 +1496,26 @@ async function countTexts() {
   $('text-count').textContent = unread || (failed ? '!' : '');
   return data || [];
 }
-async function textingOn() {
-  const { data } = await db.from('app_settings').select('value').eq('key', 'texting').maybeSingle();
-  return Boolean(data?.value?.enabled);
-}
 async function drawTextSwitch() {
-  const on = await textingOn();
-  $('texts-switch').replaceChildren(el('div', { class: 'texts-switch-row ' + (on ? 'on' : 'off') },
+  const { data: st } = await db.rpc('staff_texting_state');
+  const on = Boolean(st?.enabled);
+  const rows = [el('div', { class: 'texts-switch-row ' + (on ? 'on' : 'off') },
     el('span', {}, on ? '🟢 Texting is ON: reminders and updates go out automatically.' : '⏸ Texting is PAUSED: nothing is sent.'),
     el('button', { class: on ? 'secondary' : 'primary', onclick: async () => {
       if (on && !confirm('Pause ALL texts? Reminders and updates stop until you switch it back on.')) return;
       const { error } = await db.rpc('staff_set_texting', { p_on: !on });
       if (error) alert(error.message);
       drawTextSwitch();
-    } }, on ? 'Pause all texts' : 'Switch texting on')));
+    } }, on ? 'Pause all texts' : 'Switch texting on'))];
+  if (st?.testOnly) rows.push(el('div', { class: 'texts-switch-row test' },
+    el('span', {}, '🧪 TEST MODE: only ' + ((st.testNumbers || []).join(', ') || 'test numbers') + ' get texts. Real clients get nothing yet.'),
+    el('button', { class: 'secondary', onclick: async () => {
+      if (!confirm('Go live? Every client with text reminders on will start getting reminders and updates.')) return;
+      const { error } = await db.rpc('staff_texting_go_live');
+      if (error) alert(error.message);
+      drawTextSwitch();
+    } }, 'Go live')));
+  $('texts-switch').replaceChildren(...rows);
 }
 async function openTexts(client = null) {
   $('texts').hidden = false; document.body.classList.add('detail-open');

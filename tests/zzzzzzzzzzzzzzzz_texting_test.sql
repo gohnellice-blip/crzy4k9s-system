@@ -36,7 +36,7 @@ insert into public.appointment_staff (appointment_id, staff_id) values
 set session_replication_role = origin;
 
 select pg_temp.check('while texting is off, no reminders are queued', private.queue_reminders() = 0);
-update public.app_settings set value = value || '{"enabled": true}' where key = 'texting';
+update public.app_settings set value = value || '{"enabled": true, "test_only": false}' where key = 'texting';
 select private.queue_reminders();
 select pg_temp.check('3-day reminder queued for the visit 72 hours out, naming the pet, groomer and 24-hour cutoff',
   exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-00000000f7d1' and template = 'reminder_3day'
