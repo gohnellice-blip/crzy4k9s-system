@@ -1263,7 +1263,7 @@ async function openSaturdaysControl() {
     list.replaceChildren(...(upcoming.length ? upcoming.map((d) => el('div', { class: 'line-item small' },
       el('span', {}, shortDate.format(new Date(d.date + 'T12:00:00')) + '  ·  ' + d.from + '–' + d.to),
       el('button', { class: 'link', onclick: () => { days = days.filter((x) => x !== d); save(); } }, 'Remove')))
-      : [el('p', { class: 'muted' }, 'No Saturdays open. Clients can\'t book any Saturday.')]));
+      : [el('p', { class: 'muted' }, 'No extra Saturdays added.')]));
   };
   const date = el('input', { type: 'date' });
   const from = el('input', { type: 'time', value: '09:00' });
@@ -1277,7 +1277,7 @@ async function openSaturdaysControl() {
   } }, 'Open this Saturday');
   draw();
   box.append(el('summary', {}, '🗓 Open Saturdays (nail days)'),
-    el('p', { class: 'muted' }, 'Clients can only book these Saturdays, between these times: nails, monthlys, puppy/kitten and consults.'),
+    el('p', { class: 'muted' }, 'Saturdays with your nail trims already booked open automatically (10:00–4:00). Add any extra Saturday here. Saturdays are nails, monthlys, puppy/kitten and consults only.'),
     list, el('div', { class: 'sat-add' }, date, from, to, add), msg);
   return box;
 }
