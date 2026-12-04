@@ -659,7 +659,7 @@
       <!-- No link, or the link didn't work -->
       <div id="ret-lost" hidden>
         <h2 tabindex="-1">Sign in</h2>
-        <p class="text-block">No password needed. Enter the email we have on file and we'll email you a 6-digit code.</p>
+        <p class="text-block">No password needed. Enter the email we have on file and we'll email you a sign-in code.</p>
         <form id="signin-email-form" class="form">
           <label for="signin-email">Email</label>
           <input id="signin-email" type="email" autocomplete="email" required>
@@ -667,8 +667,8 @@
         </form>
         <form id="signin-code-form" class="form" hidden>
           <p class="text-block">We sent a code to <b id="signin-sent-to"></b>. It can take a minute; check your junk folder too.</p>
-          <label for="signin-code">6-digit code</label>
-          <input id="signin-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+          <label for="signin-code">Code from the email</label>
+          <input id="signin-code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required>
           <button type="submit" class="pill">SIGN IN</button>
           <button type="button" id="signin-restart" class="skip">Use a different email</button>
         </form>

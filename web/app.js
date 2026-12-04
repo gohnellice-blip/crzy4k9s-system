@@ -10,7 +10,7 @@ const SUPABASE_URL = "https://eknmgqzhvutcqrbwzdnt.supabase.co";
 const SUPABASE_KEY = "sb_publishable_InNHFo0qIJCBQwnaUNQrHQ_9WPNPmBz";
 
 // Calls one of the two doors and gives back its answer.
-/* ---------------- Client sign-in (email + 6-digit code) ---------------- */
+/* ---------------- Client sign-in (email + code; Supabase sends 6 or 8 digits) ---------------- */
 // The session is kept on this device so clients stay signed in.
 const AUTH_KEY = "crzy4k9s-auth";
 function savedAuth() { try { return JSON.parse(localStorage.getItem(AUTH_KEY) || "null"); } catch (e) { return null; } }
@@ -1638,7 +1638,7 @@ document.getElementById("signin-code-form").addEventListener("submit", async fun
   event.preventDefault();
   signinStatus("Checking…");
   try {
-    const session = await authFetch("verify", { type: "email", email: signinEmail, token: document.getElementById("signin-code").value.trim() });
+    const session = await authFetch("verify", { type: "email", email: signinEmail, token: document.getElementById("signin-code").value.replace(/\D/g, "") });
     saveAuth(session);
   } catch (e) { signinStatus("That code didn't work or has expired. Check it, or use a different email to get a new one."); return; }
   const mine = await callSystem("claim_my_client", {}, 20000).catch(() => ({ ok: false }));
