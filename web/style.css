@@ -2090,3 +2090,4 @@ body.has-tabs .feed-back {
 .visit-date { font-weight: 700; }
 .book-confirm .tick { margin: 0.6rem 0; }
 #visits-list { text-align: left; width: 100%; }
+.notice-box { background: #fff3cd; border: 2px solid #e0b100; border-radius: 12px; padding: 0.7rem 0.9rem; }
