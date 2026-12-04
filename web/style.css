@@ -2051,3 +2051,4 @@ body.has-tabs .feed-back {
 .book-confirm textarea { width: 100%; font: inherit; padding: 0.6rem; border: 1px solid #cfcfcf; border-radius: 10px; }
 .book-confirm-title { font-weight: 800; font-size: 1.1rem; margin: 0 0 0.3rem; }
 .book-fallback { margin-top: 1.5rem; text-align: center; }
+.signin-help { margin-top: 1.5rem; } .signin-help summary { cursor: pointer; font-weight: 700; color: var(--red); }
