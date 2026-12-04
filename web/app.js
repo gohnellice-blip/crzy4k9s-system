@@ -86,6 +86,10 @@ function showScreen(id) {
   if (id === "screen-consent") fillSignName();
   if (id === "screen-cancel" && !cancelling) id = "screen-returning"; // nothing picked to cancel
   const APP_SCREENS = ["screen-returning", "screen-request", "screen-feed", "screen-work", "screen-alerts"];
+  // Check-in comes first: missing details, then policies, before anything else on their link.
+  if (returning && !returning.staff && checkinNeeded() && (APP_SCREENS.indexOf(id) !== -1 || id === "screen-cancel")) id = "screen-checkin";
+  if (id === "screen-checkin" && !(returning && !returning.staff && checkinNeeded())) id = "screen-returning";
+  if (id === "screen-checkin") showCheckin();
   if ((id === "screen-request" || id === "screen-work" || id === "screen-alerts") && !returning) id = "screen-returning"; // clients only (posts are open to everyone)
   const isStaff = Boolean(returning && returning.staff);
   if (id === "screen-work" && !isStaff) id = "screen-returning";  // WORK is for Staff 1 / Staff 2 only
@@ -805,6 +809,110 @@ function niceDate(date) {
 }
 
 // Loads the client's appointments once, then shows them.
+// ---------------- Check-in: missing details, then policies ----------------
+function checkinNeeded() {
+  const n = returning && returning.needs;
+  return Boolean(n && n.ok && ((n.client_missing || []).length || (n.pets || []).length || n.policies_needed));
+}
+const FIELD_INFO = {
+  weight: { label: "Weight (lb)", type: "number", attrs: { min: "0.5", max: "250", step: "0.1", inputmode: "decimal" } },
+  age: { label: "Birthday (or approximate age in years below)", type: "date" },
+  vet: { label: "Veterinary clinic", type: "text", attrs: { maxlength: "150", placeholder: "e.g. Holland Landing Animal Hospital" } },
+};
+function field(labelText, input, hint) {
+  const wrap = document.createElement("div");
+  const label = document.createElement("label");
+  label.textContent = labelText;
+  label.htmlFor = input.id;
+  wrap.append(label, input);
+  if (hint) { const h = document.createElement("p"); h.className = "hint"; h.textContent = hint; wrap.append(h); }
+  return wrap;
+}
+function makeInput(id, type, attrs, required) {
+  const input = document.createElement("input");
+  input.id = id; input.type = type; if (required) input.required = true;
+  Object.entries(attrs || {}).forEach(([k, v]) => input.setAttribute(k, v));
+  return input;
+}
+function showCheckin() {
+  const n = returning.needs;
+  const needDetails = (n.client_missing || []).length || (n.pets || []).length;
+  document.getElementById("checkin-details").hidden = !needDetails;
+  document.getElementById("checkin-policies").hidden = Boolean(needDetails) || !n.policies_needed;
+  if (needDetails) {
+    const box = document.getElementById("checkin-fields");
+    box.replaceChildren();
+    if ((n.client_missing || []).length) {
+      const h = document.createElement("h3"); h.className = "section-title"; h.textContent = "You"; box.append(h);
+      if (n.client_missing.indexOf("email") !== -1) box.append(field("Email", makeInput("ci-email", "email", { maxlength: "200", autocomplete: "email" }, true)));
+      if (n.client_missing.indexOf("emergency_contact") !== -1) box.append(field("Emergency contact (name and phone)",
+        makeInput("ci-emergency", "text", { maxlength: "200", placeholder: "e.g. Sam Smith 905-555-0123" }, true), "Someone we can reach if we can't reach you."));
+    }
+    n.pets.forEach(function (pet) {
+      const h = document.createElement("h3"); h.className = "section-title";
+      h.textContent = (pet.species === "cat" ? "🐱 " : "🐶 ") + pet.name; box.append(h);
+      pet.missing.forEach(function (what) {
+        const info = FIELD_INFO[what];
+        const input = makeInput("ci-" + what + "-" + pet.id, info.type, info.attrs, what !== "age");
+        if (what === "age") input.max = new Date().toISOString().slice(0, 10);
+        box.append(field(info.label, input));
+        if (what === "age") box.append(field("Approximate age (years)", makeInput("ci-ageyears-" + pet.id, "number", { min: "0", max: "35", step: "0.5", inputmode: "decimal" }),
+          "Fill in the birthday OR the approximate age."));
+      });
+    });
+    const first = box.querySelector("input"); if (first) first.focus();
+  } else if (n.policies_needed) {
+    // The same policy wording as the new-client form, so there's only one version to keep up to date.
+    const list = document.getElementById("agree-list");
+    if (!list.children.length) {
+      document.querySelectorAll("#intake-form .tick.policy:not(.signature)").forEach(function (label) {
+        const copy = label.cloneNode(true);
+        copy.querySelector("input").checked = false;
+        list.append(copy);
+      });
+    }
+    document.getElementById("agree-name").textContent = n.name || "";
+  }
+}
+document.getElementById("checkin-form").addEventListener("submit", async function (event) {
+  event.preventDefault();
+  const n = returning.needs;
+  const error = document.getElementById("checkin-error");
+  error.hidden = true;
+  const value = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ""; };
+  for (const pet of n.pets) {
+    if (pet.missing.indexOf("age") !== -1 && !value("ci-age-" + pet.id) && !value("ci-ageyears-" + pet.id)) {
+      error.textContent = "Please add " + pet.name + "'s birthday or approximate age."; error.hidden = false; return;
+    }
+  }
+  const data = { code: LINK_CODE, kind: "profile", email: value("ci-email"), emergencyContact: value("ci-emergency"),
+    pets: n.pets.map((pet) => ({ id: pet.id, weight: value("ci-weight-" + pet.id), birthDate: value("ci-age-" + pet.id),
+      ageYears: value("ci-ageyears-" + pet.id), vet: value("ci-vet-" + pet.id) })) };
+  try {
+    const result = await callSystem("site_checkin", { p: data }, 20000);
+    if (!result.ok) { error.textContent = result.error === "email" ? "That email doesn't look right. Please check it." : "Sorry, that didn't save. Please try again."; error.hidden = false; return; }
+    returning.needs = result;
+    if (checkinNeeded()) showCheckin(); else { location.replace("#screen-returning"); showScreen("screen-returning"); }
+    window.scrollTo(0, 0);
+  } catch (e) { error.textContent = "Sorry, that didn't save. Please try again."; error.hidden = false; }
+});
+document.getElementById("agree-form").addEventListener("submit", async function (event) {
+  event.preventDefault();
+  const error = document.getElementById("agree-error");
+  error.hidden = true;
+  const policies = Array.from(document.querySelectorAll("#agree-list input[name=policy]:checked")).map((c) => c.value);
+  try {
+    const result = await callSystem("site_checkin", { p: { code: LINK_CODE, kind: "agree", policies: policies,
+      signedAs: returning.needs.name, privacy: document.getElementById("agree-privacy").checked,
+      emergencyNotes: document.getElementById("agree-notes").value.trim() } }, 20000);
+    if (!result.ok) { error.textContent = "Please tick every policy and sign at the bottom."; error.hidden = false; return; }
+    returning.needs = result;
+    location.replace("#screen-returning");
+    showScreen("screen-returning");
+    window.scrollTo(0, 0);
+  } catch (e) { error.textContent = "Sorry, that didn't save. Please try again."; error.hidden = false; }
+});
+
 async function loadReturning() {
   if (!LINK_CODE) return showReturningPart("ret-lost");
   if (returning && !refreshHomeLater) return showReturningPart("ret-found");
@@ -828,6 +936,9 @@ async function loadReturning() {
   }
   if (result.ok) {
     returning = result;
+    if (!result.staff) {
+      try { returning.needs = await callSystem("site_needs", { p_code: LINK_CODE }, 20000); } catch (e) { returning.needs = null; }
+    }
     showAppointments();
     showReturningPart("ret-found");
     if (result.staff) rememberStaff(LINK_CODE); else rememberClient(LINK_CODE);
@@ -1858,7 +1969,7 @@ document.querySelectorAll("form").forEach(checkRequiredGroups);
 
 // Answers are lost on refresh, so a refresh in the middle of the
 // questions starts again at the welcome screen.
-const START_SCREENS = ["screen-welcome", "screen-pet-type", "screen-callback", "screen-feedback", "screen-returning", "screen-work", "screen-alerts", "screen-staff-login", "screen-feed", "screen-code-login"];
+const START_SCREENS = ["screen-checkin", "screen-welcome", "screen-pet-type", "screen-callback", "screen-feedback", "screen-returning", "screen-work", "screen-alerts", "screen-staff-login", "screen-feed", "screen-code-login"];
 if (!LINK_CODE && !location.hash && (rememberedStaff() || rememberedClient())) {
   // Opened plainly (or from the home-screen icon) on a device that remembers them.
   location.replace(location.pathname + "?c=" + encodeURIComponent(rememberedStaff() || rememberedClient()) +
