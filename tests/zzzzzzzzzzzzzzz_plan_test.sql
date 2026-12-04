@@ -150,3 +150,23 @@ select pg_temp.check('open times can include today',
   (select (r -> 'days' -> 0 ->> 'date')::date = (now() at time zone 'America/Toronto')::date
      from (select public.site_available('PLANNER234', '20000000-0000-0000-0000-0000000000c6', (select id from nsvc), current_date - 1, 2) r) x));
 reset role;
+
+-- Step 33: kept prices.
+reset role;
+insert into public.pet_kept_prices (pet_id, kind, price) values ('20000000-0000-0000-0000-0000000000c5', 'groom', 99), ('20000000-0000-0000-0000-0000000000c5', 'bath_tidy', 88)
+on conflict (pet_id, kind) do update set price = excluded.price;
+select pg_temp.check('kept price replaces the menu price (Biscuit: $99 full groom, $88 bath & tidy)',
+  private.price_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Full Service, up to 20 lb'), 0) = 99
+  and private.price_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Bath and Tidy, up to 20 lb'), 0) = 88);
+select pg_temp.check('catch-up timing still adds on top of a kept price',
+  private.price_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Full Service, up to 20 lb'), 14) > 99);
+select pg_temp.check('nails are not affected by kept prices',
+  private.price_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), 0)
+  = public.quote_price((select id from public.services where name = 'Nail Trim, single'), 0, 0));
+insert into public.appointments (id, client_id, starts_at, ends_at, status)
+values ('30000000-0000-0000-0000-0000000000c8', '10000000-0000-0000-0000-0000000000c5', now() + interval '30 days', now() + interval '31 days', 'requested');
+insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price)
+select '30000000-0000-0000-0000-0000000000c8', '20000000-0000-0000-0000-0000000000c5', id, name, base_price from public.services where name = 'Full Service, up to 20 lb';
+select pg_temp.check('a newly booked full groom line uses the kept price',
+  (select quoted_price between 99 and 200 and quoted_price <> (select base_price from public.services where name = 'Full Service, up to 20 lb')
+     from public.appointment_items where appointment_id = '30000000-0000-0000-0000-0000000000c8'));
