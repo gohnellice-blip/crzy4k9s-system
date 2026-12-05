@@ -199,6 +199,9 @@ def main():
     ap.add_argument("--waivers")
     ap.add_argument("--from", dest="start", default=None, help="first day of future appointments (default: tomorrow)")
     ap.add_argument("--history-from", default="2024-03-01")
+    ap.add_argument("--unclosed-from", default=None,
+                    help="past tickets DaySmart never closed: from this day they load as open visits to close "
+                         "(the 'To close' list); before it they load as done. Default: leave them out")
     a = ap.parse_args()
 
     out = os.path.abspath(a.out)
@@ -226,7 +229,7 @@ def main():
     for r in d["tblTicketsRow"]:
         rows_by_ticket[r.get("fldTicketID")].append(r)
     cancel_ids = set()
-    future, history, blocks = [], [], []
+    future, history, blocks, unclosed = [], [], [], []
     future_clients = set()
     for t in d["tblTicketsSummary"]:
         day = ts(t.get("fldDateScheduled"))
@@ -244,6 +247,8 @@ def main():
             cancel_ids.add(tid)
         elif hist_day <= day < start_day and status == "Closed" and any(r.get("fldPS") == "S" for r in rows):
             history.append((t, rows))
+        elif a.unclosed_from and hist_day <= day < start_day and status == "Open" and any(r.get("fldPS") == "S" for r in rows):
+            unclosed.append((t, rows))
 
     # ---------------- clients ----------------
     notes_by_client = defaultdict(list)
@@ -413,6 +418,22 @@ def main():
 
     fut = [x for x in (build(t, r, "booked") for t, r in future) if x]
     hist = [x for x in (build(t, r, "done") for t, r in history) if x]
+    # Tickets DaySmart never closed. Skip all-$0 tickets (reminders, "not an appointment") and any
+    # that sit within 3 days of a closed ticket for the same client (likely duplicates).
+    uncl_day = dt.date.fromisoformat(a.unclosed_from) if a.unclosed_from else None
+    closed_days = defaultdict(set)
+    for x in hist:
+        closed_days[x["client_id"]].add(x["starts_at"].date())
+    uncl = []
+    for t, r in unclosed:
+        tday = ts(t["fldDateScheduled"]).date()
+        x = build(t, r, "booked" if tday >= uncl_day else "done")
+        if not x or not any((i["quoted_price"] or 0) > 0 for i in x["items"]):
+            continue
+        if any(abs((tday - c).days) <= 3 for c in closed_days[x["client_id"]]):
+            continue
+        x["allow_overlap"] = True
+        uncl.append(x)
 
     # Overlaps between imported future bookings (using DaySmart's own times).
     busy = defaultdict(list)
@@ -536,6 +557,8 @@ def main():
                 values_insert("time_off", ["id", "staff_id", "starts_at", "ends_at", "reason"], to_rows,
                               "on conflict (id) do nothing"))
     appt_sql(hist, "past_visits", f"Step 6: completed visits {hist_day} to {start_day - dt.timedelta(days=1)}", False)
+    if uncl:
+        appt_sql(uncl, "unclosed_visits", f"Step 7: visits DaySmart never closed ({hist_day} on; open to close from {uncl_day})", False)
 
     with open(os.path.join(out, "review.csv"), "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=["type", "record", "detail"])
@@ -557,6 +580,8 @@ def main():
         f"Personal time blocks: {len(time_off)}",
         f"Past completed visits since {hist_day}: {len(hist)} (${sum((i['final_price'] or 0) for x in hist for i in x['items']):,.2f})",
         f"Cancelled-in-DaySmart ticket IDs checked: {len(cancel_ids)}",
+        f"Never-closed DaySmart visits: {len(uncl)} ({sum(1 for x in uncl if x['status'] == 'booked')} to close from {uncl_day}, "
+        f"{sum(1 for x in uncl if x['status'] == 'done')} older as done)" if a.unclosed_from else "Never-closed DaySmart visits: not loaded",
         f"Review items: {len(review)} (review.csv)",
         "Load order: " + " -> ".join(W.files),
     ]

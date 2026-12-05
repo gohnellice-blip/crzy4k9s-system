@@ -167,6 +167,7 @@ async function load() {
   $('list').hidden = view !== 'list';
   if (view === 'timeline') { drawTimeline(rows); $('empty').hidden = rows.length + personalToday.length > 0; } else render(rows);
   countRequests();
+  countToClose();
 }
 
 function personalCard(t) {
@@ -245,7 +246,8 @@ function render(rows) {
   }
 }
 
-async function tap(appointmentId, staffId, what) {
+let openCloseFor = null;   // after Done, open Close & payment for this appointment
+async function tap(appointmentId, staffId, what, fromDetail = false) {
   const row = await db.from('appointment_staff').select('actual_start, actual_end')
     .eq('appointment_id', appointmentId).eq('staff_id', staffId).single();
   if (row.error) { $('status').textContent = 'Could not save: ' + row.error.message; return; }
@@ -257,6 +259,7 @@ async function tap(appointmentId, staffId, what) {
   const { error } = await db.from('appointment_staff').update(change)
     .eq('appointment_id', appointmentId).eq('staff_id', staffId);
   $('status').textContent = error ? 'Could not save: ' + error.message : '';
+  if (!error && what === 'done') { openCloseFor = appointmentId; if (!fromDetail) openDetail(appointmentId); }
   load();
 }
 
@@ -489,7 +492,7 @@ async function openDetail(id) {
   const fact = (label, value, cls = '') => el('div', { class: 'fact ' + cls }, el('span', {}, label), el('strong', {}, value || '—'));
   const owing = (fees.data || []).reduce((t, f) => t + Number(f.amount), 0);
   const mineLine = a.appointment_staff.find((s) => s.staff_id === me.id) || (me.can_track_others ? a.appointment_staff[0] : null);
-  const tapThen = (what) => async () => { await tap(a.id, mineLine.staff_id, what); openDetail(a.id); };
+  const tapThen = (what) => async () => { await tap(a.id, mineLine.staff_id, what, true); openDetail(a.id); };
 
   // 1. Header: who, when, what kind, who's grooming.
   const head = el('div', { class: 'd-top' },
@@ -586,7 +589,7 @@ async function openDetail(id) {
 
   // 8. Changes: closed until you ask for them.
   const changes = a.status === 'booked'
-    ? el('details', { class: 'd-box d-edit' }, el('summary', {}, '✏️ Edit, close or cancel this appointment'), editControls(a, pets),
+    ? el('details', { class: 'd-box d-edit', ...(openCloseFor === a.id ? { open: '' } : {}) }, el('summary', {}, '✏️ Edit, close or cancel this appointment'), editControls(a, pets),
         el('div', { class: 'danger-zone' }, el('p', { class: 'mini-label' }, 'Move, cancel or no-show'), manageControls(a)))
     : null;
 
@@ -779,7 +782,8 @@ function editControls(a, pets) {
       el('div', { class: 'd-row' }, el('span', {}, 'Services'), el('strong', {}, money(sub))),
       el('div', { class: 'd-row' }, el('span', {}, 'HST 13%'), el('strong', {}, money(tax))),
       el('div', { class: 'd-row total' }, el('span', {}, 'Total'), el('strong', {}, money(total))),
-      el('p', { class: 'line' }, 'Take the payment on the TD terminal first, then record it here.'),
+      el('p', { class: 'line' }, 'Take the payment on the TD terminal first, then record it here. Tips: type the amount actually paid.'),
+      el('p', { class: 'line' }, '💸 Paying by e-Transfer? Leave this open: it closes by itself when the e-Transfer arrives (tips are fine).'),
       el('label', { class: 'mini-label' }, 'Amount paid', amount), el('p', { class: 'mini-label' }, 'How'), seg, note,
       el('button', { class: 'primary', onclick: () => run('close_with_payment', { p_appointment: a.id,
         p_payments: [{ amount: Number(amount.value), method, note: note.value || null }] }) }, 'Close appointment'));
@@ -795,6 +799,7 @@ function editControls(a, pets) {
     $('booking').scrollIntoView({ behavior: 'smooth' });
   }
 
+  if (openCloseFor === a.id) { openCloseFor = null; setTimeout(closeOut, 0); }
   return el('div', {},
     ...lineRows,
     el('div', { class: 'edit-buttons' },
@@ -805,6 +810,71 @@ function editControls(a, pets) {
       el('button', { class: 'chip', onclick: bookNext }, 'Book next visit (6 wks)'),
       el('button', { class: 'chip close-chip', onclick: closeOut }, 'Close & payment')),
     panel);
+}
+
+// ---------- To close: finished visits not closed yet, and e-Transfers to check ----------
+const notPersonal = (rows) => rows.filter((a) => !personalClientIds.has(a.client_id));
+async function countToClose() {
+  const [open, etr] = await Promise.all([
+    db.from('appointments').select('id, client_id').eq('status', 'booked').lt('ends_at', new Date().toISOString()).limit(2000),
+    db.from('etransfers').select('id', { count: 'exact', head: true }).eq('status', 'check')]);
+  const n = notPersonal(open.data || []).length, m = etr.count || 0;
+  $('to-close').hidden = !(n || m);
+  $('to-close').textContent = '🧾 ' + [n ? n + ' visit' + (n === 1 ? '' : 's') + ' to close' : '', m ? m + ' e-Transfer' + (m === 1 ? '' : 's') + ' to check' : ''].filter(Boolean).join(' · ');
+}
+$('to-close').addEventListener('click', () => showToClose());
+async function showToClose() {
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  const msg = el('p', { class: 'error' });
+  const total = (a) => Math.round(a.appointment_items.reduce((t, i) => t + Number(i.final_price ?? i.quoted_price ?? 0), 0) * 1.13 * 100) / 100;
+  const who = (a) => [a.clients?.first_name, a.clients?.last_name].filter(Boolean).join(' ');
+  const pets = (a) => [...new Set(a.appointment_items.map((i) => i.pets?.name).filter(Boolean))].join(', ');
+  const [open, etr] = await Promise.all([
+    db.from('appointments').select('id, client_id, starts_at, source, clients ( first_name, last_name ), appointment_items ( quoted_price, final_price, pets ( name ) )')
+      .eq('status', 'booked').lt('ends_at', new Date().toISOString()).order('starts_at', { ascending: false }).limit(2000),
+    db.from('etransfers').select('id, received_at, amount, sender, note').eq('status', 'check').order('received_at', { ascending: false })]);
+  const visits = notPersonal(open.data || []);
+  const again = async (fn, args) => {
+    const { error } = await db.rpc(fn, args);
+    if (error) { msg.textContent = error.message; return; }
+    showToClose(); load();
+  };
+  // e-Transfers waiting: pick the visit it pays for (open visits up to 30 days before it).
+  const etrBoxes = (etr.data || []).map((e) => {
+    const at = new Date(e.received_at);
+    const near = visits.filter((a) => new Date(a.starts_at) <= new Date(at.getTime() + 86400000) && new Date(a.starts_at) > new Date(at.getTime() - 30 * 86400000));
+    const sel = el('select', {}, el('option', { value: '' }, 'Which visit does it pay for?'),
+      ...near.map((a) => el('option', { value: a.id }, shortDate.format(new Date(a.starts_at)) + ' · ' + who(a) + ' · ' + pets(a) + ' · ' + money(total(a)))));
+    return el('div', { class: 'd-sec' },
+      el('div', { class: 'd-row' }, el('span', {}, shortDate.format(at) + ' · ' + e.sender), el('strong', {}, money(e.amount))),
+      e.note ? el('div', { class: 'line' }, e.note) : null, sel,
+      el('div', { class: 'small-actions' },
+        el('button', { class: 'secondary', onclick: () => sel.value ? again('staff_etransfer_assign', { p_id: e.id, p_appointment: sel.value }) : (msg.textContent = 'Pick the visit first.') }, 'Match'),
+        el('button', { class: 'link', onclick: () => again('staff_etransfer_ignore', { p_id: e.id, p_note: 'Not for a visit' }) }, 'Not for a visit')));
+  });
+  const visitRows = visits.map((a) => el('div', { class: 'd-sec' },
+    el('div', { class: 'd-row' }, el('span', {}, shortDate.format(new Date(a.starts_at)) + ' · ' + who(a) + (pets(a) ? ' · ' + pets(a) : '')), el('strong', {}, money(total(a)))),
+    el('div', { class: 'small-actions' },
+      el('button', { class: 'secondary', onclick: () => { openCloseFor = a.id; openDetail(a.id); } }, 'Close & payment'),
+      el('button', { class: 'link', onclick: () => confirm('Mark this visit as never happened? No fee and no text.') && again('staff_didnt_happen', { p_appointment: a.id }) }, "Didn't happen"))));
+  const oldDs = visits.filter((a) => a.source === 'daysmart');
+  const before = el('input', { type: 'date' });
+  box.replaceChildren(el('div', { class: 'detail-card' },
+    el('div', { class: 'd-head' }, el('h2', {}, 'To close'), closeBtn()), msg,
+    el('h3', {}, '💸 E-Transfers to check (' + etrBoxes.length + ')'),
+    etrBoxes.length ? null : el('p', { class: 'muted' }, 'None. E-Transfers that match a visit close it by themselves.'), ...etrBoxes,
+    el('h3', {}, '🧾 Visits to close (' + visitRows.length + ')'),
+    visitRows.length ? null : el('p', { class: 'muted' }, 'All caught up!'), ...visitRows,
+    oldDs.length ? el('details', { class: 'd-box' }, el('summary', {}, 'Old DaySmart visits (' + oldDs.length + '): close in one go'),
+      el('p', { class: 'line' }, 'For tickets DaySmart never closed, paid by card or cash before the new system. Matching e-Transfers close first by themselves. Everything still open before this date is closed as "paid, method not recorded":'),
+      before, el('button', { class: 'secondary', onclick: async () => {
+        if (!before.value) { msg.textContent = 'Pick a date.'; return; }
+        if (!confirm('Close every old DaySmart visit before ' + before.value + ' as paid (method not recorded)?')) return;
+        const { data, error } = await db.rpc('staff_close_backlog', { p_before: before.value });
+        if (error) { msg.textContent = error.message; return; }
+        msg.textContent = 'Closed ' + data + ' old visits.'; showToClose(); load();
+      } }, 'Close old visits')) : null));
 }
 
 // ---------- price-change list (last 2 weeks) ----------
