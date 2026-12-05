@@ -521,6 +521,10 @@ async function openDetail(id) {
     if (h?.vet_notes) alerts.push(el('div', { class: 'alert health' }, '⚕ ' + p.name + ': ' + h.vet_notes));
   }
   if (a.notes) alerts.push(el('div', { class: 'alert note' }, '📝 ' + a.notes));
+  // Rewards: members get their perks; others see how close they are.
+  const rw = (await db.rpc('staff_rewards', { p_client: a.client_id })).data;
+  if (rw?.member) alerts.push(el('div', { class: 'alert reward' }, '⭐ ' + rw.name + ' (' + rw.kept + ' kept in a row): give a little extra (nose and paw balm or a nail buff) and add a photo to the visit notes.'));
+  else if (rw && rw.kept > 0) alerts.push(el('div', { class: 'alert reward-progress' }, '⭐ ' + rw.name + ': ' + rw.kept + ' of ' + rw.needed + ' visits kept on time.'));
 
   // 4. Today's services and estimate.
   const services = section('Today',

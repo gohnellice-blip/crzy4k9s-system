@@ -2576,6 +2576,40 @@ function showAppointments() {
   document.getElementById("ret-none").hidden = visible.length > 0;
   showNotifications();
   showPlans();
+  showRewards();
+}
+
+// ---------------- Rewards: earned status for keeping visits on time ----------------
+async function showRewards() {
+  const box = document.getElementById("rewards-box");
+  if (!LINK_CODE || (returning && returning.staff)) { box.hidden = true; return; }
+  let r;
+  try { r = await callSystem("site_rewards", { p_code: LINK_CODE }, 20000); } catch (e) { r = { ok: false }; }
+  if (!r.ok) { box.hidden = true; return; }
+  const card = bookEl("div", "book-confirm rewards-card" + (r.member ? " member" : ""));
+  card.append(bookEl("p", "book-confirm-title", "⭐ " + r.name));
+  const dots = bookEl("p", "rewards-dots");
+  for (let i = 0; i < r.needed; i++) dots.append(bookEl("span", i < Math.min(r.kept, r.needed) ? "dot on" : "dot", i < Math.min(r.kept, r.needed) ? "●" : "○"));
+  if (r.member) {
+    card.append(bookEl("p", null, "You're in! " + r.kept + " visits in a row, kept on time. Thank you for being such a great part of our salon family."), dots);
+  } else {
+    card.append(dots, bookEl("p", null, r.kept + " of " + r.needed + " visits kept on time. " + r.to_go + " more in a row and you're in!"));
+  }
+  card.append(bookEl("p", "section-title", r.member ? "Your perks" : "What you'll get"));
+  const perks = bookEl("ul", "book-reasons");
+  (r.perks || []).forEach((p) => perks.append(bookEl("li", null, p)));
+  card.append(perks);
+  const how = document.createElement("details"); how.className = "rewards-how";
+  how.append(bookEl("summary", null, "How it works"));
+  [
+    "Keep each visit within a week of its planned date (every " + r.plan_weeks + " weeks for you).",
+    "Moving a visit with 48 hours' notice is fine, as long as the new date is within a week of the planned one.",
+    "A missed appointment, or a visit more than a week late, starts the count again. You can always earn it back the same way.",
+    "Your price never changes with your status. This is our thank-you for helping us keep your pet's skin and coat on track."
+  ].forEach((t) => how.append(bookEl("p", null, t)));
+  card.append(how);
+  box.replaceChildren(card);
+  box.hidden = false;
 }
 
 // ---------------- Pre-booked schedule: approve the year ahead ----------------
