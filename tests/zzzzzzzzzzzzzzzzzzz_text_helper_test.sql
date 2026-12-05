@@ -50,7 +50,7 @@ reset role;
 select pg_temp.check('address, payment, price (estimate + HST) and next appointment answered',
   exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_address' and body like 'We''re at 45 Grist Mill Rd, Unit 11%')
   and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_payment' and body like '%no American Express or Discover%')
-  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_price' and body like '%estimate for Biscuit''s Nail Trim, single is $% + HST%')
+  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_price_plain' and body like '%estimate for Biscuit''s Nail Trim, single is $% + HST. Estimates are subject to change based on condition.%')
   and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_pending_appt' and body like '%request for % is waiting for Shauntra or Ellice to confirm%'));
 
 set role service_role;
