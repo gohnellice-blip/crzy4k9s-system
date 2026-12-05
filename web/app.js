@@ -484,6 +484,8 @@ document.addEventListener("input", function (event) {
     form.addEventListener("submit", function (event) {
       event.preventDefault();
       checkAddresses(form);
+      const alt = form.querySelector("#d-alt"), mine = form.querySelector("#d-phone");
+      if (alt && mine) alt.setCustomValidity(samePhone(alt.value, mine.value) ? SAME_PHONE_MESSAGE : "");
       if (!form.reportValidity()) return;
       goTo(form.dataset.next);
     });
@@ -1218,6 +1220,10 @@ function checkinData() {
       birthDate: checkinValue("ci-age-" + pet.id), ageYears: checkinValue("ci-ageyears-" + pet.id), vet: checkinValue("ci-vet-" + pet.id),
       rabies: radioValue("ci-rabies-" + pet.id) })) };
 }
+// The emergency contact must be someone else, so their phone can't be the client's own.
+const digitsOnly = (t) => String(t || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+function samePhone(a, b) { const x = digitsOnly(a), y = digitsOnly(b); return x.length >= 10 && x === y; }
+const SAME_PHONE_MESSAGE = "Your emergency contact needs a different phone number from yours, so we can reach someone else if we can't reach you.";
 // Step 1: check the boxes, then show "Does this look right?"
 document.getElementById("checkin-form").addEventListener("submit", function (event) {
   event.preventDefault();
@@ -1228,6 +1234,9 @@ document.getElementById("checkin-form").addEventListener("submit", function (eve
   form.querySelectorAll("[data-phone]").forEach((el) => el.setCustomValidity(el.value.trim() && !isValidPhone(el.value) ? PHONE_MESSAGE : ""));
   checkAddresses(form);
   if (!form.reportValidity()) return;
+  const ep = document.getElementById("ci-emergency-phone");
+  const myPhone = (document.getElementById("ci-phone") || {}).value || (n.have && n.have.phone) || "";
+  if (ep && samePhone(ep.value, myPhone)) { error.textContent = SAME_PHONE_MESSAGE; error.hidden = false; ep.focus(); return; }
   const adr = document.getElementById("ci-address");
   if (adr && !isValidAddress(adr.value)) {
     error.textContent = "Please add " + addressMissing(adr.value).join(", ") + " to your address."; error.hidden = false; adr.focus(); return;
@@ -1537,6 +1546,10 @@ function drawStep() {
     if (isPuppy(pet)) {
       box.append(bookEl("p", "text-block", (pet.species === "cat" ? "Kittens" : "Puppies") + " up to 8 months start with our "
         + (pet.species === "cat" ? "Kitten" : "Puppy") + " Program: a gentle, happy introduction to grooming."));
+      const ageNote = bookEl("p", "hint", "From the age on file, " + name + " is about " + Math.max(1, Math.round(pet.months)) + " month" + (Math.round(pet.months) === 1 ? "" : "s") + " old. Not right? ");
+      const fix = bookEl("button", "acct-link", "Fix " + name + "'s age");
+      fix.type = "button"; fix.addEventListener("click", function () { profilePart = "pets"; location.hash = "screen-profile"; });
+      ageNote.append(fix); box.append(ageNote);
       items = { full: { label: (pet.species === "cat" ? "Kitten" : "Puppy") + " Program", sub: null }, nails: WANTS.nails };
     } else {
       items = Object.assign({}, WANTS);
@@ -1898,6 +1911,7 @@ function drawAddPet(box) {
     if (!form.reportValidity()) return;
     const v = (id) => document.getElementById(id).value.trim();
     if (!v("ap-birth") && !v("ap-years")) { err.textContent = "Please add the birthday or approximate age."; err.hidden = false; return; }
+    if (v("ap-birth") && v("ap-years")) { err.textContent = "Please fill in only one: the birthday OR the approximate age (clear the other box)."; err.hidden = false; return; }
     const rabies = (form.querySelector("input[name=ap-rabies]:checked") || {}).value;
     if (rabies === "no") {
       // Same answer as the new-client form.
@@ -2146,6 +2160,7 @@ document.getElementById("profile-form").addEventListener("submit", async functio
   const v = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ""; };
   const changed = (now, was) => (now !== String(was == null ? "" : was) ? now : "");
   if (v("pf-emergency-name") && !v("pf-emergency-phone")) { msg.textContent = "Please add the new emergency contact's phone."; msg.hidden = false; return; }
+  if (v("pf-emergency-phone") && samePhone(v("pf-emergency-phone"), v("pf-phone") || profile.phone)) { msg.textContent = SAME_PHONE_MESSAGE; msg.hidden = false; return; }
   const rabiesMap = { vaccinated: "yes", vet_note: "vet_note", not_vaccinated: "no" };
   const data = { code: LINK_CODE, phone: changed(v("pf-phone"), profile.phone), email: changed(v("pf-email"), profile.email),
     address: changed(v("pf-address"), profile.address), emergencyName: v("pf-emergency-name"), emergencyPhone: v("pf-emergency-phone"),

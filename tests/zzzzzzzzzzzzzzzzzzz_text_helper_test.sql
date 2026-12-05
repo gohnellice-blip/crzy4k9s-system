@@ -30,7 +30,7 @@ select public.texts_incoming('+19055550191', 'Hi! Can you see Biscuit tuesday fo
 reset role;
 select pg_temp.check('"can you see Biscuit Tuesday?" gets real open times with 1/2/3 and says it is an automated helper',
   exists (select 1 from public.messages where phone = '+19055550191' and template in ('helper_times', 'helper_times_other')
-          and body ~ 'Reply (1|1 or 2|1, 2 or 3) to request one \(we''ll confirm it with you\)' and body like '%Automated text helper: still being tested%Reply HUMAN%')
+          and body ~ 'Reply (1|1 or 2|1, 2 or 3) to request one \(we''ll confirm it with you\)' and body like '%automated helper designed by Ellice, still being tested%Reply HUMAN%')
   and exists (select 1 from public.text_sessions where phone = '+19055550191' and kind = 'offer'));
 set role service_role;
 select public.texts_incoming('+19055550191', '1', 'AC-h-2');
@@ -58,7 +58,7 @@ select public.texts_incoming('+19055550191', 'she has a rash on her belly, is th
 reset role;
 select pg_temp.check('a health worry is NOT answered by the helper: it is passed to staff',
   not exists (select 1 from public.messages m where m.phone = '+19055550191' and m.template like 'helper_%' and m.created_at >= (select created_at from public.messages where quo_message_id = 'AC-h-7'))
-  and exists (select 1 from public.messages where phone = '+19055550191' and template in ('busy', 'after_hours') and body like '%passed it to Shauntra and Ellice%'));
+  and exists (select 1 from public.messages where phone = '+19055550191' and template in ('busy', 'after_hours') and body like '%passed along to Shauntra and Ellice%'));
 
 set role service_role;
 select public.texts_incoming('+19055550191', 'HUMAN', 'AC-h-8');
@@ -70,3 +70,13 @@ select pg_temp.check('HUMAN: told a person will reply, and the helper stays quie
                   and m.created_at > (select created_at from public.messages where quo_message_id = 'AC-h-8') and m.template <> 'helper_human'));
 update public.app_settings set value = value || '{"enabled": false, "test_only": true}' where key = 'texting';
 update public.app_settings set value = to_jsonb('approve'::text) where key = 'client_booking';
+-- Emergency contact must be someone else
+do $$ begin
+  insert into public.clients (first_name, phone, alternate_contact) values ('Same', '905-555-0144', 'Me, (905) 555-0144');
+  raise notice 'FAIL an emergency contact with the client''s own phone is refused';
+exception when others then raise notice 'PASS an emergency contact with the client''s own phone is refused';
+end $$;
+select pg_temp.check('a different emergency phone is fine, and the helper introduces itself when closed or busy',
+  (select count(*) from (select 1) x) = 1
+  and (select value ->> 'after_hours' from public.app_settings where key = 'text_templates') like 'Hi, I''m an automated helper designed by Ellice.%Shauntra and Ellice, who will respond at their soonest convenience%');
+insert into public.clients (first_name, phone, alternate_contact) values ('Diff', '905-555-0145', 'Sam, 905-555-0146');

@@ -62,7 +62,7 @@ select pg_temp.check('"X" gets their link and the 48-hour notice',
 select pg_temp.check('any other text gets ONE "with pets" or "closed" reply, not one per message',
   (select count(*) from public.messages where phone = '+19055550181' and template in ('busy', 'after_hours')) = 1);
 select pg_temp.check('a new number gets "how to start"',
-  exists (select 1 from public.messages where phone = '+14165550123' and template = 'new_number' and body like 'Hi! Thanks for reaching out to Crzy4k9s & Cats 2. New to us? Start here: https://%'));
+  exists (select 1 from public.messages where phone = '+14165550123' and template = 'new_number' and body like 'Hi, I''m an automated helper designed by Ellice. Thank you for reaching out to Crzy4k9s & Cats 2! New to us? Start here: https://%'));
 select pg_temp.check('every message they sent is still on the Texts tab',
   (select count(*) from public.messages where phone = '+19055550181' and direction = 'incoming') = 5);
 
