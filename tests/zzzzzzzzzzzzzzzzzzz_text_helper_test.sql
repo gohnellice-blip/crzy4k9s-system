@@ -78,7 +78,7 @@ exception when others then raise notice 'PASS an emergency contact with the clie
 end $$;
 select pg_temp.check('a different emergency phone is fine, and the helper introduces itself when closed or busy',
   (select count(*) from (select 1) x) = 1
-  and (select value ->> 'after_hours' from public.app_settings where key = 'text_templates') like 'Hi, I''m an automated helper designed by Ellice.%Shauntra and Ellice, who will respond at their soonest convenience%');
+  and (select value ->> 'after_hours' from public.app_settings where key = 'text_templates') like 'Hi, I''m an automated helper designed by Ellice.%Shauntra and Ellice, who will respond as soon as they can%');
 insert into public.clients (first_name, phone, alternate_contact) values ('Diff', '905-555-0145', 'Sam, 905-555-0146');
 -- Approximate age wins over a birthday
 set role anon;
