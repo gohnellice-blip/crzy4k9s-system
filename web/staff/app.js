@@ -264,6 +264,31 @@ async function tap(appointmentId, staffId, what, fromDetail = false) {
 }
 
 
+// ---------- VIP: what's due for each pet today ----------
+function vipAlert(a, rw, pets) {
+  const box = el('div', { class: 'alert reward' }, el('strong', {}, '⭐ ' + rw.name + ' (' + rw.kept + ' kept in a row)'));
+  if (rw.milestone) box.append(el('div', {}, '🎉 ' + rw.milestone + ' visits in a row today! Write them a personal note in the visit notes.'));
+  const here = new Set(pets.map((p) => p.id));
+  for (const p of (rw.pets || []).filter((x) => here.has(x.id))) {
+    const line = el('div', { class: 'vip-line' });
+    const give = (kind, label) => el('button', { class: 'mini', onclick: async (ev) => {
+      ev.target.disabled = true;
+      const { error } = await db.rpc('staff_vip_given', { p_pet: p.id, p_kind: kind, p_appt: a.id });
+      ev.target.textContent = error ? 'Didn\'t save' : '✓ ' + label;
+    } }, label);
+    if (p.gift_due) line.append(...[el('span', {}, p.name + ': yearly gift due (their choice) '),
+      rw.bandanas ? give('gift_bandana', '🎀 Bandana given') : null, give('gift_balm', '🐾 Paw balm given')].filter(Boolean));
+    if (p.report_due) line.append(el('span', {}, ' ' + p.name + ': yearly skin & coat report due '), give('coat_report', '📋 Report given'));
+    if (line.childNodes.length) box.append(line);
+  }
+  box.append(el('button', { class: 'mini', onclick: async (ev) => {
+    ev.target.disabled = true;
+    const { error } = await db.rpc('staff_vip_bandanas', { p_on: !rw.bandanas });
+    ev.target.textContent = error ? 'Didn\'t save' : (rw.bandanas ? '✓ Bandanas now off for clients' : '✓ Bandanas back on for clients');
+  } }, rw.bandanas ? 'Out of bandanas?' : 'Bandanas back in stock?'));
+  return box;
+}
+
 // ---------- Plan the year: same groomer, same weekday and time, every few weeks ----------
 const localInput = (iso) => {
   const d = new Date(iso); const pad = (n) => String(n).padStart(2, '0');
@@ -523,7 +548,7 @@ async function openDetail(id) {
   if (a.notes) alerts.push(el('div', { class: 'alert note' }, '📝 ' + a.notes));
   // Rewards: members get their perks; others see how close they are.
   const rw = (await db.rpc('staff_rewards', { p_client: a.client_id })).data;
-  if (rw?.member) alerts.push(el('div', { class: 'alert reward' }, '⭐ ' + rw.name + ' (' + rw.kept + ' kept in a row): give a little extra (nose and paw balm or a nail buff) and add a photo to the visit notes.'));
+  if (rw?.member) alerts.push(vipAlert(a, rw, pets));
   else if (rw && rw.kept > 0) alerts.push(el('div', { class: 'alert reward-progress' }, '⭐ ' + rw.name + ': ' + rw.kept + ' of ' + rw.needed + ' visits kept on time.'));
 
   // 4. Today's services and estimate.

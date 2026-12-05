@@ -586,6 +586,12 @@
          times that pass every rule. Filled in by app.js. -->
     <section id="screen-book" class="screen" hidden>
       <h2 tabindex="-1">Book an appointment</h2>
+      <details class="pricing-notice" open>
+          <summary>💜 About our pricing</summary>
+          <p>Each visit is priced for the time and care it takes. Staying on schedule keeps it at its lowest.</p>
+          <p>Every price you see is an estimate. Estimates are subject to change based on condition.</p>
+          <p>Questions or concerns? We're always happy to talk them through. Call or text us at <a href="tel:+19059602142">(905) 960-2142</a> and we'll find what works for you and your pet.</p>
+        </details>
       <p id="book-loading" class="status">Loading…</p>
       <div id="book-step"></div>
       <div id="book-times-area" hidden>
@@ -648,6 +654,12 @@
           <dt>🧾 Visits</dt><dd>Upcoming and past visits, plus visit notes from your groomer.</dd>
           <dt>📚 Learn</dt><dd>Skin and coat tips from our salon.</dd>
         </dl>
+        <div class="pricing-notice">
+          <p class="book-confirm-title">💜 About our pricing</p>
+          <p>Each visit is priced for the time and care it takes. Staying on schedule keeps it at its lowest.</p>
+          <p>Every price you see is an estimate. Estimates are subject to change based on condition.</p>
+          <p>Questions or concerns? We're always happy to talk them through. Call or text us at <a href="tel:+19059602142">(905) 960-2142</a> and we'll find what works for you and your pet.</p>
+        </div>
         <p class="text-block"><b>Next, about 5 minutes:</b> check your details, read and agree to our policies, and tell us when you like to come in. We'll use your answers to plan your pet's visits for the year.</p>
         <button type="button" id="welcome-go" class="pill">LET'S GO</button>
         <p id="welcome-error" class="status" hidden></p>
@@ -696,7 +708,7 @@
       <!-- Onboarding last step: booking preferences -->
       <div id="checkin-prefs" hidden>
         <h2 tabindex="-1">When do you like to come in?</h2>
-        <p class="text-block">This helps us plan your visits for the year: the same day, time and groomer each visit whenever possible.</p>
+        <p class="text-block">This helps us plan your visits for the year, on the same day and time whenever possible. Your pet always sees the same groomer: it's how we work, so they get to know each other and we can track their skin and coat closely.</p>
         <form id="prefs-form" class="form" novalidate>
           <h3 class="section-title">Which days work for you?</h3>
           <p class="hint">Tick every day that works. Then pick the times that suit you on each day.</p>
@@ -711,7 +723,6 @@
           </div>
           <p class="hint">Every 4 weeks keeps coats, skin and nails easiest to care for. Full grooms are booked every 6 weeks or sooner.</p>
           <div id="prefs-alternate"></div>
-          <label class="tick"><input type="checkbox" id="prefs-same" checked><span>I'd like the same groomer each visit</span></label>
           <label class="tick"><input type="checkbox" id="prefs-earlier"><span>If an earlier spot opens up, let me know</span></label>
           <label for="prefs-notes">Anything else we should know? (optional)</label>
           <textarea id="prefs-notes" rows="3" maxlength="1000" placeholder="e.g. Fridays only, or after school pick-up"></textarea>
