@@ -98,7 +98,7 @@ select pg_temp.check('a 70 lb dog needs a consult first',
   (select r ->> 'outcome' = 'look' and r -> 'reasons' ? 'big'
      from (select public.site_recommend('{"code":"PLANNER234","pet":"20000000-0000-0000-0000-0000000000c7","want":"full","coat":"short","lastGroom":"under2"}') r) x));
 select pg_temp.check('a flagged result also offers the free consultation',
-  (select r -> 'consult' ->> 'name' = 'Consultation'
+  (select r -> 'consult' ->> 'name' = 'Free Consultation'
      from (select public.site_recommend('{"code":"PLANNER234","pet":"20000000-0000-0000-0000-0000000000c6","want":"full","coat":"short","lastGroom":"under2","concerns":["matting"]}') r) x));
 create temp table mo as select public.site_recommend('{"code":"PLANNER234","pet":"20000000-0000-0000-0000-0000000000c6","want":"nails"}') r;
 create temp table mslot as select d -> 'times' ->> 0 as t

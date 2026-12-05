@@ -550,10 +550,10 @@ function showEstimate() {
   // When a consult is REQUIRED, say so (instead of "a free consultation is available").
   const needsConsult = result.kind === "consult";
   document.getElementById("est-consult-note").textContent = needsConsult
-    ? "A FREE consultation is required before booking full service. We'll give you an accurate price then."
+    ? "We recommend starting with a FREE meet & greet (up to 15 minutes), so we can give you a more accurate price."
     : "Schedule a FREE consultation and receive a more accurate price estimate for your pet.";
   document.getElementById("ack-price-text").textContent = needsConsult
-    ? "I understand a consultation is required before booking full service, and my pet's price may be higher than this estimate."
+    ? "I understand my pet's price may be higher than this estimate, and that a FREE meet & greet is available before booking."
     : "I understand my pet's price may be higher than this estimate, and that a FREE consultation is available for a more accurate estimate before booking.";
 }
 
@@ -1764,10 +1764,10 @@ async function drawResult(box) {
       note.append(bookEl("p", null, "Thanks for letting us know. We'll take a close look at:"));
       const ul = bookEl("ul", "book-reasons");
       book.flags.forEach((f) => ul.append(bookEl("li", null, FLAG_TEXT[f])));
-      note.append(ul, bookEl("p", null, "You can book below (we'll confirm it ourselves), or start with a FREE consultation for a more accurate estimate."));
+      note.append(ul, bookEl("p", null, "You can book below (we'll confirm it ourselves), or start with a FREE meet & greet (up to 15 minutes) for a more accurate estimate."));
       const opts = bookEl("div", "button-stack");
       if (r.consult) {
-        const c = bookEl("button", "skip", "BOOK A FREE CONSULTATION INSTEAD"); c.type = "button";
+        const c = bookEl("button", "skip", "BOOK A FREE MEET & GREET INSTEAD"); c.type = "button";
         c.addEventListener("click", function () { book.service = r.consult.id; book.serviceName = r.consult.name; book.flags = []; goStep("times"); });
         opts.append(c);
       }
@@ -1787,14 +1787,18 @@ async function drawResult(box) {
   (r.reasons || []).forEach((k) => ul.append(bookEl("li", null, REASONS[k] || REASONS.talk)));
   box.append(ul);
   const stack = bookEl("div", "button-stack");
-  if (r.consult) {
-    const c = bookEl("button", "pill", "BOOK A FREE CONSULTATION");
-    c.type = "button";
-    c.addEventListener("click", function () { book.service = r.consult.id; book.serviceName = r.consult.name; goStep("times"); });
-    stack.append(c);
-    if (r.paidConsultPrice) stack.append(bookEl("p", "hint", "Quick consultations are free. Detailed or extensive consultations are "
-      + dollars(r.paidConsultPrice) + " plus HST."));
-  }
+  // Two kinds of consultation: the client always chooses.
+  const pick = function (svc, label, cls, hint) {
+    const c = bookEl("button", cls, label); c.type = "button";
+    c.addEventListener("click", function () { book.service = svc.id; book.serviceName = svc.name; book.flags = []; goStep("times"); });
+    return [c, bookEl("p", "hint", hint)];
+  };
+  const specialistFirst = (r.reasons || []).some(function (k) { return k === "matting" || k === "coat" || k === "long_time"; });
+  const free = r.consult ? pick(r.consult, "BOOK A FREE MEET & GREET", specialistFirst ? "skip" : "pill",
+    "Up to 15 minutes, free: a quick hello, a look at " + book.pet.name + "'s coat, and your questions answered.") : [];
+  const spec = r.specialist ? pick(r.specialist, "BOOK A SPECIALIST CONSULTATION", specialistFirst ? "pill" : "skip",
+    "About " + r.specialist.minutes + " minutes, " + dollars(r.specialist.price) + " plus HST: we assess skin and coat, talk through your goals and what's realistic, and you leave with a written care plan and estimate. It's its own service, separate from the groom.") : [];
+  (specialistFirst ? spec.concat(free) : free.concat(spec)).forEach(function (n) { stack.append(n); });
   stack.append(callMeButton());
   box.append(stack);
 }
