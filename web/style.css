@@ -2229,3 +2229,10 @@ body.embed .brand-bar, body.embed #tabbar, body.embed #acct-tabs, body.embed .si
 .pricing-notice { background: #f6f0fb; border: 2px solid #b48ad6; border-radius: 12px; padding: 0.7rem 0.9rem; margin: 0.6rem 0; }
 .pricing-notice p { margin: 0.35rem 0; }
 details.pricing-notice summary { cursor: pointer; font-weight: 700; }
+
+/* second texting number, pickup person, preference quick picks */
+.texts-alt { margin-top: 1rem; }
+.pickup-box { margin-top: 0.4rem; }
+.pickup-box input { display: block; width: 100%; margin: 0.3rem 0; }
+#prefs-quick { margin: 0.4rem 0 0.6rem; }
+#prefs-quick .picked { outline: 2px solid #b48ad6; }
