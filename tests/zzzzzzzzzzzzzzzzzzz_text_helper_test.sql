@@ -80,3 +80,13 @@ select pg_temp.check('a different emergency phone is fine, and the helper introd
   (select count(*) from (select 1) x) = 1
   and (select value ->> 'after_hours' from public.app_settings where key = 'text_templates') like 'Hi, I''m an automated helper designed by Ellice.%Shauntra and Ellice, who will respond at their soonest convenience%');
 insert into public.clients (first_name, phone, alternate_contact) values ('Diff', '905-555-0145', 'Sam, 905-555-0146');
+-- Approximate age wins over a birthday
+set role anon;
+create temp table ap as select public.site_add_pet('{"code":"HANAHANA23","name":"Oldie","species":"dog","breed":"Beagle","birthDate":"2026-10-01","ageYears":"12","weight":"20","vet":"HLAH","rabies":"yes"}'::jsonb) r;
+reset role;
+select pg_temp.check('adding a pet with both a birthday and "12 years": treated as 12 years (not a puppy)',
+  (select (r -> 'pet' ->> 'months')::numeric = 144 from ap)
+  and (select birth_date is null from public.pets where name = 'Oldie'));
+update public.pets set birth_date = '2026-10-01' where name = 'Oldie';
+update public.pets set age_note = 'About 11 years (owner, Dec 2026)' where name = 'Oldie';
+select pg_temp.check('a new approximate age later clears an old birthday', (select birth_date is null from public.pets where name = 'Oldie'));
