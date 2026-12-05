@@ -3704,7 +3704,9 @@ async function drawTextsCard(card) {
     altBox.replaceChildren(bookEl("h3", "section-title", "Second number for texts"));
     if (t.alt) {
       altBox.append(bookEl("p", null, t.alt.name + " (" + t.alt.phone + ") also gets reminders and ready-for-pickup texts" + (t.alt.on ? "." : ", but replied STOP, so they won't get texts until they reply START.")),
-        bookEl("p", "hint", t.alt.name + " can confirm, cancel and accept fees by text on your behalf."),
+        bookEl("p", "hint", t.alt.access === "full"
+          ? "Full access: " + t.alt.name + " can confirm, cancel and accept fees by text on your behalf."
+          : "Texts only: " + t.alt.name + "'s replies come to us, and we'll check with you before changing anything."),
         btn("Remove " + t.alt.name, "acct-link", async function () {
           let r; try { r = await callSystem("site_set_alt", { p: { code: LINK_CODE, remove: true } }, 15000); } catch (e) { r = { ok: false }; }
           if (!r.ok) { altBox.append(bookEl("p", "status error", "Sorry, that didn't save. Please try again.")); return; }
@@ -3717,13 +3719,27 @@ async function drawTextsCard(card) {
         const form = document.createElement("div"); form.className = "form";
         const nameL = bookEl("label", null, "Their name"); const name = document.createElement("input"); name.type = "text"; name.maxLength = 60; name.autocomplete = "off";
         const phoneL = bookEl("label", null, "Their mobile number"); const phone = document.createElement("input"); phone.type = "tel"; phone.autocomplete = "off";
+        const accL = bookEl("p", "section-title", "What can they do?");
+        const accBox = bookEl("div", "chip-row");
+        const accOpt = function (v, text) { const l = bookEl("label", "chip"); const i = document.createElement("input"); i.type = "radio"; i.name = "alt-access"; i.value = v; l.append(i, bookEl("span", null, text)); return l; };
+        accBox.append(accOpt("texts_only", "TEXTS ONLY"), accOpt("full", "FULL ACCESS"));
+        const accHint = bookEl("p", "hint", "Texts only: they get reminders and ready-for-pickup texts, and their replies come to us. Full access: they can also confirm, cancel and accept fees by text on your behalf.");
         const lab = document.createElement("label"); lab.className = "check"; const tick = document.createElement("input"); tick.type = "checkbox";
-        lab.append(tick, document.createTextNode(" They're happy to get our texts, and I agree they can confirm, cancel and accept fees for my appointments by text on my behalf."));
+        const agreeText = document.createTextNode(" They're happy to get our texts.");
+        lab.append(tick, agreeText);
+        accBox.addEventListener("change", function () {
+          const v = (accBox.querySelector("input:checked") || {}).value;
+          agreeText.textContent = v === "full"
+            ? " They're happy to get our texts, and I understand they can confirm, cancel and accept fees for my appointments by text on my behalf, as if it were me."
+            : " They're happy to get our texts.";
+        });
         const err = bookEl("p", "status error"); err.hidden = true;
         const save = btn("Save", "pill", async function () {
           err.hidden = true;
+          const access = (accBox.querySelector("input:checked") || {}).value;
+          if (!access) { err.textContent = "Please choose texts only or full access."; err.hidden = false; return; }
           if (!tick.checked) { lab.classList.add("needs"); tick.focus(); return; }
-          let r; try { r = await callSystem("site_set_alt", { p: { code: LINK_CODE, name: name.value, phone: phone.value, agree: true } }, 15000); } catch (e) { r = { ok: false }; }
+          let r; try { r = await callSystem("site_set_alt", { p: { code: LINK_CODE, name: name.value, phone: phone.value, agree: true, access: access } }, 15000); } catch (e) { r = { ok: false }; }
           if (!r.ok) {
             err.textContent = r.error === "name" ? "Please add their name." : r.error === "phone" ? "Please check the mobile number (10 digits)."
               : r.error === "same" ? "That's already your main number." : "Sorry, that didn't save. Please try again.";
@@ -3731,7 +3747,7 @@ async function drawTextsCard(card) {
           }
           t = r; drawAlt();
         });
-        form.append(nameL, name, phoneL, phone, lab, save, btn("Never mind", "acct-link", drawAlt), err);
+        form.append(nameL, name, phoneL, phone, accL, accBox, accHint, lab, save, btn("Never mind", "acct-link", drawAlt), err);
         altBox.replaceChildren(bookEl("h3", "section-title", "Second number for texts"), form);
         name.focus();
       }));

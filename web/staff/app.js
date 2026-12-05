@@ -504,7 +504,7 @@ async function openDetail(id) {
   const { data: a, error } = await db.from('appointments')
     .select(`id, client_id, starts_at, ends_at, status, notes, source, cancel_reason,
              pickup_name, pickup_phone,
-             clients ( id, first_name, last_name, phone, email, address, alternate_contact, text_consent, staff_notes, text_alt_name, text_alt_phone, text_alt_on ),
+             clients ( id, first_name, last_name, phone, email, address, alternate_contact, text_consent, staff_notes, text_alt_name, text_alt_phone, text_alt_on, text_alt_access ),
              appointment_items ( id, description, quoted_price, final_price, planned_minutes, pet_id, service_id,
                pets ( id, name, species, breed, weight_lbs, birth_date, age_note, coat_type, estimate_hold,
                       pet_health ( vet_clinic, vet_notes, rabies_status, rabies_expires ),
@@ -624,7 +624,8 @@ async function openDetail(id) {
       fact('Phone', c.phone, c.phone ? '' : 'missing'), fact('Text reminders', c.text_consent ? 'Yes' : 'No'),
       fact('Email', c.email, c.email ? 'wide' : 'wide missing'), fact('Address', c.address, c.address ? 'wide' : 'wide missing'),
       c.alternate_contact ? fact('Other contact', c.alternate_contact, 'wide') : null,
-      c.text_alt_phone ? fact('Also texts', c.text_alt_name + ', ' + c.text_alt_phone + (c.text_alt_on ? '' : ' (replied STOP)') + ' · can confirm/cancel/accept fees', 'wide') : null,
+      c.text_alt_phone ? fact('Also texts', c.text_alt_name + ', ' + c.text_alt_phone + (c.text_alt_on ? '' : ' (replied STOP)')
+        + (c.text_alt_access === 'full' ? ' · FULL ACCESS: can confirm/cancel/accept fees' : ' · texts only'), 'wide') : null,
       a.pickup_phone ? fact('Picking up this visit', a.pickup_name + ', ' + a.pickup_phone + ' (gets the ready text)', 'wide') : null),
     c.staff_notes ? el('details', { class: 'd-notes' }, el('summary', {}, 'Client notes'), el('p', {}, c.staff_notes.replace(/^From DaySmart:\n/, ''))) : null,
     retireBox('client_moved', c.id, 'Moved away', 'all of ' + (c.first_name || 'this client') + "'s upcoming visits will be cancelled and the household archived"));
@@ -1147,19 +1148,27 @@ function manageControls(a) {
       } }, 'Move it'),
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'), msg));
   }
-  async function showCancel() {
-    const { data, error } = await db.rpc('cancellation_preview', { p_appointment: a.id });
+  // Notice counts from when the client told you (a call, in person), not when you get to it.
+  async function showCancel(toldAt) {
+    const { data, error } = await db.rpc('cancellation_preview', { p_appointment: a.id, p_told_at: toldAt || null });
     if (error) { panel.replaceChildren(el('p', { class: 'error' }, error.message)); return; }
     const p = data[0];
     const reason = el('input', { placeholder: 'Reason (optional)' });
     const msg = el('p', { class: 'error' });
+    const pad = (n) => String(n).padStart(2, '0');
+    const local = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    const told = el('input', { type: 'datetime-local', value: local(new Date(p.told_at)), max: local(new Date()) });
+    told.addEventListener('change', () => { if (told.value) showCancel(new Date(told.value).toISOString()); });
     panel.replaceChildren(el('div', { class: 'confirm' },
+      el('label', {}, 'When did the client tell you? ', told),
+      el('p', { class: 'muted' }, 'Counted from ' + new Date(p.told_at).toLocaleString('en-CA', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+        + ' (their page request or a cancel text counts automatically if it came first).'),
       el('p', {}, p.hours_notice + ' hours notice. ' + (Number(p.fee_amount) > 0
         ? 'Fee: ' + money(p.fee_amount) + ' (' + p.fee_percent + '%), added to the client\'s next visit.'
         : 'No fee.')),
       reason,
       el('button', { class: 'secondary', onclick: async () => {
-        const r = await db.rpc('cancel_appointment', { p_appointment: a.id, p_confirmed_fee: p.fee_amount, p_reason: reason.value || null });
+        const r = await db.rpc('cancel_appointment', { p_appointment: a.id, p_confirmed_fee: p.fee_amount, p_reason: reason.value || null, p_told_at: toldAt || null });
         if (r.error) msg.textContent = r.error.message; else { closeDetail(); load(); }
       } }, 'Confirm cancel'),
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Keep it'), msg));
@@ -1678,7 +1687,7 @@ function requestCard(r) {
           if (pv.error) { err.textContent = pv.error.message; return; }
           const p = pv.data[0];
           panel.replaceChildren(el('div', { class: 'confirm' },
-            el('p', {}, p.hours_notice + ' hours notice. ' + (Number(p.fee_amount) > 0
+            el('p', {}, p.hours_notice + ' hours notice, counted from when they asked. ' + (Number(p.fee_amount) > 0
               ? 'Fee: ' + money(p.fee_amount) + ' (' + p.fee_percent + '%), added to the client\'s next visit.' : 'No fee.')),
             el('button', { class: 'secondary', onclick: async () => {
               const c = await db.rpc('cancel_appointment', { p_appointment: r.appointment_id, p_confirmed_fee: p.fee_amount, p_reason: 'Client cancel request' });

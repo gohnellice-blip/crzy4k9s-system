@@ -55,12 +55,12 @@ select pg_temp.check('the public site cannot remove anyone',
 
 -- 2. second number
 select pg_temp.check('the second number needs the client to agree',
-  public.site_set_alt('{"code": "GINAGINAG2", "name": "Sam", "phone": "905-555-0950"}') ->> 'error' = 'agree');
+  public.site_set_alt('{"code": "GINAGINAG2", "name": "Sam", "phone": "905-555-0950", "access": "full"}') ->> 'error' = 'agree');
 select pg_temp.check('the second number can''t be the main number',
   public.site_set_alt('{"code": "GINAGINAG2", "name": "Sam", "phone": "905-555-0901", "agree": true}') ->> 'error' = 'same');
 select pg_temp.check('client adds a second number',
   (select r -> 'alt' ->> 'name' = 'Sam' and (r -> 'alt' ->> 'on')::boolean
-     from (select public.site_set_alt('{"code": "GINAGINAG2", "name": "Sam", "phone": "905-555-0950", "agree": true}') r) x));
+     from (select public.site_set_alt('{"code": "GINAGINAG2", "name": "Sam", "phone": "905-555-0950", "agree": true, "access": "full"}') r) x));
 reset role;
 select private.queue_text('reminder_3day', '30000000-0000-0000-0000-0000000fb001', '10000000-0000-0000-0000-0000000fb001', now());
 select pg_temp.check('reminders also go to the second number, greeting them by name',
