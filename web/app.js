@@ -227,7 +227,7 @@ document.getElementById("acct-tabs").addEventListener("click", function (event) 
   const b = event.target.closest("button[data-acct]");
   if (!b) return;
   if (b.dataset.part) profilePart = b.dataset.part;
-  if (b.dataset.acct === "screen-book") book.move = null;
+  if (b.dataset.acct === "screen-book") { book.move = null; book.vip = null; }
   if (b.dataset.acct === "screen-feed" && reading()) { history.back(); return; }
   if (location.hash === "#" + b.dataset.acct) showScreen(b.dataset.acct);  // Me ↔ My pets on the same screen
   else location.replace("#" + b.dataset.acct);
@@ -1257,7 +1257,6 @@ function showPrefs() {
       cb.type = "checkbox"; cb.name = "prefs-alt"; cb.value = cat.id; cb.checked = (p.alternate || []).indexOf(cat.id) !== -1;
       tick.append(cb, bookEl("span", null, cat.name + " alternates a nail visit and a full groom")); return tick;
     }));
-  if (p.same_groomer === false) document.getElementById("prefs-same").checked = false;
   if (p.earlier_ok) document.getElementById("prefs-earlier").checked = true;
   if (p.notes) document.getElementById("prefs-notes").value = p.notes;
 }
@@ -1273,7 +1272,7 @@ document.getElementById("prefs-form").addEventListener("submit", async function 
   if (!often) { error.textContent = "Please choose how often (or Help me choose)."; error.hidden = false; return; }
   try {
     const result = await callSystem("site_onboard", { p: { code: LINK_CODE, kind: "prefs", days: days, howOften: often,
-      sameGroomer: document.getElementById("prefs-same").checked, earlierOk: document.getElementById("prefs-earlier").checked,
+      sameGroomer: true, earlierOk: document.getElementById("prefs-earlier").checked,
       alternate: Array.from(document.querySelectorAll("input[name=prefs-alt]:checked")).map((c) => c.value),
       notes: document.getElementById("prefs-notes").value.trim() } }, 20000);
     if (!result.ok) { error.textContent = "Please check your answers and try again."; error.hidden = false; return; }
@@ -1402,7 +1401,7 @@ document.getElementById("agree-form").addEventListener("submit", async function 
 // Clients never see the service menu. They answer a few questions; the system
 // (site_recommend) picks the service, or suggests a free consultation / a call
 // whenever there's any doubt.
-const book = { options: null, pet: null, a: {}, trail: [], service: null, serviceName: "", from: null, move: null };
+const book = { options: null, pet: null, a: {}, trail: [], service: null, serviceName: "", from: null, move: null, vip: null };
 const dayLabel = new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const timeLabel = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return (h % 12 || 12) + ":" + String(m).padStart(2, "0") + (h < 12 ? " a.m." : " p.m."); };
 const dollars = (n) => "$" + Number(n).toFixed(2);
@@ -1527,8 +1526,19 @@ async function showBooking() {
     err.textContent = "Sorry, booking isn't available right now. Please call us at (905)-960-2142.";
     err.hidden = false; return;
   }
+  if (book.vip) return showVipVisit();
   if (!book.trail.length) book.trail = ["pet"];
   drawStep();
+}
+// ---------- VIP free visit: nails, eyes & ears, straight to the times ----------
+function showVipVisit() {
+  const box = document.getElementById("book-step");
+  const pet = book.options.pets.find((p) => p.id === book.vip.pet);
+  if (!pet) { book.vip = null; location.hash = "screen-returning"; return; }
+  book.pet = pet; book.service = book.vip.service; book.serviceName = "VIP free visit: nails, eyes & ears"; book.flags = [];
+  box.replaceChildren(stepTitle("⭐ " + pet.name + "'s free VIP visit"),
+    bookEl("p", "text-block", "Nails, eyes and ears, on us. It's our thank-you for keeping " + pet.name + "'s visits on schedule. Pick a time that suits you below."));
+  showTimes();
 }
 // ---------- Move an appointment: same pet and service, new time ----------
 async function showMove() {
@@ -1562,7 +1572,7 @@ async function showMove() {
 }
 function goStep(step) { book.trail.push(step); rememberBooking(); drawStep(); window.scrollTo(0, 0); }
 document.getElementById("book-back").addEventListener("click", function () {
-  if (book.move) { book.move = null; location.hash = "screen-returning"; return; }
+  if (book.move || book.vip) { book.move = null; book.vip = null; location.hash = "screen-returning"; return; }
   if (book.trail.length > 1) { book.trail.pop(); rememberBooking(); drawStep(); window.scrollTo(0, 0); }
   else location.hash = "screen-returning";
 });
@@ -1795,7 +1805,7 @@ function callMeButton() {
 function finishBooking(parts) {
   saveDraft("book", null); saveDraft("addpet", null);
   refreshHomeLater = true;
-  book.trail = ["pet"]; book.a = {}; book.options = null;
+  book.trail = ["pet"]; book.a = {}; book.options = null; book.vip = null;
   const box = document.getElementById("book-step");
   const done = bookEl("div", "book-confirm");
   done.append(...parts);
@@ -1867,7 +1877,8 @@ function pickBookTime(day, t, button) {
   box.replaceChildren(
     bookEl("p", "book-confirm-title", (book.pet.species === "cat" ? "🐱 " : "🐶 ") + book.pet.name + " · " + book.serviceName),
     bookEl("p", null, dayLabel.format(new Date(day.date + "T12:00:00Z")) + " at " + timeLabel(t.slice(11))),
-    day.estimate == null
+    book.vip ? bookEl("p", null, "Free: a VIP thank-you 💜")
+    : day.estimate == null
       ? bookEl("p", null, "Estimate: Shauntra or Ellice will confirm " + book.pet.name + "'s estimate with you before the visit.")
       : bookEl("p", null, "Estimate: " + dollars(day.estimate) + " plus HST" + (day.timing ? " (" + day.timing + " pricing, as it's been a while since the last visit)" : "") + ". Estimates are subject to change based on condition."),
     notes, ackLabel, earlier, go, msg);
@@ -1878,10 +1889,11 @@ function pickBookTime(day, t, button) {
     go.disabled = true; go.textContent = "Sending…";
     let r;
     try { r = await callSystem("site_book", { p: { code: LINK_CODE, pet: book.pet.id, service: book.service, start: t, notes: notes.value.trim(), answers: answersText(), dontWant: (book.a.dontWant || "").trim(), earlier: earlierBox.checked,
-      flagged: Boolean(book.flags && book.flags.length), acknowledged: Boolean(ack && ack.checked), flagText: (book.flags || []).map((f) => FLAG_TEXT[f]).join("; ") } }, 30000); } catch (e) { r = { ok: false }; }
+      flagged: Boolean(book.flags && book.flags.length), acknowledged: Boolean(ack && ack.checked), flagText: (book.flags || []).map((f) => FLAG_TEXT[f]).join("; "), vip: Boolean(book.vip) } }, 30000); } catch (e) { r = { ok: false }; }
     if (!r.ok) {
       msg.textContent = r.error === "taken" ? "Sorry, that time was just taken. Please pick another."
         : r.error === "rabies" ? "We can't book this pet online without rabies vaccination. Please call us."
+        : r.error === "vip" ? "This free visit has already been booked or used. The next one opens after the next groom."
         : "Sorry, that didn't go through. Please try again or call us.";
       msg.hidden = false; go.disabled = false; go.textContent = label;
       if (r.error === "taken") loadTimes();
@@ -2591,11 +2603,22 @@ async function showRewards() {
   const dots = bookEl("p", "rewards-dots");
   for (let i = 0; i < r.needed; i++) dots.append(bookEl("span", i < Math.min(r.kept, r.needed) ? "dot on" : "dot", i < Math.min(r.kept, r.needed) ? "●" : "○"));
   if (r.member) {
-    card.append(bookEl("p", null, "You're in! " + r.kept + " visits in a row, kept on time. Thank you for being such a great part of our salon family."), dots);
+    card.append(bookEl("p", null, "You're a VIP! " + r.kept + " visits in a row, kept on time. Thank you for being such a wonderful part of our salon family."), dots);
+    // Free nails, eyes & ears visit: one between grooms, for each pet.
+    (r.pets || []).forEach(function (p) {
+      if (p.free_visit === "ok" && r.service) {
+        const b = bookEl("button", "pill rewards-free", "BOOK " + p.name.toUpperCase() + "'S FREE VIP VISIT");
+        b.type = "button";
+        b.addEventListener("click", function () { book.move = null; book.vip = { pet: p.id, service: r.service }; book.options = null; location.hash = "screen-book"; });
+        card.append(b);
+      } else if (p.free_visit === "used") {
+        card.append(bookEl("p", "hint", "✓ " + p.name + "'s free visit is booked or used. The next one opens after " + p.name + "'s next groom."));
+      }
+    });
   } else {
-    card.append(dots, bookEl("p", null, r.kept + " of " + r.needed + " visits kept on time. " + r.to_go + " more in a row and you're in!"));
+    card.append(dots, bookEl("p", null, r.kept + " of " + r.needed + " visits kept on time. " + r.to_go + " more in a row and you're a VIP!"));
   }
-  card.append(bookEl("p", "section-title", r.member ? "Your perks" : "What you'll get"));
+  card.append(bookEl("p", "section-title", r.member ? "Your VIP perks" : "What VIPs get"));
   const perks = bookEl("ul", "book-reasons");
   (r.perks || []).forEach((p) => perks.append(bookEl("li", null, p)));
   card.append(perks);
@@ -2605,7 +2628,9 @@ async function showRewards() {
     "Keep each visit within a week of its planned date (every " + r.plan_weeks + " weeks for you).",
     "Moving a visit with 48 hours' notice is fine, as long as the new date is within a week of the planned one.",
     "A missed appointment, or a visit more than a week late, starts the count again. You can always earn it back the same way.",
-    "Your price never changes with your status. This is our thank-you for helping us keep your pet's skin and coat on track."
+    "Life happens: once a year, a VIP's late cancellation is forgiven automatically, with no fee, and your rebooked visit gets an extra week so your streak stays safe.",
+    "Your free nails, eyes & ears visit opens again after each groom.",
+    "VIP status is our thank-you for helping us keep your pet's skin and coat on track."
   ].forEach((t) => how.append(bookEl("p", null, t)));
   card.append(how);
   box.replaceChildren(card);

@@ -2223,3 +2223,9 @@ body.embed .brand-bar, body.embed #tabbar, body.embed #acct-tabs, body.embed .si
 .rewards-card.member { border-color: var(--red); }
 .rewards-how summary { cursor: pointer; font-weight: 700; margin-top: 0.5rem; }
 .rewards-how p { margin: 0.4rem 0 0; }
+
+/* VIP perks and the pricing notice */
+.rewards-card .rewards-free { margin: 0.4rem 0; }
+.pricing-notice { background: #f6f0fb; border: 2px solid #b48ad6; border-radius: 12px; padding: 0.7rem 0.9rem; margin: 0.6rem 0; }
+.pricing-notice p { margin: 0.35rem 0; }
+details.pricing-notice summary { cursor: pointer; font-weight: 700; }
