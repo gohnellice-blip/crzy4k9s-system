@@ -783,7 +783,7 @@ function editControls(a, pets) {
       el('div', { class: 'd-row' }, el('span', {}, 'HST 13%'), el('strong', {}, money(tax))),
       el('div', { class: 'd-row total' }, el('span', {}, 'Total'), el('strong', {}, money(total))),
       el('p', { class: 'line' }, 'Take the payment on the TD terminal first, then record it here. Tips: type the amount actually paid.'),
-      el('p', { class: 'line' }, '💸 Paying by e-Transfer? Leave this open: it closes by itself when the e-Transfer arrives (tips are fine).'),
+      el('p', { class: 'line' }, '💸 Paying by e-Transfer? Close it as E-transfer now: the Interac email confirms it when it arrives (tips are fine), and you hear about it if it never comes.'),
       el('label', { class: 'mini-label' }, 'Amount paid', amount), el('p', { class: 'mini-label' }, 'How'), seg, note,
       el('button', { class: 'primary', onclick: () => run('close_with_payment', { p_appointment: a.id,
         p_payments: [{ amount: Number(amount.value), method, note: note.value || null }] }) }, 'Close appointment'));
@@ -819,10 +819,11 @@ async function countToClose() {
     db.from('appointments').select('id, client_id').eq('status', 'booked').lt('ends_at', new Date().toISOString()).limit(2000),
     db.from('etransfers').select('id', { count: 'exact', head: true }).eq('status', 'check'),
     db.from('etransfers').select('id', { count: 'exact', head: true }).eq('status', 'matched').is('reviewed_at', null)]);
-  const n = notPersonal(open.data || []).length, m = etr.count || 0, r = auto.count || 0;
-  $('to-close').hidden = !(n || m || r);
+  const nr = await db.from('etransfers_not_received').select('payment_id', { count: 'exact', head: true });
+  const n = notPersonal(open.data || []).length, m = etr.count || 0, r = auto.count || 0, k = nr.count || 0;
+  $('to-close').hidden = !(n || m || r || k);
   $('to-close').textContent = '🧾 ' + [n ? n + ' visit' + (n === 1 ? '' : 's') + ' to close' : '', m ? m + ' e-Transfer' + (m === 1 ? '' : 's') + ' to check' : '',
-    r ? r + ' auto-match' + (r === 1 ? '' : 'es') + ' to review' : ''].filter(Boolean).join(' · ');
+    r ? r + ' auto-match' + (r === 1 ? '' : 'es') + ' to review' : '', k ? k + ' e-Transfer' + (k === 1 ? '' : 's') + ' not received' : ''].filter(Boolean).join(' · ');
 }
 $('to-close').addEventListener('click', () => showToClose());
 async function showToClose() {
@@ -839,6 +840,9 @@ async function showToClose() {
     db.from('etransfers').select('id, received_at, amount, sender, tip, appointments ( id, starts_at, clients ( first_name, last_name ), appointment_items ( quoted_price, final_price, pets ( name ) ) )')
       .eq('status', 'matched').is('reviewed_at', null).order('received_at', { ascending: false })]);
   const visits = notPersonal(open.data || []);
+  const [nrRes, scoreRes] = await Promise.all([
+    db.from('etransfers_not_received').select('payment_id, amount, taken_at, starts_at, first_name, last_name').order('starts_at'),
+    db.rpc('staff_etransfer_scorecard')]);
   const again = async (fn, args) => {
     const { error } = await db.rpc(fn, args);
     if (error) { msg.textContent = error.message; return; }
@@ -873,6 +877,15 @@ async function showToClose() {
     for (const e of auto.data) { const { error } = await db.rpc('staff_etransfer_ok', { p_id: e.id }); if (error) { msg.textContent = error.message; break; } }
     showToClose(); load();
   } }, 'I checked them all: mark all as right') : null;
+  // Closed as e-Transfer at pickup, but no Interac email after 7 days.
+  const nrRows = (nrRes.data || []).map((p) => el('div', { class: 'd-sec' },
+    el('div', { class: 'd-row' }, el('span', {}, 'Visit ' + shortDate.format(new Date(p.starts_at)) + ' · ' + [p.first_name, p.last_name].filter(Boolean).join(' ')), el('strong', {}, money(p.amount))),
+    el('div', { class: 'small-actions' },
+      el('button', { class: 'secondary', onclick: () => again('staff_etransfer_found', { p_payment: p.payment_id, p_note: null }) }, 'Found it / paid'),
+      el('button', { class: 'link', onclick: () => confirm('Still owed? The payment is removed and ' + money(p.amount) + ' goes on their balance for the next visit.') && again('staff_etransfer_still_owed', { p_payment: p.payment_id }) }, 'Still owed'))));
+  const sc = scoreRes.data || {};
+  const score = el('p', { class: 'line' }, '📊 Last 30 days: ' + (sc.confirmed || 0) + ' e-Transfers confirmed your cash-out · '
+    + (sc.auto_closed || 0) + ' closed visits by themselves · ' + (sc.mismatch || 0) + " didn't match · " + (sc.not_received || 0) + ' not received');
   const visitRows = visits.map((a) => el('div', { class: 'd-sec' },
     el('div', { class: 'd-row' }, el('span', {}, shortDate.format(new Date(a.starts_at)) + ' · ' + who(a) + (pets(a) ? ' · ' + pets(a) : '')), el('strong', {}, money(total(a)))),
     el('div', { class: 'small-actions' },
@@ -881,7 +894,9 @@ async function showToClose() {
   const oldDs = visits.filter((a) => a.source === 'daysmart');
   const before = el('input', { type: 'date' });
   box.replaceChildren(el('div', { class: 'detail-card' },
-    el('div', { class: 'd-head' }, el('h2', {}, 'To close'), closeBtn()), msg,
+    el('div', { class: 'd-head' }, el('h2', {}, 'To close'), closeBtn()), msg, score,
+    nrRows.length ? el('h3', {}, '🔔 E-Transfers not received (' + nrRows.length + ')') : null,
+    nrRows.length ? el('p', { class: 'line' }, 'Closed as e-Transfer at pickup, but no Interac email after 7 days.') : null, ...nrRows,
     el('h3', {}, '✅ Auto-matched e-Transfers: please check (' + autoRows.length + ')'),
     autoRows.length ? el('p', { class: 'line' }, 'These closed visits by themselves. Check each is the right client and visit. Undo puts everything back.') : el('p', { class: 'muted' }, 'Nothing waiting.'),
     ...autoRows, allOk,
