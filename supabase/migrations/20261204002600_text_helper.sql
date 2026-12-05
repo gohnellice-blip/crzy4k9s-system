@@ -35,17 +35,17 @@ create policy "staff: full access" on public.text_sessions for all to authentica
 revoke all on table public.text_sessions from anon;
 
 insert into public.app_settings (key, value) values ('helper_templates', jsonb_build_object(
-  'footer',       ' (Automated text helper: still being tested, so it may make mistakes. Reply HUMAN anytime to reach Ellice or Shauntra.)',
+  'footer',       ' (Automated text helper: still being tested, so it may make mistakes. Reply HUMAN anytime to reach Shauntra or Ellice.)',
   'times',        'Hi {first}! {pet} can come in on {day}. Open times: {options}. Reply {pick} to request one (we''ll confirm it with you), or see more times: {link}',
   'times_other',  'Hi {first}, we''re full on {day}, sorry! The closest openings for {pet}: {options}. Reply {pick} to request one (we''ll confirm it with you), or see more times: {link}',
-  'no_times',     'Hi {first}, I couldn''t find an open time for {pet} in the next two weeks, so I''ve passed this to Ellice and Shauntra. They''ll reply as soon as they can to find something.',
+  'no_times',     'Hi {first}, I couldn''t find an open time for {pet} in the next two weeks, so I''ve passed this to Shauntra and Ellice. They''ll reply as soon as they can to find something.',
   'ask_day',      'Hi {first}! Happy to check. Which day were you hoping for {pet}? (e.g. "Tuesday" or "Dec 8")',
   'which_pet',    'Hi {first}! Happy to check. Which pet is this for: {petlist}? Reply with their name.',
   'needs_details','Hi {first}! To book {pet} by text we need a few details first. You can finish them here: {link}, or reply HUMAN and we''ll help.',
-  'requested',    'Got it, {first}! I''ve requested {pet} on {day} at {time}. Ellice or Shauntra will confirm it with you as soon as they can.',
+  'requested',    'Got it, {first}! I''ve requested {pet} on {day} at {time}. Shauntra or Ellice will confirm it with you as soon as they can.',
   'taken',        'Sorry, {first}, that time was just taken! Here are the latest open times for {pet}: {options}. Reply {pick}, or see more: {link}',
   'next_appt',    'Hi {first}! {pet}''s next appointment is {day} at {time} with {groomer}. Need to change it? {link}',
-  'pending_appt', 'Hi {first}! {pet}''s request for {day} at {time} is waiting for Ellice or Shauntra to confirm. They''ll be in touch as soon as they can. {link}',
+  'pending_appt', 'Hi {first}! {pet}''s request for {day} at {time} is waiting for Shauntra or Ellice to confirm. They''ll be in touch as soon as they can. {link}',
   'no_appt',      'Hi {first}! You don''t have anything booked right now. Tell me which day you''d like (e.g. "Can you see {pet} Tuesday?") or see open times: {link}',
   'in_care',      'Hi {first}! {pet} is still with us, booked until about {end}. We''ll text you as soon as {pet} is ready!',
   'late',         'Thanks for letting us know, {first}! We''ve told your groomer. Just a heads-up from our policy: arrivals more than 10 minutes late have a late fee, and more than 20 minutes late may be treated as a missed appointment if the schedule can''t fit it. Drive safe!',
@@ -55,8 +55,8 @@ insert into public.app_settings (key, value) values ('helper_templates', jsonb_b
   'cats',         'Yes! Shauntra grooms cats, with a gentle, force-free approach. {booklink}',
   'price',        'Hi {first}! The estimate for {pet}''s {service} is {price} + HST. The final price depends on {pet}''s coat and skin on the day.',
   'price_unknown','Hi {first}! For an estimate we''d love to meet {pet} first, at a free consultation. You can request one here: {link}',
-  'handoff',      'Thanks, {first}! I''ve passed your message to Ellice and Shauntra, and they''ll reply as soon as they can{when}.',
-  'human',        'No problem, {first}! I''ve let Ellice and Shauntra know, and they''ll reply as soon as they can{when}. The automated helper will stay quiet for today.'
+  'handoff',      'Thanks, {first}! I''ve passed your message to Shauntra and Ellice, and they''ll reply as soon as they can{when}.',
+  'human',        'No problem, {first}! I''ve let Shauntra and Ellice know, and they''ll reply as soon as they can{when}. The automated helper will stay quiet for today.'
 )) on conflict (key) do nothing;
 
 create or replace function private.helper_text(p_key text) returns text
@@ -416,8 +416,8 @@ $$;
 
 -- When the helper can't answer: tell them it's been passed on (once in a while, not every message).
 update public.app_settings set value = value || jsonb_build_object(
-  'busy',        'Thanks for your message! We''re with pets right now, so I''ve passed it to Ellice and Shauntra and they''ll reply as soon as they can. (Automated text helper: still being tested, so it may make mistakes. Reply HUMAN anytime to reach us.)',
-  'after_hours', 'Thanks for your message! We''re closed right now, so I''ve passed it to Ellice and Shauntra and they''ll reply as soon as they can, {next_open}. To book or change an appointment anytime: {link} (Automated text helper: still being tested, so it may make mistakes. Reply HUMAN anytime to reach us.)'
+  'busy',        'Thanks for your message! We''re with pets right now, so I''ve passed it to Shauntra and Ellice and they''ll reply as soon as they can. (Automated text helper: still being tested, so it may make mistakes. Reply HUMAN anytime to reach us.)',
+  'after_hours', 'Thanks for your message! We''re closed right now, so I''ve passed it to Shauntra and Ellice and they''ll reply as soon as they can, {next_open}. To book or change an appointment anytime: {link} (Automated text helper: still being tested, so it may make mistakes. Reply HUMAN anytime to reach us.)'
 ) where key = 'text_templates';
 
 -- texts_incoming: STOP/START, then C / X, then the helper, then "passed to us".
