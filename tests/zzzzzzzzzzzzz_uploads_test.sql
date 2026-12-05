@@ -16,8 +16,8 @@ set role anon;
 select pg_temp.check('the new vet-contact policy means everyone agrees again',
   (select (public.site_needs('UPLOAD2345') ->> 'policies_needed')::boolean));
 select pg_temp.check('agreeing without the vet-contact policy is refused',
-  (select public.site_checkin('{"code":"UPLOAD2345","kind":"agree","policies":["Cancellation","Late arrival","Grooming and handling","Disclosure of concerns","Emergency veterinary care"],"signedAs":"Uploader","privacy":true}') ->> 'error') = 'policies');
-select public.site_checkin('{"code":"UPLOAD2345","kind":"agree","policies":["Cancellation","Late arrival","Grooming and handling","Disclosure of concerns","Emergency veterinary care","Veterinary contact"],"signedAs":"Uploader","privacy":true}');
+  (select public.site_checkin('{"code":"UPLOAD2345","kind":"agree","policies":["Pricing","Cancellation","Late arrival","Grooming and handling","Disclosure of concerns","Emergency veterinary care"],"signedAs":"Uploader","privacy":true}') ->> 'error') = 'policies');
+select public.site_checkin('{"code":"UPLOAD2345","kind":"agree","policies":["Pricing","Cancellation","Late arrival","Grooming and handling","Disclosure of concerns","Emergency veterinary care","Veterinary contact"],"signedAs":"Uploader","privacy":true}');
 select pg_temp.check('agreeing to all six policies works', (select (public.site_needs('UPLOAD2345') ->> 'policies_needed')::boolean = false));
 select pg_temp.check('a note can be sent with just the link',
   (select public.site_add_upload('{"code":"UPLOAD2345","pet":"20000000-0000-0000-0000-0000000000a7","kind":"note","note":"Red spot on left ear"}') ->> 'ok') = 'true');

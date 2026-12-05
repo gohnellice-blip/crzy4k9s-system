@@ -21,7 +21,7 @@ select pg_temp.check('another household''s pet can''t be changed',
      'pets', jsonb_build_array(jsonb_build_object('id', '20000000-0000-0000-0000-0000000000d1', 'weight', '99')))) ->> 'ok') = 'true'));
 select pg_temp.check('policies must all be ticked',
   (select public.site_checkin('{"code":"CHECKIN234","kind":"agree","policies":["Cancellation"],"signedAs":"Checkin","privacy":true}') ->> 'error') = 'policies');
-select public.site_checkin('{"code":"CHECKIN234","kind":"agree","policies":["Cancellation","Late arrival","Grooming and handling","Disclosure of concerns","Emergency veterinary care","Veterinary contact"],"signedAs":"Checkin","privacy":true}');
+select public.site_checkin('{"code":"CHECKIN234","kind":"agree","policies":["Pricing","Cancellation","Late arrival","Grooming and handling","Disclosure of concerns","Emergency veterinary care","Veterinary contact"],"signedAs":"Checkin","privacy":true}');
 select pg_temp.check('after agreeing, policies are no longer needed',
   (select (public.site_needs('CHECKIN234') ->> 'policies_needed')::boolean = false));
 reset role;

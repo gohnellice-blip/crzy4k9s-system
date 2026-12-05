@@ -80,7 +80,7 @@ let petIndex = 0; // which pet the questions are about right now (0 = first pet)
 
 // Change this whenever the policy wording on the last screen changes,
 // so your sheet shows which version each client agreed to.
-const POLICY_VERSION = "Policies v2 - 2026-12-03";
+const POLICY_VERSION = "Policies v3 - 2026-12-05";
 
 // How many screens deep the client is (so Back never leaves the site).
 let depth = 0;

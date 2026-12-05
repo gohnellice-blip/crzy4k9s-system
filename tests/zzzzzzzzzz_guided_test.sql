@@ -30,7 +30,7 @@ reset role;
 select pg_temp.check('good numbers are saved neatly',
   (select phone = '905-555-0111' and alternate_contact = 'Sam Smith, 905-555-0100' from public.clients where id = '10000000-0000-0000-0000-0000000000e9'));
 set role anon;
-select public.site_checkin('{"code":"GUIDED2345","kind":"agree","policies":["Cancellation","Late arrival","Grooming and handling","Disclosure of concerns","Emergency veterinary care","Veterinary contact"],"signedAs":"Guide","privacy":true}');
+select public.site_checkin('{"code":"GUIDED2345","kind":"agree","policies":["Pricing","Cancellation","Late arrival","Grooming and handling","Disclosure of concerns","Emergency veterinary care","Veterinary contact"],"signedAs":"Guide","privacy":true}');
 select pg_temp.check('check-in complete: booking opens',
   (select (public.site_booking_options('GUIDED2345') ->> 'ok')::boolean));
 
