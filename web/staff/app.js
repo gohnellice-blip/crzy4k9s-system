@@ -402,7 +402,23 @@ function keptPriceBox(pet, kept) {
     box.replaceChildren(
       el('span', { class: 'mini-label' }, '💲 Kept price'),
       el('span', {}, g || b ? [g && 'Full groom ' + money(g.price), b && 'Bath & tidy ' + money(b.price)].filter(Boolean).join(' · ') : 'Menu prices'),
-      el('button', { class: 'mini', onclick: edit }, g || b ? 'Change' : 'Set'));
+      el('button', { class: 'mini', onclick: edit }, g || b ? 'Change' : 'Set'),
+      el('span', { class: 'hold-line' },
+        pet.estimate_hold ? el('strong', { class: 'hold-badge' }, '⏸ Estimate pending: ' + pet.estimate_hold) : null,
+        el('button', { class: 'mini', onclick: hold }, pet.estimate_hold ? 'Clear hold' : 'Estimate pending…')));
+  };
+  // Estimate pending: clients see no price for this pet, the text helper passes price questions to you,
+  // and every booking waits for your OK.
+  const hold = async () => {
+    let v = null;
+    if (!pet.estimate_hold) {
+      v = (prompt('Estimate pending for ' + pet.name + '. Short reason (only staff see it):', 'Discuss options') || '').trim();
+      if (!v) return;
+    }
+    const res = await db.from('pets').update({ estimate_hold: v ? v.slice(0, 200) : null }).eq('id', pet.id);
+    if (res.error) { alert(res.error.message); return; }
+    pet.estimate_hold = v;
+    draw();
   };
   const edit = () => {
     const gi = el('input', { type: 'number', step: '0.01', min: '0', placeholder: 'Menu price', value: get('groom')?.price ?? '' });
@@ -445,7 +461,7 @@ async function openDetail(id) {
     .select(`id, client_id, starts_at, ends_at, status, notes, source, cancel_reason,
              clients ( id, first_name, last_name, phone, email, address, alternate_contact, text_consent, staff_notes ),
              appointment_items ( id, description, quoted_price, final_price, planned_minutes, pet_id, service_id,
-               pets ( id, name, species, breed, weight_lbs, birth_date, age_note, coat_type,
+               pets ( id, name, species, breed, weight_lbs, birth_date, age_note, coat_type, estimate_hold,
                       pet_health ( vet_clinic, vet_notes, rabies_status, rabies_expires ),
                       pet_care_notes ( kind, body, created_at ) ) ),
              appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) )`)

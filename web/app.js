@@ -1790,7 +1790,9 @@ function pickBookTime(day, t, button) {
   box.replaceChildren(
     bookEl("p", "book-confirm-title", (book.pet.species === "cat" ? "🐱 " : "🐶 ") + book.pet.name + " · " + book.serviceName),
     bookEl("p", null, dayLabel.format(new Date(day.date + "T12:00:00Z")) + " at " + timeLabel(t.slice(11))),
-    bookEl("p", null, "Estimate: " + dollars(day.estimate) + " plus HST" + (day.timing ? " (" + day.timing + " pricing, as it's been a while since the last visit)" : "")),
+    day.estimate == null
+      ? bookEl("p", null, "Estimate: Shauntra or Ellice will confirm " + book.pet.name + "'s estimate with you before the visit.")
+      : bookEl("p", null, "Estimate: " + dollars(day.estimate) + " plus HST" + (day.timing ? " (" + day.timing + " pricing, as it's been a while since the last visit)" : "") + ". Estimates are subject to change based on condition."),
     notes, ackLabel, earlier, go, msg);
   box.hidden = false;
   box.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -2509,7 +2511,7 @@ async function showPlans() {
   box.replaceChildren(...r.plans.map(function (pl) {
     const card = bookEl("div", "book-confirm plan-card");
     card.append(bookEl("p", "book-confirm-title", "Your year ahead for " + (pl.species === "cat" ? "🐱 " : "🐶 ") + pl.pet),
-      bookEl("p", null, pl.service + ", every " + pl.weeks + " weeks" + (pl.groomer ? " with " + pl.groomer : "") + ". Estimate " + dollars(pl.estimate) + " plus HST per visit."));
+      bookEl("p", null, pl.service + ", every " + pl.weeks + " weeks" + (pl.groomer ? " with " + pl.groomer : "") + (pl.estimate == null ? ". Shauntra or Ellice will confirm the estimate with you." : ". Estimate " + dollars(pl.estimate) + " plus HST per visit. Estimates are subject to change based on condition.")));
     const ul = bookEl("ul", "book-reasons");
     pl.visits.forEach((v) => ul.append(bookEl("li", null, v)));
     card.append(ul, bookEl("p", "hint", "Pre-booking keeps " + pl.pet + "'s coat and skin on track and saves you rebooking every visit. Our cancellation policy applies to each visit."));
