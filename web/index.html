@@ -660,7 +660,7 @@
           <p>Every price you see is an estimate. Estimates are subject to change based on condition.</p>
           <p>Questions or concerns? We're always happy to talk them through. Call or text us at <a href="tel:+19059602142">(905) 960-2142</a> and we'll find what works for you and your pet.</p>
         </div>
-        <p class="text-block"><b>Next, about 5 minutes:</b> check your details, read and agree to our policies, and tell us when you like to come in. We'll use your answers to plan your pet's visits for the year.</p>
+        <p class="text-block"><b>Next, about 5 minutes:</b> check your details, read and agree to our policies, and tell us when you like to come in. We'll use your answers to plan the rest of your pet's year (anything already booked stays as it is).</p>
         <button type="button" id="welcome-go" class="pill">LET'S GO</button>
         <p id="welcome-error" class="status" hidden></p>
       </div>
@@ -708,10 +708,15 @@
       <!-- Onboarding last step: booking preferences -->
       <div id="checkin-prefs" hidden>
         <h2 tabindex="-1">When do you like to come in?</h2>
-        <p class="text-block">This helps us plan your visits for the year, on the same day and time whenever possible. Your pet always sees the same groomer: it's how we work, so they get to know each other and we can track their skin and coat closely.</p>
+        <p class="text-block"><b>Already have visits booked?</b> They stay just as they are. This just helps us plan the rest of the year, on the same day and time whenever possible. Your pet always sees the same groomer: it's how we work, so they get to know each other and we can track their skin and coat closely.</p>
         <form id="prefs-form" class="form" novalidate>
           <h3 class="section-title">Which days work for you?</h3>
           <p class="hint">Tick every day that works. Then pick the times that suit you on each day.</p>
+          <div class="chip-row" id="prefs-quick">
+            <button type="button" class="skip" data-quick="day">ANY DAY</button>
+            <button type="button" class="skip" data-quick="time">ANY TIME</button>
+            <button type="button" class="skip" data-quick="flex">I'M FLEXIBLE</button>
+          </div>
           <div id="prefs-days"></div>
           <h3 class="section-title">How often?</h3>
           <div class="chip-row" id="prefs-often">

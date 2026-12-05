@@ -264,6 +264,23 @@ async function tap(appointmentId, staffId, what, fromDetail = false) {
 }
 
 
+// ---------- Passed away / rehomed / moved: quiet removal (archived, nothing deleted, no texts) ----------
+function retireBox(kind, id, label, what) {
+  const box = el('span', { class: 'retire' });
+  const ask = el('button', { class: 'mini', onclick: () => {
+    box.replaceChildren(el('span', {}, label + ': ' + what + '. No texts or fees go to the client. Sure? '),
+      el('button', { class: 'mini danger', onclick: async (ev) => {
+        ev.target.disabled = true;
+        const { data, error } = await db.rpc('staff_retire', { p_kind: kind, p_id: id });
+        box.replaceChildren(el('span', {}, error ? 'Didn\'t save: ' + error.message
+          : '✓ Done. ' + (data.removed ? data.removed + ' upcoming visit' + (data.removed > 1 ? 's' : '') + ' updated quietly.' : 'No upcoming visits to change.')));
+      } }, 'Yes'),
+      el('button', { class: 'mini', onclick: () => box.replaceChildren(ask) }, 'No'));
+  } }, label + '…');
+  box.append(ask);
+  return box;
+}
+
 // ---------- VIP: what's due for each pet today ----------
 function vipAlert(a, rw, pets) {
   const box = el('div', { class: 'alert reward' }, el('strong', {}, '⭐ ' + rw.name + ' (' + rw.kept + ' kept in a row)'));
@@ -486,7 +503,8 @@ async function openDetail(id) {
   box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading...')));
   const { data: a, error } = await db.from('appointments')
     .select(`id, client_id, starts_at, ends_at, status, notes, source, cancel_reason,
-             clients ( id, first_name, last_name, phone, email, address, alternate_contact, text_consent, staff_notes ),
+             pickup_name, pickup_phone,
+             clients ( id, first_name, last_name, phone, email, address, alternate_contact, text_consent, staff_notes, text_alt_name, text_alt_phone, text_alt_on ),
              appointment_items ( id, description, quoted_price, final_price, planned_minutes, pet_id, service_id,
                pets ( id, name, species, breed, weight_lbs, birth_date, age_note, coat_type, estimate_hold,
                       pet_health ( vet_clinic, vet_notes, rabies_status, rabies_expires ),
@@ -578,6 +596,9 @@ async function openDetail(id) {
         fact('Age', ageText(p)), fact('Vet', h?.vet_clinic, h?.vet_clinic ? '' : 'missing')),
       missing.length ? el('p', { class: 'd-missing' }, 'Ask the owner for: ' + missing.join(', ')) : null,
       keptPriceBox(p, keptAll.filter((k) => k.pet_id === p.id)),
+      el('div', { class: 'retire-row' },
+        retireBox('pet_passed', p.id, '🌈 Passed away', p.name + ' comes off every upcoming visit'),
+        retireBox('pet_rehomed', p.id, 'Rehomed', p.name + ' comes off every upcoming visit')),
       notes.length ? el('div', { class: 'care-notes' }, ...notes.map((n) =>
         el('div', { class: 'care-note' }, el('span', {}, NOTE_NAMES[n.kind] || 'Note'), n.body.replace(/^(DaySmart checkboxes: |From DaySmart: )/, '')))) : null);
   });
@@ -602,8 +623,11 @@ async function openDetail(id) {
     el('div', { class: 'facts' },
       fact('Phone', c.phone, c.phone ? '' : 'missing'), fact('Text reminders', c.text_consent ? 'Yes' : 'No'),
       fact('Email', c.email, c.email ? 'wide' : 'wide missing'), fact('Address', c.address, c.address ? 'wide' : 'wide missing'),
-      c.alternate_contact ? fact('Other contact', c.alternate_contact, 'wide') : null),
-    c.staff_notes ? el('details', { class: 'd-notes' }, el('summary', {}, 'Client notes'), el('p', {}, c.staff_notes.replace(/^From DaySmart:\n/, ''))) : null);
+      c.alternate_contact ? fact('Other contact', c.alternate_contact, 'wide') : null,
+      c.text_alt_phone ? fact('Also texts', c.text_alt_name + ', ' + c.text_alt_phone + (c.text_alt_on ? '' : ' (replied STOP)') + ' · can confirm/cancel/accept fees', 'wide') : null,
+      a.pickup_phone ? fact('Picking up this visit', a.pickup_name + ', ' + a.pickup_phone + ' (gets the ready text)', 'wide') : null),
+    c.staff_notes ? el('details', { class: 'd-notes' }, el('summary', {}, 'Client notes'), el('p', {}, c.staff_notes.replace(/^From DaySmart:\n/, ''))) : null,
+    retireBox('client_moved', c.id, 'Moved away', 'all of ' + (c.first_name || 'this client') + "'s upcoming visits will be cancelled and the household archived"));
 
   // 7. History, compact.
   const history = section('Last visits',

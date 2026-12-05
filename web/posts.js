@@ -242,8 +242,8 @@ const POSTS = [
       },
       {
         "img": "images/c-shauntralioncut.webp",
-        "alt": "Shauntra smiling and holding a cat with a lion cut",
-        "caption": "Back at Holland Landing Animal Hospital, when Shauntra was proud of her lion cuts."
+        "alt": "Shauntra smiling and holding a cat with a dino trim",
+        "caption": "Back at Holland Landing Animal Hospital, when Shauntra was actively practising and mastering her lion cut aesthetics: the dino trim!"
       },
       {
         "p": "Fast forward over 15 years, and Shauntra says cat grooming is her happy place. Her cat grooming skills are truly UNREAL. She's not fearful, and she's never forceful. She really is the cat whisperer."

@@ -1260,6 +1260,20 @@ function showPrefs() {
   if (p.earlier_ok) document.getElementById("prefs-earlier").checked = true;
   if (p.notes) document.getElementById("prefs-notes").value = p.notes;
 }
+// Quick picks: any day (Mon–Fri), any time (every time on the ticked days), or flexible (both, plus earlier spots).
+document.getElementById("prefs-quick").addEventListener("click", function (event) {
+  const q = event.target.closest("button[data-quick]");
+  if (!q) return;
+  const k = q.dataset.quick;
+  document.querySelectorAll("#prefs-days .prefs-day").forEach(function (wrap) {
+    const cb = wrap.querySelector("input[name=prefs-day]");
+    const times = wrap.querySelector(".chip-row");
+    if ((k === "day" || k === "flex") && cb.value !== "sat") { cb.checked = true; times.hidden = false; }
+    if ((k === "time" || k === "flex") && cb.checked) times.querySelectorAll("input").forEach(function (t) { t.checked = true; });
+  });
+  if (k === "flex") document.getElementById("prefs-earlier").checked = true;
+  q.classList.add("picked");
+});
 document.getElementById("prefs-form").addEventListener("submit", async function (event) {
   event.preventDefault();
   const error = document.getElementById("prefs-error");
@@ -2575,7 +2589,7 @@ function showAppointments() {
       move.className = "skip";
       move.textContent = "MOVE";
       move.dataset.move = appt.ticket;
-      item.append(what, move, cancel);
+      item.append(what, move, cancel, pickupBox(appt));
       body.appendChild(item);
     });
     card.appendChild(body);
@@ -2589,6 +2603,37 @@ function showAppointments() {
   showNotifications();
   showPlans();
   showRewards();
+}
+
+// ---------------- Someone else picking up (one visit) ----------------
+function pickupBox(appt) {
+  const box = document.createElement("div"); box.className = "pickup-box";
+  const draw = function () {
+    box.replaceChildren();
+    const b = function (label, cls, fn) { const x = document.createElement("button"); x.type = "button"; x.className = cls; x.textContent = label; x.addEventListener("click", fn); return x; };
+    if (appt.pickup) {
+      box.append(bookEl("p", "hint", "🚗 " + appt.pickup.name + " is picking up. We'll text them at " + appt.pickup.phone + " when your pet is ready."),
+        b("Remove", "skip", async function () {
+          let r; try { r = await callSystem("site_pickup", { p: { code: LINK_CODE, ticket: appt.ticket, remove: true } }, 15000); } catch (e) { r = { ok: false }; }
+          if (r.ok) { appt.pickup = null; draw(); }
+        }));
+      return;
+    }
+    box.append(b("SOMEONE ELSE PICKING UP?", "skip", function () {
+      const name = document.createElement("input"); name.type = "text"; name.placeholder = "Their name"; name.maxLength = 60; name.autocomplete = "off";
+      const phone = document.createElement("input"); phone.type = "tel"; phone.placeholder = "Their mobile number"; phone.autocomplete = "off";
+      const err = bookEl("p", "status error"); err.hidden = true;
+      box.replaceChildren(bookEl("p", "hint", "We'll text them when your pet is ready for pickup."), name, phone,
+        b("SAVE", "pill", async function () {
+          let r; try { r = await callSystem("site_pickup", { p: { code: LINK_CODE, ticket: appt.ticket, name: name.value, phone: phone.value } }, 15000); } catch (e) { r = { ok: false }; }
+          if (!r.ok) { err.textContent = r.error === "name" ? "Please add their name." : r.error === "phone" ? "Please check the mobile number (10 digits)." : "Sorry, that didn't save. Please try again."; err.hidden = false; return; }
+          appt.pickup = { name: name.value.trim(), phone: phone.value.trim() }; draw();
+        }), b("Never mind", "skip", draw), err);
+      name.focus();
+    }));
+  };
+  draw();
+  return box;
 }
 
 // ---------------- Rewards: earned status for keeping visits on time ----------------
@@ -3638,7 +3683,7 @@ unlockSite();
 // and the cancellation policy still applies.
 async function drawTextsCard(card) {
   card.replaceChildren(bookEl("p", "status", "Loading…"));
-  let t;
+  let t;  // reassigned when the second number changes
   try { t = await callSystem("site_texts", { p_code: LINK_CODE }, 15000); } catch (e) { t = { ok: false }; }
   if (!t.ok) { card.replaceChildren(); return; }
   const h = document.createElement("h3"); h.className = "section-title"; h.textContent = "Text reminders";
@@ -3653,6 +3698,45 @@ async function drawTextsCard(card) {
     if (!r.ok) { card.append(bookEl("p", "status error", "Sorry, that didn't save. Please try again.")); return; }
     drawTextsCard(card);
   };
+  // Second number: also gets reminders and ready-for-pickup texts, and can act for the client.
+  const altBox = document.createElement("div"); altBox.className = "texts-alt";
+  const drawAlt = function () {
+    altBox.replaceChildren(bookEl("h3", "section-title", "Second number for texts"));
+    if (t.alt) {
+      altBox.append(bookEl("p", null, t.alt.name + " (" + t.alt.phone + ") also gets reminders and ready-for-pickup texts" + (t.alt.on ? "." : ", but replied STOP, so they won't get texts until they reply START.")),
+        bookEl("p", "hint", t.alt.name + " can confirm, cancel and accept fees by text on your behalf."),
+        btn("Remove " + t.alt.name, "acct-link", async function () {
+          let r; try { r = await callSystem("site_set_alt", { p: { code: LINK_CODE, remove: true } }, 15000); } catch (e) { r = { ok: false }; }
+          if (!r.ok) { altBox.append(bookEl("p", "status error", "Sorry, that didn't save. Please try again.")); return; }
+          t = r; drawAlt();
+        }));
+      return;
+    }
+    altBox.append(bookEl("p", "hint", "Want a partner or family member to get reminders and ready-for-pickup texts too? Add them here."),
+      btn("Add a second number", "acct-link", function () {
+        const form = document.createElement("div"); form.className = "form";
+        const nameL = bookEl("label", null, "Their name"); const name = document.createElement("input"); name.type = "text"; name.maxLength = 60; name.autocomplete = "off";
+        const phoneL = bookEl("label", null, "Their mobile number"); const phone = document.createElement("input"); phone.type = "tel"; phone.autocomplete = "off";
+        const lab = document.createElement("label"); lab.className = "check"; const tick = document.createElement("input"); tick.type = "checkbox";
+        lab.append(tick, document.createTextNode(" They're happy to get our texts, and I agree they can confirm, cancel and accept fees for my appointments by text on my behalf."));
+        const err = bookEl("p", "status error"); err.hidden = true;
+        const save = btn("Save", "pill", async function () {
+          err.hidden = true;
+          if (!tick.checked) { lab.classList.add("needs"); tick.focus(); return; }
+          let r; try { r = await callSystem("site_set_alt", { p: { code: LINK_CODE, name: name.value, phone: phone.value, agree: true } }, 15000); } catch (e) { r = { ok: false }; }
+          if (!r.ok) {
+            err.textContent = r.error === "name" ? "Please add their name." : r.error === "phone" ? "Please check the mobile number (10 digits)."
+              : r.error === "same" ? "That's already your main number." : "Sorry, that didn't save. Please try again.";
+            err.hidden = false; return;
+          }
+          t = r; drawAlt();
+        });
+        form.append(nameL, name, phoneL, phone, lab, save, btn("Never mind", "acct-link", drawAlt), err);
+        altBox.replaceChildren(bookEl("h3", "section-title", "Second number for texts"), form);
+        name.focus();
+      }));
+  };
+  drawAlt();
   if (t.on) {
     card.append(btn("Turn off text reminders", "acct-link", function () {
       const box = document.createElement("div"); box.className = "texts-off-box";
@@ -3670,4 +3754,5 @@ async function drawTextsCard(card) {
     if (t.stopped) card.append(bookEl("p", "hint", "You replied STOP to one of our texts. To get texts again, tap below and also text START to (365) 825-2913."));
     card.append(btn("Turn text reminders on", "pill", function () { save(true); }));
   }
+  card.append(altBox);
 }

@@ -519,3 +519,7 @@ header { background: var(--bg); padding: 4px 0 10px; }
 
 .alert.reward .vip-line { margin-top: 0.35rem; display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
 .alert.reward .mini { margin-top: 0.35rem; }
+
+.retire-row { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.4rem; }
+.retire { display: inline-flex; gap: 0.3rem; align-items: center; flex-wrap: wrap; }
+.mini.danger { background: #b3261e; color: #fff; }
