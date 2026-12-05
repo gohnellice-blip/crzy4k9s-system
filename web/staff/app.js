@@ -920,6 +920,50 @@ async function showToClose() {
       } }, 'Close old visits')) : null));
 }
 
+// ---------- Onboarding: who has done the welcome, details, policies and preferences ----------
+$('open-onboarding').addEventListener('click', () => showOnboarding());
+const PREF_DAY_NAMES = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat' };
+const PREF_WHEN_NAMES = { morning: 'AM', midday: 'midday', after2: 'after 2' };
+function prefsText(p) {
+  if (!p) return '';
+  const days = (p.days || []).map((d) => PREF_DAY_NAMES[d.day] + ' ' + (d.when || []).map((w) => PREF_WHEN_NAMES[w]).join('/')).join(', ');
+  return [days, p.how_often === 'help' ? 'needs help choosing how often' : 'every ' + p.how_often + ' wks',
+    p.same_groomer ? 'same groomer' : 'any groomer', p.earlier_ok ? 'open to earlier spots' : '',
+    (p.alternate || []).length ? 'cat alternates nails/full' : '', p.notes ? '“' + p.notes + '”' : ''].filter(Boolean).join(' · ');
+}
+async function showOnboarding() {
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  const [{ data, error }, site] = await Promise.all([db.rpc('staff_onboarding'),
+    db.from('app_settings').select('value').eq('key', 'texting').maybeSingle()]);
+  const base = (site.data?.value?.site || 'https://app.crzy4k9s.ca/').replace(/\/?$/, '/');
+  const rows = data || [];
+  let filter = 'todo';
+  const list = el('div');
+  const count = (k) => rows.filter((r) => r[k]).length;
+  const done = (r) => r.welcomed && r.details_ok && r.policies_ok && r.prefs_ok;
+  const tick = (ok, label) => el('span', { class: 'who-tag ' + (ok ? 'ellice' : 'shauntra') }, (ok ? '✓ ' : '✗ ') + label);
+  const draw = () => list.replaceChildren(...rows.filter((r) => filter === 'all' || (filter === 'todo' ? !done(r) : done(r))).map((r) =>
+    el('div', { class: 'd-sec' },
+      el('div', { class: 'd-row' }, el('span', {}, r.name), el('small', {}, r.next_visit ? 'next ' + shortDate.format(new Date(r.next_visit)) : 'no visit booked')),
+      el('div', { class: 'd-tags' }, tick(r.welcomed, 'welcome'), tick(r.details_ok, 'details'), tick(r.policies_ok, 'policies'), tick(r.prefs_ok, 'preferences')),
+      r.prefs ? el('div', { class: 'line' }, prefsText(r.prefs)) : null,
+      el('div', { class: 'small-actions' }, el('button', { class: 'link', onclick: async (e) => {
+        const link = base + '?c=' + r.link_code;
+        try { await navigator.clipboard.writeText(link); e.target.textContent = 'Copied ✓'; } catch { prompt('Copy this link:', link); }
+      } }, 'Copy their link')))));
+  const seg = el('div', { class: 'seg' }, ...[['todo', 'Not finished'], ['done', 'Finished'], ['all', 'Everyone']].map(([v, t]) =>
+    el('button', { class: v === filter ? 'on' : '', onclick: (e) => { filter = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget); draw(); } }, t)));
+  draw();
+  box.replaceChildren(el('div', { class: 'detail-card' },
+    el('div', { class: 'd-head' }, el('h2', {}, '👋 Onboarding'), closeBtn()),
+    error ? el('p', { class: 'error' }, error.message) : null,
+    el('p', { class: 'line' }, rows.length + ' active clients · ' + count('welcomed') + ' saw the welcome · ' + count('details_ok') + ' details complete · '
+      + count('policies_ok') + ' signed policies · ' + count('prefs_ok') + ' gave preferences · ' + rows.filter(done).length + ' finished'),
+    el('p', { class: 'line' }, 'Nothing is sent from here. When you are ready to invite clients, copy a link, or we switch on invite texts together.'),
+    seg, list));
+}
+
 // ---------- price-change list (last 2 weeks) ----------
 async function showPriceChanges() {
   const box = $('detail');

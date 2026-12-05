@@ -637,6 +637,21 @@
     <!-- CHECK-IN (personal link): required before anything else.
          1) any missing details  2) our current policies. Filled in by app.js. -->
     <section id="screen-checkin" class="screen" hidden>
+      <!-- Onboarding 1: welcome tour (once) -->
+      <div id="checkin-welcome" hidden>
+        <h2 tabindex="-1">Welcome to our new client site!</h2>
+        <p class="text-block">Shauntra and Ellice built this so booking, reminders and your pet's records are all in one place, made for you and your pet.</p>
+        <dl class="review-list welcome-list">
+          <dt>📌 Your own link</dt><dd>This page is yours alone, with no password. Bookmark it or add it to your home screen.</dd>
+          <dt>📅 Book</dt><dd>Answer a few quick questions and pick a time that fits. You'll always see an estimate first.</dd>
+          <dt>🐾 My pets</dt><dd>Your pet's details, health notes and photos, so we're always up to date.</dd>
+          <dt>🧾 Visits</dt><dd>Upcoming and past visits, plus visit notes from your groomer.</dd>
+          <dt>📚 Learn</dt><dd>Skin and coat tips from our salon.</dd>
+        </dl>
+        <p class="text-block"><b>Next, about 5 minutes:</b> check your details, read and agree to our policies, and tell us when you like to come in. We'll use your answers to plan your pet's visits for the year.</p>
+        <button type="button" id="welcome-go" class="pill">LET'S GO</button>
+        <p id="welcome-error" class="status" hidden></p>
+      </div>
       <div id="checkin-details" hidden>
         <h2 tabindex="-1">We seem to be missing some details!</h2>
         <p class="text-block">This only takes a moment, and helps us give your pet the right care.</p>
@@ -676,6 +691,32 @@
           </label>
           <button type="submit" class="pill">I AGREE</button>
           <p id="agree-error" class="status" hidden></p>
+        </form>
+      </div>
+      <!-- Onboarding last step: booking preferences -->
+      <div id="checkin-prefs" hidden>
+        <h2 tabindex="-1">When do you like to come in?</h2>
+        <p class="text-block">This helps us plan your visits for the year: the same day, time and groomer each visit whenever possible.</p>
+        <form id="prefs-form" class="form" novalidate>
+          <h3 class="section-title">Which days work for you?</h3>
+          <p class="hint">Tick every day that works. Then pick the times that suit you on each day.</p>
+          <div id="prefs-days"></div>
+          <h3 class="section-title">How often?</h3>
+          <div class="chip-row" id="prefs-often">
+            <label class="chip"><input type="radio" name="prefs-often" value="2"><span>EVERY 2 WEEKS</span></label>
+            <label class="chip"><input type="radio" name="prefs-often" value="3"><span>EVERY 3 WEEKS</span></label>
+            <label class="chip"><input type="radio" name="prefs-often" value="4"><span>EVERY 4 WEEKS</span></label>
+            <label class="chip"><input type="radio" name="prefs-often" value="6"><span>EVERY 6 WEEKS</span></label>
+            <label class="chip"><input type="radio" name="prefs-often" value="help"><span>HELP ME CHOOSE</span></label>
+          </div>
+          <p class="hint">Every 4 weeks keeps coats, skin and nails easiest to care for. Full grooms are booked every 6 weeks or sooner.</p>
+          <div id="prefs-alternate"></div>
+          <label class="tick"><input type="checkbox" id="prefs-same" checked><span>I'd like the same groomer each visit</span></label>
+          <label class="tick"><input type="checkbox" id="prefs-earlier"><span>If an earlier spot opens up, let me know</span></label>
+          <label for="prefs-notes">Anything else we should know? (optional)</label>
+          <textarea id="prefs-notes" rows="3" maxlength="1000" placeholder="e.g. Fridays only, or after school pick-up"></textarea>
+          <button type="submit" class="pill">SAVE</button>
+          <p id="prefs-error" class="status" hidden></p>
         </form>
         <button type="button" class="back" data-home>Back</button>
       </div>

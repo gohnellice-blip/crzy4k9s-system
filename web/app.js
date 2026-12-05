@@ -923,7 +923,7 @@ function niceDate(date) {
 // ---------------- Check-in: missing details, then policies ----------------
 function checkinNeeded() {
   const n = returning && returning.needs;
-  return Boolean(n && n.ok && ((n.client_missing || []).length || (n.pets || []).length || n.policies_needed));
+  return Boolean(n && n.ok && ((n.client_missing || []).length || (n.pets || []).length || n.policies_needed || n.welcome_needed || n.prefs_needed));
 }
 // Remembered answers: kept on this device until they're saved, so going back
 // or a refresh never loses what was typed. Cleared once it's sent.
@@ -1140,9 +1140,17 @@ function phoneInput(id, required) {
 
 function showCheckin() {
   const n = returning.needs;
-  const needDetails = (n.client_missing || []).length || (n.pets || []).length;
+  // Order: welcome tour, missing details, policies, booking preferences.
+  const needWelcome = Boolean(n.welcome_needed);
+  const needDetails = !needWelcome && ((n.client_missing || []).length || (n.pets || []).length);
+  const needPolicies = !needWelcome && !needDetails && n.policies_needed;
+  const needPrefs = !needWelcome && !needDetails && !needPolicies && n.prefs_needed;
+  document.getElementById("checkin-welcome").hidden = !needWelcome;
   document.getElementById("checkin-details").hidden = !needDetails;
-  document.getElementById("checkin-policies").hidden = Boolean(needDetails) || !n.policies_needed;
+  document.getElementById("checkin-policies").hidden = !needPolicies;
+  document.getElementById("checkin-prefs").hidden = !needPrefs;
+  if (needWelcome) return;
+  if (needPrefs) { showPrefs(); return; }
   if (needDetails) {
     const box = document.getElementById("checkin-fields");
     document.getElementById("checkin-form").hidden = false;
@@ -1205,6 +1213,75 @@ function showCheckin() {
   }
 }
 rememberBoxes(document.getElementById("checkin-fields"), "checkin");
+
+// ---------------- Onboarding: welcome tour and booking preferences ----------------
+document.getElementById("welcome-go").addEventListener("click", async function () {
+  const error = document.getElementById("welcome-error");
+  error.hidden = true;
+  try {
+    const result = await callSystem("site_onboard", { p: { code: LINK_CODE, kind: "welcome" } }, 20000);
+    if (!result.ok) throw new Error(result.error || "not saved");
+    returning.needs = result;
+    if (checkinNeeded()) showCheckin(); else afterCheckin();
+    window.scrollTo(0, 0);
+  } catch (e) { error.textContent = "Sorry, that didn't work. Please try again, or call us at (905) 960-2142."; error.hidden = false; }
+});
+const PREF_DAYS = [["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"]];
+const PREF_WHEN = [["morning", "MORNING (9–12)"], ["midday", "MIDDAY (12–2)"], ["after2", "AFTER 2"]];
+function prefChip(type, name, value, text, checked) {
+  const label = bookEl("label", "chip"); const input = document.createElement("input");
+  input.type = type; input.name = name; input.value = value; input.checked = Boolean(checked);
+  label.append(input, bookEl("span", null, text)); return label;
+}
+function showPrefs() {
+  const n = returning.needs, p = n.prefs || {};
+  const had = {}; (p.days || []).forEach((d) => { had[d.day] = d.when || []; });
+  const box = document.getElementById("prefs-days");
+  box.replaceChildren(...PREF_DAYS.map(([day, label]) => {
+    const wrap = bookEl("div", "prefs-day");
+    const tick = bookEl("label", "tick"); const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.name = "prefs-day"; cb.value = day; cb.checked = day in had;
+    tick.append(cb, bookEl("span", null, label + (day === "sat" ? " (once a month: nail trims and short visits)" : "")));
+    const times = bookEl("div", "chip-row");
+    PREF_WHEN.forEach(([w, t]) => times.append(prefChip("checkbox", "prefs-when-" + day, w, t, (had[day] || []).indexOf(w) !== -1)));
+    times.hidden = !cb.checked;
+    cb.addEventListener("change", () => { times.hidden = !cb.checked; });
+    wrap.append(tick, times); return wrap;
+  }));
+  document.querySelectorAll("input[name=prefs-often]").forEach((r) => { r.checked = r.value === p.how_often; });
+  const cats = (n.pet_names || []).filter((pet) => pet.species === "cat");
+  const alt = document.getElementById("prefs-alternate");
+  alt.replaceChildren(...(cats.length ? [bookEl("h3", "section-title", "For your cat" + (cats.length > 1 ? "s" : ""))] : []),
+    ...cats.map((cat) => {
+      const tick = bookEl("label", "tick"); const cb = document.createElement("input");
+      cb.type = "checkbox"; cb.name = "prefs-alt"; cb.value = cat.id; cb.checked = (p.alternate || []).indexOf(cat.id) !== -1;
+      tick.append(cb, bookEl("span", null, cat.name + " alternates a nail visit and a full groom")); return tick;
+    }));
+  if (p.same_groomer === false) document.getElementById("prefs-same").checked = false;
+  if (p.earlier_ok) document.getElementById("prefs-earlier").checked = true;
+  if (p.notes) document.getElementById("prefs-notes").value = p.notes;
+}
+document.getElementById("prefs-form").addEventListener("submit", async function (event) {
+  event.preventDefault();
+  const error = document.getElementById("prefs-error");
+  error.hidden = true;
+  const days = Array.from(document.querySelectorAll("input[name=prefs-day]:checked")).map((cb) => ({
+    day: cb.value, when: Array.from(document.querySelectorAll("input[name=prefs-when-" + cb.value + "]:checked")).map((w) => w.value) }));
+  const often = (document.querySelector("input[name=prefs-often]:checked") || {}).value;
+  if (!days.length) { error.textContent = "Please tick at least one day that works for you."; error.hidden = false; return; }
+  if (days.some((d) => !d.when.length)) { error.textContent = "Please pick at least one time on each day you ticked."; error.hidden = false; return; }
+  if (!often) { error.textContent = "Please choose how often (or Help me choose)."; error.hidden = false; return; }
+  try {
+    const result = await callSystem("site_onboard", { p: { code: LINK_CODE, kind: "prefs", days: days, howOften: often,
+      sameGroomer: document.getElementById("prefs-same").checked, earlierOk: document.getElementById("prefs-earlier").checked,
+      alternate: Array.from(document.querySelectorAll("input[name=prefs-alt]:checked")).map((c) => c.value),
+      notes: document.getElementById("prefs-notes").value.trim() } }, 20000);
+    if (!result.ok) { error.textContent = "Please check your answers and try again."; error.hidden = false; return; }
+    returning.needs = result;
+    if (checkinNeeded()) showCheckin(); else afterCheckin();
+    window.scrollTo(0, 0);
+  } catch (e) { error.textContent = "Sorry, that didn't save. Please try again, or call us at (905) 960-2142."; error.hidden = false; }
+});
 
 // All set: go straight into booking (the home page is one tap away with Back).
 function afterCheckin() {
