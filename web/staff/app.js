@@ -1562,7 +1562,7 @@ async function openTextThread(t) {
     openTextThread(t);
   };
   const bubbles = (data || []).slice().reverse().map((m) => el('div', { class: 'bubble ' + (m.direction === 'incoming' ? 'in' : 'out') + (m.status === 'failed' ? ' failed' : '') },
-    TEXT_KIND[m.template] ? el('div', { class: 'bubble-kind' }, TEXT_KIND[m.template]) : null,
+    (TEXT_KIND[m.template] || (m.template || '').startsWith('helper_')) ? el('div', { class: 'bubble-kind' }, TEXT_KIND[m.template] || '🤖 Automated helper') : null,
     el('div', { class: 'bubble-text' }, m.body),
     el('div', { class: 'bubble-meta' }, whenFmt.format(new Date(m.sent_at || m.send_after || m.created_at)),
       m.direction === 'outgoing' ? ' · ' + (m.status === 'skipped' ? 'not sent: ' + (m.error || '') : (TEXT_STATUS[m.status] || m.status)) : ''),

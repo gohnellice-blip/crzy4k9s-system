@@ -1,0 +1,72 @@
+-- Tests: the text helper (answers simple questions; anything else goes to staff).
+\set ON_ERROR_STOP on
+create or replace function pg_temp.check(label text, ok boolean) returns void language plpgsql as
+  $$ begin raise notice '% %', case when ok then 'PASS' else 'FAIL' end, label; end $$;
+reset role;
+update public.app_settings set value = value || '{"enabled": true, "test_only": false}' where key = 'texting';
+update public.app_settings set value = to_jsonb('instant'::text) where key = 'client_booking';
+insert into public.clients (id, first_name, phone, email, address, alternate_contact, link_code, text_consent) values
+  ('10000000-0000-0000-0000-00000000fb01', 'Hana', '905-555-0191', 'h@x.ca', '9 Main St, Holland Landing ON L9N 1A1', 'Sam, 905-555-0100', 'HANAHANA23', true);
+insert into public.pets (id, client_id, name, species, breed, weight_lbs, age_note) values
+  ('20000000-0000-0000-0000-00000000fb01', '10000000-0000-0000-0000-00000000fb01', 'Biscuit', 'dog', 'Beagle', 20, '3 years');
+insert into public.pet_health (pet_id, vet_clinic, rabies_status) values ('20000000-0000-0000-0000-00000000fb01', 'HLAH', 'vaccinated');
+insert into public.agreements (client_id, policy_version, policies, signed_as, privacy_consent)
+values ('10000000-0000-0000-0000-00000000fb01', private.current_policy_version(), private.required_policies(), 'Hana', true);
+insert into public.appointments (id, client_id, starts_at, ends_at, status) values
+  ('30000000-0000-0000-0000-00000000fb01', '10000000-0000-0000-0000-00000000fb01', now() - interval '30 days', now() - interval '30 days' + interval '30 minutes', 'done');
+insert into public.appointment_items (appointment_id, pet_id, service_id, description, final_price)
+select '30000000-0000-0000-0000-00000000fb01', '20000000-0000-0000-0000-00000000fb01', id, name, 20 from public.services where name = 'Nail Trim, single';
+
+select pg_temp.check('reads days: "tomorrow", "Dec 8", "the 8th", "8th of December", weekday',
+  private.parse_day('can you see her tomorrow?') = (now() at time zone 'America/Toronto')::date + 1
+  and extract(month from private.parse_day('how about Dec 8')) = 12 and extract(day from private.parse_day('how about Dec 8')) = 8
+  and extract(day from private.parse_day('the 8th works')) = 8
+  and extract(month from private.parse_day('the 8th of December')) = 12
+  and extract(dow from private.parse_day('any room thursday?')) = 4
+  and private.parse_day('hello there') is null);
+
+set role service_role;
+select public.texts_incoming('+19055550191', 'Hi! Can you see Biscuit tuesday for nails?', 'AC-h-1');
+reset role;
+select pg_temp.check('"can you see Biscuit Tuesday?" gets real open times with 1/2/3 and says it is an automated helper',
+  exists (select 1 from public.messages where phone = '+19055550191' and template in ('helper_times', 'helper_times_other')
+          and body ~ 'Reply (1|1 or 2|1, 2 or 3) to request one \(we''ll confirm it with you\)' and body like '%Automated text helper: still being tested%Reply HUMAN%')
+  and exists (select 1 from public.text_sessions where phone = '+19055550191' and kind = 'offer'));
+set role service_role;
+select public.texts_incoming('+19055550191', '1', 'AC-h-2');
+reset role;
+select pg_temp.check('replying "1" makes a REQUEST waiting for OK (even with instant booking on), and says so',
+  exists (select 1 from public.appointments where client_id = '10000000-0000-0000-0000-00000000fb01' and status = 'requested' and source = 'client')
+  and exists (select 1 from public.requests where client_id = '10000000-0000-0000-0000-00000000fb01' and status = 'pending' and details ->> 'booked' like 'Requested by text%')
+  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_requested' and body like 'Got it, Hana! I''ve requested Biscuit on %')
+  and not exists (select 1 from public.messages where phone = '+19055550191' and template in ('approved', 'request_received') and status = 'queued'));
+
+set role service_role;
+select public.texts_incoming('+19055550191', 'where are you located?', 'AC-h-3');
+select public.texts_incoming('+19055550191', 'how can I pay?', 'AC-h-4');
+select public.texts_incoming('+19055550191', 'how much for Biscuit?', 'AC-h-5');
+select public.texts_incoming('+19055550191', 'when is my next appointment?', 'AC-h-6');
+reset role;
+select pg_temp.check('address, payment, price (estimate + HST) and next appointment answered',
+  exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_address' and body like 'We''re at 45 Grist Mill Rd, Unit 11%')
+  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_payment' and body like '%no American Express or Discover%')
+  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_price' and body like '%estimate for Biscuit''s Nail Trim, single is $% + HST%')
+  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_pending_appt' and body like '%request for % is waiting for Ellice or Shauntra to confirm%'));
+
+set role service_role;
+select public.texts_incoming('+19055550191', 'she has a rash on her belly, is that ok?', 'AC-h-7');
+reset role;
+select pg_temp.check('a health worry is NOT answered by the helper: it is passed to staff',
+  not exists (select 1 from public.messages m where m.phone = '+19055550191' and m.template like 'helper_%' and m.created_at >= (select created_at from public.messages where quo_message_id = 'AC-h-7'))
+  and exists (select 1 from public.messages where phone = '+19055550191' and template in ('busy', 'after_hours') and body like '%passed it to Ellice and Shauntra%'));
+
+set role service_role;
+select public.texts_incoming('+19055550191', 'HUMAN', 'AC-h-8');
+select public.texts_incoming('+19055550191', 'can you see Biscuit friday?', 'AC-h-9');
+reset role;
+select pg_temp.check('HUMAN: told a person will reply, and the helper stays quiet after that',
+  exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_human')
+  and not exists (select 1 from public.messages m where m.phone = '+19055550191' and m.direction = 'outgoing'
+                  and m.created_at > (select created_at from public.messages where quo_message_id = 'AC-h-8') and m.template <> 'helper_human'));
+update public.app_settings set value = value || '{"enabled": false, "test_only": true}' where key = 'texting';
+update public.app_settings set value = to_jsonb('approve'::text) where key = 'client_booking';
