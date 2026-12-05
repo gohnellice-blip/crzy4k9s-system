@@ -264,6 +264,40 @@ async function tap(appointmentId, staffId, what, fromDetail = false) {
 }
 
 
+// ---------- New estimate: the client OKs any increase before we go ahead ----------
+function estimateAlert(a, est) {
+  const box = el('div', { class: 'alert estimate' });
+  const last = est.last;
+  if (last?.status === 'pending' && !est.needs_ok) {
+    box.append(el('strong', {}, '⏳ Waiting for the client to OK the new estimate'), el('div', {}, money(last.new_total) + ' + HST: ' + last.reason));
+  } else if (last?.status === 'pending') {
+    box.append(el('strong', {}, '⏳ Waiting for the client to OK ' + money(last.new_total) + ' + HST'),
+      el('div', {}, 'The total is now ' + money(est.total) + ', so ask again with the new amount.'));
+  } else if (last?.status === 'declined' && !est.needs_ok) {
+    box.append(el('strong', {}, '📞 The client said NO to ' + money(last.new_total) + '. Call them to talk it through.'));
+    return box;
+  } else {
+    box.append(el('strong', {}, '⚠️ New estimate not OK\'d yet'),
+      el('div', {}, 'Now ' + money(est.total) + ' + HST. The client agreed to ' + money(est.agreed) + '. Please get their OK before going ahead.'));
+  }
+  if (!est.needs_ok) return box;
+  const reason = el('input', { placeholder: 'Reason the client will see (e.g. matting behind the ears)', maxlength: 200 });
+  const msg = el('p', { class: 'error' });
+  const go = (how) => async (ev) => {
+    msg.textContent = '';
+    if (!reason.value.trim()) { msg.textContent = 'Add a short reason first.'; reason.focus(); return; }
+    ev.target.disabled = true;
+    const { error } = await db.rpc('staff_estimate_ok', { p_appt: a.id, p_how: how, p_reason: reason.value });
+    if (error) { msg.textContent = error.message; ev.target.disabled = false; return; }
+    openDetail(a.id);
+  };
+  box.append(reason, el('div', { class: 'small-actions' },
+    el('button', { class: 'mini', onclick: go('text') }, '📱 Text them for OK'),
+    el('button', { class: 'mini', onclick: go('in_person') }, '✓ OK\'d in person'),
+    el('button', { class: 'mini', onclick: go('phone') }, '✓ OK\'d by phone')), msg);
+  return box;
+}
+
 // ---------- Passed away / rehomed / moved: quiet removal (archived, nothing deleted, no texts) ----------
 function retireBox(kind, id, label, what) {
   const box = el('span', { class: 'retire' });
@@ -568,6 +602,12 @@ async function openDetail(id) {
   if (rw?.member) alerts.push(vipAlert(a, rw, pets));
   else if (rw && rw.kept > 0) alerts.push(el('div', { class: 'alert reward-progress' }, '⭐ ' + rw.name + ': ' + rw.kept + ' of ' + rw.needed + ' visits kept on time.'));
 
+  // New estimate: any price above what the client agreed to needs their OK first.
+  if (a.status === 'booked') {
+    const est = (await db.rpc('staff_estimate_status', { p_appt: a.id })).data;
+    if (est?.needs_ok || est?.last?.status === 'pending' || est?.last?.status === 'declined') alerts.push(estimateAlert(a, est));
+  }
+
   // 4. Today's services and estimate.
   const services = section('Today',
     ...a.appointment_items.map((i) => el('div', { class: 'line-item' + (i.final_price != null && Number(i.final_price) === 0 && Number(i.quoted_price) > 0 ? ' not-charged' : '') },
@@ -788,7 +828,7 @@ function editControls(a, pets) {
     const show = () => { summary.textContent = 'Was ' + money(price(i)) + '  →  now ' + money(Number(amount.value || 0)); };
     amount.addEventListener('input', show); show();
     box(el('p', {}, el('strong', {}, 'Change the price'), ' (' + i.description + ')'),
-      el('p', { class: 'line' }, 'The system price is ' + money(price(i)) + '. A change is saved with your name and reason and shows on the Price changes list.'),
+      el('p', { class: 'line' }, 'The system price is ' + money(price(i)) + '. A change is saved with your name and reason and shows on the Price changes list. A higher price needs the client\'s OK: you\'ll be asked for it next.'),
       el('label', { class: 'mini-label' }, 'New price', amount), el('label', { class: 'mini-label' }, 'Reason', reason), note, summary,
       el('button', { class: 'secondary', onclick: () => {
         if (!reason.value) { msg.textContent = 'Pick a reason first.'; return; }
