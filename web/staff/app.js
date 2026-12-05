@@ -886,6 +886,11 @@ async function showToClose() {
     autoRows.length ? el('p', { class: 'line' }, 'These closed visits by themselves. Check each is the right client and visit. Undo puts everything back.') : el('p', { class: 'muted' }, 'Nothing waiting.'),
     ...autoRows, allOk,
     el('h3', {}, '💸 E-Transfers to check (' + etrBoxes.length + ')'),
+    etrBoxes.length ? el('button', { class: 'link', onclick: async () => {
+      const { data, error } = await db.rpc('staff_etransfer_retry');
+      if (error) { msg.textContent = error.message; return; }
+      msg.textContent = data + ' more matched (they are now in the list above to check).'; showToClose(); load();
+    } }, '↻ Try matching these again') : null,
     etrBoxes.length ? null : el('p', { class: 'muted' }, 'None. E-Transfers that match a visit close it by themselves.'), ...etrBoxes,
     el('h3', {}, '🧾 Visits to close (' + visitRows.length + ')'),
     visitRows.length ? null : el('p', { class: 'muted' }, 'All caught up!'), ...visitRows,

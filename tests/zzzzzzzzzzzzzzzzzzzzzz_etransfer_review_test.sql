@@ -41,3 +41,20 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
 select public.staff_etransfer_ok('r1');
 reset role;
 select pg_temp.check('"Looks right" marks it checked', (select reviewed_at is not null from public.etransfers where id = 'r1'));
+
+-- An e-Transfer that arrived before its visit was loaded gets matched later.
+reset role;
+select public.etransfers_incoming((select value from private.settings where key = 'etransfer_secret'),
+  jsonb_build_array(jsonb_build_object('id', 'r3', 'at', now(), 'amount', 60, 'sender', 'ZED WREN')));
+insert into public.clients (id, first_name, last_name, phone, link_code) values
+  ('10000000-0000-0000-0000-0000000ed002', 'Zed', 'Wren', '905-555-0402', 'ZEDWRENZE2');
+insert into public.appointments (id, client_id, starts_at, ends_at, status, source, allow_overlap) values
+  ('30000000-0000-0000-0000-0000000ed002', '10000000-0000-0000-0000-0000000ed002', now() - interval '2 days', now() - interval '2 days' + interval '1 hour', 'booked', 'daysmart', true);
+insert into public.appointment_items (appointment_id, description, quoted_price) values ('30000000-0000-0000-0000-0000000ed002', 'Nails', 50);
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+create temp table retry_n as select public.staff_etransfer_retry() as n;
+select pg_temp.check('"Try matching again" matches an e-Transfer whose visit was loaded later', (select n >= 1 from retry_n));
+reset role;
+select pg_temp.check('...and it waits for a person to check it',
+  (select status = 'matched' and reviewed_at is null from public.etransfers where id = 'r3'));
