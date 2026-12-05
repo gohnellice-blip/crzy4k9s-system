@@ -523,3 +523,6 @@ header { background: var(--bg); padding: 4px 0 10px; }
 .retire-row { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.4rem; }
 .retire { display: inline-flex; gap: 0.3rem; align-items: center; flex-wrap: wrap; }
 .mini.danger { background: #b3261e; color: #fff; }
+
+.alert.estimate { background: #fff4e0; border-left: 4px solid #e0a020; }
+.alert.estimate input { width: 100%; margin: 0.35rem 0; }
