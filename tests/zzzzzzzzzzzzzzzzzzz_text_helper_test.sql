@@ -51,14 +51,14 @@ select pg_temp.check('address, payment, price (estimate + HST) and next appointm
   exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_address' and body like 'We''re at 45 Grist Mill Rd, Unit 11%')
   and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_payment' and body like '%no American Express or Discover%')
   and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_price' and body like '%estimate for Biscuit''s Nail Trim, single is $% + HST%')
-  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_pending_appt' and body like '%request for % is waiting for Ellice or Shauntra to confirm%'));
+  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_pending_appt' and body like '%request for % is waiting for Shauntra or Ellice to confirm%'));
 
 set role service_role;
 select public.texts_incoming('+19055550191', 'she has a rash on her belly, is that ok?', 'AC-h-7');
 reset role;
 select pg_temp.check('a health worry is NOT answered by the helper: it is passed to staff',
   not exists (select 1 from public.messages m where m.phone = '+19055550191' and m.template like 'helper_%' and m.created_at >= (select created_at from public.messages where quo_message_id = 'AC-h-7'))
-  and exists (select 1 from public.messages where phone = '+19055550191' and template in ('busy', 'after_hours') and body like '%passed it to Ellice and Shauntra%'));
+  and exists (select 1 from public.messages where phone = '+19055550191' and template in ('busy', 'after_hours') and body like '%passed it to Shauntra and Ellice%'));
 
 set role service_role;
 select public.texts_incoming('+19055550191', 'HUMAN', 'AC-h-8');
