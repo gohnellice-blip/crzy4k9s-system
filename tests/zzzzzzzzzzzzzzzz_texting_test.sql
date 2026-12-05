@@ -36,7 +36,7 @@ insert into public.appointment_staff (appointment_id, staff_id) values
 set session_replication_role = origin;
 
 select pg_temp.check('while texting is off, no reminders are queued', private.queue_reminders() = 0);
-update public.app_settings set value = value || '{"enabled": true, "test_only": false}' where key = 'texting';
+update public.app_settings set value = value || '{"enabled": true, "test_only": false, "quiet_start": "00:00", "quiet_end": "23:59"}' where key = 'texting';
 select private.queue_reminders();
 select pg_temp.check('3-day reminder queued for the visit 72 hours out, naming the pet, groomer and 48-hour cutoff',
   exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-00000000f7d1' and template = 'reminder_3day'
@@ -155,4 +155,4 @@ do $$ begin
 exception when others then raise notice 'PASS visitors can''t take the sending line';
 end $$;
 reset role;
-update public.app_settings set value = value || '{"enabled": false}' where key = 'texting';
+update public.app_settings set value = value || '{"enabled": false, "quiet_start": "08:00", "quiet_end": "20:00"}' where key = 'texting';
