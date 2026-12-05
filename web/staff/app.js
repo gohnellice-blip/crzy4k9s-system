@@ -267,7 +267,6 @@ async function tap(appointmentId, staffId, what, fromDetail = false) {
 // ---------- VIP: what's due for each pet today ----------
 function vipAlert(a, rw, pets) {
   const box = el('div', { class: 'alert reward' }, el('strong', {}, '⭐ ' + rw.name + ' (' + rw.kept + ' kept in a row)'));
-  if (rw.milestone) box.append(el('div', {}, '🎉 ' + rw.milestone + ' visits in a row today! Write them a personal note in the visit notes.'));
   const here = new Set(pets.map((p) => p.id));
   for (const p of (rw.pets || []).filter((x) => here.has(x.id))) {
     const line = el('div', { class: 'vip-line' });
