@@ -1217,7 +1217,7 @@ function checkinData() {
   return { code: LINK_CODE, kind: "profile", phone: checkinValue("ci-phone"), email: checkinValue("ci-email"), address: checkinValue("ci-address"),
     emergencyName: checkinValue("ci-emergency-name"), emergencyPhone: checkinValue("ci-emergency-phone"),
     pets: n.pets.map((pet) => ({ id: pet.id, breed: checkinValue("ci-breed-" + pet.id), weight: checkinValue("ci-weight-" + pet.id),
-      birthDate: checkinValue("ci-age-" + pet.id), ageYears: checkinValue("ci-ageyears-" + pet.id), vet: checkinValue("ci-vet-" + pet.id),
+      birthDate: checkinValue("ci-ageyears-" + pet.id) ? "" : checkinValue("ci-age-" + pet.id), ageYears: checkinValue("ci-ageyears-" + pet.id), vet: checkinValue("ci-vet-" + pet.id),
       rabies: radioValue("ci-rabies-" + pet.id) })) };
 }
 // The emergency contact must be someone else, so their phone can't be the client's own.
@@ -1911,7 +1911,8 @@ function drawAddPet(box) {
     if (!form.reportValidity()) return;
     const v = (id) => document.getElementById(id).value.trim();
     if (!v("ap-birth") && !v("ap-years")) { err.textContent = "Please add the birthday or approximate age."; err.hidden = false; return; }
-    if (v("ap-birth") && v("ap-years")) { err.textContent = "Please fill in only one: the birthday OR the approximate age (clear the other box)."; err.hidden = false; return; }
+    // Both filled in: the approximate age wins and the birthday is cleared.
+    if (v("ap-birth") && v("ap-years")) document.getElementById("ap-birth").value = "";
     const rabies = (form.querySelector("input[name=ap-rabies]:checked") || {}).value;
     if (rabies === "no") {
       // Same answer as the new-client form.
