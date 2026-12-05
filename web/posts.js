@@ -243,7 +243,7 @@ const POSTS = [
       {
         "img": "images/c-shauntralioncut.webp",
         "alt": "Shauntra smiling and holding a cat with a dino trim",
-        "caption": "Back at Holland Landing Animal Hospital, when Shauntra was actively practising and mastering her lion cut aesthetics: the dino trim!"
+        "caption": "Back at Holland Landing Animal Hospital: Shauntra's dino trim! She spent years perfecting her lion cuts, and it shows. We've since learned there's usually a better option for a cat's skin and coat, but on the rare occasion a cat truly needs one, hers are still clean, neat and smooth."
       },
       {
         "p": "Fast forward over 15 years, and Shauntra says cat grooming is her happy place. Her cat grooming skills are truly UNREAL. She's not fearful, and she's never forceful. She really is the cat whisperer."
@@ -1828,7 +1828,7 @@ const POSTS = [
     }
   },
   {
-    "title": "Why we don't practice lion cuts",
+    "title": "Why we don't recommend lion cuts",
     "date": "2026-11-28",
     "tags": [
       "Cat Grooming",
@@ -1837,7 +1837,7 @@ const POSTS = [
     ],
     "body": [
       {
-        "p": "We don't practice lion cuts. Removing hair isn't grooming, and groomers care for so much more than hair."
+        "p": "Lion cuts aren't part of our regular cat care. Removing hair isn't grooming, and groomers care for so much more than hair."
       },
       {
         "p": "A lion cut has no real benefit. The only time we'll remove a cat's coat is as a LAST RESORT, when matting is too tight and severe to comb out. Lion cuts also create the illusion that a cat doesn't need grooming for a long time, so nail and skin care get overlooked."
@@ -2119,7 +2119,7 @@ const POSTS = [
           "We're pet CPR certified",
           "We never force your {pet}, and we'll always tell you about any changes, concerns or signs of stress we notice",
           "We keep a clean, comfortable space with well-maintained, up-to-date tools",
-          "We're always learning and growing our knowledge. Ellice is certified in Iv San Bernard skin and coat science and continues her advanced training",
+          "We're always learning and growing our knowledge. Ellice is certified in Introductory Science through Iv San Bernard's Pet Skin Academy, has studied their Case Study Mentorship module, and keeps building on it every day",
           "Shauntra has been grooming cats for over 15 years. She's our resident cat whisperer: calm, patient, and never forceful. She does our full cat grooms. Shauntra and Ellice both offer cat nail trims, and Ellice also offers eye and ear cleaning",
           "We have a combined 35 years of experience as animal professionals",
           "We're long-time Holland Landing locals. We worked at Holland Landing Animal Hospital from 2014 to 2019, and we still partner with them for sedated grooms",

@@ -50,3 +50,12 @@ select pg_temp.check('a lower price never needs an OK',
 reset role;
 select pg_temp.check('the public site cannot read estimate approvals',
   not has_table_privilege('anon', 'public.estimate_approvals', 'select'));
+select pg_temp.check('no text says "at their soonest convenience" any more',
+  not exists (select 1 from public.app_settings s, jsonb_each_text(s.value) j
+               where s.key in ('helper_templates', 'text_templates') and j.value like '%soonest convenience%'));
+select pg_temp.check('the X reply says notice counts from their message',
+  (select value ->> 'change' like '%your notice counts from this message%' from public.app_settings where key = 'text_templates'));
+update public.pets set needs_both_groomers = true where id = '20000000-0000-0000-0000-0000000fd001';
+select pg_temp.check('a both-groomers pet can be marked (staff only column, defaults off)',
+  (select needs_both_groomers from public.pets where id = '20000000-0000-0000-0000-0000000fd001')
+  and not (select needs_both_groomers from public.pets where id <> '20000000-0000-0000-0000-0000000fd001' limit 1));

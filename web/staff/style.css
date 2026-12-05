@@ -526,3 +526,6 @@ header { background: var(--bg); padding: 4px 0 10px; }
 
 .alert.estimate { background: #fff4e0; border-left: 4px solid #e0a020; }
 .alert.estimate input { width: 100%; margin: 0.35rem 0; }
+
+.both-line { margin-top: 0.4rem; display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.both-badge { color: #6b2fa0; }

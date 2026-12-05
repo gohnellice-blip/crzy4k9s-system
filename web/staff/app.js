@@ -298,6 +298,21 @@ function estimateAlert(a, est) {
   return box;
 }
 
+// ---------- Pets who need both Shauntra and Ellice (e.g. some cats for nail trims) ----------
+function bothBox(p) {
+  const box = el('div', { class: 'both-line' });
+  const draw = () => box.replaceChildren(...[
+    p.needs_both_groomers ? el('strong', { class: 'both-badge' }, '👭 Needs both Shauntra and Ellice') : null,
+    el('button', { class: 'mini', onclick: async (ev) => {
+      ev.target.disabled = true;
+      const { error } = await db.from('pets').update({ needs_both_groomers: !p.needs_both_groomers }).eq('id', p.id);
+      if (error) { ev.target.textContent = 'Didn\'t save'; return; }
+      p.needs_both_groomers = !p.needs_both_groomers; draw();
+    } }, p.needs_both_groomers ? 'Only one groomer needed' : '👭 Needs both of us?')].filter(Boolean));
+  draw();
+  return box;
+}
+
 // ---------- Passed away / rehomed / moved: quiet removal (archived, nothing deleted, no texts) ----------
 function retireBox(kind, id, label, what) {
   const box = el('span', { class: 'retire' });
@@ -540,7 +555,7 @@ async function openDetail(id) {
              pickup_name, pickup_phone,
              clients ( id, first_name, last_name, phone, email, address, alternate_contact, text_consent, staff_notes, text_alt_name, text_alt_phone, text_alt_on, text_alt_access ),
              appointment_items ( id, description, quoted_price, final_price, planned_minutes, pet_id, service_id,
-               pets ( id, name, species, breed, weight_lbs, birth_date, age_note, coat_type, estimate_hold,
+               pets ( id, name, species, breed, weight_lbs, birth_date, age_note, coat_type, estimate_hold, needs_both_groomers,
                       pet_health ( vet_clinic, vet_notes, rabies_status, rabies_expires ),
                       pet_care_notes ( kind, body, created_at ) ) ),
              appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) )`)
@@ -636,6 +651,7 @@ async function openDetail(id) {
         fact('Age', ageText(p)), fact('Vet', h?.vet_clinic, h?.vet_clinic ? '' : 'missing')),
       missing.length ? el('p', { class: 'd-missing' }, 'Ask the owner for: ' + missing.join(', ')) : null,
       keptPriceBox(p, keptAll.filter((k) => k.pet_id === p.id)),
+      bothBox(p),
       el('div', { class: 'retire-row' },
         retireBox('pet_passed', p.id, '🌈 Passed away', p.name + ' comes off every upcoming visit'),
         retireBox('pet_rehomed', p.id, 'Rehomed', p.name + ' comes off every upcoming visit')),

@@ -51,7 +51,7 @@
       </div>
       <div class="welcome-box">
         <button type="button" class="pill" data-go="screen-returning">EXISTING/RETURNING CLIENT</button>
-        <p>Already a client? Your personal link lets you see upcoming appointments, request appointments and send cancel requests, no password needed.</p>
+        <p>Already a client? Your personal link lets you book, see and change appointments, check your VIP status and keep your pet's details up to date. No password needed.</p>
       </div>
       <!-- Same white style as "Skip and request a call back" -->
       <button type="button" class="skip" data-go="screen-callback">REQUEST CALL</button>
@@ -175,7 +175,7 @@
       <div class="button-stack">
         <button type="button" class="pill choice" data-answer="age" data-value="5 MONTHS AND UNDER" data-free data-go="screen-puppy">5 MONTHS AND UNDER</button>
         <button type="button" class="pill choice" data-answer="age" data-value="6 MONTHS - 8 YEARS" data-go="screen-wants">6 MONTHS - 8 YEARS</button>
-        <button type="button" class="pill choice" data-answer="age" data-value="OVER 8-13 YRS" data-go="screen-wants">OVER 8-13 YRS</button>
+        <button type="button" class="pill choice" data-answer="age" data-value="8 - 13 YEARS" data-go="screen-wants">8 - 13 YEARS</button>
         <button type="button" class="pill choice" data-answer="age" data-value="OVER 13 YEARS" data-consult data-go="screen-wants">OVER 13 YEARS</button>
       </div>
       <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
@@ -326,21 +326,21 @@
         <!-- Full service -->
         <div id="est-full" hidden>
           <h3>Full service</h3>
-          <p id="est-consult" hidden>Full service grooming requires a consultation prior to booking.</p>
+          <p id="est-consult" hidden>Not sure what your pet needs? A FREE consultation is always available before booking.</p>
           <p id="est-dog" hidden>Starting at <span id="est-price"></span> + tax</p>
           <div id="est-cat" hidden>
             <p id="est-cat-short">Short hair starting at $109.99 + tax</p>
             <p id="est-cat-long">Long hair starting at $159.99 + tax</p>
           </div>
-          <p id="est-warn" hidden>Pets who require extra time and handling due to behavior, excessive weight, or increased duration between visits will incur an increased cost of service.</p>
+          <p id="est-warn" hidden>Pets who need extra care and handling, whether for comfort, size, or because it's been a while since their last groom, may have a higher estimate. We'll always check with you before any price changes.</p>
         </div>
 
         <!-- Monthly maintenance packages -->
         <div id="est-monthly" hidden>
           <h3>Monthly maintenance packages</h3>
-          <p>Nail Trims Only — $25 + tax</p>
-          <p>Nails Plus Eyes &amp; Ears — starting at $32 + tax</p>
-          <p>Everything But The Bath — $55 + tax (dogs up to 40 lbs) / $77 + tax (cats, dogs over 40 lbs)</p>
+          <p>Nail Trim — $25 + tax on a 4-week plan ($30 up to 8 weeks, $44 single visit)</p>
+          <p>Nail Trim and Then Some (nails, eyes &amp; ears) — starting at $32 + tax</p>
+          <p>Nail Trim Extraordinaire (everything but the bath) — $55 + tax (dogs up to 40 lbs) / $77 + tax (cats, dogs over 40 lbs) / $99 + tax (large cats)</p>
           <p class="price">Monthly pricing applies after initial visit, with a pre-booked schedule.</p>
         </div>
 
@@ -550,8 +550,8 @@
 
         <button type="submit" class="pill">SEND REQUEST</button>
         <p id="intake-sending" class="status" hidden>Sending…</p>
-        <p id="intake-success" class="status" hidden>Thank you! We'll call/text you at our soonest convenience!</p>
-        <p id="intake-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905)-960-2142.</p>
+        <p id="intake-success" class="status" hidden>Thank you! We'll call or text you as soon as we can!</p>
+        <p id="intake-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905) 960-2142.</p>
       </form>
 
       <!-- After SEND REQUEST works: the form closes and this shows instead. -->
@@ -562,7 +562,7 @@
           <p class="book-confirm-title">Ready to book your first visit?</p>
           <p>We'll email a sign-in code to <b id="intake-email-shown"></b>. Enter it and you can pick a time right away.</p>
           <button type="button" id="intake-book" class="pill">BOOK MY FIRST VISIT</button>
-          <p class="hint">Prefer to talk first? No problem: we'll call or text you at our soonest convenience.</p>
+          <p class="hint">Prefer to talk first? No problem: we'll call or text you as soon as we can.</p>
         </div>
 
         <!-- Forgot something? Added to the same request in the Sheet. -->
@@ -572,7 +572,7 @@
           <button type="submit" class="pill">ADD NOTE</button>
           <p id="note-sending" class="status" hidden>Sending…</p>
           <p id="note-success" class="status" hidden>Thanks! Your note has been added to your request.</p>
-          <p id="note-failed" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905)-960-2142.</p>
+          <p id="note-failed" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905) 960-2142.</p>
         </form>
 
         <div class="explore-box">
@@ -713,7 +713,7 @@
       <!-- Onboarding last step: booking preferences -->
       <div id="checkin-prefs" hidden>
         <h2 tabindex="-1">When do you like to come in?</h2>
-        <p class="text-block"><b>Already have visits booked?</b> They stay just as they are. This just helps us plan the rest of the year, on the same day and time whenever possible. Your pet always sees the same groomer: it's how we work, so they get to know each other and we can track their skin and coat closely.</p>
+        <p class="text-block"><b>Already have visits booked?</b> They stay just as they are. This just helps us plan the rest of the year, on the same day and time whenever possible. Your pet sees the same groomer for every groom: it's how we work, so they get to know each other and we can track their skin and coat closely.</p>
         <form id="prefs-form" class="form" novalidate>
           <h3 class="section-title">Which days work for you?</h3>
           <p class="hint">Tick every day that works. Then pick the times that suit you on each day.</p>
@@ -748,8 +748,6 @@
          Without one (or if the link is old): the lost link form. -->
     <section id="screen-returning" class="screen" hidden>
 
-      <!-- Temporary notice while this feature is being finished. Delete this line when it's live. -->
-      <p class="notice">We're working on these features!</p>
 
       <!-- While the appointments load -->
       <p id="ret-loading" class="status" hidden>Loading your appointments…</p>
@@ -788,7 +786,7 @@
       </div>
 
       <!-- Couldn't load -->
-      <p id="ret-error" class="status" hidden>Sorry, we couldn't load your appointments. Please try again, or call us at (905)-960-2142.</p>
+      <p id="ret-error" class="status" hidden>Sorry, we couldn't load your appointments. Please try again, or call us at (905) 960-2142.</p>
 
       <!-- No link, or the link didn't work -->
       <div id="ret-lost" hidden>
@@ -827,8 +825,8 @@
 
           <button type="submit" class="pill">SEND REQUEST</button>
           <p id="lost-sending" class="status" hidden>Sending…</p>
-          <p id="lost-success" class="status" hidden>Thank you! We'll call/text you at our soonest convenience!</p>
-          <p id="lost-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905)-960-2142.</p>
+          <p id="lost-success" class="status" hidden>Thank you! We'll call or text you as soon as we can!</p>
+          <p id="lost-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905) 960-2142.</p>
         </form>
         </details>
         <div class="explore-box" data-explore hidden>
@@ -845,24 +843,25 @@
     <section id="screen-cancel" class="screen" hidden>
       <h2 tabindex="-1">Cancel request</h2>
       <p id="cancel-summary" class="price-box"></p>
+      <p id="cancel-notice" class="price"></p>
       <div class="text-block">
-        <p class="price">48 Hours notice required for cancellations</p>
-        <p>We understand life happens, and things change and will always do our best to make reasonable accommodations</p>
-        <p class="price">Cancellations with less than 48 hours notice will result in a last minute cancellation fee of up to 50% of the appointment cost.</p>
-        <p class="price">Cancellations with less than 24 hours notice will result in a last minute cancellation fee of up to 100% of the appointment cost.</p>
-        <p>We appreciate your understanding and support that allow us to offer such personalized service!</p>
+        <p>We understand life happens, and we'll always do our best to help.</p>
+        <p>We save your time just for your pet, and last-minute openings are hard to fill. Moving or cancelling with 48 hours' notice or more is always free. With less than 48 hours' notice, a fee of up to 50% of the visit applies, and with less than 24 hours, up to 100%.</p>
+        <p>Your notice counts from the moment you send this request, not from when we reply. Any fee is added to your next visit and is never charged to your card.</p>
+        <p id="cancel-vip" hidden>⭐ VIP: your "life happens" pass covers one late cancellation a year, automatically.</p>
+        <p>Thank you for your understanding: it's what lets us offer such personal care!</p>
       </div>
       <form id="cancel-form" class="form">
         <label class="toggle">
           <input id="cancel-ack" type="checkbox" role="switch" required>
           <span class="toggle-track" aria-hidden="true"></span>
-          <span>I understand the cancellation fees above.</span>
+          <span>I understand the cancellation policy above.</span>
         </label>
 
         <button type="submit" class="pill">SEND REQUEST</button>
         <p id="cancel-sending" class="status" hidden>Sending…</p>
         <p id="cancel-success" class="status" hidden>Your cancel request has been sent.</p>
-        <p id="cancel-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905)-960-2142.</p>
+        <p id="cancel-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905) 960-2142.</p>
       </form>
       <button type="button" class="back" data-back>Back</button>
     </section>
@@ -911,7 +910,7 @@
         <button type="submit" class="pill">SEND REQUEST</button>
         <p id="request-sending" class="status" hidden>Sending…</p>
         <p id="request-success" class="status" hidden>Thank you for submitting your request! Please allow us some time to review these details and check back for confirmation!</p>
-        <p id="request-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905)-960-2142.</p>
+        <p id="request-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905) 960-2142.</p>
       </form>
     </section>
 
@@ -1027,7 +1026,7 @@
         <button type="submit" class="pill">SEND FEEDBACK</button>
         <p id="feedback-sending" class="status" hidden>Sending…</p>
         <p id="feedback-success" class="status" hidden>Thank you for your feedback!</p>
-        <p id="feedback-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905)-960-2142.</p>
+        <p id="feedback-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905) 960-2142.</p>
       </form>
       <button type="button" class="back" data-back>Back</button>
     </section>
@@ -1068,8 +1067,8 @@
 
         <button type="submit" class="pill">SEND REQUEST</button>
         <p id="callback-sending" class="status" hidden>Sending…</p>
-        <p id="callback-success" class="status" hidden>Thank you! We'll call/text you at our soonest convenience!</p>
-        <p id="callback-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905)-960-2142.</p>
+        <p id="callback-success" class="status" hidden>Thank you! We'll call or text you as soon as we can!</p>
+        <p id="callback-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905) 960-2142.</p>
       </form>
       <div class="explore-box" data-explore hidden>
         <p>While you wait, explore our tips on skin, coat and grooming!</p>
@@ -1095,7 +1094,7 @@
   <!-- Company information, shown on every screen -->
   <footer class="site-footer" id="site-footer">
     <p>45 Grist Mill Rd, East Gwillimbury, ON Unit #11</p>
-    <p><a href="tel:+19059602142">(905)-960-2142</a></p>
+    <p><a href="tel:+19059602142">(905) 960-2142</a></p>
     <p><a href="https://www.instagram.com/crzy4k9scats2/" target="_blank" rel="noopener">Instagram: @crzy4k9scats2</a></p>
     <p><button type="button" class="staff-link" data-go="screen-policies">Our policies</button></p>
     <p><button type="button" class="staff-link" data-go="screen-staff-login">Staff</button></p>

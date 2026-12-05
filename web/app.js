@@ -1537,7 +1537,7 @@ async function showBooking() {
   const o = book.options;
   if (!o.ok) {
     if (o.error === "checkin") { location.replace("#screen-checkin"); return; }
-    err.textContent = "Sorry, booking isn't available right now. Please call us at (905)-960-2142.";
+    err.textContent = "Sorry, booking isn't available right now. Please call us at (905) 960-2142.";
     err.hidden = false; return;
   }
   if (book.vip) return showVipVisit();
@@ -1567,8 +1567,8 @@ async function showMove() {
     if (!book.move) return;
     if (!r.ok) {
       box.replaceChildren();
-      err.textContent = r.error === "call" ? "This visit has more than one pet or service, so please call us to move it: (905)-960-2142."
-        : "Sorry, that appointment can't be moved online. Please call us at (905)-960-2142.";
+      err.textContent = r.error === "call" ? "This visit has more than one pet or service, so please call us to move it: (905) 960-2142."
+        : "Sorry, that appointment can't be moved online. Please call us at (905) 960-2142.";
       err.hidden = false; return;
     }
     book.move.loaded = r;
@@ -1752,7 +1752,7 @@ async function drawResult(box) {
   box.replaceChildren();
   if (!r.ok && r.error === "rabies") { drawRabiesStop(box); return; }
   if (!r.ok && r.error === "nosame") { book.a = {}; book.trail = ["pet", "want"]; rememberBooking(); drawStep(); return; }
-  if (!r.ok) { box.append(bookEl("p", "status", "Sorry, something went wrong. Please try again, or call us at (905)-960-2142.")); return; }
+  if (!r.ok) { box.append(bookEl("p", "status", "Sorry, something went wrong. Please try again, or call us at (905) 960-2142.")); return; }
   if (r.outcome === "book") {
     book.service = r.service.id; book.serviceName = r.service.name;
     box.append(stepTitle("Here's what fits " + book.pet.name));
@@ -1810,7 +1810,7 @@ function callMeButton() {
     b.disabled = true; b.textContent = "Sending…";
     let r;
     try { r = await callSystem("site_call_me", { p: { code: LINK_CODE, pet: book.pet ? book.pet.name : "", answers: answersText() } }, 20000); } catch (e) { r = { ok: false }; }
-    if (!r.ok) { b.disabled = false; b.textContent = "REQUEST A CALL INSTEAD"; document.getElementById("book-error").textContent = "Sorry, that didn't send. Please call us at (905)-960-2142."; document.getElementById("book-error").hidden = false; return; }
+    if (!r.ok) { b.disabled = false; b.textContent = "REQUEST A CALL INSTEAD"; document.getElementById("book-error").textContent = "Sorry, that didn't send. Please call us at (905) 960-2142."; document.getElementById("book-error").hidden = false; return; }
     finishBooking([bookEl("p", "book-confirm-title", "✓ Call requested!"),
       bookEl("p", null, "We'll call you soon. Everything you told us came through, so there's no need to repeat it.")]);
   });
@@ -2394,7 +2394,7 @@ document.getElementById("signin-email-form").addEventListener("submit", async fu
     resendCountdown(60);
     document.getElementById("signin-code").focus();
   } catch (e) {
-    signinStatus(/rate|seconds/i.test(e.message) ? "Please wait a minute, then try again." : "Sorry, we couldn't send the code. Please try again, or call us at (905)-960-2142.");
+    signinStatus(/rate|seconds/i.test(e.message) ? "Please wait a minute, then try again." : "Sorry, we couldn't send the code. Please try again, or call us at (905) 960-2142.");
   }
 });
 // A new code (the old one stops working). Supabase allows one a minute, so the button counts down.
@@ -2417,7 +2417,7 @@ document.getElementById("signin-resend").addEventListener("click", async functio
     resendCountdown(60);
     document.getElementById("signin-code").focus();
   } catch (e) {
-    signinStatus(/rate|seconds/i.test(e.message) ? "Please wait a minute, then tap again." : "Sorry, we couldn't send the code. Please try again, or call us at (905)-960-2142.");
+    signinStatus(/rate|seconds/i.test(e.message) ? "Please wait a minute, then tap again." : "Sorry, we couldn't send the code. Please try again, or call us at (905) 960-2142.");
   }
 });
 document.getElementById("signin-restart").addEventListener("click", function () {
@@ -2441,7 +2441,7 @@ document.getElementById("signin-code-form").addEventListener("submit", async fun
   saveAuth(null);
   signinStatus(mine.error === "notfound"
     ? "We couldn't find that email on file. New to us? Tap \"Start here\" below. Already a client? Open \"No email on file\" below and we'll add it."
-    : "Sorry, something went wrong. Please try again, or call us at (905)-960-2142.");
+    : "Sorry, something went wrong. Please try again, or call us at (905) 960-2142.");
 });
 
 async function loadReturning() {
@@ -2807,6 +2807,21 @@ function showCancel() {
   document.getElementById("cancel-summary").textContent =
     niceDate(cancelling.date) + " · " + cancelling.time + " · " +
     (cancelling.pet ? cancelling.pet + " · " : "") + cancelling.service;
+  // How much notice they're giving right now (the fee is worked out from this moment).
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(cancelling.date || "");
+  const tm = /^(\d{1,2}):(\d{2})\s*([AP]M)$/i.exec(cancelling.time || "");
+  const when = dm && tm ? new Date(+dm[1], +dm[2] - 1, +dm[3], (+tm[1] % 12) + (/p/i.test(tm[3]) ? 12 : 0), +tm[2]) : new Date(NaN);
+  const hrs = (when - new Date()) / 3600000;
+  const note = document.getElementById("cancel-notice");
+  note.textContent = isNaN(hrs) ? ""
+    : hrs >= 48 ? "You're giving " + (hrs >= 72 ? Math.floor(hrs / 24) + " days'" : "more than 48 hours'") + " notice, so there's no fee. Thank you!"
+    : hrs >= 24 ? "You're giving less than 48 hours' notice, so a fee of up to 50% may apply."
+    : "You're giving less than 24 hours' notice, so a fee of up to 100% may apply.";
+  const vip = document.getElementById("cancel-vip");
+  vip.hidden = true;
+  if (hrs < 48 && LINK_CODE) {
+    callSystem("site_rewards", { p_code: LINK_CODE }, 15000).then(function (r) { if (r && r.ok && r.pass_ready) vip.hidden = false; }).catch(function () {});
+  }
   const form = document.getElementById("cancel-form");
   form.reset();
   form.querySelector('button[type="submit"]').hidden = false;
