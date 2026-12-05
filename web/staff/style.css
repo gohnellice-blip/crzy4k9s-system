@@ -513,3 +513,6 @@ header { background: var(--bg); padding: 4px 0 10px; }
 .hold-badge { background: #fff1d6; color: #7a4b00; padding: 2px 8px; border-radius: 8px; font-size: 13px; }
 
 .to-close-bar { display: block; width: 100%; margin: 8px 0 0; padding: 8px 12px; border: 0; border-radius: 12px; background: #fff1d6; color: #7a4b00; font-weight: 700; text-align: left; cursor: pointer; }
+
+.alert.reward { background: #fff1d6; color: #7a4b00; border: 1px solid #f5c77e; }
+.alert.reward-progress { background: #f7f7fa; color: #555; border: 1px solid #e2e2ea; }

@@ -2215,3 +2215,11 @@ body.embed .brand-bar, body.embed #tabbar, body.embed #acct-tabs, body.embed .si
 .prefs-day .chip-row { margin: 0.5rem 0 0; }
 .welcome-list dt { font-weight: 800; margin-top: 0.6rem; }
 .welcome-list dd { margin: 0.15rem 0 0; }
+
+/* Rewards */
+.rewards-card .rewards-dots { font-size: 1.6rem; letter-spacing: 0.25rem; margin: 0.25rem 0; }
+.rewards-card .dot { color: #c9c9c9; }
+.rewards-card .dot.on { color: var(--red); }
+.rewards-card.member { border-color: var(--red); }
+.rewards-how summary { cursor: pointer; font-weight: 700; margin-top: 0.5rem; }
+.rewards-how p { margin: 0.4rem 0 0; }
