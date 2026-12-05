@@ -815,12 +815,14 @@ function editControls(a, pets) {
 // ---------- To close: finished visits not closed yet, and e-Transfers to check ----------
 const notPersonal = (rows) => rows.filter((a) => !personalClientIds.has(a.client_id));
 async function countToClose() {
-  const [open, etr] = await Promise.all([
+  const [open, etr, auto] = await Promise.all([
     db.from('appointments').select('id, client_id').eq('status', 'booked').lt('ends_at', new Date().toISOString()).limit(2000),
-    db.from('etransfers').select('id', { count: 'exact', head: true }).eq('status', 'check')]);
-  const n = notPersonal(open.data || []).length, m = etr.count || 0;
-  $('to-close').hidden = !(n || m);
-  $('to-close').textContent = '🧾 ' + [n ? n + ' visit' + (n === 1 ? '' : 's') + ' to close' : '', m ? m + ' e-Transfer' + (m === 1 ? '' : 's') + ' to check' : ''].filter(Boolean).join(' · ');
+    db.from('etransfers').select('id', { count: 'exact', head: true }).eq('status', 'check'),
+    db.from('etransfers').select('id', { count: 'exact', head: true }).eq('status', 'matched').is('reviewed_at', null)]);
+  const n = notPersonal(open.data || []).length, m = etr.count || 0, r = auto.count || 0;
+  $('to-close').hidden = !(n || m || r);
+  $('to-close').textContent = '🧾 ' + [n ? n + ' visit' + (n === 1 ? '' : 's') + ' to close' : '', m ? m + ' e-Transfer' + (m === 1 ? '' : 's') + ' to check' : '',
+    r ? r + ' auto-match' + (r === 1 ? '' : 'es') + ' to review' : ''].filter(Boolean).join(' · ');
 }
 $('to-close').addEventListener('click', () => showToClose());
 async function showToClose() {
@@ -830,10 +832,12 @@ async function showToClose() {
   const total = (a) => Math.round(a.appointment_items.reduce((t, i) => t + Number(i.final_price ?? i.quoted_price ?? 0), 0) * 1.13 * 100) / 100;
   const who = (a) => [a.clients?.first_name, a.clients?.last_name].filter(Boolean).join(' ');
   const pets = (a) => [...new Set(a.appointment_items.map((i) => i.pets?.name).filter(Boolean))].join(', ');
-  const [open, etr] = await Promise.all([
+  const [open, etr, auto] = await Promise.all([
     db.from('appointments').select('id, client_id, starts_at, source, clients ( first_name, last_name ), appointment_items ( quoted_price, final_price, pets ( name ) )')
       .eq('status', 'booked').lt('ends_at', new Date().toISOString()).order('starts_at', { ascending: false }).limit(2000),
-    db.from('etransfers').select('id, received_at, amount, sender, note').eq('status', 'check').order('received_at', { ascending: false })]);
+    db.from('etransfers').select('id, received_at, amount, sender, note').eq('status', 'check').order('received_at', { ascending: false }),
+    db.from('etransfers').select('id, received_at, amount, sender, tip, appointments ( id, starts_at, clients ( first_name, last_name ), appointment_items ( quoted_price, final_price, pets ( name ) ) )')
+      .eq('status', 'matched').is('reviewed_at', null).order('received_at', { ascending: false })]);
   const visits = notPersonal(open.data || []);
   const again = async (fn, args) => {
     const { error } = await db.rpc(fn, args);
@@ -853,6 +857,22 @@ async function showToClose() {
         el('button', { class: 'secondary', onclick: () => sel.value ? again('staff_etransfer_assign', { p_id: e.id, p_appointment: sel.value }) : (msg.textContent = 'Pick the visit first.') }, 'Match'),
         el('button', { class: 'link', onclick: () => again('staff_etransfer_ignore', { p_id: e.id, p_note: 'Not for a visit' }) }, 'Not for a visit')));
   });
+  // Automatic matches: a person checks each one ("Looks right" or "Undo").
+  const autoRows = (auto.data || []).map((e) => {
+    const a = e.appointments;
+    return el('div', { class: 'd-sec' },
+      el('div', { class: 'd-row' }, el('span', {}, shortDate.format(new Date(e.received_at)) + ' · ' + e.sender), el('strong', {}, money(e.amount))),
+      a ? el('div', { class: 'line' }, '→ ' + who(a) + (pets(a) ? ' · ' + pets(a) : '') + ' · visit ' + shortDate.format(new Date(a.starts_at))
+        + ' · ' + money(total(a)) + (Number(e.tip) > 0 ? ' + ' + money(e.tip) + ' tip' : '')) : null,
+      el('div', { class: 'small-actions' },
+        el('button', { class: 'secondary', onclick: () => again('staff_etransfer_ok', { p_id: e.id }) }, '✓ Looks right'),
+        el('button', { class: 'link', onclick: () => confirm('Undo this match? The payment is removed and the visit goes back on To close.') && again('staff_etransfer_undo', { p_id: e.id }) }, 'Undo')));
+  });
+  const allOk = autoRows.length > 1 ? el('button', { class: 'link', onclick: async () => {
+    if (!confirm('Mark all ' + autoRows.length + ' automatic matches as checked?')) return;
+    for (const e of auto.data) { const { error } = await db.rpc('staff_etransfer_ok', { p_id: e.id }); if (error) { msg.textContent = error.message; break; } }
+    showToClose(); load();
+  } }, 'I checked them all: mark all as right') : null;
   const visitRows = visits.map((a) => el('div', { class: 'd-sec' },
     el('div', { class: 'd-row' }, el('span', {}, shortDate.format(new Date(a.starts_at)) + ' · ' + who(a) + (pets(a) ? ' · ' + pets(a) : '')), el('strong', {}, money(total(a)))),
     el('div', { class: 'small-actions' },
@@ -862,6 +882,9 @@ async function showToClose() {
   const before = el('input', { type: 'date' });
   box.replaceChildren(el('div', { class: 'detail-card' },
     el('div', { class: 'd-head' }, el('h2', {}, 'To close'), closeBtn()), msg,
+    el('h3', {}, '✅ Auto-matched e-Transfers: please check (' + autoRows.length + ')'),
+    autoRows.length ? el('p', { class: 'line' }, 'These closed visits by themselves. Check each is the right client and visit. Undo puts everything back.') : el('p', { class: 'muted' }, 'Nothing waiting.'),
+    ...autoRows, allOk,
     el('h3', {}, '💸 E-Transfers to check (' + etrBoxes.length + ')'),
     etrBoxes.length ? null : el('p', { class: 'muted' }, 'None. E-Transfers that match a visit close it by themselves.'), ...etrBoxes,
     el('h3', {}, '🧾 Visits to close (' + visitRows.length + ')'),
