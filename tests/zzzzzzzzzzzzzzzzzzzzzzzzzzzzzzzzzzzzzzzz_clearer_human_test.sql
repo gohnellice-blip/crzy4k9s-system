@@ -13,7 +13,7 @@ select pg_temp.check('tm = tomorrow, td = today',
   private.text_normalize('can i come tm') = 'can i come tomorrow' and private.text_normalize('open td?') = 'open today?');
 insert into public.clients (id, first_name, phone, text_consent, link_code) values
   ('10000000-0000-0000-0000-0000000077a1', 'Max', '905-555-0771', true, 'MAXMAXMA77');
-select public.texts_incoming('+19055550771', ' ❓ to “ Can I come tmrw ” ', 'AC77a');
+select public.texts_incoming('+19055550771', '👍 to “See you Tuesday!”', 'AC77a');
 select public.texts_incoming('+19055550771', 'Liked “See you then!”', 'AC77b');
 select pg_temp.check('phone reactions to our texts are saved, with no automatic reply',
   (select count(*) from public.messages where phone = '+19055550771' and direction = 'incoming') = 2

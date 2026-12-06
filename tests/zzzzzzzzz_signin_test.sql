@@ -15,8 +15,13 @@ select pg_temp.check('second sign-in uses the linked file',
 set request.jwt.claim.sub = '40000000-0000-0000-0000-0000000000c2';
 select pg_temp.check('an email that isn''t on file finds nothing',
   (select public.claim_my_client() ->> 'error') = 'notfound');
+reset role;
+update public.staff set link_code = coalesce(link_code, 'STAFFELL01') where id = '00000000-0000-0000-0000-00000000000e';
+set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
-select pg_temp.check('staff can''t claim a client file', (select public.claim_my_client() ->> 'error') = 'staff');
+select pg_temp.check('staff signing in on the client page go to their own page (paste-in 78), never a client file',
+  (select public.claim_my_client() ->> 'code') = (select link_code from public.staff where id = '00000000-0000-0000-0000-00000000000e')
+  and not exists (select 1 from public.clients where auth_user_id = '00000000-0000-0000-0000-00000000000e'));
 reset role;
 update public.app_settings set value = 'true'::jsonb where key = 'client_login_required';
 set role anon;
