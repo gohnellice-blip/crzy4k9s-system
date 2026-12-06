@@ -129,9 +129,12 @@
 
     <!-- Rabies answer was NO -->
     <section id="screen-rabies-no" class="screen" hidden>
-      <h2 tabindex="-1">I'm sorry, unfortunately we cannot offer service without rabies vaccination, or your vet certifying their health and well being. Once you've had the opportunity to have your pet assessed please give us a call!</h2>
+      <h2 tabindex="-1">Rabies vaccination required</h2>
+      <p class="text-block">We're sorry, we can't offer grooming without a current rabies vaccination, or a note from your vet confirming your pet shouldn't be vaccinated and is healthy enough to be groomed.</p>
+      <p class="text-block">Once that's in place, call or text us and we'll get you booked.</p>
       <div class="button-stack">
-        <button type="button" class="pill" data-go="screen-callback">REQUEST CALL</button>
+        <a class="pill" href="tel:+19059602142">CALL (905) 960-2142</a>
+        <a class="skip" href="sms:+19059602142">TEXT US</a>
       </div>
       <button type="button" class="back" data-back>Back</button>
     </section>
@@ -509,7 +512,7 @@
 
         <label class="tick policy">
           <input type="checkbox" name="policy" value="Late arrival" required>
-          <span><b>Late arrival policy:</b> Arrivals more than 10 minutes late will result in a late fee. Arrivals more than 20 minutes late may be treated as a missed appointment (no-show), with a fee of 100% of the appointment cost, particularly when the schedule cannot accommodate the delay. I have read and agree to the late arrival policy.</span>
+          <span><b>Late arrival policy:</b> Running late? Just let us know before your appointment time, by text or call. Arrivals more than 10 minutes late without letting us know have a $20 late fee. Arrivals more than 20 minutes late may be treated as a missed appointment (no-show), with a fee of 100% of the visit, particularly when the schedule can't fit the delay. I have read and agree to the late arrival policy.</span>
         </label>
 
         <label class="tick policy">
@@ -658,7 +661,7 @@
           <p class="text-block">Shauntra and Ellice have moved everything for your pet into one place: booking, reminders, visit notes and records. We're asking every client, new and long-time, to do a quick setup. It takes about 5 minutes.</p>
           <ol class="onboard-steps">
             <li><b>Our policies.</b> Read and agree, so we're all on the same page.</li>
-            <li><b>Your details.</b> Rabies vaccination first, then anything we're missing.</li>
+            <li><b>Your details.</b> Anything we're missing about you and your pet.</li>
             <li><b>When you like to come in.</b> So we can plan the rest of your pet's year. Anything already booked stays as it is.</li>
           </ol>
           <h3 class="section-title">After that, your page has</h3>
@@ -682,7 +685,7 @@
       </div>
       <div id="checkin-details" hidden>
         <h2 tabindex="-1">Your details</h2>
-        <p class="text-block">Just what we're missing. Rabies vaccination comes first, because we can't book a visit without it.</p>
+        <p class="text-block">Just what we're missing. This only takes a moment.</p>
         <form id="checkin-form" class="form" novalidate>
           <div id="checkin-fields"></div>
           <button type="submit" class="pill">CONTINUE</button>
@@ -723,13 +726,13 @@
       </div>
       <!-- Rabies not up to date for every pet: onboarding stops here and offers a call -->
       <div id="checkin-stop" hidden>
-        <h2 tabindex="-1">We'll need to talk first</h2>
-        <p class="text-block">We're sorry, we can't offer grooming without a current rabies vaccination, or your vet confirming your pet's health and well-being. Once your pet has been assessed, we'd love to hear from you.</p>
+        <h2 tabindex="-1">Rabies vaccination required</h2>
+        <p class="text-block">We're sorry, we can't offer grooming without a current rabies vaccination, or a note from your vet confirming your pet shouldn't be vaccinated and is healthy enough to be groomed.</p>
+        <p class="text-block">Once that's in place, call or text us and we'll get you booked.</p>
         <div class="button-stack">
-          <button type="button" id="stop-call" class="pill">REQUEST A CALL</button>
-          <a class="skip" href="tel:+19059602142">CALL (905) 960-2142</a>
+          <a class="pill" href="tel:+19059602142">CALL (905) 960-2142</a>
+          <a class="skip" href="sms:+19059602142">TEXT US</a>
         </div>
-        <p id="stop-status" class="status" hidden></p>
       </div>
       <!-- Onboarding last step: booking preferences -->
       <div id="checkin-prefs" hidden>
