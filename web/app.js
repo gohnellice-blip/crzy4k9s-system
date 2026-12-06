@@ -139,7 +139,7 @@ function showScreen(id) {
   if (id === "screen-consent") fillSignName();
   if (id === "screen-cancel" && !cancelling) id = "screen-returning"; // nothing picked to cancel
   const APP_SCREENS = ["screen-returning", "screen-request", "screen-book", "screen-profile", "screen-visits", "screen-feed", "screen-work", "screen-alerts"];
-  // Check-in comes first: missing details, then policies, before anything else on their link.
+  // Setup comes first: welcome, policies, details (rabies first), preferences, before anything else on their link.
   if (returning && !returning.staff && checkinNeeded() && (APP_SCREENS.indexOf(id) !== -1 || id === "screen-cancel")) id = "screen-checkin";
   if (id === "screen-checkin" && !(returning && !returning.staff && checkinNeeded())) id = "screen-returning";
   if (id === "screen-checkin") showCheckin();
@@ -1046,7 +1046,7 @@ function rabiesChoice(name) {
     const v = (wrap.querySelector("input:checked") || {}).value;
     note.hidden = !v || v === "yes";
     note.textContent = v === "no"
-      ? "We're sorry, we can't book this pet without a current rabies vaccination, or your vet confirming their health and well-being. We won't ask anything more about them for now. Once they've been assessed, please give us a call."
+      ? "We're sorry, we can't book this pet without a current rabies vaccination, or a note from your vet. Once that's in place, call or text us at (905) 960-2142 and we'll get them booked."
       : "We'll need to speak with your vet to confirm, or receive a note from them, that your pet shouldn't be vaccinated and is healthy and well enough to be safely groomed.";
   });
   return wrap;
@@ -1349,20 +1349,6 @@ document.getElementById("prefs-form").addEventListener("submit", async function 
     if (checkinNeeded()) showCheckin(); else afterCheckin();
     window.scrollTo(0, 0);
   } catch (e) { error.textContent = "Sorry, that didn't save. Please try again, or call us at (905) 960-2142."; error.hidden = false; }
-});
-
-// Every pet stopped for rabies: one tap asks us to call.
-document.getElementById("stop-call").addEventListener("click", async function () {
-  const n = returning.needs, status = document.getElementById("stop-status");
-  this.disabled = true;
-  let r;
-  try {
-    r = await callSystem("site_call_me", { p: { code: LINK_CODE, pet: (n.pet_names || []).map((p) => p.name).join(" & "),
-      answers: "Setup stopped: rabies vaccination not up to date" } }, 20000);
-  } catch (e) { r = { ok: false }; }
-  this.disabled = Boolean(r && r.ok);
-  status.textContent = r && r.ok ? "Thank you! We'll call or text you as soon as we can." : "Sorry, that didn't send. Please call us at (905) 960-2142.";
-  status.hidden = false;
 });
 
 // All set: go straight into booking (the home page is one tap away with Back).
