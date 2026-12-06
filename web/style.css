@@ -2289,3 +2289,9 @@ details.pricing-notice summary { cursor: pointer; font-weight: 700; }
 .dash-learn-title { font-weight: 700; margin: 0 0 0.5rem; }
 .rewards-card.dash-card .rewards-dots { margin: 0.1rem 0 0.4rem; }
 #ret-notes.dash-card .appt-list { margin: 0; }
+
+/* ANY DAY / ANY TIME / I'M FLEXIBLE switches: filled in when on */
+#prefs-quick .skip[aria-pressed="true"] {
+  background: var(--black);
+  color: var(--white);
+}
