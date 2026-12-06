@@ -53,9 +53,9 @@ select pg_temp.check('no plans left waiting', (select jsonb_array_length(public.
 
 -- Snug client times and limited Saturdays (step 27).
 reset role;
-select pg_temp.check('address check: a real address passes, "1 Main" and missing postal codes don''t',
+select pg_temp.check('address check: a real address passes, "1 Main" and a street with no town don''t (postal code optional since Dec 6)',
   private.valid_address('45 Grist Mill Rd, Holland Landing ON L9N 1A1') and not private.valid_address('1 Main')
-  and not private.valid_address('45 Grist Mill Rd, Holland Landing'));
+  and not private.valid_address('45 Grist Mill Rd'));
 create temp table busy_day as select private.local_date(min(a.starts_at)) as d
   from public.appointments a join public.appointment_items i on i.appointment_id = a.id
  where i.pet_id = '20000000-0000-0000-0000-0000000000c5' and a.status = 'booked' and extract(dow from private.local_date(a.starts_at)) between 1 and 5;
