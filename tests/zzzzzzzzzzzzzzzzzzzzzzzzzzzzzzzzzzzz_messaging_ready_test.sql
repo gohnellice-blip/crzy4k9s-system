@@ -63,7 +63,7 @@ select public.texts_outgoing('+19055550732', 'Hi, it''s Crzy4k9s & Cats 2! Sorry
 select pg_temp.check('Quo''s missed-call auto-text is saved as a Quo auto-text and does NOT quiet the helper',
   exists (select 1 from public.messages where quo_message_id = 'AC73auto' and template = 'quo_auto'
           and client_id = '10000000-0000-0000-0000-0000000073a2')
-  and not exists (select 1 from public.text_sessions where phone = '+19055550732' and kind = 'human'));
+  and not exists (select 1 from public.text_sessions where phone = '+19055550732' and kind in ('human', 'staff')));
 select public.texts_incoming('+19055550732', 'what is the address again', 'AC73in2');
 select pg_temp.check('...so when they text back, the helper answers',
   exists (select 1 from public.messages where phone = '+19055550732' and direction = 'outgoing' and template is distinct from 'quo_auto'));
