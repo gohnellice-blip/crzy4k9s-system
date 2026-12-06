@@ -2299,7 +2299,7 @@ function uploadsBox(pet) {
   const note = document.createElement("textarea"); note.rows = 2; note.maxLength = 1000; note.className = "book-textarea";
   note.placeholder = "Write a note (optional)";
   const files = fileInput("image/*");
-  const signin = bookEl("p", "hint", "To add photos, sign in with your email (Sign out, then sign in)."); signin.setAttribute("data-needs-signin", "");
+  const signin = bookEl("p", "hint", "To add photos, sign in with your email."); signin.setAttribute("data-needs-signin", "");
   const send = bookEl("button", "skip", "SEND TO US"); send.type = "button";
   const status = bookEl("p", "status"); status.hidden = true;
   const list = bookEl("div", "upload-list"); list.dataset.uploadsFor = pet.id;
@@ -2847,7 +2847,7 @@ async function showRewards() {
     "Keep each visit within a week of its planned date (every " + r.plan_weeks + " weeks for you).",
     "Moving a visit with 48 hours' notice is fine, as long as the new date is within a week of the planned one.",
     "A missed appointment, or a visit more than a week late, starts the count again. You can always earn it back the same way.",
-    "Life happens: once a year, a VIP's late cancellation is forgiven automatically, with no fee, and your rebooked visit gets an extra week so your streak stays safe.",
+    "Life happens: once a year, a VIP's late cancellation is forgiven automatically, or one missed appointment if you get back to us the same day. No fee, and your rebooked visit gets an extra week so your streak stays safe.",
     "Your free nails, eyes & ears visit opens again after each groom.",
     "VIP status is our thank-you for helping us keep your pet's skin and coat on track."
   ].forEach((t) => how.append(bookEl("p", null, t)));

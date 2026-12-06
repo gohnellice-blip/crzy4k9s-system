@@ -344,6 +344,9 @@ function vipAlert(a, rw, pets) {
     if (p.gift_due) line.append(...[el('span', {}, p.name + ': yearly gift due (their choice) '),
       rw.bandanas ? give('gift_bandana', '🎀 Bandana given') : null, give('gift_balm', '🐾 Paw balm given')].filter(Boolean));
     if (p.report_due) line.append(el('span', {}, ' ' + p.name + ': yearly skin & coat report due '), give('coat_report', '📋 Report given'));
+    // Birthday month: a birthday photo + birthday bandana at this visit (Ellice, Dec 6). Send the photo with the report card.
+    if (p.birth_date && !p.birthday_done && Number(p.birth_date.slice(5, 7)) === new Date(a.starts_at).getMonth() + 1)
+      line.append(el('span', {}, ' 🎂 ' + p.name + '\'s birthday month: birthday photo + birthday bandana '), give('birthday', '🎂 Done'));
     if (line.childNodes.length) box.append(line);
   }
   box.append(el('button', { class: 'mini', onclick: async (ev) => {
@@ -1244,11 +1247,12 @@ function manageControls(a) {
       el('p', {}, 'Late arrival. No fee if they let us know before their time and arrived within 20 minutes.'),
       el('button', { class: 'secondary', onclick: () => run(true) }, 'We fit them in: $20 late fee'),
       el('button', { class: 'secondary', onclick: () => run(false) }, 'Over 20 min, couldn\'t fit: cancel, 50% fee'),
-      el('p', { class: 'muted' }, 'Fees go on their next visit. A VIP "life happens" pass covers the 50% late cancellation.'),
+      el('p', { class: 'muted' }, 'Fees go on their next visit. An unused VIP "life happens" pass covers the 50% late cancellation.'),
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'), msg));
   }
-  function showNoShow() {
+  async function showNoShow() {
     const msg = el('p', { class: 'error' });
+    const passReady = (await db.rpc('staff_vip_pass_ready', { p_appointment: a.id })).data === true;
     panel.replaceChildren(el('div', { class: 'confirm' },
       el('p', {}, 'Mark as a no-show? The full estimate is recorded as a fee on the client\'s account.'),
       el('button', { class: 'secondary', onclick: async () => {
@@ -1257,6 +1261,13 @@ function manageControls(a) {
         if (a.clients?.phone) await sendTemplate(a, 'no_show');
         closeDetail(); load();
       } }, 'Yes, no-show'),
+      // VIPs: once a year, a no-show is forgiven if they got back to us the same day (Ellice, Dec 6). No text is sent.
+      passReady ? el('button', { class: 'secondary', onclick: async () => {
+        const r = await db.rpc('mark_no_show', { p_appointment: a.id, p_vip_pass: true });
+        if (r.error) { msg.textContent = r.error.message; return; }
+        closeDetail(); load();
+      } }, '⭐ Use VIP pass (they got back to us today): no fee') : null,
+      passReady ? el('p', { class: 'muted' }, 'VIP pass: once a year, one late cancellation OR one no-show where they get back to us the same day.') : null,
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'), msg));
   }
   return box;
