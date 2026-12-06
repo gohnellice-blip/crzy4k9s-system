@@ -55,9 +55,9 @@ select pg_temp.check('a text typed in the Quo app is saved once in the client''s
               and client_id = '10000000-0000-0000-0000-0000000073a1' and status = 'delivered')
   and not exists (select 1 from public.messages where phone = '+19055550731' and direction = 'incoming' and read_at is null));
 select public.texts_incoming('+19055550731', 'what is the address again', 'AC73in1');
-select pg_temp.check('after a Quo-app reply the helper stays quiet (3 hours), the client''s text is still saved',
+select pg_temp.check('after a Quo-app reply the helper still answers a question (paste-in 81 rule), the text is saved',
   exists (select 1 from public.messages where quo_message_id = 'AC73in1')
-  and not exists (select 1 from public.messages where phone = '+19055550731' and direction = 'outgoing' and status = 'queued'));
+  and exists (select 1 from public.messages where phone = '+19055550731' and template = 'helper_address'));
 
 select public.texts_outgoing('+19055550732', 'Hi, it''s Crzy4k9s & Cats 2! Sorry we missed your call, we''re with pets. Text us here anytime.', 'AC73auto');
 select pg_temp.check('Quo''s missed-call auto-text is saved as a Quo auto-text and does NOT quiet the helper',
