@@ -534,3 +534,11 @@ header { background: var(--bg); padding: 4px 0 10px; }
 
 .health-banner { display: grid; gap: 6px; margin: 8px 0; padding: 10px 12px; border: 2px solid #c62828; border-radius: 12px; background: #fdecea; color: #7f1d1d; }
 .health-banner .health-item { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+
+.closed-day { display: grid; gap: 6px; margin: 8px 0; }
+.closed-row { padding: 10px 12px; border-radius: 12px; background: #eceff1; color: #37474f; font-size: 15px; border-left: 5px solid var(--muted); }
+.closed-row.ellice { border-left-color: var(--ellice); }
+.closed-row.shauntra { border-left-color: var(--red); }
+.m-closed { font-size: 10px; font-weight: 700; letter-spacing: .3px; border-radius: 6px; padding: 1px 3px; background: #eceff1; color: #37474f; white-space: nowrap; }
+.m-closed.ellice { border-left: 3px solid var(--ellice); }
+.m-closed.shauntra { border-left: 3px solid var(--red); }
