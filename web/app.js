@@ -2556,7 +2556,9 @@ document.getElementById("signin-code-form").addEventListener("submit", async fun
   saveAuth(null);
   signinStatus(mine.error === "notfound"
     ? "We couldn't find that email on file. New to us? Tap \"Start here\" below. Already a client? Open \"No email on file\" below and we'll add it."
-    : "Sorry, something went wrong. Please try again, or call us at (905) 960-2142.");
+    : mine.error === "staff"
+      ? "That's a Crzy4k9s staff email, so it opens the staff screen, not a client page. To see a client page, sign in with the client's own email (for testing: the TEST client's email)."
+      : "Sorry, something went wrong. Please try again, or call us at (905) 960-2142.");
 });
 
 async function loadReturning() {
