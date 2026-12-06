@@ -80,7 +80,7 @@ let petIndex = 0; // which pet the questions are about right now (0 = first pet)
 
 // Change this whenever the policy wording on the last screen changes,
 // so your sheet shows which version each client agreed to.
-const POLICY_VERSION = "Policies v3 - 2026-12-05";
+const POLICY_VERSION = "Policies v3.1 - 2026-12-06";
 
 // How many screens deep the client is (so Back never leaves the site).
 let depth = 0;
@@ -1046,7 +1046,7 @@ function rabiesChoice(name) {
     const v = (wrap.querySelector("input:checked") || {}).value;
     note.hidden = !v || v === "yes";
     note.textContent = v === "no"
-      ? "We're sorry, we can't book this pet without a current rabies vaccination, or a note from your vet. Once that's in place, call or text us at (905) 960-2142 and we'll get them booked."
+      ? RABIES_REQUIRED + " " + RABIES_NEXT
       : "We'll need to speak with your vet to confirm, or receive a note from them, that your pet shouldn't be vaccinated and is healthy and well enough to be safely groomed.";
   });
   return wrap;
@@ -1791,10 +1791,20 @@ function needsLastGroom() {
   return (w === "full" || w === "bath") && !isPuppy(book.pet) && book.pet.groomDays == null;
 }
 
+// ---------- Rabies vaccination required: the same wording everywhere (internal rule: rabies first) ----------
+const RABIES_REQUIRED = "We're sorry, we can't offer grooming without a current rabies vaccination, or a note from your vet confirming your pet shouldn't be vaccinated and is healthy enough to be groomed.";
+const RABIES_NEXT = "Once that's in place, call or text us and we'll get you booked.";
+function rabiesRequiredBlock() {
+  const wrap = bookEl("div", "rabies-required");
+  const call = bookEl("a", "pill", "CALL (905) 960-2142"); call.href = "tel:+19059602142";
+  const text = bookEl("a", "skip", "TEXT US"); text.href = "sms:+19059602142";
+  const buttons = bookEl("div", "button-stack"); buttons.append(call, text);
+  wrap.append(bookEl("h3", "section-title", "Rabies vaccination required"),
+    bookEl("p", "text-block", RABIES_REQUIRED), bookEl("p", "text-block", RABIES_NEXT), buttons);
+  return wrap;
+}
 function drawRabiesStop(box) {
-  box.append(stepTitle("Rabies vaccination"),
-    bookEl("p", "text-block", "I'm sorry, unfortunately we cannot offer service without rabies vaccination, or your vet certifying their health and well being. Once you've had the opportunity to have your pet assessed please give us a call!"),
-    callMeButton());
+  box.append(rabiesRequiredBlock());
 }
 async function drawResult(box) {
   box.append(bookEl("p", "status", "Finding the right fit for " + book.pet.name + "…"));
@@ -1966,7 +1976,7 @@ function pickBookTime(day, t, button) {
       flagged: Boolean(book.flags && book.flags.length), acknowledged: Boolean(ack && ack.checked), flagText: (book.flags || []).map((f) => FLAG_TEXT[f]).join("; "), vip: Boolean(book.vip) } }, 30000); } catch (e) { r = { ok: false }; }
     if (!r.ok) {
       msg.textContent = r.error === "taken" ? "Sorry, that time was just taken. Please pick another."
-        : r.error === "rabies" ? "We can't book this pet online without rabies vaccination. Please call us."
+        : r.error === "rabies" ? RABIES_REQUIRED + " " + RABIES_NEXT
         : r.error === "vip" ? "This free visit has already been booked or used. The next one opens after the next groom."
         : "Sorry, that didn't go through. Please try again or call us.";
       msg.hidden = false; go.disabled = false; go.textContent = label;
@@ -2033,13 +2043,6 @@ function drawAddPet(box) {
     kind.append(label);
   });
   form.append(kind);
-  const breed = comboInput("ap-breed", "breeds", "dog", true);
-  form.append(field("Breed", breed, "Not listed? Just type it in."));
-  const bd = makeInput("ap-birth", "date", {}, false); bd.max = new Date().toISOString().slice(0, 10);
-  form.append(field("Birthday (or approximate age in years below)", bd));
-  form.append(field("Approximate age (years)", makeInput("ap-years", "number", { min: "0", max: "35", step: "0.5", inputmode: "decimal" }), "Fill in the birthday OR the approximate age."));
-  form.append(field("Weight (lb)", makeInput("ap-weight", "number", { min: "0.5", max: "250", step: "0.1", inputmode: "decimal" }, true)));
-  form.append(field("Veterinary clinic", comboInput("ap-vet", "vets", null, true), "Not listed? Just type it in."));
   const rab = bookEl("div", "book-ticks");
   rab.append(bookEl("p", "book-label", "Rabies vaccination up to date?"));
   [["yes", "Yes"], ["no", "No"], ["vet_note", "No, my vet advised against it"]].forEach(function (r) {
@@ -2053,6 +2056,16 @@ function drawAddPet(box) {
   const vetNote = bookEl("p", "text-block", "We'll need to speak with your vet to confirm, or receive a note from them, that your pet shouldn't be vaccinated and is healthy and well enough to be safely groomed.");
   vetNote.hidden = true;
   form.append(vetNote);
+  // Everything after rabies sits in one box: hidden if the answer is "No".
+  const apRest = bookEl("div", "ap-rest");
+  const breed = comboInput("ap-breed", "breeds", "dog", true);
+  apRest.append(field("Breed", breed, "Not listed? Just type it in."));
+  const bd = makeInput("ap-birth", "date", {}, false); bd.max = new Date().toISOString().slice(0, 10);
+  apRest.append(field("Birthday (or approximate age in years below)", bd));
+  apRest.append(field("Approximate age (years)", makeInput("ap-years", "number", { min: "0", max: "35", step: "0.5", inputmode: "decimal" }), "Fill in the birthday OR the approximate age."));
+  apRest.append(field("Weight (lb)", makeInput("ap-weight", "number", { min: "0.5", max: "250", step: "0.1", inputmode: "decimal" }, true)));
+  apRest.append(field("Veterinary clinic", comboInput("ap-vet", "vets", null, true), "Not listed? Just type it in."));
+  form.append(apRest);
   const save = bookEl("button", "pill", "ADD PET");
   save.type = "submit";
   const err = bookEl("p", "status"); err.hidden = true;
@@ -2065,6 +2078,13 @@ function drawAddPet(box) {
     const cat = document.getElementById("ap-species-cat").checked;
     breed.dataset.species = cat ? "cat" : "dog";
     vetNote.hidden = !document.getElementById("ap-rabies-vet_note").checked;
+    const no = document.getElementById("ap-rabies-no").checked;
+    apRest.hidden = no;
+    apRest.querySelectorAll("input").forEach(function (f) { if (no) { if (f.required) f.dataset.wasRequired = "1"; f.required = false; } else if (f.dataset.wasRequired) f.required = true; });
+    let stop = form.querySelector(".rabies-required");
+    if (no && !stop) { stop = rabiesRequiredBlock(); form.insertBefore(stop, apRest); }
+    if (!no && stop) stop.remove();
+    save.hidden = no;
   };
   form.addEventListener("change", syncSpecies);
   syncSpecies();
@@ -2081,9 +2101,7 @@ function drawAddPet(box) {
     const rabies = (form.querySelector("input[name=ap-rabies]:checked") || {}).value;
     if (rabies === "no") {
       // Same answer as the new-client form.
-      box.replaceChildren(stepTitle("Rabies vaccination"),
-        bookEl("p", "text-block", "I'm sorry, unfortunately we cannot offer service without rabies vaccination, or your vet certifying their health and well being. Once you've had the opportunity to have your pet assessed please give us a call!"),
-        callMeButton());
+      box.replaceChildren(rabiesRequiredBlock());
       return;
     }
     save.disabled = true; save.textContent = "Saving…";
