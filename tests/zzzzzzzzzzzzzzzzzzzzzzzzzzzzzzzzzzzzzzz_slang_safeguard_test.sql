@@ -28,7 +28,7 @@ select pg_temp.check('...then a short "passed along" instead of silence (only on
 insert into public.clients (id, first_name, phone, text_consent, link_code) values
   ('10000000-0000-0000-0000-0000000076a2', 'Lu', '905-555-0762', true, 'LULULULU76');
 select public.texts_incoming('+19055550762', 'human', 'AC76d');
-select public.texts_incoming('+19055550762', 'my dog has a rash', 'AC76e');
+select public.texts_incoming('+19055550762', 'my sister says hi', 'AC76e');
 select pg_temp.check('after HUMAN, a text the helper can''t answer gets "passed along" (not silence, not the hello)',
   exists (select 1 from public.messages where phone = '+19055550762' and template = 'passed')
   and not exists (select 1 from public.messages where phone = '+19055550762' and template in ('after_hours', 'busy')));

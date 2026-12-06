@@ -529,3 +529,5 @@ header { background: var(--bg); padding: 4px 0 10px; }
 
 .both-line { margin-top: 0.4rem; display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
 .both-badge { color: #6b2fa0; }
+
+.bubble-img { display: block; max-width: 220px; max-height: 260px; border-radius: 10px; margin: 4px 0; }

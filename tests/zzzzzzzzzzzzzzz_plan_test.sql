@@ -68,6 +68,7 @@ select pg_temp.check('no gaps: on a day with a booking, clients only see times t
 select pg_temp.check('no gaps: staff still see every open time',
   (select count(*) from busy_day, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (select d from busy_day)) t)
   > (select count(*) from busy_day, private.client_starts('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (select d from busy_day)) t));
+update public.app_settings set value = '[]'::jsonb where key = 'open_saturdays';  -- (paste-in 79 opens real Saturdays)
 create temp table sat as select current_date + 7 + ((6 - extract(dow from current_date + 7)::integer + 7) % 7) as d;
 select pg_temp.check('Saturdays are closed unless listed',
   (select count(*) = 0 from sat, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (select d from sat)) t));

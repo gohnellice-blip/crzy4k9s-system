@@ -1812,7 +1812,7 @@ const TEXT_KIND = { approved: 'Booking approved', declined: 'Booking declined', 
   request_received: 'Request received', plan_saved: 'Year plan booked', visit_notes: 'Visit notes', earlier: 'Earlier time offered',
   no_show: 'Missed appointment', closed: 'Closed today', due_visit: 'Due for a visit', after_hours: 'Auto-reply: closed',
   busy: 'Auto-reply: with pets', confirmed: 'Auto-reply: confirmed', change: 'Auto-reply: change or cancel', new_number: 'Auto-reply: new number',
-  quo_app: 'Sent from the Quo app', quo_auto: 'Quo auto-text (missed call / voicemail)' };
+  quo_app: 'Sent from the Quo app', passed: 'Auto-reply: passed along', unclear: 'Auto-reply: not clear', quo_auto: 'Quo auto-text (missed call / voicemail)' };
 const TEXT_STATUS = { queued: '⏳ waiting', sending: '⏳ sending', sent: '✓ sent', delivered: '✓✓ delivered',
   failed: '⚠ not sent', received: '' };
 const whenFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -1860,7 +1860,7 @@ async function openTexts(client = null) {
       onclick: () => openTextThread({ client_id: r.client_id, phone: r.phone, name: r.name }) },
     el('div', { class: 'text-row-top' }, el('strong', {}, r.name || r.phone),
       el('span', { class: 'muted' }, whenFmt.format(new Date(r.last_at)))),
-    el('div', { class: 'text-row-body' }, (r.last_dir === 'incoming' ? '' : 'You: ') + r.last_body),
+    el('div', { class: 'text-row-body' }, (r.last_dir === 'incoming' ? '' : 'You: ') + (r.last_body || '📷 Photo')),
     r.unread ? el('span', { class: 'badge' }, String(r.unread)) : null,
     r.failed ? el('span', { class: 'text-failed' }, '⚠ ' + r.failed + ' not sent') : null)));
 }
@@ -1883,7 +1883,10 @@ async function openTextThread(t) {
   };
   const bubbles = (data || []).slice().reverse().map((m) => el('div', { class: 'bubble ' + (m.direction === 'incoming' ? 'in' : 'out') + (m.status === 'failed' ? ' failed' : '') },
     (TEXT_KIND[m.template] || (m.template || '').startsWith('helper_')) ? el('div', { class: 'bubble-kind' }, TEXT_KIND[m.template] || '🤖 Automated helper') : null,
-    el('div', { class: 'bubble-text' }, m.body),
+    m.body ? el('div', { class: 'bubble-text' }, m.body) : null,
+    ...(Array.isArray(m.media) ? m.media : []).map((f) => /^image\//.test(f.type || '') || /\.(jpe?g|png|gif|webp|heic)(\?|$)/i.test(f.url)
+      ? el('a', { href: f.url, target: '_blank', rel: 'noopener' }, el('img', { class: 'bubble-img', src: f.url, alt: 'Photo from client', loading: 'lazy' }))
+      : el('a', { href: f.url, target: '_blank', rel: 'noopener', class: 'link' }, '📎 Open file')),
     el('div', { class: 'bubble-meta' }, whenFmt.format(new Date(m.sent_at || m.send_after || m.created_at)),
       m.direction === 'outgoing' ? ' · ' + (m.status === 'skipped' ? 'not sent: ' + (m.error || '') : (TEXT_STATUS[m.status] || m.status)) : ''),
     m.status === 'failed' ? el('div', { class: 'bubble-fix' },

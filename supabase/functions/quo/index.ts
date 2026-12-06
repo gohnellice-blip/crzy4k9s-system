@@ -114,6 +114,11 @@ async function handleEvent(ev: any) {
     const from = ctx.senderIdentifier ?? res.from ?? null;
     const text = res.text ?? res.body ?? "";
     await db.rpc("texts_incoming", { p_from: from, p_body: text, p_quo_id: id, p_at: res.createdAt ?? null });
+    // Photos/files they sent: keep the links so they show on the staff Texts screen.
+    const media = (Array.isArray(res.media) ? res.media : [])
+      .map((m: any) => ({ url: m?.url ?? null, type: m?.type ?? m?.contentType ?? null }))
+      .filter((m: any) => typeof m.url === "string" && m.url.startsWith("https://"));
+    if (id && media.length) await db.rpc("texts_media", { p_quo_id: id, p_media: media });
   } else if (type === "message.delivered") {
     // Every text that goes out from the Quo number: ours get marked delivered; ones typed in the
     // Quo app (or Quo's own auto-texts) are saved in the client's thread (texts_outgoing).

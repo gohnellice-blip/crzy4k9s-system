@@ -56,9 +56,9 @@ select pg_temp.check('address, payment, price (estimate + HST) and next appointm
 set role service_role;
 select public.texts_incoming('+19055550191', 'she has a rash on her belly, is that ok?', 'AC-h-7');
 reset role;
-select pg_temp.check('a health worry is NOT answered by the helper: it is passed to staff',
-  not exists (select 1 from public.messages m where m.phone = '+19055550191' and m.template like 'helper_%' and m.created_at >= (select created_at from public.messages where quo_message_id = 'AC-h-7'))
-  and exists (select 1 from public.messages where phone = '+19055550191' and template in ('busy', 'after_hours') and body like '%I''ll pass it along%'));
+select pg_temp.check('a health worry gets the "call your vet if it''s an emergency" reply (paste-in 79), no other helper answer',
+  exists (select 1 from public.messages m where m.phone = '+19055550191' and m.template = 'helper_health'
+          and m.created_at >= (select created_at from public.messages where quo_message_id = 'AC-h-7')));
 
 set role service_role;
 select public.texts_incoming('+19055550191', 'HUMAN', 'AC-h-8');
