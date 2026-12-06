@@ -30,7 +30,7 @@ select public.texts_incoming('+19055550191', 'Hi! Can you see Biscuit tuesday fo
 reset role;
 select pg_temp.check('"can you see Biscuit Tuesday?" gets real open times with 1/2/3 and says it is an automated helper',
   exists (select 1 from public.messages where phone = '+19055550191' and template in ('helper_times', 'helper_times_other')
-          and body ~ 'Reply (1|1 or 2|1, 2 or 3) to request one \(we''ll confirm it with you\)' and body like '%automated helper designed by Ellice, still being tested%Reply HUMAN%')
+          and body ~ 'Reply (1|1 or 2|1, 2 or 3) to request one \(we''ll confirm\)' and body like '%Automated helper, still being tested%Text HUMAN%')
   and exists (select 1 from public.text_sessions where phone = '+19055550191' and kind = 'offer'));
 set role service_role;
 select public.texts_incoming('+19055550191', '1', 'AC-h-2');
@@ -48,10 +48,10 @@ select public.texts_incoming('+19055550191', 'how much for Biscuit?', 'AC-h-5');
 select public.texts_incoming('+19055550191', 'when is my next appointment?', 'AC-h-6');
 reset role;
 select pg_temp.check('address, payment, price (estimate + HST) and next appointment answered',
-  exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_address' and body like 'We''re at 45 Grist Mill Rd, Unit 11%')
-  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_payment' and body like '%no American Express or Discover%')
-  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_price_plain' and body like '%estimate for Biscuit''s Nail Trim, single is $% + HST. Estimates are subject to change based on condition.%')
-  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_pending_appt' and body like '%request for % is waiting for Shauntra or Ellice to confirm%'));
+  exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_address' and body like '45 Grist Mill Rd, Unit 11%')
+  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_payment' and body like '%no Amex or Discover%')
+  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_price_plain' and body like '%Biscuit''s Nail Trim, single estimate is $% + HST. Estimates are subject to change based on condition.%')
+  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_pending_appt' and body like '%request for % is waiting to be confirmed%'));
 
 set role service_role;
 select public.texts_incoming('+19055550191', 'she has a rash on her belly, is that ok?', 'AC-h-7');

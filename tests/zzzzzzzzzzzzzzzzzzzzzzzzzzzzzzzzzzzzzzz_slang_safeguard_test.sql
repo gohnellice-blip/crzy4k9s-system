@@ -24,7 +24,7 @@ select pg_temp.check('something the helper can''t answer gets the hello first...
 select pg_temp.check('...then a short "passed along" instead of silence (only once in 3 hours)',
   (select count(*) from public.messages where phone = '+19055550761' and template = 'passed') = 1
   and exists (select 1 from public.messages where phone = '+19055550761' and template = 'passed'
-              and body like 'Thanks, Kai! I''ve passed this along to Shauntra and Ellice%'));
+              and body like 'Thanks, Kai! I''ve passed this to Shauntra and Ellice%'));
 insert into public.clients (id, first_name, phone, text_consent, link_code) values
   ('10000000-0000-0000-0000-0000000076a2', 'Lu', '905-555-0762', true, 'LULULULU76');
 select public.texts_incoming('+19055550762', 'human', 'AC76d');

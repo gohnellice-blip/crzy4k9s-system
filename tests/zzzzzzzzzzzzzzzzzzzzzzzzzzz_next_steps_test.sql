@@ -93,7 +93,7 @@ select public.staff_send_template('10000000-0000-0000-0000-0000000fb001', 'ready
 reset role;
 select pg_temp.check('the ready text goes to the client, the second number and the pickup person',
   (select count(*) from public.messages where appointment_id = '30000000-0000-0000-0000-0000000fb001' and template in ('ready', 'ready_pickup')) = 3
-  and exists (select 1 from public.messages where template = 'ready_pickup' and phone = '+19055550960' and body like 'Hi Neighbour Pat! Kit is all done%'));
+  and exists (select 1 from public.messages where template = 'ready_pickup' and phone = '+19055550960' and body like 'Hi Neighbour Pat! Kit is ready for pickup%'));
 select public.texts_incoming('9055550960', 'On my way!', 'q-pick-1');
 select pg_temp.check('the pickup person''s reply comes to us with no automatic answer',
   exists (select 1 from public.messages where quo_message_id = 'q-pick-1' and client_id = '10000000-0000-0000-0000-0000000fb001')

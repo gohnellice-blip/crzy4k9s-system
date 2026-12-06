@@ -34,4 +34,4 @@ select pg_temp.check('couldn''t fit them in: cancelled with a 50% late cancellat
   and not exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000fa102'));
 reset role;
 select pg_temp.check('running-late reply explains the 20-minute rule ($20 if we fit them in, 50% if not)',
-  (select value ->> 'late' like '%$20 late fee%' and value ->> 'late' like '%50%%' from public.app_settings where key = 'helper_templates'));
+  (select value ->> 'late' like '%$20 if we can still fit you in%' and value ->> 'late' like '%50%%' from public.app_settings where key = 'helper_templates'));

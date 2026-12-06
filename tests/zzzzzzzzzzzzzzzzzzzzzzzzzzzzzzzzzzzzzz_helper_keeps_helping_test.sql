@@ -11,7 +11,7 @@ select public.texts_incoming('+19055550751', 'human', 'AC75a');
 select public.texts_incoming('+19055550751', 'Hours?', 'AC75b');
 select pg_temp.check('after HUMAN the helper still answers (a bare "Hours?" gets the hours reply)',
   exists (select 1 from public.messages where phone = '+19055550751' and template = 'helper_human'
-          and body like '%In the meantime, I can still help%')
+          and body like '%Meanwhile, I can still help%')
   and exists (select 1 from public.messages where phone = '+19055550751' and template = 'helper_hours'));
 select public.texts_incoming('+19055550751', 'also my sister says hi', 'AC75c');
 select pg_temp.check('after HUMAN, something the helper can''t answer just waits for staff (no second hello)',

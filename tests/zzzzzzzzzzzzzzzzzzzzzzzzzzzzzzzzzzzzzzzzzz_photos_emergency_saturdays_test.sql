@@ -13,7 +13,7 @@ select pg_temp.check('a photo a client texts is saved with the message (shows on
 select public.texts_incoming('+19055550791', 'his paw is bleeding a little after the groom', 'AC79h');
 select pg_temp.check('a health worry gets the "call your vet if it''s an emergency" reply (no advice)',
   exists (select 1 from public.messages where phone = '+19055550791' and template = 'helper_health'
-          and body like 'Thanks for letting us know, Pia.%If this is an emergency, please call your vet or the nearest emergency vet right away.'));
+          and body like 'Thanks for letting us know, Pia.%If it''s an emergency, please call your vet or the nearest emergency vet right away.'));
 select public.texts_incoming('+19055550791', 'can you cut his nails short and trim a bit more', 'AC79n');
 select pg_temp.check('grooming words ("cut his nails", "a bit more") are NOT treated as a health worry',
   (select count(*) from public.messages where phone = '+19055550791' and template = 'helper_health') = 1);

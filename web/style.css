@@ -1135,7 +1135,7 @@ h2 {
 .day-badge.month-5  { background: #6a3fa0; } /* May: lilac */
 .day-badge.month-6  { background: #b34d00; } /* June: summer orange */
 .day-badge.month-7  { background: #0b7285; } /* July: lake blue */
-.day-badge.month-8  { background: #8d5b00; } /* August: golden */
+.day-badge.month-8  { background: #5b4a7a; } /* August: golden */
 .day-badge.month-9  { background: #7a6200; } /* September: harvest */
 .day-badge.month-10 { background: #bf360c; } /* October: pumpkin */
 .day-badge.month-11 { background: #4a4a8a; } /* November: slate */
@@ -2100,7 +2100,7 @@ body.has-tabs .feed-back {
 .rc-client { border: 3px solid var(--black); border-radius: 16px; padding: 0.7rem 1rem; margin: 0.8rem 0; background: #fffafa; }
 .rc-client summary { font-weight: 800; cursor: pointer; }
 .plan-card { margin: 1rem 0; }
-.notice-box { background: #fff3cd; border: 2px solid #e0b100; border-radius: 12px; padding: 0.7rem 0.9rem; }
+.notice-box { background: #f1eff6; border: 2px solid #b9b0cc; border-radius: 12px; padding: 0.7rem 0.9rem; }
 .ack-tick { margin: 0.6rem 0; }
 
 /* =====================================================================
@@ -2201,7 +2201,7 @@ body.embed .brand-bar, body.embed #tabbar, body.embed #acct-tabs, body.embed .si
 .texts-card { margin: 22px 0 6px; padding: 14px 16px; border: 2px solid #e3e3e3; border-radius: 16px; background: #fff; }
 .texts-card .section-title { margin-top: 0; }
 .texts-state.on::before { content: "🟢 "; } .texts-state.off::before { content: "⚪ "; }
-.texts-off-box { margin-top: 10px; padding: 12px; border-radius: 12px; background: #fff6e0; }
+.texts-off-box { margin-top: 10px; padding: 12px; border-radius: 12px; background: #f1eff6; }
 .texts-off-box .check { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0; font-weight: 600; }
 .texts-off-box .check.needs { outline: 2px solid var(--red); outline-offset: 4px; border-radius: 6px; }
 .texts-off-box .check { display: flex !important; flex-direction: row !important; align-items: flex-start; text-align: left; }
