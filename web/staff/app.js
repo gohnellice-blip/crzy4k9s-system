@@ -1818,8 +1818,20 @@ const TEXT_STATUS = { queued: '⏳ waiting', sending: '⏳ sending', sent: '✓ 
 const whenFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 let textThread = null; // { client_id, phone, name }
 
+// ---------- Needs attention: anything that could quietly go wrong (checked every minute) ----------
+async function checkHealth() {
+  if (!me) return;
+  const { data, error } = await db.rpc('staff_system_health');
+  const box = $('health-banner');
+  const items = error ? [{ text: 'The staff screen couldn\'t check the system (' + error.message + '). If this stays, tell Claude.' }] : (data || []);
+  box.hidden = !items.length;
+  box.replaceChildren(el('strong', {}, '⚠ Needs attention'), ...items.map((i) => el('div', { class: 'health-item' }, i.text,
+    i.go === 'texts' ? el('button', { class: 'link', onclick: () => openTexts() }, 'Open Texts')
+      : i.go === 'requests' ? el('button', { class: 'link', onclick: () => $('open-requests').click() }, 'Open Requests') : null)));
+}
 async function countTexts() {
   if (!me) return;
+  checkHealth();
   const { data } = await db.rpc('staff_text_threads');
   const unread = (data || []).reduce((t, r) => t + r.unread, 0);
   const failed = (data || []).reduce((t, r) => t + r.failed, 0);

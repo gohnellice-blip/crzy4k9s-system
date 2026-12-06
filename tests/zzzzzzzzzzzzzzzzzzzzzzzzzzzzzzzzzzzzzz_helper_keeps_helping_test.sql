@@ -24,7 +24,9 @@ insert into public.messages (client_id, direction, phone, body, template, status
   ('10000000-0000-0000-0000-0000000075a2', 'outgoing', '+19055550752', 'Hi Jo, Ellice here!', 'typed', 'sent', 'AC75typed', now());
 select public.texts_outgoing('+19055550752', 'Hi Jo, Ellice here!', 'AC75typed');
 select public.texts_incoming('+19055550752', 'what is your address', 'AC75d');
-select pg_temp.check('a text typed on the staff screen also quiets the helper for 3 hours',
+select public.texts_incoming('+19055550752', 'ok see you then', 'AC75e');
+select pg_temp.check('after a staff-screen reply: questions still answered, but no extra hello/passed-along text (paste-in 81 rule)',
   exists (select 1 from public.text_sessions where phone = '+19055550752' and kind = 'staff')
-  and not exists (select 1 from public.messages where phone = '+19055550752' and direction = 'outgoing' and template like 'helper_%'));
+  and exists (select 1 from public.messages where phone = '+19055550752' and template = 'helper_address')
+  and not exists (select 1 from public.messages where phone = '+19055550752' and template in ('after_hours', 'busy', 'passed')));
 update public.app_settings set value = value || '{"enabled": false, "test_only": true}' where key = 'texting';
