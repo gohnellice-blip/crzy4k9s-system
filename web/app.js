@@ -1928,12 +1928,17 @@ function finishBooking(parts) {
 function showTimes() {
   document.getElementById("book-times-area").hidden = false;
   book.from = isoDay(0);
-  loadTimes();
+  loadTimes(true);
 }
 document.getElementById("book-prev").addEventListener("click", function () { if (book.from > isoDay(0)) { book.from = addIsoDays(book.from, -7); if (book.from < isoDay(0)) book.from = isoDay(0); loadTimes(); } });
-document.getElementById("book-next").addEventListener("click", function () { if (book.from < isoDay(54)) { book.from = addIsoDays(book.from, 7); loadTimes(); } });
+document.getElementById("book-next").addEventListener("click", function () { if (book.from < isoDay(54)) { book.from = addIsoDays(book.from, 7); loadTimes(true); } });
 
-async function loadTimes() {
+// skipAhead: a week with no times moves on to the next week with openings (Ellice, Dec 6), instead of
+// showing an empty week. Earlier only goes back one week, as asked.
+let timesRequest = 0;
+async function loadTimes(skipAhead, startedFrom) {
+  const ask = ++timesRequest;
+  const firstWeek = startedFrom || book.from;
   const box = document.getElementById("book-days");
   document.getElementById("book-confirm").hidden = true;
   box.replaceChildren(bookEl("p", "status", "Finding open times…"));
@@ -1941,13 +1946,22 @@ async function loadTimes() {
   document.getElementById("book-range").textContent = dayLabel.format(new Date(book.from + "T12:00:00Z")) + " – " + dayLabel.format(new Date(addIsoDays(book.from, 6) + "T12:00:00Z"));
   let r;
   try { r = await callSystem("site_available", { p_code: LINK_CODE, p_pet: book.pet.id, p_service: book.service, p_from: book.from, p_days: 7 }, 30000); } catch (e) { r = { ok: false }; }
+  if (ask !== timesRequest) return; // a newer search started (Earlier/Later/Back)
   if (!r.ok) { box.replaceChildren(bookEl("p", "status", "Sorry, we couldn't load times. Please try again.")); return; }
   const open = r.days.filter((d) => d.times.length);
+  if (!open.length && skipAhead && book.from < isoDay(54)) {
+    book.from = addIsoDays(book.from, 7);
+    return loadTimes(true, firstWeek);
+  }
   if (!open.length) {
-    box.replaceChildren(bookEl("p", "status", "No open times this week. Tap \"Later\" to see the next week."), callMeButton());
+    box.replaceChildren(bookEl("p", "status", skipAhead
+      ? "We don't have an open time for this in the next 2 months. Call or text us and we'll find a spot for you."
+      : "No open times this week. Tap \"Later\" to see the next week."), callMeButton());
     return;
   }
-  box.replaceChildren(...open.map(function (d) {
+  const skipped = book.from !== firstWeek
+    ? [bookEl("p", "hint", "Next openings start " + dayLabel.format(new Date(open[0].date + "T12:00:00Z")) + ".")] : [];
+  box.replaceChildren(...skipped, ...open.map(function (d) {
     const day = bookEl("div", "book-day");
     day.append(bookEl("div", "book-day-name", dayLabel.format(new Date(d.date + "T12:00:00Z"))));
     const times = bookEl("div", "book-times");
