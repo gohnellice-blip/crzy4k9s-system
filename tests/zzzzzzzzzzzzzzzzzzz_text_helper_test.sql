@@ -58,7 +58,7 @@ select public.texts_incoming('+19055550191', 'she has a rash on her belly, is th
 reset role;
 select pg_temp.check('a health worry is NOT answered by the helper: it is passed to staff',
   not exists (select 1 from public.messages m where m.phone = '+19055550191' and m.template like 'helper_%' and m.created_at >= (select created_at from public.messages where quo_message_id = 'AC-h-7'))
-  and exists (select 1 from public.messages where phone = '+19055550191' and template in ('busy', 'after_hours') and body like '%passed along to Shauntra and Ellice%'));
+  and exists (select 1 from public.messages where phone = '+19055550191' and template in ('busy', 'after_hours') and body like '%I''ll pass it along%'));
 
 set role service_role;
 select public.texts_incoming('+19055550191', 'HUMAN', 'AC-h-8');
@@ -78,7 +78,7 @@ exception when others then raise notice 'PASS an emergency contact with the clie
 end $$;
 select pg_temp.check('a different emergency phone is fine, and the helper introduces itself when closed or busy',
   (select count(*) from (select 1) x) = 1
-  and (select value ->> 'after_hours' from public.app_settings where key = 'text_templates') like 'Hi, I''m an automated helper designed by Ellice.%Shauntra and Ellice, who will respond as soon as they can%');
+  and (select value ->> 'after_hours' from public.app_settings where key = 'text_templates') like 'Hi, I''m an automated helper Ellice designed to help 24/7!%Shauntra and Ellice will reply as soon as they can%');
 insert into public.clients (first_name, phone, alternate_contact) values ('Diff', '905-555-0145', 'Sam, 905-555-0146');
 -- Approximate age wins over a birthday
 set role anon;
