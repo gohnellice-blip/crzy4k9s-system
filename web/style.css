@@ -2236,3 +2236,22 @@ details.pricing-notice summary { cursor: pointer; font-weight: 700; }
 .pickup-box input { display: block; width: 100%; margin: 0.3rem 0; }
 #prefs-quick { margin: 0.4rem 0 0.6rem; }
 #prefs-quick .picked { outline: 2px solid #b48ad6; }
+
+/* ---------- Onboarding: welcome pop-up and step progress ---------- */
+.onboard-modal { position: fixed; inset: 0; z-index: 1000; background: rgba(17, 17, 17, 0.6); overflow-y: auto; padding: 1rem 0.75rem; display: flex; justify-content: center; align-items: flex-start; }
+.onboard-modal[hidden] { display: none; }
+.onboard-card { background: var(--white); width: 100%; max-width: 560px; margin: auto 0; border-radius: 16px; border-top: 6px solid var(--red); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35); padding: 1.1rem 1.1rem 1.3rem; }
+.onboard-kicker { margin: 0 0 0.25rem; font-weight: 800; color: var(--red); text-align: center; }
+.onboard-steps { margin: 0.75rem 0 1rem; padding-left: 1.4rem; }
+.onboard-steps li { margin: 0.45rem 0; }
+.onboard-tour { list-style: none; margin: 0.5rem 0 0.75rem; padding: 0; }
+.onboard-tour li { display: flex; gap: 0.7rem; align-items: flex-start; margin: 0.6rem 0; }
+.onboard-icon { font-size: 1.35rem; line-height: 1.2; flex: none; width: 1.8rem; text-align: center; }
+.onboard-progress { list-style: none; display: flex; gap: 0.4rem; margin: 0 0 1rem; padding: 0; counter-reset: step; }
+.onboard-progress[hidden] { display: none; }
+.onboard-progress li { flex: 1; text-align: center; font-size: 0.78rem; font-weight: 700; color: #777; border-top: 4px solid #ddd; padding-top: 0.35rem; }
+.onboard-progress li.done { color: var(--black); border-top-color: var(--black); }
+.onboard-progress li.now { color: var(--red); border-top-color: var(--red); }
+.onboard-progress-label { text-align: center; font-weight: 800; margin: -0.4rem 0 0.8rem; }
+.modal-open { overflow: hidden; }
+#checkin-stop a.skip { display: block; text-align: center; text-decoration: none; }

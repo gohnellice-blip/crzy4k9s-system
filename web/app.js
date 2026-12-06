@@ -923,7 +923,23 @@ function niceDate(date) {
 // ---------------- Check-in: missing details, then policies ----------------
 function checkinNeeded() {
   const n = returning && returning.needs;
-  return Boolean(n && n.ok && ((n.client_missing || []).length || (n.pets || []).length || n.policies_needed || n.welcome_needed || n.prefs_needed));
+  return Boolean(n && n.ok && (n.welcome_needed || n.policies_needed || setupLeft(n)));
+}
+// Details or preferences still to do. If every pet is stopped for rabies, that becomes the "call us" stop.
+function setupLeft(n) { return Boolean((n.client_missing || []).length || (n.pets || []).length || n.prefs_needed); }
+function rabiesStop(n) { return Boolean(n.rabies_blocked) && setupLeft(n); }
+// The 3 setup steps, shown across the top so clients know where they are.
+const SETUP_STEPS = ["Our policies", "Your details", "When you come in"];
+function drawSteps(current) {
+  const bar = document.getElementById("checkin-steps");
+  bar.hidden = current == null;
+  if (current == null) return;
+  bar.replaceChildren(...SETUP_STEPS.map(function (name, i) {
+    const li = document.createElement("li");
+    li.textContent = (i < current ? "✓ " : (i + 1) + ". ") + name;
+    if (i < current) li.className = "done"; else if (i === current) { li.className = "now"; li.setAttribute("aria-current", "step"); }
+    return li;
+  }));
 }
 // Remembered answers: kept on this device until they're saved, so going back
 // or a refresh never loses what was typed. Cleared once it's sent.
@@ -990,12 +1006,34 @@ function comboInput(id, list, species, required) {
   return input;
 }
 // Rabies vaccination: the same three answers as the new-client form.
+// A pet answered "No" for rabies: hide (and stop requiring) the rest of its questions.
+// If no pet can be booked, the client's own questions are hidden too.
+function rabiesGates() {
+  const n = returning.needs;
+  const box = document.getElementById("checkin-fields");
+  const gate = function (el, stopped) {
+    if (!el) return;
+    el.hidden = stopped;
+    el.querySelectorAll("input, select, textarea").forEach(function (f) {
+      if (stopped) { if (f.required) f.dataset.wasRequired = "1"; f.required = false; }
+      else if (f.dataset.wasRequired) f.required = true;
+    });
+  };
+  let anyBookable = (n.pet_names || []).some((p) => p.rabies !== "not_vaccinated" && !(n.pets || []).some((q) => q.id === p.id));
+  (n.pets || []).forEach(function (pet) {
+    const stopped = rabiesStopped(pet.id);
+    gate(box.querySelector('.ci-pet-rest[data-pet="' + pet.id + '"]'), stopped);
+    if (!stopped) anyBookable = true;
+  });
+  gate(document.getElementById("ci-you"), !anyBookable);
+}
+function rabiesStopped(petId) { return radioValue("ci-rabies-" + petId) === "no"; }
 function rabiesChoice(name) {
   const wrap = document.createElement("div");
   wrap.className = "book-ticks rabies-choice";
   const p = document.createElement("p"); p.className = "book-label"; p.textContent = "Rabies vaccination up to date?";
   wrap.append(p);
-  [["yes", "Yes"], ["vet_note", "No, my vet advised against it"], ["no", "No"]].forEach(function (r) {
+  [["yes", "Yes"], ["no", "No"], ["vet_note", "No, my vet advised against it"]].forEach(function (r) {
     const label = document.createElement("label"); label.className = "tick";
     const input = document.createElement("input");
     input.type = "radio"; input.name = name; input.id = name + "-" + r[0]; input.value = r[0]; input.required = true;
@@ -1008,7 +1046,7 @@ function rabiesChoice(name) {
     const v = (wrap.querySelector("input:checked") || {}).value;
     note.hidden = !v || v === "yes";
     note.textContent = v === "no"
-      ? "We can't offer service without rabies vaccination, or your vet certifying your pet's health and well being. You can still finish signing in; please give us a call once your pet has been assessed."
+      ? "We're sorry, we can't book this pet without a current rabies vaccination, or your vet confirming their health and well-being. We won't ask anything more about them for now. Once they've been assessed, please give us a call."
       : "We'll need to speak with your vet to confirm, or receive a note from them, that your pet shouldn't be vaccinated and is healthy and well enough to be safely groomed.";
   });
   return wrap;
@@ -1140,66 +1178,83 @@ function phoneInput(id, required) {
 
 function showCheckin() {
   const n = returning.needs;
-  // Order: welcome tour, missing details, policies, booking preferences.
+  // Order: welcome pop-up, policies, details (rabies first), booking preferences.
+  // If every pet is unvaccinated for rabies, setup stops after the policies and offers a call.
   const needWelcome = Boolean(n.welcome_needed);
-  const needDetails = !needWelcome && ((n.client_missing || []).length || (n.pets || []).length);
-  const needPolicies = !needWelcome && !needDetails && n.policies_needed;
-  const needPrefs = !needWelcome && !needDetails && !needPolicies && n.prefs_needed;
+  const needPolicies = !needWelcome && Boolean(n.policies_needed);
+  const stop = !needWelcome && !needPolicies && rabiesStop(n);
+  const needDetails = !needWelcome && !needPolicies && !stop && ((n.client_missing || []).length || (n.pets || []).length);
+  const needPrefs = !needWelcome && !needPolicies && !stop && !needDetails && n.prefs_needed;
   document.getElementById("checkin-welcome").hidden = !needWelcome;
-  document.getElementById("checkin-details").hidden = !needDetails;
+  document.body.classList.toggle("modal-open", needWelcome);
   document.getElementById("checkin-policies").hidden = !needPolicies;
+  document.getElementById("checkin-stop").hidden = !stop;
+  document.getElementById("checkin-details").hidden = !needDetails;
   document.getElementById("checkin-prefs").hidden = !needPrefs;
-  if (needWelcome) return;
+  drawSteps(needWelcome || stop ? null : needPolicies ? 0 : needDetails ? 1 : 2);
+  if (needWelcome) { const t = document.getElementById("welcome-title"); if (t) t.focus(); return; }
+  if (stop) return;
   if (needPrefs) { showPrefs(); return; }
+  if (needPolicies) { fillPolicies(n); return; }
   if (needDetails) {
     const box = document.getElementById("checkin-fields");
     document.getElementById("checkin-form").hidden = false;
     document.getElementById("checkin-review").hidden = true;
     box.replaceChildren();
     const missing = n.client_missing || [];
+    const you = document.createElement("div"); you.id = "ci-you"; box.append(you);
     if (missing.length) {
-      const h = document.createElement("h3"); h.className = "section-title"; h.textContent = "You"; box.append(h);
+      const h = document.createElement("h3"); h.className = "section-title"; h.textContent = "You"; you.append(h);
       if (missing.indexOf("phone") !== -1) {
         const ph = phoneInput("ci-phone", true);
         if (n.have && n.have.phone) ph.value = n.have.phone;
-        box.append(field("Phone number", ph, n.have && n.have.phone ? "The number we have doesn't look complete. Please check it." : null));
+        you.append(field("Phone number", ph, n.have && n.have.phone ? "The number we have doesn't look complete. Please check it." : null));
       }
       if (missing.indexOf("email") !== -1) {
         const em = makeInput("ci-email", "email", { maxlength: "200", autocomplete: "email" }, true);
         if (n.have && n.have.email) em.value = n.have.email;
-        box.append(field("Email", em));
+        you.append(field("Email", em));
       }
       if (missing.indexOf("address") !== -1) {
         const ad = addressInput("ci-address");
         if (n.have && n.have.address) ad.value = n.have.address;
-        box.append(field("Home address", ad, "Street number and street, town, and postal code."));
+        you.append(field("Home address", ad, "Street number and street, town, and postal code."));
         if (ad.value) addressHint(ad);
       }
       if (missing.indexOf("emergency_contact") !== -1) {
-        box.append(field("Emergency contact's name", makeInput("ci-emergency-name", "text", { maxlength: "150", placeholder: "e.g. Sam Smith" }, true),
+        you.append(field("Emergency contact's name", makeInput("ci-emergency-name", "text", { maxlength: "150", placeholder: "e.g. Sam Smith" }, true),
           "Someone we can reach if we can't reach you."));
-        box.append(field("Emergency contact's phone", phoneInput("ci-emergency-phone", true)));
+        you.append(field("Emergency contact's phone", phoneInput("ci-emergency-phone", true)));
       }
     }
     n.pets.forEach(function (pet) {
       const h = document.createElement("h3"); h.className = "section-title";
       h.textContent = (pet.species === "cat" ? "🐱 " : "🐶 ") + pet.name; box.append(h);
+      // Rabies first: no sense asking anything else if we can't book this pet.
+      if (pet.missing.indexOf("rabies") !== -1) box.append(rabiesChoice("ci-rabies-" + pet.id));
+      const rest = document.createElement("div"); rest.className = "ci-pet-rest"; rest.dataset.pet = pet.id; box.append(rest);
       pet.missing.forEach(function (what) {
-        if (what === "rabies") { box.append(rabiesChoice("ci-rabies-" + pet.id)); return; }
+        if (what === "rabies") return;
         const info = FIELD_INFO[what];
         const id = "ci-" + what + "-" + pet.id;
         const input = info.combo ? comboInput(id, info.combo, pet.species, true) : makeInput(id, info.type, info.attrs, what !== "age");
         if (what === "age") input.max = new Date().toISOString().slice(0, 10);
-        box.append(field(info.label, input, info.combo ? "Not listed? Just type it in." : null));
-        if (what === "age") box.append(field("Approximate age (years)", makeInput("ci-ageyears-" + pet.id, "number", { min: "0", max: "35", step: "0.5", inputmode: "decimal" }),
+        rest.append(field(info.label, input, info.combo ? "Not listed? Just type it in." : null));
+        if (what === "age") rest.append(field("Approximate age (years)", makeInput("ci-ageyears-" + pet.id, "number", { min: "0", max: "35", step: "0.5", inputmode: "decimal" }),
           "Fill in the birthday OR the approximate age."));
       });
     });
+    box.append(box.querySelector("#ci-you")); // pets (rabies first) come before the client's own details
     restoreBoxes(box, "checkin");
     box.querySelectorAll(".rabies-choice").forEach((w) => w.dispatchEvent(new Event("change")));
+    box.onchange = function (e) { if (e.target.name && e.target.name.indexOf("ci-rabies-") === 0) rabiesGates(); };
+    rabiesGates();
     setUpCombos();
     const first = box.querySelector("input"); if (first) first.focus();
-  } else if (n.policies_needed) {
+  }
+}
+function fillPolicies(n) {
+  {
     // The same policy wording as the new-client form, so there's only one version to keep up to date.
     const list = document.getElementById("agree-list");
     if (!list.children.length) {
@@ -1296,6 +1351,20 @@ document.getElementById("prefs-form").addEventListener("submit", async function 
   } catch (e) { error.textContent = "Sorry, that didn't save. Please try again, or call us at (905) 960-2142."; error.hidden = false; }
 });
 
+// Every pet stopped for rabies: one tap asks us to call.
+document.getElementById("stop-call").addEventListener("click", async function () {
+  const n = returning.needs, status = document.getElementById("stop-status");
+  this.disabled = true;
+  let r;
+  try {
+    r = await callSystem("site_call_me", { p: { code: LINK_CODE, pet: (n.pet_names || []).map((p) => p.name).join(" & "),
+      answers: "Setup stopped: rabies vaccination not up to date" } }, 20000);
+  } catch (e) { r = { ok: false }; }
+  this.disabled = Boolean(r && r.ok);
+  status.textContent = r && r.ok ? "Thank you! We'll call or text you as soon as we can." : "Sorry, that didn't send. Please call us at (905) 960-2142.";
+  status.hidden = false;
+});
+
 // All set: go straight into booking (the home page is one tap away with Back).
 function afterCheckin() {
   location.replace("#screen-returning");
@@ -1306,7 +1375,7 @@ function checkinData() {
   const n = returning.needs;
   return { code: LINK_CODE, kind: "profile", phone: checkinValue("ci-phone"), email: checkinValue("ci-email"), address: checkinValue("ci-address"),
     emergencyName: checkinValue("ci-emergency-name"), emergencyPhone: checkinValue("ci-emergency-phone"),
-    pets: n.pets.map((pet) => ({ id: pet.id, breed: checkinValue("ci-breed-" + pet.id), weight: checkinValue("ci-weight-" + pet.id),
+    pets: n.pets.map((pet) => rabiesStopped(pet.id) ? { id: pet.id, rabies: "no" } : ({ id: pet.id, breed: checkinValue("ci-breed-" + pet.id), weight: checkinValue("ci-weight-" + pet.id),
       birthDate: checkinValue("ci-ageyears-" + pet.id) ? "" : checkinValue("ci-age-" + pet.id), ageYears: checkinValue("ci-ageyears-" + pet.id), vet: checkinValue("ci-vet-" + pet.id),
       rabies: radioValue("ci-rabies-" + pet.id) })) };
 }
@@ -1332,6 +1401,7 @@ document.getElementById("checkin-form").addEventListener("submit", function (eve
     error.textContent = "Please add " + addressMissing(adr.value).join(", ") + " to your address."; error.hidden = false; adr.focus(); return;
   }
   for (const pet of n.pets) {
+    if (rabiesStopped(pet.id)) continue;
     if (pet.missing.indexOf("age") !== -1 && !checkinValue("ci-age-" + pet.id) && !checkinValue("ci-ageyears-" + pet.id)) {
       error.textContent = "Please add " + pet.name + "'s birthday or approximate age."; error.hidden = false; return;
     }
@@ -1406,7 +1476,7 @@ document.getElementById("agree-form").addEventListener("submit", async function 
       emergencyNotes: document.getElementById("agree-notes").value.trim() } }, 20000);
     if (!result.ok) { error.textContent = "Please tick every policy and sign at the bottom."; error.hidden = false; return; }
     returning.needs = result;
-    afterCheckin();
+    if (checkinNeeded()) showCheckin(); else afterCheckin();
     window.scrollTo(0, 0);
   } catch (e) { error.textContent = "Sorry, that didn't save. Please try again."; error.hidden = false; }
 });
@@ -1986,7 +2056,7 @@ function drawAddPet(box) {
   form.append(field("Veterinary clinic", comboInput("ap-vet", "vets", null, true), "Not listed? Just type it in."));
   const rab = bookEl("div", "book-ticks");
   rab.append(bookEl("p", "book-label", "Rabies vaccination up to date?"));
-  [["yes", "Yes"], ["vet_note", "No, my vet advised against it"], ["no", "No"]].forEach(function (r) {
+  [["yes", "Yes"], ["no", "No"], ["vet_note", "No, my vet advised against it"]].forEach(function (r) {
     const label = bookEl("label", "tick");
     const input = document.createElement("input");
     input.type = "radio"; input.name = "ap-rabies"; input.id = "ap-rabies-" + r[0]; input.value = r[0]; input.required = true;
