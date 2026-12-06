@@ -494,47 +494,47 @@
           <span>I agree to Crzy4k9s &amp; Cats 2 collecting and using this information to book and care for my pet.</span>
         </label>
 
-        <!-- POLICIES. Every box is required before SEND REQUEST works.
-             If you ever change this wording, also change POLICY_VERSION in app.js,
-             so your sheet shows which version each client agreed to.
-             All policy wording approved 2026-11-29; Pricing added and Cancellation updated 2026-12-05. -->
-        <h3 class="policies-title">Policies</h3>
-
-        <label class="tick policy">
-          <input type="checkbox" name="policy" value="Pricing" required>
-          <span><b>Pricing:</b> Our prices are estimates, set by the care, skill and products your pet's skin and coat need. Keeping to your pet's schedule keeps their coat healthier and their price at its lowest. When a visit is more than a week past its planned date, Catch-up pricing applies, and after four weeks, Reset pricing, because a grown-out coat needs more care to bring back to healthy. You'll always see your estimate in dollars before you book, and if your price ever needs to change, we'll check with you first. I have read and agree to the pricing policy.</span>
-        </label>
-
-        <label class="tick policy">
-          <input type="checkbox" name="policy" value="Cancellation" required>
-          <span><b>Cancellation policy:</b> We save your time just for your pet, and last-minute openings are hard to fill. Moving or cancelling with 48 hours' notice or more is always free. With less than 48 hours' notice, a fee of up to 50% of the visit applies, and with less than 24 hours, up to 100%. Missed appointments are 100%. Your notice counts from the moment you tell us, by your page, a text or a call, not from when we reply. Fees are added to your next visit and are never charged to your card. I have read and agree to the cancellation policy.</span>
-        </label>
-
-        <label class="tick policy">
-          <input type="checkbox" name="policy" value="Late arrival" required>
-          <span><b>Late arrival policy:</b> Running late? Just let us know before your appointment time, by text or call. Arrivals more than 10 minutes late without letting us know have a $20 late fee. Arrivals more than 20 minutes late may be treated as a missed appointment (no-show), with a fee of 100% of the visit, particularly when the schedule can't fit the delay. I have read and agree to the late arrival policy.</span>
-        </label>
-
-        <label class="tick policy">
-          <input type="checkbox" name="policy" value="Grooming and handling" required>
-          <span><b>Grooming and handling:</b> I understand grooming involves handling and sharp tools. Even with careful, behaviour-based and pet-led handling techniques, pets can move suddenly, and minor nicks, irritation or stress may happen. Grooming can also reveal or aggravate pre-existing conditions such as skin issues, joint pain or age-related concerns. I release Crzy4k9s &amp; Cats 2 from liability for these, except in cases of negligence.</span>
-        </label>
-
-        <label class="tick policy">
-          <input type="checkbox" name="policy" value="Disclosure of concerns" required>
-          <span><b>Disclosure of concerns:</b> I agree to disclose any concerns about my pet's health, behaviour or comfort to Crzy4k9s &amp; Cats 2 prior to service, and following service if necessary, so that appropriate care can be provided.</span>
-        </label>
-
-        <label class="tick policy">
-          <input type="checkbox" name="policy" value="Emergency veterinary care" required>
-          <span><b>Emergency veterinary care:</b> If my pet has an emergency in your care, I authorize Crzy4k9s &amp; Cats 2 to seek immediate veterinary care. Crzy4k9s &amp; Cats 2 will try to reach me or my alternate contact as soon as possible, which may be while on the way to the vet. I agree to pay all costs of that care.</span>
-        </label>
-
-        <label class="tick policy">
-          <input type="checkbox" name="policy" value="Veterinary contact" required>
-          <span><b>Veterinary contact:</b> I give Crzy4k9s &amp; Cats 2 permission to contact my pet's veterinary clinic about my pet's vaccinations and wellness.</span>
-        </label>
-
+        <!-- POLICIES: grouped, each with a short summary and the full wording one tap away.
+             One "I agree" tick (the signature) covers all of them; the record still lists every policy and the version.
+             If you ever change this wording, also change POLICY_VERSION in app.js and policy_version in the database.
+             Wording approved 2026-11-29; Pricing + Cancellation 2026-12-05; Late arrival + grouping 2026-12-06. -->
+        <h3 class="policies-title">Our policies</h3>
+        <div id="policy-groups" class="policy-groups">
+          <div class="policy-group">
+            <h4 class="policy-group-title">📅 Booking, pricing &amp; fees</h4>
+            <div class="policy-item" data-policy="Pricing">
+              <p class="policy-sum"><b>Pricing.</b> Prices are estimates for the care your pet's coat needs. Staying on schedule keeps them at their lowest, and we always check with you before a price changes.</p>
+              <details class="policy-full"><summary>Read the full policy</summary><p>Our prices are estimates, set by the care, skill and products your pet's skin and coat need. Keeping to your pet's schedule keeps their coat healthier and their price at its lowest. When a visit is more than a week past its planned date, Catch-up pricing applies, and after four weeks, Reset pricing, because a grown-out coat needs more care to bring back to healthy. You'll always see your estimate in dollars before you book, and if your price ever needs to change, we'll check with you first.</p></details>
+            </div>
+            <div class="policy-item" data-policy="Cancellation">
+              <p class="policy-sum"><b>Cancellations.</b> Free with 48 hours' notice or more. Less than 48 hours: up to 50% of the visit. Less than 24 hours: up to 100%. Missed appointments: 100%.</p>
+              <details class="policy-full"><summary>Read the full policy</summary><p>We save your time just for your pet, and last-minute openings are hard to fill. Moving or cancelling with 48 hours' notice or more is always free. With less than 48 hours' notice, a fee of up to 50% of the visit applies, and with less than 24 hours, up to 100%. Missed appointments are 100%. Your notice counts from the moment you tell us, by your page, a text or a call, not from when we reply. Fees are added to your next visit and are never charged to your card.</p></details>
+            </div>
+            <div class="policy-item" data-policy="Late arrival">
+              <p class="policy-sum"><b>Running late.</b> Let us know before your time and there's no fee up to 20 minutes late. Otherwise, more than 10 minutes late is $20. More than 20 minutes late: $20 if we can still fit you in, or 50% of the visit if we can't.</p>
+              <details class="policy-full"><summary>Read the full policy</summary><p>Running late? Just let us know before your appointment time, by text or call. Arrivals more than 10 minutes late without letting us know have a $20 late fee. Arrivals more than 20 minutes late have a $20 late fee if we can still fit your pet in that day, even if you let us know. If we can't, it's treated as a late cancellation, with a fee of 50% of the visit. Fees are added to your next visit and are never charged to your card.</p></details>
+            </div>
+          </div>
+          <div class="policy-group">
+            <h4 class="policy-group-title">🐾 Your pet's care &amp; safety</h4>
+            <div class="policy-item" data-policy="Grooming and handling">
+              <p class="policy-sum"><b>Grooming and handling.</b> Grooming involves handling and sharp tools. Even with careful handling, minor nicks, irritation or stress can happen, and grooming can reveal existing conditions.</p>
+              <details class="policy-full"><summary>Read the full policy</summary><p>I understand grooming involves handling and sharp tools. Even with careful, behaviour-based and pet-led handling techniques, pets can move suddenly, and minor nicks, irritation or stress may happen. Grooming can also reveal or aggravate pre-existing conditions such as skin issues, joint pain or age-related concerns. I release Crzy4k9s &amp; Cats 2 from liability for these, except in cases of negligence.</p></details>
+            </div>
+            <div class="policy-item" data-policy="Disclosure of concerns">
+              <p class="policy-sum"><b>Telling us about concerns.</b> Tell us about any health, behaviour or comfort concerns before each visit (and after, if needed).</p>
+              <details class="policy-full"><summary>Read the full policy</summary><p>I agree to disclose any concerns about my pet's health, behaviour or comfort to Crzy4k9s &amp; Cats 2 prior to service, and following service if necessary, so that appropriate care can be provided.</p></details>
+            </div>
+            <div class="policy-item" data-policy="Emergency veterinary care">
+              <p class="policy-sum"><b>Emergency vet care.</b> In an emergency, we get your pet to a vet right away and reach you as soon as we can. You cover the vet costs.</p>
+              <details class="policy-full"><summary>Read the full policy</summary><p>If my pet has an emergency in your care, I authorize Crzy4k9s &amp; Cats 2 to seek immediate veterinary care. Crzy4k9s &amp; Cats 2 will try to reach me or my alternate contact as soon as possible, which may be while on the way to the vet. I agree to pay all costs of that care.</p></details>
+            </div>
+            <div class="policy-item" data-policy="Veterinary contact">
+              <p class="policy-sum"><b>Contacting your vet.</b> We may contact your vet about your pet's vaccinations and wellness.</p>
+              <details class="policy-full"><summary>Read the full policy</summary><p>I give Crzy4k9s &amp; Cats 2 permission to contact my pet's veterinary clinic about my pet's vaccinations and wellness.</p></details>
+            </div>
+          </div>
+        </div>
         <label for="emergency-notes">Emergency notes (optional)</label>
         <textarea id="emergency-notes" name="emergencyNotes" rows="3"></textarea>
         <p class="hint">Preferred emergency veterinary hospital, or anything a veterinarian should know about your pet.</p>
@@ -542,7 +542,7 @@
         <!-- Signature: their name comes from the Client information screen, so they never type it twice. -->
         <label class="tick policy signature">
           <input id="sign" type="checkbox" required>
-          <span>I, <b id="sign-name"></b>, agree to the above.</span>
+          <span>I, <b id="sign-name"></b>, have read and agree to all of the policies above.</span>
         </label>
 
         <!-- Spam trap: hidden from people, only bots fill it in -->
@@ -705,20 +705,19 @@
       </div>
       <div id="checkin-policies" hidden>
         <h2 tabindex="-1">Our policies</h2>
-        <p class="text-block">We're asking every client, new and long-time, to read and agree to our current policies, so we're all on the same page. Thank you!</p>
+        <p class="text-block">We're asking every client, new and long-time, to agree to our current policies, so we're all on the same page. Here's the short version of each; tap "Read the full policy" for every detail.</p>
         <form id="agree-form" class="form">
           <label class="tick">
             <input id="agree-privacy" type="checkbox" required>
             <span>I agree to Crzy4k9s &amp; Cats 2 collecting and using my information and my pet's information to book and care for my pet. It is never sold, and only shared when needed to care for my pet (for example, checking vaccinations with my vet).</span>
           </label>
-          <h3 class="policies-title">Policies</h3>
           <div id="agree-list"></div>
           <label for="agree-notes">Emergency notes (optional)</label>
           <textarea id="agree-notes" rows="3"></textarea>
           <p class="hint">Preferred emergency veterinary hospital, or anything a veterinarian should know about your pet.</p>
           <label class="tick policy signature">
             <input id="agree-sign" type="checkbox" required>
-            <span>I, <b id="agree-name"></b>, agree to the above.</span>
+            <span>I, <b id="agree-name"></b>, have read and agree to all of the policies above.</span>
           </label>
           <button type="submit" class="pill">I AGREE</button>
           <p id="agree-error" class="status" hidden></p>

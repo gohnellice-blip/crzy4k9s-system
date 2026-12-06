@@ -2255,3 +2255,15 @@ details.pricing-notice summary { cursor: pointer; font-weight: 700; }
 .onboard-progress-label { text-align: center; font-weight: 800; margin: -0.4rem 0 0.8rem; }
 .modal-open { overflow: hidden; }
 #checkin-stop .button-stack a, #screen-rabies-no .button-stack a, .rabies-required .button-stack a { display: block; text-align: center; text-decoration: none; }
+
+/* ---------- Policies: grouped, short summary + full wording one tap away ---------- */
+.policy-groups { margin: 0.5rem 0 1rem; }
+.policy-group { border: 2px solid var(--black); border-radius: 14px; padding: 0.8rem 0.9rem 0.4rem; margin: 0 0 0.9rem; background: var(--white); }
+.policy-group-title { margin: 0 0 0.5rem; font-size: 1.05rem; color: var(--red); }
+.policy-item { padding: 0.45rem 0; border-top: 1px solid #e3e3e3; }
+.policy-item:first-of-type { border-top: 0; }
+.policy-sum { margin: 0 0 0.2rem; }
+.policy-full summary { cursor: pointer; color: var(--red); font-weight: 700; font-size: 0.9rem; padding: 0.15rem 0; }
+.policy-full p { margin: 0.35rem 0 0.2rem; font-size: 0.92rem; color: #333; }
+.policies-read .policy-full summary { display: none; }
+.policy-group .policy-item { border-left: 0; padding-left: 0; margin-left: 0; background: none; }
