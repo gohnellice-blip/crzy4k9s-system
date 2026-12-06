@@ -115,7 +115,14 @@ async function handleEvent(ev: any) {
     const text = res.text ?? res.body ?? "";
     await db.rpc("texts_incoming", { p_from: from, p_body: text, p_quo_id: id, p_at: res.createdAt ?? null });
   } else if (type === "message.delivered") {
-    if (id) await db.rpc("texts_status", { p_quo_id: id, p_status: "delivered" });
+    // Every text that goes out from the Quo number: ours get marked delivered; ones typed in the
+    // Quo app (or Quo's own auto-texts) are saved in the client's thread (texts_outgoing).
+    const to: string[] = ctx.recipientIdentifiers ?? (Array.isArray(res.to) ? res.to : res.to ? [res.to] : []);
+    if (id && to.length === 1) {
+      await db.rpc("texts_outgoing", { p_to: to[0], p_body: res.text ?? res.body ?? "", p_quo_id: id, p_at: res.createdAt ?? null });
+    } else if (id) {
+      await db.rpc("texts_status", { p_quo_id: id, p_status: "delivered" });
+    }
   } else if (type === "message.failed" || type === "message.undelivered") {
     if (id) await db.rpc("texts_status", { p_quo_id: id, p_status: "failed", p_error: res.errorMessage ?? res.error ?? type });
   }

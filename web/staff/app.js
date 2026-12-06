@@ -1805,13 +1805,14 @@ $('open-learn').addEventListener('click', () => {
 $('close-learn').addEventListener('click', () => { $('learn').hidden = true; document.body.classList.remove('detail-open'); });
 
 // ---------- Texts with clients (sent through Quo; replies land here) ----------
-// Everyone uses this screen, not the Quo app. Automatic texts go out on their own;
+// Reply here or in the Quo app: texts typed in Quo are saved here too (and pause the helper for 3 hours). Automatic texts go out on their own;
 // you can also type one, or tap "Ready for pickup" on an appointment.
 const TEXT_KIND = { approved: 'Booking approved', declined: 'Booking declined', moved: 'Moved', cancelled: 'Cancelled',
   reminder_3day: '3-day reminder', reminder_1hr: '1-hour reminder', ready: 'Ready for pickup', typed: '',
   request_received: 'Request received', plan_saved: 'Year plan booked', visit_notes: 'Visit notes', earlier: 'Earlier time offered',
   no_show: 'Missed appointment', closed: 'Closed today', due_visit: 'Due for a visit', after_hours: 'Auto-reply: closed',
-  busy: 'Auto-reply: with pets', confirmed: 'Auto-reply: confirmed', change: 'Auto-reply: change or cancel', new_number: 'Auto-reply: new number' };
+  busy: 'Auto-reply: with pets', confirmed: 'Auto-reply: confirmed', change: 'Auto-reply: change or cancel', new_number: 'Auto-reply: new number',
+  quo_app: 'Sent from the Quo app', quo_auto: 'Quo auto-text (missed call / voicemail)' };
 const TEXT_STATUS = { queued: '⏳ waiting', sending: '⏳ sending', sent: '✓ sent', delivered: '✓✓ delivered',
   failed: '⚠ not sent', received: '' };
 const whenFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
