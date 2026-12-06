@@ -2595,7 +2595,8 @@ async function loadReturning() {
 // Builds the appointment cards: one card per day (2 pets on the same day share a card).
 // Tapping a card opens it to show each appointment, with its own CANCEL REQUEST button.
 function showAppointments() {
-  showPetPortfolio();
+  selectedPet = -1;   // Home shows every pet together
+  drawDashboard();
   const list = document.getElementById("ret-list");
   list.innerHTML = "";
 
@@ -2609,9 +2610,7 @@ function showAppointments() {
     return !current || !names.length || names.indexOf(current.name.toLowerCase()) !== -1;
   });
 
-  // Personal heading: "Rex's upcoming appointments" (plain heading if no pet is known).
-  document.getElementById("appts-title").textContent = current
-    ? current.name + "'s upcoming appointments" : "Upcoming appointments";
+  document.getElementById("appts-title").textContent = "All upcoming visits (" + visible.length + ")";
 
   const byDay = {};
   visible.forEach(function (appt) {
@@ -2701,9 +2700,68 @@ function showAppointments() {
     list.appendChild(li);
   });
   document.getElementById("ret-none").hidden = visible.length > 0;
+  document.getElementById("dash-all").hidden = visible.length < 2;
+  drawNextVisit(visible);
   showNotifications();
   showPlans();
   showRewards();
+}
+
+// ---------------- Home dashboard ----------------
+function drawDashboard() {
+  const full = (returning.needs && returning.needs.name) || "";
+  const first = full.replace(/^TEST\s+/i, "").split(/\s+/)[0];
+  document.getElementById("dash-hello").textContent = first ? "Hi " + first + "!" : "Welcome back!";
+  // Pets: one small card each; tap to open My pets.
+  const pets = returning.pets || [];
+  const row = document.getElementById("dash-pets");
+  row.replaceChildren(...pets.map(function (pet) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "dash-pet";
+    const icon = /cat/i.test(pet.type || "") ? "🐱" : "🐶";
+    b.append(bookEl("span", "dash-pet-icon", icon), bookEl("b", null, pet.name), bookEl("small", null, pet.breed || ""));
+    b.addEventListener("click", function () {
+      const go = document.querySelector('[data-acct="screen-profile"][data-part="pets"]');
+      if (go) go.click(); else goTo("screen-profile");
+    });
+    return b;
+  }));
+  document.getElementById("dash-pets-card").hidden = !pets.length;
+  // Newest Learn post.
+  const post = typeof POSTS !== "undefined" ? POSTS.filter((x) => !x.low).sort((a, b) => b.date.localeCompare(a.date))[0] : null;
+  document.getElementById("dash-learn").hidden = !post;
+  if (post) {
+    document.getElementById("dash-learn-title").textContent = post.title;
+    document.getElementById("dash-learn-go").onclick = function () {
+      goTo("screen-feed");
+      setTimeout(function () {
+        const item = Array.prototype.find.call(document.querySelectorAll("#feed-list .post"), (d) => d.dataset.title === post.title);
+        if (item) openPost(item, true);
+      }, 60);
+    };
+  }
+}
+// The very next visit, big and clear, with Move / Cancel right there.
+function drawNextVisit(visible) {
+  const box = document.getElementById("dash-next");
+  box.replaceChildren();
+  const toMin = (t) => { const m = /^(\d{1,2}):(\d{2})\s*([AP]M)$/i.exec(t || ""); return m ? ((+m[1] % 12) + (/p/i.test(m[3]) ? 12 : 0)) * 60 + +m[2] : 0; };
+  const next = visible.slice().sort((a, b) => a.date.localeCompare(b.date) || toMin(a.time) - toMin(b.time))[0];
+  if (!next) return;
+  const d = next.date.split("-").map(Number);
+  const day = new Date(d[0], d[1] - 1, d[2]);
+  const head = bookEl("div", "dash-next-head");
+  const badge = bookEl("span", "day-badge month-" + d[1]);
+  badge.append(bookEl("b", null, String(d[2])), bookEl("small", null, day.toLocaleDateString("en-CA", { month: "short" }).replace(".", "")));
+  const text = bookEl("div", "dash-next-text");
+  text.append(bookEl("p", "dash-next-when", day.toLocaleDateString("en-CA", { weekday: "long" }) + " · " + next.time),
+    bookEl("p", null, (next.pet ? next.pet + " · " : "") + next.service));
+  head.append(badge, text);
+  const move = bookEl("button", "skip", "MOVE"); move.type = "button"; move.dataset.move = next.ticket;
+  const cancel = bookEl("button", "skip", "CANCEL REQUEST"); cancel.type = "button";
+  cancel.dataset.ticket = next.ticket; cancel.dataset.go = "screen-cancel";
+  const buttons = bookEl("div", "dash-next-buttons"); buttons.append(move, cancel);
+  box.append(head, buttons, pickupBox(next));
 }
 
 // ---------------- Someone else picking up (one visit) ----------------
@@ -2744,8 +2802,8 @@ async function showRewards() {
   let r;
   try { r = await callSystem("site_rewards", { p_code: LINK_CODE }, 20000); } catch (e) { r = { ok: false }; }
   if (!r.ok) { box.hidden = true; return; }
-  const card = bookEl("div", "book-confirm rewards-card" + (r.member ? " member" : ""));
-  card.append(bookEl("p", "book-confirm-title", "⭐ " + r.name));
+  const card = bookEl("div", "dash-card rewards-card" + (r.member ? " member" : ""));
+  card.append(bookEl("p", "dash-title", "⭐ " + r.name));
   const dots = bookEl("p", "rewards-dots");
   for (let i = 0; i < r.needed; i++) dots.append(bookEl("span", i < Math.min(r.kept, r.needed) ? "dot on" : "dot", i < Math.min(r.kept, r.needed) ? "●" : "○"));
   if (r.member) {
@@ -2762,14 +2820,15 @@ async function showRewards() {
       }
     });
   } else {
-    card.append(dots, bookEl("p", null, r.kept + " of " + r.needed + " visits kept on time. " + r.to_go + " more in a row and you're a VIP!"));
+    card.append(dots, bookEl("p", null, r.to_go + " more on-time " + (r.to_go === 1 ? "visit" : "visits") + " in a row and you're a VIP!"));
   }
-  card.append(bookEl("p", "section-title", r.member ? "Your VIP perks" : "What VIPs get"));
+  const more = document.createElement("details"); more.className = "dash-more";
+  more.append(bookEl("summary", null, r.member ? "Your VIP perks and how it works" : "What VIPs get and how it works"));
   const perks = bookEl("ul", "book-reasons");
   (r.perks || []).forEach((p) => perks.append(bookEl("li", null, p)));
-  card.append(perks);
-  const how = document.createElement("details"); how.className = "rewards-how";
-  how.append(bookEl("summary", null, "How it works"));
+  more.append(perks);
+  const how = bookEl("div", "rewards-how");
+  how.append(bookEl("p", "section-title", "How it works"));
   [
     "Keep each visit within a week of its planned date (every " + r.plan_weeks + " weeks for you).",
     "Moving a visit with 48 hours' notice is fine, as long as the new date is within a week of the planned one.",
@@ -2778,7 +2837,8 @@ async function showRewards() {
     "Your free nails, eyes & ears visit opens again after each groom.",
     "VIP status is our thank-you for helping us keep your pet's skin and coat on track."
   ].forEach((t) => how.append(bookEl("p", null, t)));
-  card.append(how);
+  more.append(how);
+  card.append(more);
   box.replaceChildren(card);
   box.hidden = false;
 }
@@ -2821,56 +2881,6 @@ async function showPlans() {
     return card;
   }));
   box.hidden = false;
-}
-
-// Pet portfolio: buttons to switch pets (2 or more), and the chosen pet's card.
-function showPetPortfolio() {
-  const pets = returning.pets || [];
-  if (selectedPet >= pets.length) selectedPet = -1;
-  if (pets.length === 1) selectedPet = 0; // one pet: always show their card
-  const card = document.getElementById("pet-card");
-  const switcher = document.getElementById("pet-switch");
-  switcher.hidden = pets.length < 2;
-  card.hidden = pets.length === 0 || selectedPet < 0;
-  if (!pets.length) return;
-
-  switcher.innerHTML = "";
-  // ALL PETS first: every appointment for every pet, in date order.
-  const all = document.createElement("button");
-  all.type = "button";
-  all.className = "pet-chip";
-  all.textContent = "ALL PETS";
-  all.setAttribute("aria-pressed", selectedPet < 0 ? "true" : "false");
-  all.addEventListener("click", function () {
-    selectedPet = -1;
-    showAppointments();
-  });
-  switcher.appendChild(all);
-  pets.forEach(function (pet, i) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "pet-chip";
-    b.textContent = pet.name;
-    b.setAttribute("aria-pressed", i === selectedPet ? "true" : "false");
-    b.addEventListener("click", function () {
-      selectedPet = i;
-      showAppointments();
-    });
-    switcher.appendChild(b);
-  });
-
-  if (selectedPet < 0) return;
-  const pet = pets[selectedPet];
-  document.getElementById("pet-name").textContent = pet.name;
-  const tags = document.getElementById("pet-tags");
-  tags.innerHTML = "";
-  [[pet.breed, "tag"], [pet.type, "tag tag-dark"], [pet.gender, "tag tag-light"]].forEach(function (t) {
-    if (!t[0]) return;
-    const tag = document.createElement("span");
-    tag.className = t[1];
-    tag.textContent = t[0];
-    tags.appendChild(tag);
-  });
 }
 
 // Notifications: their requests, newest first, with the Status and Message you set in your sheet.

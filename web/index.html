@@ -776,31 +776,47 @@
       <p id="ret-loading" class="status" hidden>Loading your appointments…</p>
 
       <!-- Their appointments -->
-      <div id="ret-found" class="text-block" hidden>
-        <!-- Pet portfolio: switch between pets (if more than one), then that pet's card -->
-        <div id="pet-switch" class="pet-switch" hidden></div>
-        <div id="pet-card" class="pet-card" hidden>
-          <div class="pet-banner">
-            <img src="images/icon-192.png" alt="" class="pet-avatar">
-          </div>
-          <h2 id="pet-name" class="pet-name" tabindex="-1"></h2>
-          <p id="pet-tags" class="post-tags pet-tags"></p>
+      <div id="ret-found" class="dash" hidden>
+        <!-- Home is a dashboard: short cards, details one tap away (Ellice, Dec 6). Filled in by app.js. -->
+        <h2 id="dash-hello" class="dash-hello" tabindex="-1">Welcome back!</h2>
+
+        <!-- Needs their answer first: a pre-booked year to approve -->
+        <div id="plans-box" hidden></div>
+
+        <!-- Next visit -->
+        <div class="dash-card">
+          <p class="dash-title">📅 Next visit</p>
+          <div id="dash-next"></div>
+          <p id="ret-none" class="dash-empty" hidden>Nothing booked yet. Let's find a time that works for you.</p>
+          <button type="button" class="pill book-home" data-go="screen-book">BOOK AN APPOINTMENT</button>
+          <details id="dash-all" class="dash-more" hidden>
+            <summary id="appts-title">All upcoming visits</summary>
+            <ul id="ret-list" class="appt-list"></ul>
+          </details>
         </div>
 
-        <!-- Rewards: status and progress (filled in by app.js) -->
-        <div id="rewards-box" hidden></div>
-        <!-- Pre-booked schedule waiting for their OK (filled in by app.js) -->
-        <div id="plans-box" hidden></div>
-        <button type="button" class="pill book-home" data-go="screen-book">BOOK AN APPOINTMENT</button>
-        <h2 id="appts-title" class="appts-title" tabindex="-1">Upcoming appointments</h2>
-        <ul id="ret-list" class="appt-list"></ul>
-        <p id="ret-none" hidden>You have no upcoming appointments with us right now.</p>
-
-        <!-- Updates on their appointment and cancel requests (you set Status and Message in your sheet) -->
-        <div id="ret-notes" hidden>
-          <h3 class="section-title">Notifications</h3>
+        <!-- Updates on their requests -->
+        <div id="ret-notes" class="dash-card" hidden>
+          <p class="dash-title">🔔 Updates</p>
           <ul id="notes-list" class="appt-list"></ul>
         </div>
+
+        <!-- VIP: progress at a glance, perks one tap away -->
+        <div id="rewards-box" hidden></div>
+
+        <!-- Their pets -->
+        <div id="dash-pets-card" class="dash-card" hidden>
+          <p class="dash-title">🐾 Your pets</p>
+          <div id="dash-pets" class="dash-pets"></div>
+        </div>
+
+        <!-- Newest Learn post -->
+        <div id="dash-learn" class="dash-card" hidden>
+          <p class="dash-title">📚 Latest from Learn</p>
+          <p id="dash-learn-title" class="dash-learn-title"></p>
+          <button type="button" id="dash-learn-go" class="skip">READ IT</button>
+        </div>
+
         <div class="acct-more">
           <button type="button" class="acct-link" data-go="screen-callback">📞 Request a call</button>
           <button type="button" class="acct-link" data-go="screen-feedback">💬 Feedback</button>
