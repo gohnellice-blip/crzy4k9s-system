@@ -531,3 +531,6 @@ header { background: var(--bg); padding: 4px 0 10px; }
 .both-badge { color: #6b2fa0; }
 
 .bubble-img { display: block; max-width: 220px; max-height: 260px; border-radius: 10px; margin: 4px 0; }
+
+.health-banner { display: grid; gap: 6px; margin: 8px 0; padding: 10px 12px; border: 2px solid #c62828; border-radius: 12px; background: #fdecea; color: #7f1d1d; }
+.health-banner .health-item { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
