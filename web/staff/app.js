@@ -1188,7 +1188,8 @@ function manageControls(a) {
   const row = el('div', { class: 'small-actions' },
     el('button', { class: 'mini', onclick: () => showMove() }, 'Move'),
     el('button', { class: 'mini', onclick: () => showCancel() }, 'Cancel'),
-    el('button', { class: 'mini', onclick: () => showNoShow() }, 'No-show'));
+    el('button', { class: 'mini', onclick: () => showNoShow() }, 'No-show'),
+    el('button', { class: 'mini', onclick: () => showLate() }, 'Late'));
   const panel = el('div');
   box.append(row, panel);
 
@@ -1228,6 +1229,23 @@ function manageControls(a) {
         if (r.error) msg.textContent = r.error.message; else { closeDetail(); load(); }
       } }, 'Confirm cancel'),
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Keep it'), msg));
+  }
+  // Late arrival policy: 10+ min late without letting us know -> $20. 20+ min late: $20 if we fit them in
+  // (even if they let us know), or a 50% late cancellation if we can't.
+  function showLate() {
+    const msg = el('p', { class: 'error' });
+    const run = async (fit) => {
+      const { data, error } = await db.rpc('staff_late_arrival', { p_appointment: a.id, p_fit: fit });
+      if (error) { msg.textContent = error.message; return; }
+      if (!data.ok) { msg.textContent = data.error === 'already' ? 'A late fee is already on this visit.' : 'That didn\'t save.'; return; }
+      closeDetail(); load();
+    };
+    panel.replaceChildren(el('div', { class: 'confirm' },
+      el('p', {}, 'Late arrival. No fee if they let us know before their time and arrived within 20 minutes.'),
+      el('button', { class: 'secondary', onclick: () => run(true) }, 'We fit them in: $20 late fee'),
+      el('button', { class: 'secondary', onclick: () => run(false) }, 'Over 20 min, couldn\'t fit: cancel, 50% fee'),
+      el('p', { class: 'muted' }, 'Fees go on their next visit. A VIP "life happens" pass covers the 50% late cancellation.'),
+      el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'), msg));
   }
   function showNoShow() {
     const msg = el('p', { class: 'error' });

@@ -80,7 +80,7 @@ let petIndex = 0; // which pet the questions are about right now (0 = first pet)
 
 // Change this whenever the policy wording on the last screen changes,
 // so your sheet shows which version each client agreed to.
-const POLICY_VERSION = "Policies v3.1 - 2026-12-06";
+const POLICY_VERSION = "Policies v3.2 - 2026-12-06";
 
 // How many screens deep the client is (so Back never leaves the site).
 let depth = 0;
@@ -116,16 +116,21 @@ function skipIrrelevant(id) {
   return id;
 }
 
+// Every policy name, from the one grouped list in the new-client form (the only copy of the wording).
+function allPolicies() {
+  return Array.from(document.querySelectorAll("#policy-groups [data-policy]")).map((e) => e.dataset.policy);
+}
+function policyGroupsCopy(open) {
+  const copy = document.getElementById("policy-groups").cloneNode(true);
+  copy.removeAttribute("id");
+  if (open) copy.querySelectorAll("details").forEach((d) => { d.open = true; });
+  return copy;
+}
 // Show one screen and hide the rest.
 function showPolicies() {
   const list = document.getElementById("policies-list");
   if (list.children.length) return;
-  document.querySelectorAll("#intake-form .tick.policy input[name=policy]").forEach(function (input) {
-    const item = document.createElement("div");
-    item.className = "policy-item";
-    item.innerHTML = input.parentElement.querySelector("span").innerHTML;  // our own fixed wording
-    list.append(item);
-  });
+  list.append(policyGroupsCopy(true));   // the read-only page shows the full wording
   document.getElementById("policies-version").textContent = "Current version: " + POLICY_VERSION;
 }
 function showScreen(id) {
@@ -819,7 +824,7 @@ intakeForm.addEventListener("submit", async function (event) {
       " | 2nd: " + picked(booking, "bookDay2") + " " + picked(booking, "bookTime2"),
     bookingNot: join(ticked(booking, "bookDaysNot")) + " / " + join(ticked(booking, "bookTimesNot")),
     pets: pets,
-    policies: ticked(intakeForm, "policy"),
+    policies: document.getElementById("sign").checked ? allPolicies() : [],
     signedAs: document.getElementById("sign").checked ? name : "",
     policyVersion: POLICY_VERSION,
     emergencyNotes: value("emergency-notes"),
@@ -1257,13 +1262,7 @@ function fillPolicies(n) {
   {
     // The same policy wording as the new-client form, so there's only one version to keep up to date.
     const list = document.getElementById("agree-list");
-    if (!list.children.length) {
-      document.querySelectorAll("#intake-form .tick.policy:not(.signature)").forEach(function (label) {
-        const copy = label.cloneNode(true);
-        copy.querySelector("input").checked = false;
-        list.append(copy);
-      });
-    }
+    if (!list.children.length) list.append(policyGroupsCopy(false));
     document.getElementById("agree-name").textContent = n.name || "";
   }
 }
@@ -1455,12 +1454,12 @@ document.getElementById("agree-form").addEventListener("submit", async function 
   event.preventDefault();
   const error = document.getElementById("agree-error");
   error.hidden = true;
-  const policies = Array.from(document.querySelectorAll("#agree-list input[name=policy]:checked")).map((c) => c.value);
+  const policies = document.getElementById("agree-sign").checked ? allPolicies() : [];
   try {
     const result = await callSystem("site_checkin", { p: { code: LINK_CODE, kind: "agree", policies: policies,
       signedAs: returning.needs.name, privacy: document.getElementById("agree-privacy").checked,
       emergencyNotes: document.getElementById("agree-notes").value.trim() } }, 20000);
-    if (!result.ok) { error.textContent = "Please tick every policy and sign at the bottom."; error.hidden = false; return; }
+    if (!result.ok) { error.textContent = "Please tick both boxes to agree."; error.hidden = false; return; }
     returning.needs = result;
     if (checkinNeeded()) showCheckin(); else afterCheckin();
     window.scrollTo(0, 0);
