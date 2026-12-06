@@ -2267,3 +2267,25 @@ details.pricing-notice summary { cursor: pointer; font-weight: 700; }
 .policy-full p { margin: 0.35rem 0 0.2rem; font-size: 0.92rem; color: #333; }
 .policies-read .policy-full summary { display: none; }
 .policy-group .policy-item { border-left: 0; padding-left: 0; margin-left: 0; background: none; }
+
+/* ---------- Home dashboard (Dec 6) ---------- */
+.dash { margin: 0; }
+.dash-hello { text-align: left; margin: 0.2rem 0 0.9rem; }
+.dash-card { background: var(--white); border: 2px solid var(--black); border-radius: 16px; padding: 0.9rem 1rem 1rem; margin: 0 0 1rem; box-shadow: 0 3px 0 var(--black); }
+.dash-title { margin: 0 0 0.55rem; font-weight: 800; font-size: 1.05rem; color: var(--red); }
+.dash-empty { margin: 0 0 0.6rem; }
+.dash-next-head { display: flex; gap: 0.8rem; align-items: center; margin-bottom: 0.6rem; }
+.dash-next-text p { margin: 0.1rem 0; }
+.dash-next-when { font-weight: 800; }
+.dash-next-buttons { display: flex; gap: 0.5rem; margin-bottom: 0.4rem; }
+.dash-next-buttons .skip { flex: 1; margin: 0; }
+.dash-card .book-home { margin: 0.4rem 0 0.2rem; width: 100%; }
+.dash-more { margin-top: 0.6rem; }
+.dash-more summary { cursor: pointer; color: var(--red); font-weight: 700; padding: 0.2rem 0; }
+.dash-pets { display: flex; gap: 0.6rem; overflow-x: auto; padding-bottom: 0.2rem; }
+.dash-pet { flex: 0 0 auto; min-width: 7.5rem; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.6rem 0.7rem; border: 2px solid var(--black); border-radius: 14px; background: #fff7f7; cursor: pointer; font: inherit; }
+.dash-pet-icon { font-size: 1.6rem; }
+.dash-pet small { color: #555; }
+.dash-learn-title { font-weight: 700; margin: 0 0 0.5rem; }
+.rewards-card.dash-card .rewards-dots { margin: 0.1rem 0 0.4rem; }
+#ret-notes.dash-card .appt-list { margin: 0; }
