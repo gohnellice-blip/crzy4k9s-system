@@ -80,7 +80,7 @@ let petIndex = 0; // which pet the questions are about right now (0 = first pet)
 
 // Change this whenever the policy wording on the last screen changes,
 // so your sheet shows which version each client agreed to.
-const POLICY_VERSION = "Policies v3.2 - 2026-12-06";
+const POLICY_VERSION = "Policies v3.3 - 2026-12-06";
 
 // How many screens deep the client is (so Back never leaves the site).
 let depth = 0;
@@ -1058,15 +1058,15 @@ function rabiesChoice(name) {
 }
 function radioValue(name) { const el = document.querySelector("input[name='" + name + "']:checked"); return el ? el.value : ""; }
 // A real address: street number + street, and a postal code.
-const ADDRESS_MESSAGE = "Please enter your full address: street number and street, town, and postal code (e.g. 12 Main St, Holland Landing ON L9N 1A1).";
+const ADDRESS_MESSAGE = "Please enter your street number and street, and your town (e.g. 12 Main St, Holland Landing).";
 // A street number then a street name; a unit first is fine ("5-11 Anchor Crt", "Unit 5, 11 Anchor Crt").
 const STREET_RE = /(^|[ ,#-])[0-9]+[A-Za-z]?[ ,]+[A-Za-z]{2,}/;
 function isValidAddress(text) {
   const a = String(text || "").trim();
-  return STREET_RE.test(a) && /[A-Z][0-9][A-Z][ -]?[0-9][A-Z][0-9]/i.test(a) && a.length >= 15;
+  return STREET_RE.test(a) && addressMissing(a).length === 0 && a.length >= 12;
 }
 function addressInput(id) {
-  const input = makeInput(id, "text", { maxlength: "300", autocomplete: "street-address", placeholder: "12 Main St, Holland Landing ON L9N 1A1" }, true);
+  const input = makeInput(id, "text", { maxlength: "300", autocomplete: "street-address", placeholder: "Start typing, then pick your address" }, true);
   input.setAttribute("data-address", "");
   return input;
 }
@@ -1075,8 +1075,8 @@ function addressMissing(text) {
   const a = String(text || "").trim();
   const miss = [];
   if (!STREET_RE.test(a)) miss.push("the street number and street");
-  if (!/[A-Za-z]{3,}.*,?\s*[A-Za-z]{3,}/.test(a.replace(/^.*?[0-9]+[A-Za-z]?[ ,]+/, "")) || a.split(/[ ,]+/).length < 4) miss.push("your town");
-  if (!/[A-Z][0-9][A-Z][ -]?[0-9][A-Z][0-9]/i.test(a)) miss.push("your postal code (like L9N 1A1)");
+  // A town: something after a comma ("45 Grist Mill Rd, Holland Landing"), or enough words ("12 Main St Holland Landing").
+  if (!/,\s*[A-Za-z]{3,}/.test(a) && a.split(/[ ,]+/).filter(Boolean).length < 5) miss.push("your town");
   return miss;
 }
 function addressHint(input) {
@@ -1095,7 +1095,12 @@ document.addEventListener("input", function (event) {
   const input = event.target;
   if (!input.hasAttribute || !input.hasAttribute("data-address")) return;
   input.setCustomValidity(input.value.trim() === "" || isValidAddress(input.value) ? "" : ADDRESS_MESSAGE);
-  addressHint(input);
+  const hint = input.parentElement && input.parentElement.querySelector(".addr-hint");
+  if (hint && !hint.hidden) addressHint(input);   // already showing: update it as they fix it
+});
+document.addEventListener("change", function (event) {
+  const input = event.target;
+  if (input.hasAttribute && input.hasAttribute("data-address")) addressHint(input);
 });
 function checkAddresses(form) {
   form.querySelectorAll("[data-address]").forEach(function (el) {
@@ -1121,6 +1126,21 @@ function loadPlaces() {
   placesReady.catch(() => { placesReady = null; });
   return placesReady;
 }
+// Build "45 Grist Mill Road, Holland Landing, ON L9N 1M7" from what they picked. Google sometimes only
+// knows the street (not the house), so the house number comes from what they picked or typed, the town
+// is the one they know (Holland Landing, not East Gwillimbury), and the postal code is added when known.
+function addressFromPick(main, second, comps, typed) {
+  const get = (type) => { const c = comps.find((x) => (x.types || []).indexOf(type) !== -1); return c ? (c.shortText || c.longText || "") : ""; };
+  let street = main || "";
+  if (!/^[0-9]/.test(street)) {
+    const num = get("street_number") || ((typed || "").match(/^\s*([0-9]+[A-Za-z]?)\b/) || [])[1] || "";
+    street = (num ? num + " " : "") + (street || get("route"));
+  }
+  const town = get("neighborhood") || get("locality") || (second || "").split(",")[0].trim();
+  const prov = get("administrative_area_level_1") || "ON";
+  const postal = get("postal_code");
+  return [street, town, prov + (postal && postal.length >= 6 ? " " + postal : "")].filter(Boolean).join(", ");
+}
 function attachAddressLookup(input) {
   if (input.dataset.lookup) return;
   input.dataset.lookup = "1";
@@ -1130,7 +1150,8 @@ function attachAddressLookup(input) {
   input.insertAdjacentElement("afterend", list);
   let token = null, timer = null, lastQuery = "";
   const close = () => { list.hidden = true; list.replaceChildren(); };
-  input.addEventListener("input", function () {
+  input.addEventListener("input", function (event) {
+    if (!event.isTrusted) return;   // our own fill-in after a pick: don't search again
     clearTimeout(timer);
     const q = input.value.trim();
     if (q.length < 4 || isValidAddress(q)) { close(); return; }
@@ -1148,14 +1169,17 @@ function attachAddressLookup(input) {
         if (!items.length) { close(); return; }
         list.replaceChildren(...items.map(function (pred) {
           const li = document.createElement("li");
-          li.textContent = pred.text.toString().replace(/, Canada$/, "");
+          const main = pred.mainText ? pred.mainText.toString() : "";
+          const second = pred.secondaryText ? pred.secondaryText.toString().replace(/, Canada$/, "") : "";
+          li.textContent = main && second ? main + ", " + second : pred.text.toString().replace(/, Canada$/, "");
           li.addEventListener("mousedown", async function (e) {
             e.preventDefault();
+            input.value = li.textContent;
             try {
               const place = pred.toPlace();
-              await place.fetchFields({ fields: ["formattedAddress"] });
-              input.value = (place.formattedAddress || li.textContent).replace(/, Canada$/, "");
-            } catch (err) { input.value = li.textContent; }
+              await place.fetchFields({ fields: ["addressComponents"] });
+              input.value = addressFromPick(main, second, place.addressComponents || [], q);
+            } catch (err) { /* keep what they picked */ }
             token = null;  // one lookup session per address
             close();
             input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -3603,8 +3627,10 @@ window.addEventListener("popstate", function (event) {
   const item = Array.prototype.find.call(document.querySelectorAll("#feed-list .post"), function (d) { return d.dataset.title === want; });
   if (item) openPost(item, false);
 });
+// Back from a post goes Home (Ellice, Dec 6): their page if they're a client, otherwise the welcome page.
 document.getElementById("post-back").addEventListener("click", function () {
-  if (history.state && history.state.post) history.back(); else closePost();
+  closePost();
+  goTo(returning ? "screen-returning" : "screen-welcome");
 });
 
 /* ---------------- Photo viewer (gallery) ---------------- */
