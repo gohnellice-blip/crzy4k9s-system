@@ -64,10 +64,10 @@ set role service_role;
 select public.texts_incoming('+19055550191', 'HUMAN', 'AC-h-8');
 select public.texts_incoming('+19055550191', 'can you see Biscuit friday?', 'AC-h-9');
 reset role;
-select pg_temp.check('HUMAN: told a person will reply, and the helper stays quiet after that',
+select pg_temp.check('HUMAN: told a person will reply, and the helper still answers what it can (paste-in 75)',
   exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_human')
-  and not exists (select 1 from public.messages m where m.phone = '+19055550191' and m.direction = 'outgoing'
-                  and m.created_at > (select created_at from public.messages where quo_message_id = 'AC-h-8') and m.template <> 'helper_human'));
+  and exists (select 1 from public.messages m where m.phone = '+19055550191' and m.direction = 'outgoing'
+              and m.created_at > (select created_at from public.messages where quo_message_id = 'AC-h-8') and m.template like 'helper_%' and m.template <> 'helper_human'));
 update public.app_settings set value = value || '{"enabled": false, "test_only": true}' where key = 'texting';
 update public.app_settings set value = to_jsonb('approve'::text) where key = 'client_booking';
 -- Emergency contact must be someone else
