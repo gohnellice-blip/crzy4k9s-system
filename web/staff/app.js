@@ -102,6 +102,7 @@ async function enter() {
   drawKey();
   loadMessages();
   countTexts();
+  await loadWorkDays();
   $('who').textContent = 'Signed in as ' + me.display_name;
   show('day');
   await load();
@@ -154,7 +155,12 @@ async function load() {
   if (error) { $('status').textContent = 'Could not load the day: ' + error.message; return; }
   const off = await db.from('time_off').select('id, staff_id, starts_at, ends_at, reason, staff ( display_name )')
     .lt('starts_at', to).gt('ends_at', from).order('starts_at');
-  personalToday = (off.data || []).filter((t) => !showMine || t.staff_id === me.id);
+  const offAll = (off.data || []).filter((t) => !showMine || t.staff_id === me.id);
+  // A whole day off (8+ hours) or a day someone never works (Sundays, Shauntra's Saturdays) shows as CLOSED, not as times.
+  const fullDay = (t) => minutesBetween(t.starts_at, t.ends_at) >= 480
+    || (new Date(t.starts_at) <= new Date(from) && new Date(t.ends_at) >= new Date(to));
+  personalToday = offAll.filter((t) => !fullDay(t));
+  closedToday = closedNames(day, offAll.filter(fullDay), data);
   const ids = [...new Set(data.map((a) => a.client_id))];
   firstVisitClients = new Set();
   if (ids.length) {
@@ -165,9 +171,40 @@ async function load() {
   const rows = showMine ? data.filter((a) => a.appointment_staff.some((s) => s.staff_id === me.id)) : data;
   $('timeline').hidden = view !== 'timeline';
   $('list').hidden = view !== 'list';
-  if (view === 'timeline') { drawTimeline(rows); $('empty').hidden = rows.length + personalToday.length > 0; } else render(rows);
+  drawClosed();
+  if (view === 'timeline') { drawTimeline(rows); $('empty').hidden = rows.length + personalToday.length + closedToday.length > 0; } else render(rows);
   countRequests();
   countToClose();
+}
+
+// ---------- CLOSED days ----------
+let closedToday = []; // [{ name, why }]
+let workDays = null;  // name -> Set of weekdays (0 = Sunday) they normally work
+async function loadWorkDays() {
+  const { data } = await db.from('staff_hours').select('weekday, kind, effective_to, staff ( display_name, active )');
+  workDays = {};
+  for (const h of data || []) {
+    if (h.kind !== 'work' || h.effective_to || !h.staff?.active) continue;
+    (workDays[h.staff.display_name] ??= new Set()).add(h.weekday);
+  }
+}
+function closedNames(d, fullBlocks, appts) {
+  const out = [];
+  const wd = new Date(d + 'T12:00:00Z').getUTCDay();
+  const names = Object.keys(workDays || {}).filter((n) => !showMine || n === me.display_name);
+  for (const n of names) {
+    const busy = appts.some((a) => a.appointment_staff.some((x) => x.staff?.display_name === n));
+    const block = fullBlocks.find((t) => (t.staff?.display_name || '') === n);
+    if (block) out.push({ name: n, why: (block.reason || '').replace(/^Holiday:\s*/, '') });
+    else if (!busy && !workDays[n].has(wd)) out.push({ name: n, why: '' });
+  }
+  return out;
+}
+function drawClosed() {
+  const box = $('closed-day');
+  box.hidden = !closedToday.length;
+  box.replaceChildren(...closedToday.map((c) => el('div', { class: 'closed-row ' + (c.name === 'Shauntra' ? 'shauntra' : 'ellice') },
+    el('strong', {}, 'CLOSED'), ' ', (showMine ? '' : c.name), c.why && !/^(not working|time block)/i.test(c.why) ? ' · ' + c.why : '')));
 }
 
 function personalCard(t) {
@@ -192,7 +229,7 @@ function personalCard(t) {
 function render(rows) {
   const list = $('list');
   list.replaceChildren();
-  $('empty').hidden = rows.length + personalToday.length > 0;
+  $('empty').hidden = rows.length + personalToday.length + closedToday.length > 0;
   const items = [...rows.map((a) => ({ at: a.starts_at, a })), ...personalToday.map((t) => ({ at: t.starts_at, t }))]
     .sort((x, y) => new Date(x.at) - new Date(y.at));
   for (const item of items) {
@@ -1520,7 +1557,7 @@ async function drawMonth() {
   const [ap, off] = await Promise.all([
     db.from('appointments').select('starts_at, ends_at, status, appointment_staff ( staff_id, staff ( display_name ) )')
       .gte('starts_at', from).lt('starts_at', to).in('status', ['booked', 'done']),
-    db.from('time_off').select('staff_id, starts_at, ends_at, staff ( display_name )').lt('starts_at', to).gt('ends_at', from),
+    db.from('time_off').select('staff_id, starts_at, ends_at, reason, staff ( display_name )').lt('starts_at', to).gt('ends_at', from),
   ]);
   if (ap.error) { box.replaceChildren(el('p', { class: 'error' }, 'Could not load the month: ' + ap.error.message)); return; }
   const dayKey = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(iso));
@@ -1533,11 +1570,20 @@ async function drawMonth() {
       t.n += 1; t.mins += minutesBetween(a.starts_at, a.ends_at);
     }
   }
-  const offDays = {}; // date -> set of names
+  const offDays = {}; // date -> set of names with SOME personal time
+  const closedDays = {}; // date -> set of names closed all day
   for (const t of off.data || []) {
     if (showMine && t.staff_id !== me.id) continue;
+    const whole = minutesBetween(t.starts_at, t.ends_at) >= 480;
     for (let d = dayKey(t.starts_at); d <= dayKey(new Date(new Date(t.ends_at) - 1)) && d < next; d = addDays(d, 1)) {
-      (offDays[d] ??= new Set()).add(t.staff?.display_name || 'Groomer');
+      ((whole ? closedDays : offDays)[d] ??= new Set()).add(t.staff?.display_name || 'Groomer');
+    }
+  }
+  for (let d = first; d < next; d = addDays(d, 1)) {
+    const wd = new Date(d + 'T12:00:00Z').getUTCDay();
+    for (const n of Object.keys(workDays || {})) {
+      if (showMine && n !== me.display_name) continue;
+      if (!workDays[n].has(wd) && !(tally[d] || {})[n]) (closedDays[d] ??= new Set()).add(n);
     }
   }
   const today = todayInToronto();
@@ -1555,7 +1601,11 @@ async function drawMonth() {
       ...names.map((n) => el('span', { class: 'm-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') },
         (showMine ? '' : n[0]) + people[n].n,
         el('small', {}, ' ' + Math.round(people[n].mins / 6) / 10 + 'h'))),
-      ...[...(offDays[d] || [])].map((n) => el('span', { class: 'm-off ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') },
+      ...(closedDays[d] && closedDays[d].size >= Object.keys(workDays || {}).filter((n) => !showMine || n === me.display_name).length
+        ? [el('span', { class: 'm-closed' }, 'CLOSED')]
+        : [...(closedDays[d] || [])].map((n) => el('span', { class: 'm-closed ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') },
+            (showMine ? '' : n[0] + ' ') + 'closed'))),
+      ...[...(offDays[d] || [])].filter((n) => !(closedDays[d] || new Set()).has(n)).map((n) => el('span', { class: 'm-off ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') },
         (showMine ? '' : n[0] + ' ') + 'off')),
     ));
   }
