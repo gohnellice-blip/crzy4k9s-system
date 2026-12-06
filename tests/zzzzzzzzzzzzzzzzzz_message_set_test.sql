@@ -77,11 +77,7 @@ select pg_temp.check('"due for a visit" goes out, encouraging booking ahead, and
   exists (select 1 from public.messages where client_id = '10000000-0000-0000-0000-00000000f9a1' and template = 'due_visit'
           and body like '%Booking a few visits ahead keeps Pickles''s skin and coat on track%'));
 reset role;
-select pg_temp.check('message hours: a Wednesday at 10 am is open, 7 pm is closed, a Saturday without nail visits is closed',
-  private.is_open_at(('2027-01-13 10:00')::timestamp at time zone 'America/Toronto')
-  and not private.is_open_at(('2027-01-13 19:00')::timestamp at time zone 'America/Toronto')
-  and not private.is_open_at(('2027-01-16 11:00')::timestamp at time zone 'America/Toronto'));
-select pg_temp.check('"we''ll reply tomorrow morning" after Wednesday closing; "on Monday morning" after Friday',
-  private.next_open_words(('2027-01-13 19:00')::timestamp at time zone 'America/Toronto') = 'tomorrow morning'
-  and private.next_open_words(('2027-01-15 19:00')::timestamp at time zone 'America/Toronto') = 'on Monday morning');
+-- (Paste-in 73: "open" now follows the calendar; see zzzz…_messaging_ready_test.sql.)
+select pg_temp.check('message hours: a Saturday with nothing booked is closed',
+  not private.is_open_at(('2027-01-16 11:00')::timestamp at time zone 'America/Toronto'));
 update public.app_settings set value = value || '{"enabled": false, "test_only": true}' where key = 'texting';
