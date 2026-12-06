@@ -73,6 +73,22 @@ select public.book_appointment('20000000-0000-0000-0000-0000000000d1', pg_temp.s
 select public.book_appointment('20000000-0000-0000-0000-0000000000d1', pg_temp.svc('Nail Trim, single'), pg_temp.at('2030-03-07 10:00'));
 select pg_temp.fails('Ellice is kept to 4 days a week',
   $q$select public.book_appointment('20000000-0000-0000-0000-0000000000d1', pg_temp.svc('Nail Trim, single'), pg_temp.at('2030-03-08 10:00'))$q$, '4 working days');
+-- Dec 6: a day she's already working is never blocked by the day limit (it doesn't add a day).
+select public.book_appointment('20000000-0000-0000-0000-0000000000d1', pg_temp.svc('Nail Trim, single'), pg_temp.at('2030-03-06 16:00'));
+select pg_temp.check('a 4-day week still takes more visits on a day she already works',
+  exists (select 1 from public.appointments a join public.appointment_items i on i.appointment_id = a.id
+           where i.pet_id = '20000000-0000-0000-0000-0000000000d1' and a.starts_at = pg_temp.at('2030-03-06 16:00') and a.status = 'booked'));
+-- Dec 6: the limit only starts on max_days_from (Ellice: Mar 1, 2027).
+update public.staff set max_days_from = date '2027-03-01' where display_name = 'Ellice';
+select pg_temp.fails('after the start date, the 4-day limit still applies',
+  $q$select public.book_appointment('20000000-0000-0000-0000-0000000000d1', pg_temp.svc('Nail Trim, single'), pg_temp.at('2030-03-08 10:00'))$q$, '4 working days');
+update public.staff set max_days_from = date '2031-01-01' where display_name = 'Ellice';
+select public.book_appointment('20000000-0000-0000-0000-0000000000d1', pg_temp.svc('Nail Trim, single'), pg_temp.at('2030-03-08 10:00'));
+select pg_temp.check('before the start date, a 5th day can be booked',
+  exists (select 1 from public.appointments a join public.appointment_items i on i.appointment_id = a.id
+           where i.pet_id = '20000000-0000-0000-0000-0000000000d1' and a.starts_at = pg_temp.at('2030-03-08 10:00') and a.status = 'booked'));
+update public.appointments set status = 'cancelled' where starts_at in (pg_temp.at('2030-03-08 10:00'), pg_temp.at('2030-03-06 16:00'));
+update public.staff set max_days_from = date '2027-03-01' where display_name = 'Ellice';
 set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
 select pg_temp.fails('clients cannot book through this',
   $q$select public.book_appointment('20000000-0000-0000-0000-0000000000d1', pg_temp.svc('Nail Trim, single'), pg_temp.at('2030-03-11 10:00'))$q$, 'Only staff');
