@@ -1311,6 +1311,20 @@ function prefChip(type, name, value, text, checked) {
   input.type = type; input.name = name; input.value = value; input.checked = Boolean(checked);
   label.append(input, bookEl("span", null, text)); return label;
 }
+// ANY DAY / ANY TIME / I'M FLEXIBLE are on/off switches. With ANY TIME on, the time chips hide and every
+// time counts on every day they tick, including days ticked afterwards (Ellice, Dec 6).
+const prefsQuick = { day: false, time: false };
+function drawPrefsQuick() {
+  document.querySelectorAll("#prefs-quick button[data-quick]").forEach(function (b) {
+    const on = b.dataset.quick === "flex" ? prefsQuick.day && prefsQuick.time && document.getElementById("prefs-earlier").checked : prefsQuick[b.dataset.quick];
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  document.getElementById("prefs-anytime-note").hidden = !prefsQuick.time;
+  document.querySelectorAll("#prefs-days .prefs-day").forEach(function (wrap) {
+    const cb = wrap.querySelector("input[name=prefs-day]");
+    wrap.querySelector(".chip-row").hidden = !cb.checked || prefsQuick.time;
+  });
+}
 function showPrefs() {
   const n = returning.needs, p = n.prefs || {};
   const had = {}; (p.days || []).forEach((d) => { had[d.day] = d.when || []; });
@@ -1322,10 +1336,16 @@ function showPrefs() {
     tick.append(cb, bookEl("span", null, label + (day === "sat" ? " (once a month: nail trims and short visits)" : "")));
     const times = bookEl("div", "chip-row");
     PREF_WHEN.forEach(([w, t]) => times.append(prefChip("checkbox", "prefs-when-" + day, w, t, (had[day] || []).indexOf(w) !== -1)));
-    times.hidden = !cb.checked;
-    cb.addEventListener("change", () => { times.hidden = !cb.checked; });
+    cb.addEventListener("change", function () {
+      if (cb.value !== "sat" && !cb.checked) prefsQuick.day = false;
+      drawPrefsQuick();
+    });
     wrap.append(tick, times); return wrap;
   }));
+  // Saved before as every weekday / every time? Show the switches on.
+  const days = p.days || [];
+  prefsQuick.day = ["mon", "tue", "wed", "thu", "fri"].every((d) => d in had);
+  prefsQuick.time = days.length > 0 && days.every((d) => PREF_WHEN.every(([w]) => (d.when || []).indexOf(w) !== -1));
   document.querySelectorAll("input[name=prefs-often]").forEach((r) => { r.checked = r.value === p.how_often; });
   const cats = (n.pet_names || []).filter((pet) => pet.species === "cat");
   const alt = document.getElementById("prefs-alternate");
@@ -1337,30 +1357,34 @@ function showPrefs() {
     }));
   if (p.earlier_ok) document.getElementById("prefs-earlier").checked = true;
   if (p.notes) document.getElementById("prefs-notes").value = p.notes;
+  drawPrefsQuick();
 }
-// Quick picks: any day (Mon–Fri), any time (every time on the ticked days), or flexible (both, plus earlier spots).
+// Quick picks: ANY DAY ticks Mon–Fri, ANY TIME means every time on every ticked day, I'M FLEXIBLE is both plus earlier spots.
+// Each one turns off again with a second tap.
 document.getElementById("prefs-quick").addEventListener("click", function (event) {
   const q = event.target.closest("button[data-quick]");
   if (!q) return;
   const k = q.dataset.quick;
-  document.querySelectorAll("#prefs-days .prefs-day").forEach(function (wrap) {
-    const cb = wrap.querySelector("input[name=prefs-day]");
-    const times = wrap.querySelector(".chip-row");
-    if ((k === "day" || k === "flex") && cb.value !== "sat") { cb.checked = true; times.hidden = false; }
-    if ((k === "time" || k === "flex") && cb.checked) times.querySelectorAll("input").forEach(function (t) { t.checked = true; });
-  });
-  if (k === "flex") document.getElementById("prefs-earlier").checked = true;
-  q.classList.add("picked");
+  const turnOn = q.getAttribute("aria-pressed") !== "true";
+  if (k === "day" || k === "flex") {
+    prefsQuick.day = turnOn;
+    document.querySelectorAll("#prefs-days input[name=prefs-day]").forEach(function (cb) { if (cb.value !== "sat") cb.checked = turnOn; });
+  }
+  if (k === "time" || k === "flex") prefsQuick.time = turnOn;
+  if (k === "flex") document.getElementById("prefs-earlier").checked = turnOn;
+  drawPrefsQuick();
 });
+document.getElementById("prefs-earlier").addEventListener("change", drawPrefsQuick);
 document.getElementById("prefs-form").addEventListener("submit", async function (event) {
   event.preventDefault();
   const error = document.getElementById("prefs-error");
   error.hidden = true;
   const days = Array.from(document.querySelectorAll("input[name=prefs-day]:checked")).map((cb) => ({
-    day: cb.value, when: Array.from(document.querySelectorAll("input[name=prefs-when-" + cb.value + "]:checked")).map((w) => w.value) }));
+    day: cb.value, when: prefsQuick.time ? PREF_WHEN.map(([w]) => w)
+      : Array.from(document.querySelectorAll("input[name=prefs-when-" + cb.value + "]:checked")).map((w) => w.value) }));
   const often = (document.querySelector("input[name=prefs-often]:checked") || {}).value;
   if (!days.length) { error.textContent = "Please tick at least one day that works for you."; error.hidden = false; return; }
-  if (days.some((d) => !d.when.length)) { error.textContent = "Please pick at least one time on each day you ticked."; error.hidden = false; return; }
+  if (days.some((d) => !d.when.length)) { error.textContent = "Please pick at least one time on each day you ticked, or tap ANY TIME."; error.hidden = false; return; }
   if (!often) { error.textContent = "Please choose how often (or Help me choose)."; error.hidden = false; return; }
   try {
     const result = await callSystem("site_onboard", { p: { code: LINK_CODE, kind: "prefs", days: days, howOften: often,
@@ -1853,7 +1877,7 @@ async function drawResult(box) {
       note.append(bookEl("p", null, "Thanks for letting us know. We'll take a close look at:"));
       const ul = bookEl("ul", "book-reasons");
       book.flags.forEach((f) => ul.append(bookEl("li", null, FLAG_TEXT[f])));
-      note.append(ul, bookEl("p", null, "You can book below (we'll confirm it ourselves), or start with a FREE meet & greet (up to 15 minutes) for a more accurate estimate."));
+      note.append(ul, bookEl("p", null, "You can still pick a time below. It's sent to us as a request, and we'll confirm it with you before it's booked. Or start with a FREE meet & greet (up to 15 minutes) for a more accurate estimate."));
       const opts = bookEl("div", "button-stack");
       if (r.consult) {
         const c = bookEl("button", "skip", "BOOK A FREE MEET & GREET INSTEAD"); c.type = "button";
