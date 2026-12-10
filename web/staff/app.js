@@ -353,6 +353,37 @@ function bothBox(p) {
   return box;
 }
 
+// ---------- Easy dog for Shauntra (Dec 10): Automatic / Yes / No ----------
+// Automatic = the strict rule (20 lb or less, easy service, been here before, on schedule, no notes).
+// Yes = she can take this dog even with a note (the other limits still apply). No = never Shauntra.
+function shauntraBox(p) {
+  if (p.species !== 'dog') return null;
+  const box = el('div', { class: 'both-line shauntra-line' });
+  const help = el('p', { class: 'hint' });
+  const HELP = {
+    auto: 'Automatic: only small, easy, on-schedule dogs with no notes go to Shauntra, to fill days she\'s already working.',
+    yes: 'Yes: Shauntra can take ' + p.name + ' even with a note. Still only 20 lb or less, an easy service, on schedule.',
+    no: 'No: ' + p.name + ' always stays with Ellice.',
+  };
+  const draw = (v) => {
+    const pick = (val, label) => el('button', { class: 'mini' + (v === val ? ' on' : ''), onclick: async (ev) => {
+      ev.target.disabled = true;
+      const { error } = await db.from('pets').update({ shauntra_ok: val === 'auto' ? null : val === 'yes' }).eq('id', p.id);
+      if (error) { ev.target.textContent = 'Didn\'t save'; return; }
+      draw(val);
+    } }, label);
+    box.replaceChildren(el('span', { class: 'mini-label' }, 'Easy dog for Shauntra?'),
+      pick('auto', 'Automatic'), pick('yes', '✓ Yes'), pick('no', '✗ No'), help);
+    help.textContent = HELP[v];
+  };
+  // Read separately, so the visit still opens if paste-in 87 hasn't been run yet.
+  db.from('pets').select('shauntra_ok').eq('id', p.id).single().then(({ data, error }) => {
+    if (error) { box.remove(); return; }
+    draw(data.shauntra_ok === true ? 'yes' : data.shauntra_ok === false ? 'no' : 'auto');
+  });
+  return box;
+}
+
 // ---------- Passed away / rehomed / moved: quiet removal (archived, nothing deleted, no texts) ----------
 function retireBox(kind, id, label, what) {
   const box = el('span', { class: 'retire' });
@@ -724,6 +755,7 @@ async function openDetail(id) {
       missing.length ? el('p', { class: 'd-missing' }, 'Ask the owner for: ' + missing.join(', ')) : null,
       keptPriceBox(p, keptAll.filter((k) => k.pet_id === p.id)),
       bothBox(p),
+      shauntraBox(p),
       el('div', { class: 'retire-row' },
         retireBox('pet_passed', p.id, '🌈 Passed away', p.name + ' comes off every upcoming visit'),
         retireBox('pet_rehomed', p.id, 'Rehomed', p.name + ' comes off every upcoming visit')),
@@ -1521,6 +1553,7 @@ async function refreshBooking(changed) {
   const { data: times, error } = await db.rpc($('ignore-rules').checked ? 'available_starts_any' : 'available_starts', { p_pet: pet.id, p_service: service, p_day: day, p_staff: bk.staff });
   $('times').replaceChildren();
   if (error) { $('booking-msg').textContent = error.message; return; }
+  drawWhyNot();
   if (!times.length) { $('booking-msg').textContent = 'No open times on this day for this service. Try another day with the arrows at the top.'; return; }
   const parts = [['Morning', 0, 12], ['Afternoon', 12, 17], ['Evening', 17, 24]];
   for (const [label, from, to] of parts) {
@@ -1529,6 +1562,26 @@ async function refreshBooking(changed) {
     $('times').append(el('p', { class: 'mini-label' }, label),
       el('div', { class: 'times' }, ...inPart.map((t) => el('button', { 'data-t': t, onclick: () => pickTime(t) }, timeFmt.format(new Date(t))))));
   }
+}
+
+// "Why isn't a time showing?" (Dec 10): type any time, get the plain reason, for staff AND for clients online.
+function drawWhyNot() {
+  const pet = currentPet(); const service = $('service').value;
+  if (!pet || !service) { $('why-box').replaceChildren(); return; }
+  const input = el('input', { type: 'time', step: 900, value: '10:00' });
+  const out = el('div', { class: 'why-out' });
+  const ask = async () => {
+    out.replaceChildren(el('p', { class: 'line' }, 'Checking...'));
+    const { data, error } = await db.rpc('staff_why_not', { p_pet: pet.id, p_service: service, p_day: day, p_time: input.value, p_staff: bk.staff });
+    if (error) { out.replaceChildren(el('p', { class: 'error' }, 'Couldn\'t check: ' + error.message)); return; }
+    out.replaceChildren(
+      el('p', {}, el('strong', {}, 'Booking it here: '), data.staff),
+      data.online ? el('p', {}, el('strong', {}, 'Clients online: '), data.online) : null);
+  };
+  $('why-box').replaceChildren(el('details', { class: 'more-options why-not' },
+    el('summary', {}, 'Why isn\'t a time showing?'),
+    el('p', { class: 'hint' }, 'Pick a time to see why it can or can\'t be booked, here and online.'),
+    el('div', { class: 'why-row' }, input, el('button', { class: 'mini', onclick: ask }, 'Check')), out));
 }
 
 // Tapping a time selects it and shows what will be booked, with one "Book it" button.

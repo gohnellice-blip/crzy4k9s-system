@@ -566,3 +566,11 @@ header { background: var(--bg); padding: 4px 0 10px; }
 .away-row { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 6px; }
 .away-pick { display: flex; align-items: center; gap: 0.4rem; font-size: 15px; }
 .away-pick select { font-size: 16px; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); }
+
+/* Easy dog for Shauntra + Why isn't a time showing? (Dec 10) */
+.shauntra-line .mini.on { background: #b3121b; border-color: #b3121b; color: #fff; }
+.shauntra-line .mini-label { margin: 0; flex-basis: 100%; }
+.shauntra-line .hint, .why-not .hint { flex-basis: 100%; margin: 0.2rem 0 0; color: var(--muted); font-size: 13px; }
+.why-not { margin-top: 0.6rem; }
+.why-row { display: flex; gap: 0.4rem; align-items: center; margin: 0.3rem 0; }
+.why-out p { margin: 0.3rem 0; }
