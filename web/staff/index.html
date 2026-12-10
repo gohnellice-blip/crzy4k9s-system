@@ -53,8 +53,8 @@
       </div>
     </header>
     <section id="requests" class="card" hidden>
-      <div class="booking-head"><h2>Requests</h2><button id="close-requests" class="link">Close</button></div>
-      <p class="line">Answer appointment and cancel requests here. Your message shows on the client's personal link.</p>
+      <div class="booking-head"><h2>Requests</h2><button id="close-requests" class="link">‹ Back</button></div>
+      <p class="line">Answer appointment and cancel requests here. Your reply shows on the client's page and goes to them by text.</p>
       <div id="request-list"></div>
     </section>
     <div class="two-buttons">
@@ -62,7 +62,7 @@
       <button id="new-personal" class="secondary">+ Personal time</button>
     </div>
     <section id="personal" class="card" hidden>
-      <div class="booking-head"><h2>Personal time</h2><button id="close-personal" class="link">Close</button></div>
+      <div class="booking-head"><h2>Personal time</h2><button id="close-personal" class="link">‹ Back</button></div>
       <p class="line">For <strong id="personal-day"></strong>. Booking won't offer these times.</p>
       <p class="mini-label">Who</p>
       <div class="seg" id="personal-who"></div>
@@ -76,7 +76,7 @@
     </section>
     <div id="booked-banner" class="booked" hidden></div>
     <section id="booking" class="card" hidden>
-      <div class="booking-head"><h2>New appointment</h2><button id="close-booking" class="link">Close</button></div>
+      <div class="booking-head"><h2>New appointment</h2><button id="close-booking" class="link">‹ Back</button></div>
       <p class="line">For <strong id="booking-day"></strong>. Use the arrows above to change the day.</p>
 
       <div class="step" id="step-client">
@@ -127,7 +127,9 @@
 
         <div class="step">
           <div class="step-title"><span class="num">4</span> Time</div>
-          <label class="check ignore-rules"><input type="checkbox" id="ignore-rules"> Ignore booking rules (e.g. squeeze a nail trim between grooms)</label>
+          <details class="more-options"><summary>More options</summary>
+            <label class="check ignore-rules"><input type="checkbox" id="ignore-rules"> Book outside the rules (e.g. squeeze a nail trim between grooms)</label>
+          </details>
           <div id="times"></div>
           <div id="confirm-box" class="confirm-book" hidden></div>
           <p id="booking-msg" class="error"></p>
@@ -141,8 +143,10 @@
     <p id="empty" class="muted" hidden>Nothing booked this day.</p>
     <!-- Colour key: tucked away at the bottom, open it when you need it -->
     <details class="key-box"><summary>Colour key</summary><div id="kind-key" class="kind-key"></div></details>
-    <button id="close-day" class="link close-day">🌨 Close this day (weather or emergency)</button>
-    <button id="make-test" class="secondary">Add test appointments to this day</button>
+    <button id="close-day" class="link close-day">🌨 Mark salon closed (weather or emergency)</button>
+    <details id="test-tools" class="test-tools" hidden><summary>🧪 Testing tools</summary>
+      <button id="make-test" class="secondary">Add test appointments to this day</button>
+    </details>
     <p id="status" class="muted"></p>
   </main>
 

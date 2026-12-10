@@ -542,3 +542,8 @@ header { background: var(--bg); padding: 4px 0 10px; }
 .m-closed { font-size: 10px; font-weight: 700; letter-spacing: .3px; border-radius: 6px; padding: 1px 3px; background: #eceff1; color: #37474f; white-space: nowrap; }
 .m-closed.ellice { border-left: 3px solid var(--ellice); }
 .m-closed.shauntra { border-left: 3px solid var(--red); }
+
+/* ---------- tucked-away options (Dec 10) ---------- */
+.more-options, .test-tools { margin: 6px 0 10px; font-size: 14px; }
+.more-options summary, .test-tools summary { cursor: pointer; color: var(--muted); }
+.test-tools { text-align: center; }
