@@ -40,6 +40,8 @@ select { display: block; width: 100%; font-size: 17px; padding: 12px; margin-top
 .result { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 6px 0; }
 .small-actions { display: flex; gap: 16px; margin-top: 10px; flex-wrap: wrap; }
 .confirm { background: #f1eff6; border-radius: 10px; padding: 10px; margin-top: 8px; }
+.alone-note { border-left: 4px solid #6b3fa0; }
+.alone-note p { margin: 6px 0; }
 h2 { margin: 0 0 8px; font-size: 20px; }
 
 /* ---------- friendlier, more visual booking ---------- */

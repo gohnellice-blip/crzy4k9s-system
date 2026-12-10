@@ -4,6 +4,7 @@ create or replace function pg_temp.check(label text, ok boolean) returns void la
   $$ begin raise notice '% %', case when ok then 'PASS' else 'FAIL' end, label; end $$;
 reset role;
 update public.app_settings set value = value || '{"enabled": true, "test_only": false}' where key = 'texting';
+update public.booking_rules set active = false where key = 'short_visits_beside';  -- tested in its own file (89)
 create temp table d83 as select (current_date + 70 + ((3 - extract(dow from current_date + 70)::int + 7) % 7))::date as d;  -- a Wednesday 10+ weeks out
 insert into public.clients (id, first_name, phone, text_consent, link_code) values
   ('10000000-0000-0000-0000-0000000083a1', 'Wren', '905-555-0831', true, 'WRENWREN83');
@@ -44,3 +45,5 @@ select pg_temp.check('YES when the offered time is gone: short "just taken" text
 select pg_temp.check('the booked text tells clients to reply C',
   (select value ->> 'approved' from public.app_settings where key = 'text_templates') like '%Reply C to confirm.%');
 update public.app_settings set value = value || '{"enabled": false, "test_only": true}' where key = 'texting';
+reset role;
+update public.booking_rules set active = true where key = 'short_visits_beside';

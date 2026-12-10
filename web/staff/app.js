@@ -1299,15 +1299,34 @@ function manageControls(a) {
   const panel = el('div');
   box.append(row, panel);
 
+  // Short visits booked right beside this one that would be left on their own (paste-in 89).
+  async function leftAlone(id) {
+    const { data } = await db.rpc('staff_left_alone', { p_appointment: id });
+    return data || [];
+  }
+  // After a move or cancel: close, unless a short visit is now on its own; then say so plainly.
+  function doneWithWarning(alone) {
+    if (!alone.length) { closeDetail(); load(); return; }
+    const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+    panel.replaceChildren(el('div', { class: 'confirm alone-note' },
+      el('strong', {}, '\u{1F43E} Heads up: this visit was booked next to it'),
+      ...alone.map((v) => el('p', {}, (v.pets || 'A short visit') + ' \u00b7 ' + fmt.format(new Date(v.starts_at)) + ' \u00b7 ' + v.staff_name)),
+      el('p', { class: 'muted' }, 'It may now be on its own that day. Nothing was changed or sent. Move it if you want to.'),
+      el('button', { class: 'secondary', onclick: () => { closeDetail(); load(); } }, 'OK')));
+  }
+
   function showMove() {
     const input = el('input', { type: 'datetime-local', step: '900' });
+    const anyway = el('input', { type: 'checkbox' });
     const msg = el('p', { class: 'error' });
     panel.replaceChildren(el('div', { class: 'confirm' },
       el('label', {}, 'New date and start time ', input),
+      el('label', { class: 'check ignore-rules' }, anyway, ' Move outside the rules (only for a move you have planned)'),
       el('button', { class: 'secondary', onclick: async () => {
         if (!input.value) { msg.textContent = 'Pick a date and time.'; return; }
-        const { error } = await db.rpc('move_appointment', { p_appointment: a.id, p_new_start: new Date(input.value).toISOString() });
-        if (error) msg.textContent = error.message; else { closeDetail(); load(); }
+        const alone = await leftAlone(a.id);
+        const { error } = await db.rpc(anyway.checked ? 'move_appointment_anyway' : 'move_appointment', { p_appointment: a.id, p_new_start: new Date(input.value).toISOString() });
+        if (error) msg.textContent = error.message; else doneWithWarning(alone);
       } }, 'Move it'),
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'), msg));
   }
@@ -1331,8 +1350,9 @@ function manageControls(a) {
         : 'No fee.')),
       reason,
       el('button', { class: 'secondary', onclick: async () => {
+        const alone = await leftAlone(a.id);
         const r = await db.rpc('cancel_appointment', { p_appointment: a.id, p_confirmed_fee: p.fee_amount, p_reason: reason.value || null, p_told_at: toldAt || null });
-        if (r.error) msg.textContent = r.error.message; else { closeDetail(); load(); }
+        if (r.error) msg.textContent = r.error.message; else doneWithWarning(alone);
       } }, 'Confirm cancel'),
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Keep it'), msg));
   }
