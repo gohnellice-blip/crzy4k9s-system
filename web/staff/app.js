@@ -1865,7 +1865,7 @@ $('close-learn').addEventListener('click', () => { $('learn').hidden = true; doc
 // you can also type one, or tap "Ready for pickup" on an appointment.
 const TEXT_KIND = { approved: 'Booking approved', declined: 'Booking declined', moved: 'Moved', cancelled: 'Cancelled',
   reminder_3day: '3-day reminder', reminder_1hr: '1-hour reminder', ready: 'Ready for pickup', typed: '',
-  request_received: 'Request received', plan_saved: 'Year plan booked', visit_notes: 'Visit notes', earlier: 'Earlier time offered',
+  request_received: 'Request received', plan_saved: 'Year plan booked', visit_notes: 'Visit notes', earlier: 'Earlier time offered', earlier_taken: 'Earlier time already taken',
   no_show: 'Missed appointment', closed: 'Closed today', due_visit: 'Due for a visit', after_hours: 'Auto-reply: closed',
   busy: 'Auto-reply: with pets', confirmed: 'Auto-reply: confirmed', change: 'Auto-reply: change or cancel', new_number: 'Auto-reply: new number',
   quo_app: 'Sent from the Quo app', passed: 'Auto-reply: passed along', unclear: 'Auto-reply: not clear', quo_auto: 'Quo auto-text (missed call / voicemail)' };
@@ -1984,10 +1984,58 @@ async function sendTemplate(a, template, detail = null) {
   return true;
 }
 async function textReady(a) { if (await sendTemplate(a, 'ready')) alert('Sent: ready for pickup.'); }
+// A simple pop-up sheet (instead of browser pop-ups): title, content, a close button.
+function sheet(title, ...kids) {
+  const back = el('div', { class: 'sheet-back', onclick: (e) => { if (e.target === back) back.remove(); } });
+  const close = () => back.remove();
+  back.append(el('div', { class: 'sheet' },
+    el('div', { class: 'sheet-head' }, el('h3', {}, title), el('button', { class: 'sheet-x', 'aria-label': 'Close', onclick: close }, '✕')),
+    ...kids));
+  document.body.append(back);
+  return close;
+}
+// Offer an earlier time: pick a real open time, see the exact text, send. Their YES moves them automatically.
 async function textEarlier(a) {
-  const when = prompt('Which earlier time can you offer? (e.g. "Tuesday, Dec 8 at 10:00 am")');
-  if (!when || !when.trim()) return;
-  if (await sendTemplate(a, 'earlier', when.trim())) alert('Sent. If they reply YES, move them with Edit > Move.');
+  const item = a.appointment_items[0];
+  const staffId = a.appointment_staff[0]?.staff_id;
+  const ymd = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(d));
+  const today = ymd(new Date());
+  const apptDay = ymd(a.starts_at);
+  const dayIn = el('input', { type: 'date', value: today, min: today, max: apptDay });
+  const times = el('div', { class: 'time-grid' });
+  const preview = el('div');
+  const msg = el('p', { class: 'error' });
+  let close;
+  const show = async () => {
+    times.replaceChildren(el('p', { class: 'muted' }, 'Looking…')); preview.replaceChildren(); msg.textContent = '';
+    const { data, error } = await db.rpc('available_starts', { p_pet: item.pet_id, p_service: item.service_id, p_day: dayIn.value, p_staff: staffId });
+    const list = (data || []).filter((t) => new Date(t) < new Date(a.starts_at) && new Date(t) > new Date(Date.now() + 30 * 60000));
+    if (error || !list.length) { times.replaceChildren(el('p', { class: 'muted' }, 'No earlier open times that day.')); return; }
+    times.replaceChildren(...list.map((t) => el('button', { class: 'time-btn', onclick: async () => {
+      times.querySelectorAll('.time-btn').forEach((b) => b.classList.remove('on'));
+      const btn = [...times.children].find((b) => b.textContent === timeFmt.format(new Date(t))); btn?.classList.add('on');
+      const p = await db.rpc('staff_offer_earlier', { p_appt: a.id, p_start: t, p_send: false });
+      if (p.error) { msg.textContent = p.error.message; return; }
+      preview.replaceChildren(el('div', { class: 'text-preview' }, p.data),
+        el('button', { class: 'big-ok', onclick: async () => {
+          const r = await db.rpc('staff_offer_earlier', { p_appt: a.id, p_start: t, p_send: true });
+          if (r.error) { msg.textContent = r.error.message; return; }
+          await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {});
+          close(); toast('Sent. If they reply YES, they\'re moved automatically.');
+        } }, 'Send this text'));
+    } }, timeFmt.format(new Date(t)))));
+  };
+  dayIn.addEventListener('change', show);
+  close = sheet('⏰ Offer an earlier time',
+    el('p', { class: 'muted' }, 'Now booked: ' + dateFmt.format(new Date(a.starts_at)) + ' at ' + timeFmt.format(new Date(a.starts_at))),
+    el('label', { class: 'mini-label' }, 'Day', dayIn), times, preview, msg);
+  show();
+}
+// A short message that fades away (instead of alert()).
+function toast(text) {
+  const t = el('div', { class: 'toast' }, text);
+  document.body.append(t);
+  setTimeout(() => t.remove(), 3500);
 }
 async function textDueVisit(a) { if (await sendTemplate(a, 'due_visit')) alert('Sent.'); }
 

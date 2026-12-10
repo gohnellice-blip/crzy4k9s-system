@@ -4,5 +4,5 @@ create or replace function pg_temp.check(label text, ok boolean) returns void la
   $$ begin raise notice '% %', case when ok then 'PASS' else 'FAIL' end, label; end $$;
 reset role;
 select pg_temp.check('running-late reply: no late fee when they let us know, 20-minute rule still explained',
-  (select value ->> 'late' like '%no late fee%' and value ->> 'late' like '%more than 20 minutes%' and value ->> 'late' not like '%{pet}%'
+  (select value ->> 'late' like '%no late fee%' and value ->> 'late' like '%Over 20 min%' and value ->> 'late' not like '%{pet}%'
      from public.app_settings where key = 'helper_templates'));

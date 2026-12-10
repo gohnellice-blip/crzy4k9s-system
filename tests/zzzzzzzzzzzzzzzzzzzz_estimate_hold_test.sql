@@ -23,7 +23,7 @@ select public.texts_incoming('+19055550192', 'how much for Rex?', 'AC-e-1');
 reset role;
 select pg_temp.check('on time: the price text says when it is good until, and that estimates can change',
   exists (select 1 from public.messages where phone = '+19055550192' and template = 'helper_price'
-          and body like '%Rex''s Full Service, up to 20 lb is $99% + HST if Rex comes in by % After that, catch-up pricing applies. Estimates are subject to change based on condition.%'));
+          and body like '%Rex''s Full Service, up to 20 lb estimate is $99% + HST if Rex comes in by %; catch-up pricing after that. Estimates are subject to change based on condition.%'));
 
 update public.appointments set starts_at = now() - interval '60 days', ends_at = now() - interval '60 days' + interval '1 hour'
  where id = '30000000-0000-0000-0000-00000000eb01';
@@ -32,7 +32,7 @@ select public.texts_incoming('+19055550192', 'what is the price for Rex now?', '
 reset role;
 select pg_temp.check('overdue: the price text includes catch-up pricing and says why',
   exists (select 1 from public.messages where phone = '+19055550192' and template = 'helper_price_late'
-          and body like '%is $120% + HST. That includes catch-up pricing, as it''s been a while since Rex''s last visit.%'));
+          and body like '%is $120% + HST, including catch-up pricing since it''s been a while.%'));
 
 -- Estimate pending
 update public.pets set estimate_hold = 'Discuss coat options' where id = '20000000-0000-0000-0000-00000000eb01';
@@ -73,7 +73,7 @@ select public.texts_incoming('+19055550192', 'how much will Rex cost?', 'AC-e-4'
 reset role;
 select pg_temp.check('booked: the price text uses the booked visit''s estimate',
   exists (select 1 from public.messages where phone = '+19055550192' and template = 'helper_price_booked'
-          and body like '%estimate for Rex''s visit on % is $% + HST. Estimates are subject to change based on condition.%'));
+          and body like '%Rex''s estimate for % is $% + HST. Estimates are subject to change based on condition.%'));
 
 set role anon;
 select pg_temp.check('online booking reports the pet''s kept price, not the menu price',

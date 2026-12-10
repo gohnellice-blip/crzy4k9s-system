@@ -29,10 +29,10 @@ select pg_temp.check('next opening words: "tomorrow", "later today", "on Wednesd
   and private.next_open_words(('2031-05-11 19:00')::timestamp at time zone 'America/Toronto') = 'on Wednesday');
 select pg_temp.check('hours reply: by appointment only, weekdays + one Saturday a month, no fixed reply hours',
   (select value ->> 'hours' from public.app_settings where key = 'helper_templates')
-    = 'We''re open by appointment only, usually weekdays, plus one Saturday a month for nail trims. We reply to messages as soon as we can. You can book or change anytime: {link}');
+    = 'We''re by appointment only, usually weekdays, plus one Saturday a month for nail trims. Book or change anytime: {link}');
 select pg_temp.check('1-hour reminder says "let us know before your appointment time"',
   (select value ->> 'reminder_1hr' from public.app_settings where key = 'text_templates')
-    like '%Running late? Just let us know before your appointment time. - Crzy4k9s & Cats 2%');
+    like '%Running late? Text us before {time}. - Crzy4k9s & Cats 2%');
 
 -- Texts from the Quo number
 insert into public.messages (id, client_id, direction, phone, body, template, status, quo_message_id, sent_at) values

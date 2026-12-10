@@ -41,7 +41,7 @@ select private.queue_reminders();
 select pg_temp.check('3-day reminder queued for the visit 72 hours out, naming the pet, groomer and 48-hour cutoff',
   exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-00000000f7d1' and template = 'reminder_3day'
           and status = 'queued' and phone = '+19055550161'
-          and body like 'Hi Texty! Reminder: Biscuit is booked %with Ellice. Need to change it? Please let us know by % (we need 48 hours'' notice). https://crzy4k9s-system.pages.dev/?c=TEXTY23456%'));
+          and body like 'Hi Texty! Biscuit is booked %with Ellice. Reply C to confirm. Need a change? Please tell us by %: https://crzy4k9s-system.pages.dev/?c=TEXTY23456%'));
 select pg_temp.check('1-hour reminder queued for the visit an hour away (unless quiet hours would push it past the visit)',
   exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-00000000f7d2' and template = 'reminder_1hr'
           and status in ('queued', 'skipped')));
@@ -60,7 +60,7 @@ update public.appointments set starts_at = starts_at + interval '1 day', ends_at
 select pg_temp.check('moving a visit drops its waiting reminder and queues a "moved" text',
   (select status from public.messages where appointment_id = '30000000-0000-0000-0000-00000000f7d1' and template = 'reminder_3day') = 'cancelled'
   and exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-00000000f7d1' and template = 'moved'
-              and body like 'Hi Texty, Biscuit''s appointment is now %'));
+              and body like 'Hi Texty! Biscuit is now booked %'));
 update public.appointments set status = 'cancelled', cancelled_at = now() where id = '30000000-0000-0000-0000-00000000f7d4';
 select pg_temp.check('cancelling queues a "cancelled" text', exists (select 1 from public.messages
   where appointment_id = '30000000-0000-0000-0000-00000000f7d4' and template = 'cancelled'));
@@ -83,7 +83,7 @@ set session_replication_role = origin;
 update public.requests set status = 'denied', message_to_client = 'We''re fully booked that week.' where id = '40000000-0000-0000-0000-00000000f7d5';
 select pg_temp.check('a declined request texts the staff''s note and the link to pick again',
   exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-00000000f7d5' and template = 'declined'
-          and body like 'Hi Texty, thank you so much for thinking of us! Unfortunately we can''t fit Biscuit in on % We''re fully booked that week. We''d love to see you, so please choose another time that works for you: https://%'));
+          and body like 'Hi Texty, sorry, we can''t fit Biscuit in % We''re fully booked that week. Please pick another time: https://%'));
 
 -- A 1-hour reminder left waiting through a pause is dropped, not sent late
 insert into public.messages (client_id, appointment_id, direction, phone, body, template, status, send_after)
@@ -133,7 +133,7 @@ set role authenticated;
 select public.staff_send_text('10000000-0000-0000-0000-00000000f7d1', null, 'ready', '30000000-0000-0000-0000-00000000f7d1');
 select pg_temp.check('after START: "Ready for pickup" goes out now, naming the pet',
   exists (select 1 from public.messages where client_id = '10000000-0000-0000-0000-00000000f7d1' and template = 'ready'
-          and body like 'Hi Texty! Biscuit is all done and ready for pickup!%' and status = 'queued' and send_after <= now()));
+          and body like 'Hi Texty! Biscuit is ready for pickup!%' and status = 'queued' and send_after <= now()));
 select public.staff_set_texting(false);
 do $$ begin
   perform public.staff_send_text('10000000-0000-0000-0000-00000000f7d1', 'hello');
