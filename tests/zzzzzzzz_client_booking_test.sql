@@ -10,6 +10,8 @@ insert into public.pets (id, client_id, name, species, breed, weight_lbs, age_no
 insert into public.pet_health (pet_id, vet_clinic, rabies_status) values ('20000000-0000-0000-0000-0000000000b7', 'HLAH', 'vaccinated');
 create temp table svc as select id from public.services where name = 'Full Service, up to 20 lb';
 update public.services set online_bookable = true where id = (select id from svc);
+reset role;
+update public.booking_rules set active = false where key = 'condense_days';  -- (paste-in 85; back on at the end)
 grant select on svc to anon;
 set role anon;
 select pg_temp.check('booking waits until policies are agreed',
@@ -46,3 +48,4 @@ create temp table res2 as select public.site_book(jsonb_build_object('code', 'BO
 select pg_temp.check('with "instant" mode it books straight away', (select r ->> 'status' = 'booked' from res2));
 reset role;
 update public.app_settings set value = to_jsonb('approve'::text) where key = 'client_booking';
+update public.booking_rules set active = true where key = 'condense_days';
