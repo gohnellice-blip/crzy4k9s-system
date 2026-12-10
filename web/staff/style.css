@@ -560,3 +560,9 @@ header { background: var(--bg); padding: 4px 0 10px; }
 .more-options, .test-tools { margin: 6px 0 10px; font-size: 14px; }
 .more-options summary, .test-tools summary { cursor: pointer; color: var(--muted); }
 .test-tools { text-align: center; }
+
+/* Personal appointments: time away from the salon */
+.away-line { font-weight: 600; margin: 0 0 8px; }
+.away-row { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 6px; }
+.away-pick { display: flex; align-items: center; gap: 0.4rem; font-size: 15px; }
+.away-pick select { font-size: 16px; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); }
