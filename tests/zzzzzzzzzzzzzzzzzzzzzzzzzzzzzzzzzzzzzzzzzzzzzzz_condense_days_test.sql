@@ -2,6 +2,7 @@
 create or replace function pg_temp.check(label text, ok boolean) returns void language plpgsql as
   $$ begin raise notice '% %', case when ok then 'PASS' else 'FAIL' end, label; end $$;
 reset role;
+update public.booking_rules set active = false where key = 'short_visits_beside';  -- tested in its own file (89)
 -- A weekday E (20-45 days out) where Ellice has nothing within 2 weeks either side.
 create temp table e85 as
 select x.d from generate_series(current_date + 20, current_date + 45, interval '1 day') g(d0), lateral (select g.d0::date as d) x
@@ -68,3 +69,5 @@ select pg_temp.check('85h: condensing can be switched off (booking_rules condens
   (select count(*) >= 1 from e85, nail85, private.client_starts('20000000-0000-0000-0000-0000000000c5', nail85.id, e85.d) t));
 update public.booking_rules set active = true where key = 'condense_days';
 update public.staff set empty_day_start = null where id = '00000000-0000-0000-0000-00000000000e';
+reset role;
+update public.booking_rules set active = true where key = 'short_visits_beside';

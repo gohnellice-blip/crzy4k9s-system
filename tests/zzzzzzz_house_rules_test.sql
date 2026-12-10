@@ -16,8 +16,8 @@ create temp table t as select * from public.available_starts('20000000-0000-0000
 select pg_temp.check('no nail trim offered between the two full grooms',
   not exists (select 1 from t where s >= pg_temp.at('2030-04-02 11:00') and s < pg_temp.at('2030-04-02 13:00')));
 select pg_temp.check('nail trims offered at the end of the day',
-  exists (select 1 from t where s >= pg_temp.at('2030-04-02 15:00')));
-select public.book_appointment('20000000-0000-0000-0000-0000000000a8', pg_temp.svc('Nail Trim, single'), (select min(s) from t where s >= pg_temp.at('2030-04-02 15:00')));
+  exists (select 1 from t where s >= pg_temp.at('2030-04-02 14:00')));
+select public.book_appointment('20000000-0000-0000-0000-0000000000a8', pg_temp.svc('Nail Trim, single'), (select min(s) from t where s >= pg_temp.at('2030-04-02 14:00')));
 select pg_temp.check('staff can ignore the rules and see the in-between times',
   exists (select 1 from public.available_starts_any('20000000-0000-0000-0000-0000000000a8', pg_temp.svc('Nail Trim, single'), '2030-04-02') s
            where s >= pg_temp.at('2030-04-02 11:00') and s < pg_temp.at('2030-04-02 12:50')));

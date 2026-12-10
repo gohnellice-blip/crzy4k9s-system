@@ -1,5 +1,6 @@
 -- Tests for booking: who gets booked, estimates, working-day rules, moving.
 \set ON_ERROR_STOP on
+update public.booking_rules set active = false where key = 'short_visits_beside';  -- basic booking mechanics; the rule has its own test (89)
 create or replace function pg_temp.check(label text, ok boolean) returns void language plpgsql as
   $$ begin raise notice '% %', case when ok then 'PASS' else 'FAIL' end, label; end $$;
 create or replace function pg_temp.svc(n text) returns uuid language sql as $$ select id from public.services where name = n $$;
@@ -93,3 +94,5 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000c1';
 select pg_temp.fails('clients cannot book through this',
   $q$select public.book_appointment('20000000-0000-0000-0000-0000000000d1', pg_temp.svc('Nail Trim, single'), pg_temp.at('2030-03-11 10:00'))$q$, 'Only staff');
 reset request.jwt.claim.sub;
+reset role;
+update public.booking_rules set active = true where key = 'short_visits_beside';
