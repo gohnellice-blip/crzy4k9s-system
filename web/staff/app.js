@@ -114,7 +114,10 @@ $('next').addEventListener('click', () => { day = view === 'month' ? addMonths(d
 $('today').addEventListener('click', () => { day = todayInToronto(); load(); });
 $('show-mine').addEventListener('click', () => { showMine = true; remember('showMine', true); load(); });
 $('show-all').addEventListener('click', () => { showMine = false; remember('showMine', false); load(); });
+// Testing only: hidden once test mode is off (config.js), and asks first.
+$('test-tools').hidden = !TEST_MODE;
 $('make-test').addEventListener('click', async () => {
+  if (!confirm('Add pretend TEST appointments to ' + day + '? They show on the real calendar until removed.')) return;
   $('status').textContent = 'Adding test appointments...';
   const { data, error } = await db.rpc('create_test_day', { p_day: day });
   $('status').textContent = error ? 'Could not add test appointments: ' + error.message
@@ -283,7 +286,7 @@ function render(rows) {
   }
 }
 
-let openCloseFor = null;   // after Done, open Close & payment for this appointment
+let openCloseFor = null;   // after Done, open Cash out for this appointment
 async function tap(appointmentId, staffId, what, fromDetail = false) {
   const row = await db.from('appointment_staff').select('actual_start, actual_end')
     .eq('appointment_id', appointmentId).eq('staff_id', staffId).single();
@@ -738,7 +741,7 @@ async function openDetail(id) {
 
   // 8. Changes: closed until you ask for them.
   const changes = a.status === 'booked'
-    ? el('details', { class: 'd-box d-edit', ...(openCloseFor === a.id ? { open: '' } : {}) }, el('summary', {}, '✏️ Edit, close or cancel this appointment'), editControls(a, pets),
+    ? el('details', { class: 'd-box d-edit', ...(openCloseFor === a.id ? { open: '' } : {}) }, el('summary', {}, '✏️ Edit, cash out or cancel this appointment'), editControls(a, pets),
         el('div', { class: 'danger-zone' }, el('p', { class: 'mini-label' }, 'Move, cancel or no-show'), manageControls(a)))
     : null;
 
@@ -927,15 +930,15 @@ function editControls(a, pets) {
     const seg = el('div', { class: 'seg' }, ...[['debit', 'Debit'], ['credit', 'Credit'], ['cash', 'Cash'], ['etransfer', 'E-transfer'], ['other', 'Other']].map(([v, t]) =>
       el('button', { 'data-v': v, class: v === method ? 'on' : '', onclick: (e) => { method = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget); } }, t)));
     const note = el('input', { placeholder: 'Note (optional, e.g. tip included)' });
-    box(el('p', {}, el('strong', {}, 'Close and record payment')),
+    box(el('p', {}, el('strong', {}, '💳 Cash out')),
       el('div', { class: 'd-row' }, el('span', {}, 'Services'), el('strong', {}, money(sub))),
       el('div', { class: 'd-row' }, el('span', {}, 'HST 13%'), el('strong', {}, money(tax))),
       el('div', { class: 'd-row total' }, el('span', {}, 'Total'), el('strong', {}, money(total))),
       el('p', { class: 'line' }, 'Take the payment on the TD terminal first, then record it here. Tips: type the amount actually paid.'),
-      el('p', { class: 'line' }, '💸 Paying by e-Transfer? Close it as E-transfer now: the Interac email confirms it when it arrives (tips are fine), and you hear about it if it never comes.'),
+      el('p', { class: 'line' }, '💸 Paying by e-Transfer? Cash out as E-transfer now: the Interac email confirms it when it arrives (tips are fine), and you hear about it if it never comes.'),
       el('label', { class: 'mini-label' }, 'Amount paid', amount), el('p', { class: 'mini-label' }, 'How'), seg, note,
       el('button', { class: 'primary', onclick: () => run('close_with_payment', { p_appointment: a.id,
-        p_payments: [{ amount: Number(amount.value), method, note: note.value || null }] }) }, 'Close appointment'));
+        p_payments: [{ amount: Number(amount.value), method, note: note.value || null }] }) }, 'Record payment & cash out'));
   }
   async function bookNext() {
     closeDetail();
@@ -957,11 +960,11 @@ function editControls(a, pets) {
       el('button', { class: 'chip', onclick: changeGroomer }, 'Groomer'),
       el('button', { class: 'chip', onclick: changeNote }, 'Note'),
       el('button', { class: 'chip', onclick: bookNext }, 'Book next visit (6 wks)'),
-      el('button', { class: 'chip close-chip', onclick: closeOut }, 'Close & payment')),
+      el('button', { class: 'chip close-chip', onclick: closeOut }, '💳 Cash out')),
     panel);
 }
 
-// ---------- To close: finished visits not closed yet, and e-Transfers to check ----------
+// ---------- To cash out: finished visits not cashed out yet, and e-Transfers to check ----------
 const notPersonal = (rows) => rows.filter((a) => !personalClientIds.has(a.client_id));
 async function countToClose() {
   const [open, etr, auto] = await Promise.all([
@@ -971,7 +974,7 @@ async function countToClose() {
   const nr = await db.from('etransfers_not_received').select('payment_id', { count: 'exact', head: true });
   const n = notPersonal(open.data || []).length, m = etr.count || 0, r = auto.count || 0, k = nr.count || 0;
   $('to-close').hidden = !(n || m || r || k);
-  $('to-close').textContent = '🧾 ' + [n ? n + ' visit' + (n === 1 ? '' : 's') + ' to close' : '', m ? m + ' e-Transfer' + (m === 1 ? '' : 's') + ' to check' : '',
+  $('to-close').textContent = '🧾 ' + [n ? n + ' visit' + (n === 1 ? '' : 's') + ' to cash out' : '', m ? m + ' e-Transfer' + (m === 1 ? '' : 's') + ' to check' : '',
     r ? r + ' auto-match' + (r === 1 ? '' : 'es') + ' to review' : '', k ? k + ' e-Transfer' + (k === 1 ? '' : 's') + ' not received' : ''].filter(Boolean).join(' · ');
 }
 $('to-close').addEventListener('click', () => showToClose());
@@ -1019,14 +1022,14 @@ async function showToClose() {
         + ' · ' + money(total(a)) + (Number(e.tip) > 0 ? ' + ' + money(e.tip) + ' tip' : '')) : null,
       el('div', { class: 'small-actions' },
         el('button', { class: 'secondary', onclick: () => again('staff_etransfer_ok', { p_id: e.id }) }, '✓ Looks right'),
-        el('button', { class: 'link', onclick: () => confirm('Undo this match? The payment is removed and the visit goes back on To close.') && again('staff_etransfer_undo', { p_id: e.id }) }, 'Undo')));
+        el('button', { class: 'link', onclick: () => confirm('Undo this match? The payment is removed and the visit goes back on To cash out.') && again('staff_etransfer_undo', { p_id: e.id }) }, 'Undo')));
   });
   const allOk = autoRows.length > 1 ? el('button', { class: 'link', onclick: async () => {
     if (!confirm('Mark all ' + autoRows.length + ' automatic matches as checked?')) return;
     for (const e of auto.data) { const { error } = await db.rpc('staff_etransfer_ok', { p_id: e.id }); if (error) { msg.textContent = error.message; break; } }
     showToClose(); load();
   } }, 'I checked them all: mark all as right') : null;
-  // Closed as e-Transfer at pickup, but no Interac email after 7 days.
+  // Cashed out as e-Transfer at pickup, but no Interac email after 7 days.
   const nrRows = (nrRes.data || []).map((p) => el('div', { class: 'd-sec' },
     el('div', { class: 'd-row' }, el('span', {}, 'Visit ' + shortDate.format(new Date(p.starts_at)) + ' · ' + [p.first_name, p.last_name].filter(Boolean).join(' ')), el('strong', {}, money(p.amount))),
     el('div', { class: 'small-actions' },
@@ -1034,20 +1037,20 @@ async function showToClose() {
       el('button', { class: 'link', onclick: () => confirm('Still owed? The payment is removed and ' + money(p.amount) + ' goes on their balance for the next visit.') && again('staff_etransfer_still_owed', { p_payment: p.payment_id }) }, 'Still owed'))));
   const sc = scoreRes.data || {};
   const score = el('p', { class: 'line' }, '📊 Last 30 days: ' + (sc.confirmed || 0) + ' e-Transfers confirmed your cash-out · '
-    + (sc.auto_closed || 0) + ' closed visits by themselves · ' + (sc.mismatch || 0) + " didn't match · " + (sc.not_received || 0) + ' not received');
+    + (sc.auto_closed || 0) + ' cashed out visits by themselves · ' + (sc.mismatch || 0) + " didn't match · " + (sc.not_received || 0) + ' not received');
   const visitRows = visits.map((a) => el('div', { class: 'd-sec' },
     el('div', { class: 'd-row' }, el('span', {}, shortDate.format(new Date(a.starts_at)) + ' · ' + who(a) + (pets(a) ? ' · ' + pets(a) : '')), el('strong', {}, money(total(a)))),
     el('div', { class: 'small-actions' },
-      el('button', { class: 'secondary', onclick: () => { openCloseFor = a.id; openDetail(a.id); } }, 'Close & payment'),
+      el('button', { class: 'secondary', onclick: () => { openCloseFor = a.id; openDetail(a.id); } }, '💳 Cash out'),
       el('button', { class: 'link', onclick: () => confirm('Mark this visit as never happened? No fee and no text.') && again('staff_didnt_happen', { p_appointment: a.id }) }, "Didn't happen"))));
   const oldDs = visits.filter((a) => a.source === 'daysmart');
   const before = el('input', { type: 'date' });
   box.replaceChildren(el('div', { class: 'detail-card' },
-    el('div', { class: 'd-head' }, el('h2', {}, 'To close'), closeBtn()), msg, score,
+    el('div', { class: 'd-head' }, el('h2', {}, 'To cash out'), closeBtn()), msg, score,
     nrRows.length ? el('h3', {}, '🔔 E-Transfers not received (' + nrRows.length + ')') : null,
-    nrRows.length ? el('p', { class: 'line' }, 'Closed as e-Transfer at pickup, but no Interac email after 7 days.') : null, ...nrRows,
+    nrRows.length ? el('p', { class: 'line' }, 'Cashed out as e-Transfer at pickup, but no Interac email after 7 days.') : null, ...nrRows,
     el('h3', {}, '✅ Auto-matched e-Transfers: please check (' + autoRows.length + ')'),
-    autoRows.length ? el('p', { class: 'line' }, 'These closed visits by themselves. Check each is the right client and visit. Undo puts everything back.') : el('p', { class: 'muted' }, 'Nothing waiting.'),
+    autoRows.length ? el('p', { class: 'line' }, 'These cashed out visits by themselves. Check each is the right client and visit. Undo puts everything back.') : el('p', { class: 'muted' }, 'Nothing waiting.'),
     ...autoRows, allOk,
     el('h3', {}, '💸 E-Transfers to check (' + etrBoxes.length + ')'),
     etrBoxes.length ? el('button', { class: 'link', onclick: async () => {
@@ -1055,18 +1058,18 @@ async function showToClose() {
       if (error) { msg.textContent = error.message; return; }
       msg.textContent = data + ' more matched (they are now in the list above to check).'; showToClose(); load();
     } }, '↻ Try matching these again') : null,
-    etrBoxes.length ? null : el('p', { class: 'muted' }, 'None. E-Transfers that match a visit close it by themselves.'), ...etrBoxes,
-    el('h3', {}, '🧾 Visits to close (' + visitRows.length + ')'),
+    etrBoxes.length ? null : el('p', { class: 'muted' }, 'None. E-Transfers that match a visit cash it out by themselves.'), ...etrBoxes,
+    el('h3', {}, '🧾 Visits to cash out (' + visitRows.length + ')'),
     visitRows.length ? null : el('p', { class: 'muted' }, 'All caught up!'), ...visitRows,
-    oldDs.length ? el('details', { class: 'd-box' }, el('summary', {}, 'Old DaySmart visits (' + oldDs.length + '): close in one go'),
-      el('p', { class: 'line' }, 'For tickets DaySmart never closed, paid by card or cash before the new system. Matching e-Transfers close first by themselves. Everything still open before this date is closed as "paid, method not recorded":'),
+    oldDs.length ? el('details', { class: 'd-box' }, el('summary', {}, 'Old DaySmart visits (' + oldDs.length + '): cash out in one go'),
+      el('p', { class: 'line' }, 'For tickets DaySmart never closed, paid by card or cash before the new system. Matching e-Transfers cash out first by themselves. Everything still open before this date is cashed out as "paid, method not recorded":'),
       before, el('button', { class: 'secondary', onclick: async () => {
         if (!before.value) { msg.textContent = 'Pick a date.'; return; }
-        if (!confirm('Close every old DaySmart visit before ' + before.value + ' as paid (method not recorded)?')) return;
+        if (!confirm('Cash out every old DaySmart visit before ' + before.value + ' as paid (method not recorded)?')) return;
         const { data, error } = await db.rpc('staff_close_backlog', { p_before: before.value });
         if (error) { msg.textContent = error.message; return; }
-        msg.textContent = 'Closed ' + data + ' old visits.'; showToClose(); load();
-      } }, 'Close old visits')) : null));
+        msg.textContent = 'Cashed out ' + data + ' old visits.'; showToClose(); load();
+      } }, 'Cash out old visits')) : null));
 }
 
 // ---------- Onboarding: who has done the welcome, details, policies and preferences ----------
@@ -1360,7 +1363,10 @@ segment('level-seg', (v) => { bk.level = Number(v); refreshBooking('level'); });
 segment('timing-seg', (v) => { bk.late = Number(v); $('timing-help').textContent = TIMING_HELP[v]; refreshBooking('timing'); });
 segment('groomer-seg', (v) => { bk.staff = v; refreshBooking('groomer'); });
 segment('np-species-seg', (v) => { bk.species = v; });
-$('ignore-rules').addEventListener('change', () => refreshBooking('rules'));
+$('ignore-rules').addEventListener('change', (e) => {
+  if (e.target.checked && !confirm('Book outside the rules?\n\nThis skips the no-gaps rule, nail grouping, daily limits and CLOSED days. Only for a squeeze-in you have planned.')) e.target.checked = false;
+  refreshBooking('rules');
+});
 
 $('new-appt').addEventListener('click', async () => {
   $('booking').hidden = false; $('new-appt').hidden = true; $('booked-banner').hidden = true;
@@ -2062,7 +2068,7 @@ $('texts-search').addEventListener('input', () => {
 
 // Closed today (weather / emergency): cancels every booked visit that day with no fee and texts each client.
 async function closeThisDay() {
-  const reason = prompt('Close ' + day + '? Every booked appointment that day is cancelled with NO fee and each client gets a text.\n\nShort reason for the text (e.g. "snowstorm"):');
+  const reason = prompt('Mark the salon closed on ' + day + '? Every booked appointment that day is cancelled with NO fee and each client gets a text.\n\nShort reason for the text (e.g. "snowstorm"):');
   if (!reason || !reason.trim()) return;
   if (!confirm('Last check: cancel ALL booked appointments on ' + day + ' (' + reason.trim() + ') and text the clients?')) return;
   const { data, error } = await db.rpc('staff_close_day', { p_day: day, p_reason: reason.trim() });
