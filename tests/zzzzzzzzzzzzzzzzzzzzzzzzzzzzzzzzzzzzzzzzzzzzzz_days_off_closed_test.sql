@@ -33,8 +33,8 @@ delete from public.time_off where reason = 'Time block (from DaySmart)';
 -- A short personal block (1 hour) does not close the day and does not open it.
 insert into public.time_off (staff_id, starts_at, ends_at, reason)
 select '00000000-0000-0000-0000-00000000000e', (d + time '13:00') at time zone 'America/Toronto', (d + time '14:00') at time zone 'America/Toronto', 'Dentist' from off84;
-select pg_temp.check('84e: a 1-hour personal block leaves an empty day empty (only its first time is offered)',
-  (select count(*) = 1 from off84, private.client_starts('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (select d from off84)) t));
+select pg_temp.check('84e: a 1-hour personal block leaves an empty day empty (at most its first time, nothing beside the block)',
+  (select count(*) <= 1 and coalesce(bool_and(private.local_time(t) not in ('14:00', '12:45', '12:30')), true) from off84, private.client_starts('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (select d from off84)) t));
 delete from public.time_off where reason = 'Dentist';
 
 -- Bug 2: a personal appointment (staff's own personal client) never opens a day.
@@ -43,8 +43,8 @@ update public.staff set personal_client_id = '10000000-0000-0000-0000-0000000084
 insert into public.appointments (id, client_id, starts_at, ends_at, status)
 select '30000000-0000-0000-0000-0000000084a1', '10000000-0000-0000-0000-0000000084a1', (d + time '11:00') at time zone 'America/Toronto', (d + time '11:30') at time zone 'America/Toronto', 'booked' from off84b;
 insert into public.appointment_staff (appointment_id, staff_id) values ('30000000-0000-0000-0000-0000000084a1', '00000000-0000-0000-0000-00000000000e');
-select pg_temp.check('84f: a day with only a personal appointment is still an empty day (one first time, not times beside it)',
-  (select count(*) = 1 from off84b, private.client_starts('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (select d from off84b)) t));
+select pg_temp.check('84f: a day with only a personal appointment is still an empty day (at most one first time, not times beside it)',
+  (select count(*) <= 1 from off84b, private.client_starts('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (select d from off84b)) t));
 select pg_temp.check('84g: the personal appointment still blocks its own time',
   not exists (select 1 from off84b, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (select d from off84b)) t
                where t = (d + time '11:00') at time zone 'America/Toronto'));

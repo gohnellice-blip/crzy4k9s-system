@@ -589,13 +589,42 @@ function ageText(p) {
   }
   return p.age_note || '';
 }
+// Personal appointments: the time away from the salon (appointment + travel) is what blocks bookings.
+async function awaySection(a, section) {
+  const st = await db.from('app_settings').select('value').eq('key', 'personal_travel_minutes').maybeSingle();
+  const dflt = Number(st.data?.value ?? 30);
+  let before = a.away_before_min ?? dflt, after = a.away_after_min ?? dflt;
+  const line = el('p', { class: 'away-line' });
+  const saved = el('span', { class: 'muted' });
+  const show = () => {
+    const leave = new Date(new Date(a.starts_at).getTime() - before * 60000);
+    const back = new Date(new Date(a.ends_at).getTime() + after * 60000);
+    line.textContent = 'Leave the salon at ' + timeFmt.format(leave) + '  ·  Back at ' + timeFmt.format(back);
+  };
+  const pick = (label, value, onPick) => {
+    const sel = el('select', { 'aria-label': label },
+      ...[0, 15, 30, 45, 60, 90, 120].map((m) => el('option', { value: m, ...(m === value ? { selected: '' } : {}) }, m ? m + ' min' : 'None')));
+    sel.addEventListener('change', async () => {
+      onPick(Number(sel.value)); show(); saved.textContent = 'Saving...';
+      const { error } = await db.from('appointments').update({ away_before_min: before, away_after_min: after }).eq('id', a.id);
+      saved.textContent = error ? 'Could not save: ' + error.message : 'Saved ✓ Clients can\'t book you in this time.';
+    });
+    return el('label', { class: 'away-pick' }, label, ' ', sel);
+  };
+  show();
+  return section('🚗 Time away from the salon', line,
+    el('div', { class: 'away-row' },
+      pick('Travel before', before, (m) => { before = m; }),
+      pick('Travel after', after, (m) => { after = m; })),
+    saved);
+}
 async function openDetail(id) {
   const box = $('detail');
   box.hidden = false; document.body.classList.add('detail-open');
   box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading...')));
   const { data: a, error } = await db.from('appointments')
     .select(`id, client_id, starts_at, ends_at, status, notes, source, cancel_reason,
-             pickup_name, pickup_phone,
+             pickup_name, pickup_phone, away_before_min, away_after_min,
              clients ( id, first_name, last_name, phone, email, address, alternate_contact, text_consent, staff_notes, text_alt_name, text_alt_phone, text_alt_on, text_alt_access ),
              appointment_items ( id, description, quoted_price, final_price, planned_minutes, pet_id, service_id,
                pets ( id, name, species, breed, weight_lbs, birth_date, age_note, coat_type, estimate_hold, needs_both_groomers,
@@ -760,8 +789,10 @@ async function openDetail(id) {
         ? el('p', { class: 'muted' }, 'Already booked ahead until ' + shortDate.format(new Date(bookedAhead)) + '. "Plan the year" shows on their last booked visit.')
         : el('button', { class: 'd-btn', onclick: () => openPlanYear(a, pets, planSlot) }, 'Plan the year'), planSlot) : null;
 
+  const awayBox = kind === 'personal' && a.status === 'booked' ? await awaySection(a, section) : null;
+
   const card = el('div', { class: 'detail-card k-' + kind }, head, actions,
-    alerts.length ? el('div', { class: 'alerts' }, ...alerts) : null,
+    alerts.length ? el('div', { class: 'alerts' }, ...alerts) : null, awayBox,
     services, timesBox, ...petBoxes, fromClient, planBox, client, history, changes);
   box.replaceChildren(card);
   box.scrollTop = 0;

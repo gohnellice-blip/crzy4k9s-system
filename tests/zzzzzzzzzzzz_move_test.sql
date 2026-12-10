@@ -11,6 +11,7 @@ insert into public.pet_health (pet_id, vet_clinic, rabies_status) values ('20000
 insert into public.agreements (client_id, policy_version, policies, signed_as, privacy_consent)
 values ('10000000-0000-0000-0000-0000000000c3', private.current_policy_version(), private.required_policies(), 'Mover', true);
 update public.app_settings set value = to_jsonb('instant'::text) where key = 'client_booking';
+update public.booking_rules set active = false where key = 'condense_days';  -- (paste-in 85; turned back on at the end)
 -- seen before, so instant booking works
 insert into public.appointments (id, client_id, starts_at, ends_at, status) values
   ('30000000-0000-0000-0000-0000000000c3', '10000000-0000-0000-0000-0000000000c3', now() - interval '40 days', now() - interval '40 days' + interval '1 hour', 'done');
@@ -53,3 +54,5 @@ select pg_temp.check('move options say it''s under 24 hours',
   (select public.site_move_options('MOVERS2345', (select id from appt)) ->> 'notice') = 'under24');
 reset role;
 update public.app_settings set value = to_jsonb('approve'::text) where key = 'client_booking';
+reset role;
+update public.booking_rules set active = true where key = 'condense_days';
