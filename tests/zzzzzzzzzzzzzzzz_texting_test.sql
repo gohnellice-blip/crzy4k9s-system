@@ -83,7 +83,7 @@ set session_replication_role = origin;
 update public.requests set status = 'denied', message_to_client = 'We''re fully booked that week.' where id = '40000000-0000-0000-0000-00000000f7d5';
 select pg_temp.check('a declined request texts the staff''s note and the link to pick again',
   exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-00000000f7d5' and template = 'declined'
-          and body like 'Hi Texty, sorry, we can''t fit Biscuit in % We''re fully booked that week. Please pick another time: https://%'));
+          and body like 'Hi Texty! So sorry, we can''t fit Biscuit in on % We''re fully booked that week. We''d love to see you another time! Pick a new time here: https://% or text us anytime%'));
 
 -- A 1-hour reminder left waiting through a pause is dropped, not sent late
 insert into public.messages (client_id, appointment_id, direction, phone, body, template, status, send_after)
