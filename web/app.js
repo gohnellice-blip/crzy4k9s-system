@@ -1969,7 +1969,12 @@ async function loadTimes(skipAhead, startedFrom) {
   document.getElementById("book-prev").disabled = book.from <= isoDay(0);
   document.getElementById("book-range").textContent = dayLabel.format(new Date(book.from + "T12:00:00Z")) + " – " + dayLabel.format(new Date(addIsoDays(book.from, 6) + "T12:00:00Z"));
   let r;
-  try { r = await callSystem("site_available", { p_code: LINK_CODE, p_pet: book.pet.id, p_service: book.service, p_from: book.from, p_days: 7 }, 30000); } catch (e) { r = { ok: false }; }
+  const q = { p_code: LINK_CODE, p_pet: book.pet.id, p_service: book.service, p_from: book.from, p_days: 7 };
+  try {
+    // Flagged answers never get a late end-of-day spot (paste-in 88); before 88 runs, ask the usual way.
+    r = await callSystem("site_available_flagged", Object.assign({ p_flagged: Boolean(book.flags && book.flags.length) }, q), 30000);
+    if (r && r.ok === undefined && r.code) r = await callSystem("site_available", q, 30000);
+  } catch (e) { r = { ok: false }; }
   if (ask !== timesRequest) return; // a newer search started (Earlier/Later/Back)
   if (!r.ok) { box.replaceChildren(bookEl("p", "status", "Sorry, we couldn't load times. Please try again.")); return; }
   const open = r.days.filter((d) => d.times.length);

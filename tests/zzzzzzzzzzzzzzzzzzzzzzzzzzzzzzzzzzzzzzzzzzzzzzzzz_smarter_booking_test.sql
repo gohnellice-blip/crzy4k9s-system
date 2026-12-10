@@ -15,16 +15,17 @@ select x.d from generate_series(current_date + 20, current_date + 45, interval '
  order by 1 limit 1;
 select pg_temp.check('87 set-up: found a quiet day', (select count(*) = 1 from d87));
 create temp table nail87 as select id from public.services where name = 'Nail Trim, single';
+create temp table pp87 as select id from public.services where name = 'Puppy or Kitten Program, up to 5 months';
 create temp table g87 as select id, planned_minutes m from public.services where name = 'Full Service, up to 20 lb';
-grant select on nail87, d87, g87 to authenticated, anon;
+grant select on nail87, d87, g87, pp87 to authenticated, anon;
 
 -- Ellice: a groom 16:30-18:00. A nail trim at 18:00 would end 18:15: past 6 pm and later than her day runs.
 insert into public.appointments (id, client_id, starts_at, ends_at, status)
 select '30000000-0000-0000-0000-0000000087a1', '10000000-0000-0000-0000-0000000000c5',
        (d + time '16:30') at time zone 'America/Toronto', (d + time '18:00') at time zone 'America/Toronto', 'booked' from d87;
 insert into public.appointment_staff (appointment_id, staff_id) values ('30000000-0000-0000-0000-0000000087a1', '00000000-0000-0000-0000-00000000000e');
-select pg_temp.check('87a: latest finish: no 6 pm nail trim that makes Ellice''s day run later',
-  not exists (select 1 from d87, nail87, private.client_starts('20000000-0000-0000-0000-0000000000c5', nail87.id, d87.d) t
+select pg_temp.check('87a: latest finish: no 6 pm puppy visit (not a short visit) that makes Ellice''s day run later',
+  not exists (select 1 from d87, pp87, private.client_starts('20000000-0000-0000-0000-0000000000c5', pp87.id, d87.d) t
                where t = (d87.d + time '18:00') at time zone 'America/Toronto'));
 select pg_temp.check('87c: staff can still book 6 pm',
   exists (select 1 from d87, nail87, private.starts_for('20000000-0000-0000-0000-0000000000c5', nail87.id, d87.d) t
@@ -32,14 +33,14 @@ select pg_temp.check('87c: staff can still book 6 pm',
 update public.appointments set ends_at = ends_at + interval '1 hour' where id = '30000000-0000-0000-0000-0000000087a1';
 select pg_temp.check('87d: when her day already runs to 7 pm, times up to 7 pm are fine',
   private.online_end_ok(array['00000000-0000-0000-0000-00000000000e'::uuid],
-    ((select d from d87) + time '18:30') at time zone 'America/Toronto', ((select d from d87) + time '18:45') at time zone 'America/Toronto')
+    ((select d from d87) + time '18:30') at time zone 'America/Toronto', ((select d from d87) + time '18:45') at time zone 'America/Toronto', '20000000-0000-0000-0000-0000000000c5', (select id from pp87))
   and not private.online_end_ok(array['00000000-0000-0000-0000-00000000000e'::uuid],
-    ((select d from d87) + time '19:00') at time zone 'America/Toronto', ((select d from d87) + time '19:15') at time zone 'America/Toronto'));
+    ((select d from d87) + time '19:00') at time zone 'America/Toronto', ((select d from d87) + time '19:15') at time zone 'America/Toronto', '20000000-0000-0000-0000-0000000000c5', (select id from pp87)));
 select pg_temp.check('87e: Shauntra''s online times end by 4 pm',
   private.online_end_ok(array['00000000-0000-0000-0000-00000000000a'::uuid],
-    ((select d from d87) + time '15:00') at time zone 'America/Toronto', ((select d from d87) + time '16:00') at time zone 'America/Toronto')
+    ((select d from d87) + time '15:00') at time zone 'America/Toronto', ((select d from d87) + time '16:00') at time zone 'America/Toronto', '20000000-0000-0000-0000-0000000000c5', (select id from nail87))
   and not private.online_end_ok(array['00000000-0000-0000-0000-00000000000a'::uuid],
-    ((select d from d87) + time '15:30') at time zone 'America/Toronto', ((select d from d87) + time '16:15') at time zone 'America/Toronto'));
+    ((select d from d87) + time '15:30') at time zone 'America/Toronto', ((select d from d87) + time '16:15') at time zone 'America/Toronto', '20000000-0000-0000-0000-0000000000c5', (select id from nail87)));
 
 -- Scoring: snug between two bookings beats a time at the edge.
 insert into public.appointments (id, client_id, starts_at, ends_at, status)
@@ -57,7 +58,7 @@ create temp table w87 as select
   public.staff_why_not('20000000-0000-0000-0000-0000000000c5', (select id from nail87), (select d from d87), '16:30', null) busy,
   public.staff_why_not('20000000-0000-0000-0000-0000000000c5', (select id from g87), (select d from d87), '11:00', null) gap,
   public.staff_why_not('20000000-0000-0000-0000-0000000000c5', (select id from g87), (select d from d87), '13:45', null) open,
-  public.staff_why_not('20000000-0000-0000-0000-0000000000c5', (select id from nail87), (select d from d87), '19:15', null) late;
+  public.staff_why_not('20000000-0000-0000-0000-0000000000c5', (select id from pp87), (select d from d87), '19:00', null) late;
 reset role;
 select pg_temp.check('87g: why-not explains an already-booked time', (select busy ->> 'staff' like 'Not open:%already has an appointment%' from w87));
 select pg_temp.check('87h: why-not explains the no-gaps rule for clients', (select gap ->> 'staff' like 'Open:%' and gap ->> 'online' like '%gap%' from w87));
