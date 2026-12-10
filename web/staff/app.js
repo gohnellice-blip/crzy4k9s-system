@@ -353,35 +353,35 @@ function bothBox(p) {
   return box;
 }
 
-// ---------- Easy dog for Shauntra (Dec 10): Automatic / Yes / No ----------
-// Automatic = the strict rule (20 lb or less, easy service, been here before, on schedule, no notes).
-// Yes = she can take this dog even with a note (the other limits still apply). No = never Shauntra.
+// ---------- Easy dog for Shauntra (Dec 10): one colour chip, tap to change ----------
+// Grey 🐾 Auto = the strict automatic rule. Red 🐾 Shauntra ✓ = OK even with a note (20 lb, easy service,
+// on schedule still apply). Purple 🐾 Ellice only = never offered to Shauntra.
+const SHAUNTRA_CHIP = {
+  auto: { label: '🐾 Auto', next: 'yes', value: null, tip: 'Automatic: Shauntra only gets small, easy, on-schedule dogs with no notes. Tap to change.' },
+  yes: { label: '🐾 Shauntra ✓', next: 'no', value: true, tip: 'Shauntra can take this dog, even with a note. Tap to change.' },
+  no: { label: '🐾 Ellice only', next: 'auto', value: false, tip: 'Always with Ellice. Tap to change.' },
+};
 function shauntraBox(p) {
   if (p.species !== 'dog') return null;
-  const box = el('div', { class: 'both-line shauntra-line' });
-  const help = el('p', { class: 'hint' });
-  const HELP = {
-    auto: 'Automatic: only small, easy, on-schedule dogs with no notes go to Shauntra, to fill days she\'s already working.',
-    yes: 'Yes: Shauntra can take ' + p.name + ' even with a note. Still only 20 lb or less, an easy service, on schedule.',
-    no: 'No: ' + p.name + ' always stays with Ellice.',
-  };
+  const chip = el('button', { class: 'who-chip' });
   const draw = (v) => {
-    const pick = (val, label) => el('button', { class: 'mini' + (v === val ? ' on' : ''), onclick: async (ev) => {
-      ev.target.disabled = true;
-      const { error } = await db.from('pets').update({ shauntra_ok: val === 'auto' ? null : val === 'yes' }).eq('id', p.id);
-      if (error) { ev.target.textContent = 'Didn\'t save'; return; }
-      draw(val);
-    } }, label);
-    box.replaceChildren(el('span', { class: 'mini-label' }, 'Easy dog for Shauntra?'),
-      pick('auto', 'Automatic'), pick('yes', '✓ Yes'), pick('no', '✗ No'), help);
-    help.textContent = HELP[v];
+    chip.className = 'who-chip who-' + v; chip.textContent = SHAUNTRA_CHIP[v].label;
+    chip.title = SHAUNTRA_CHIP[v].tip; chip.setAttribute('aria-label', SHAUNTRA_CHIP[v].tip); chip.dataset.v = v;
   };
-  // Read separately, so the visit still opens if paste-in 87 hasn't been run yet.
+  chip.addEventListener('click', async () => {
+    const next = SHAUNTRA_CHIP[chip.dataset.v].next;
+    chip.disabled = true;
+    const { error } = await db.from('pets').update({ shauntra_ok: SHAUNTRA_CHIP[next].value }).eq('id', p.id);
+    chip.disabled = false;
+    if (error) { chip.textContent = 'Didn\'t save, tap again'; return; }
+    draw(next);
+  });
+  // Read separately, so the visit still opens even if this setting can't be read.
   db.from('pets').select('shauntra_ok').eq('id', p.id).single().then(({ data, error }) => {
-    if (error) { box.remove(); return; }
+    if (error) { chip.remove(); return; }
     draw(data.shauntra_ok === true ? 'yes' : data.shauntra_ok === false ? 'no' : 'auto');
   });
-  return box;
+  return el('div', { class: 'both-line' }, chip);
 }
 
 // ---------- Passed away / rehomed / moved: quiet removal (archived, nothing deleted, no texts) ----------

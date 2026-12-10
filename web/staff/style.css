@@ -568,9 +568,11 @@ header { background: var(--bg); padding: 4px 0 10px; }
 .away-pick select { font-size: 16px; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); }
 
 /* Easy dog for Shauntra + Why isn't a time showing? (Dec 10) */
-.shauntra-line .mini.on { background: #b3121b; border-color: #b3121b; color: #fff; }
-.shauntra-line .mini-label { margin: 0; flex-basis: 100%; }
-.shauntra-line .hint, .why-not .hint { flex-basis: 100%; margin: 0.2rem 0 0; color: var(--muted); font-size: 13px; }
+.why-not .hint { flex-basis: 100%; margin: 0.2rem 0 0; color: var(--muted); font-size: 13px; }
+.who-chip { border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 600; border: 2px solid; cursor: pointer; }
+.who-auto { background: #f1f1f3; border-color: #d4d4d8; color: #55555b; }
+.who-yes { background: #d60613; border-color: #d60613; color: #fff; }
+.who-no { background: #6b2fa0; border-color: #6b2fa0; color: #fff; }
 .why-not { margin-top: 0.6rem; }
 .why-row { display: flex; gap: 0.4rem; align-items: center; margin: 0.3rem 0; }
 .why-out p { margin: 0.3rem 0; }
