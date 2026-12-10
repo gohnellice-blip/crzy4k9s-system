@@ -1985,23 +1985,52 @@ async function loadTimes(skipAhead, startedFrom) {
   }
   const skipped = book.from !== firstWeek
     ? [bookEl("p", "hint", "Next openings start " + dayLabel.format(new Date(open[0].date + "T12:00:00Z")) + ".")] : [];
-  box.replaceChildren(...skipped, ...open.map(function (d) {
+  // Suggested times (Dec 10): the best few for the pet and our schedule, shown first. Not for moves (same groomer rules).
+  const best = book.move ? [] : (r.best || []);
+  const bestSet = new Set(best.map((b) => b.time));
+  const timeButton = function (d, t, starred) {
+    const b = bookEl("button", "book-time" + (starred ? " best" : ""), (starred ? "⭐ " : "") + timeLabel(t.slice(11)));
+    b.type = "button";
+    b.dataset.suggested = starred ? "1" : "";
+    b.addEventListener("click", function () { pickBookTime(d, t, b); });
+    return b;
+  };
+  const parts = [...skipped];
+  if (best.length) {
+    const pick = bookEl("div", "book-best");
+    pick.append(bookEl("div", "book-day-name", "⭐ Suggested times"),
+      bookEl("p", "hint", "Our top picks for " + book.pet.name + ". Any time below works too."));
+    const row = bookEl("div", "book-times");
+    best.forEach(function (b) {
+      const d = open.find((x) => x.date === b.date);
+      if (!d) return;
+      const btn = timeButton(d, b.time, true);
+      btn.textContent = "⭐ " + dayLabel.format(new Date(d.date + "T12:00:00Z")) + ", " + timeLabel(b.time.slice(11));
+      row.append(btn);
+    });
+    pick.append(row);
+    parts.push(pick, bookEl("p", "book-label", "All open times"));
+  }
+  parts.push(...open.map(function (d) {
     const day = bookEl("div", "book-day");
     day.append(bookEl("div", "book-day-name", dayLabel.format(new Date(d.date + "T12:00:00Z"))));
     const times = bookEl("div", "book-times");
-    d.times.forEach(function (t) {
-      const b = bookEl("button", "book-time", timeLabel(t.slice(11)));
-      b.type = "button";
-      b.addEventListener("click", function () { pickBookTime(d, t, b); });
-      times.append(b);
-    });
+    d.times.forEach(function (t) { times.append(timeButton(d, t, bestSet.has(t))); });
     day.append(times);
     return day;
   }));
+  // Always a way forward: no time that works → we find one together.
+  if (!book.move) {
+    const help = bookEl("div", "book-help");
+    help.append(bookEl("p", "hint", "Don't see a time that works? Tap \"Later\" for more weeks, or request a call and we'll find one with you."), callMeButton());
+    parts.push(help);
+  }
+  box.replaceChildren(...parts);
 }
 function pickBookTime(day, t, button) {
   document.querySelectorAll(".book-time.on").forEach((b) => b.classList.remove("on"));
   button.classList.add("on");
+  book.suggested = button.dataset.suggested === "1";
   if (book.move) return pickMoveTime(day, t);
   // A pet's first visit always waits for a yes from us.
   const instant = book.options.mode !== "approve" && book.pet.seen && !(book.flags && book.flags.length);
@@ -2033,8 +2062,13 @@ function pickBookTime(day, t, button) {
     if (ack && !ack.checked) { msg.textContent = "Please tick the box about pricing and limitations first."; msg.hidden = false; return; }
     go.disabled = true; go.textContent = "Sending…";
     let r;
-    try { r = await callSystem("site_book", { p: { code: LINK_CODE, pet: book.pet.id, service: book.service, start: t, notes: notes.value.trim(), answers: answersText(), dontWant: (book.a.dontWant || "").trim(), earlier: earlierBox.checked,
-      flagged: Boolean(book.flags && book.flags.length), acknowledged: Boolean(ack && ack.checked), flagText: (book.flags || []).map((f) => FLAG_TEXT[f]).join("; "), vip: Boolean(book.vip) } }, 30000); } catch (e) { r = { ok: false }; }
+    const p = { code: LINK_CODE, pet: book.pet.id, service: book.service, start: t, notes: notes.value.trim(), answers: answersText(), dontWant: (book.a.dontWant || "").trim(), earlier: earlierBox.checked,
+      flagged: Boolean(book.flags && book.flags.length), acknowledged: Boolean(ack && ack.checked), flagText: (book.flags || []).map((f) => FLAG_TEXT[f]).join("; "), vip: Boolean(book.vip), suggested: Boolean(book.suggested) };
+    try {
+      r = await callSystem("site_book_suggested", { p: p }, 30000);
+      // Before paste-in 87 runs, that step doesn't exist yet: book the usual way.
+      if (r && r.ok === undefined && r.code) r = await callSystem("site_book", { p: p }, 30000);
+    } catch (e) { r = { ok: false }; }
     if (!r.ok) {
       msg.textContent = r.error === "taken" ? "Sorry, that time was just taken. Please pick another."
         : r.error === "rabies" ? RABIES_REQUIRED + " " + RABIES_NEXT
