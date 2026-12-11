@@ -256,7 +256,7 @@ function render(rows, others = []) {
 
     const kind = kindOf(a);
     const card = el('article', { id: 'appt-' + a.id, class: 'card appt k-' + kind + (running ? ' running' : '') + (finished ? ' finished' : '') + (a.id === justBooked ? ' new' : ''),
-      onclick: (e) => { if (!e.target.closest('button, input, a, select, label')) openDetail(a.id); } },
+      onclick: (e) => { if (!e.target.closest('button, input, a, select, label')) openSheet(a.id); } },
       el('div', { class: 'card-top' },
         el('span', { class: 'time' }, timeFmt.format(new Date(a.starts_at)) + ' – ' + timeFmt.format(new Date(a.ends_at))),
         el('span', { class: 'who-tags' }, ...a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean)
@@ -283,7 +283,7 @@ function otherCard(a) {
   const pets = [...new Set(a.appointment_items.map((i) => i.pets ? (i.pets.species === 'cat' ? '🐱 ' : '🐶 ') + i.pets.name : ''))].filter(Boolean).join('  ');
   const names = a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean);
   return el('article', { class: 'card appt other' + (names.includes('Shauntra') ? ' other-shauntra' : ' other-ellice'),
-    onclick: (e) => { if (!e.target.closest('button')) openDetail(a.id); } },
+    onclick: (e) => { if (!e.target.closest('button')) openSheet(a.id); } },
     el('div', { class: 'other-line' },
       el('span', { class: 'time' }, timeFmt.format(new Date(a.starts_at))),
       el('span', { class: 'other-pet' }, pets || 'Visit'),
@@ -292,6 +292,62 @@ function otherCard(a) {
 }
 
 let openCloseFor = null;   // open Cash out for this appointment when its detail opens
+let openPanelFor = null;   // { id, which }: open Move / Cancel / No-show / Late when the full visit opens
+
+// ---------- The visit sheet (audit plan stage 8): tap a visit → the few things you need, in one place ----------
+// Like DaySmart's pop-up: who/when, the badges that matter now, the next step, and five actions.
+// "More about this visit" opens the full page (nothing was removed from it).
+async function openSheet(id) {
+  const { data: a, error } = await db.from('appointments')
+    .select(`id, client_id, starts_at, ends_at, status, notes, arrived_at, ready_at, picked_up_at,
+             clients ( id, first_name, last_name, phone ),
+             appointment_items ( description, quoted_price, final_price, planned_minutes, pet_id, service_id, pets ( id, name, species, pet_care_notes ( kind ) ) ),
+             appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) ),
+             visit_help ( staff_id, started_at, ended_at )`)
+    .eq('id', id).single();
+  if (error) { openDetail(id); return; }
+  const c = a.clients || {};
+  const name = [c.first_name, c.last_name].filter(Boolean).join(' ');
+  const pets = [...new Map(a.appointment_items.filter((i) => i.pets).map((i) => [i.pets.id, i.pets])).values()];
+  const [rw, fees] = await Promise.all([
+    db.rpc('staff_rewards', { p_client: a.client_id }),
+    db.from('balances').select('amount').eq('client_id', a.client_id).eq('status', 'open')]);
+  const owing = (fees.data || []).reduce((t, f) => t + Number(f.amount), 0);
+  const noteCount = pets.reduce((t, p) => t + (p.pet_care_notes || []).length, 0) + (a.notes ? 1 : 0);
+  const badges = [
+    rw.data?.member ? el('span', { class: 'badge-chip vip' }, '⭐ VIP' + (rw.data.pass_ready ? ' · pass unused' : '')) : null,
+    owing > 0 ? el('span', { class: 'badge-chip money' }, '💲 Owes ' + money(owing)) : null,
+    firstVisitClients.has(a.client_id) ? el('span', { class: 'badge-chip new' }, '🆕 First visit') : null,
+    noteCount ? el('span', { class: 'badge-chip notes' }, '📌 ' + noteCount + (noteCount === 1 ? ' note' : ' notes')) : null,
+  ].filter(Boolean);
+  const digits = (c.phone || '').replace(/\D/g, '');
+  let close = () => {};
+  const full = (which) => { close(); if (which) openPanelFor = { id: a.id, which }; openDetail(a.id); };
+  const icon = (emoji, label, onclick, extra = {}) => el('button', { class: 'sheet-icon', onclick, ...extra }, el('span', { 'aria-hidden': 'true' }, emoji), label);
+  const booked = a.status === 'booked';
+  const contact = el('div', { class: 'sheet-contact', hidden: true },
+    digits ? el('a', { class: 'd-btn', href: 'tel:' + digits }, '📞 Call ' + (c.phone || '')) : el('p', { class: 'muted' }, 'No phone number on file.'),
+    digits ? el('button', { class: 'd-btn', onclick: () => { close(); openTexts({ client_id: a.client_id, phone: c.phone, name }); } }, '💬 Text') : null);
+  const icons = el('div', { class: 'sheet-icons' },
+    booked ? icon('↪', 'Move', () => full('move')) : null,
+    booked ? icon('✖', 'Cancel', () => full('cancel')) : null,
+    icon('📝', 'Notes', () => { close(); openNoteSheet({ client: { id: a.client_id, ...c }, pets, appt: a }, () => openSheet(a.id)); }),
+    icon('📞', 'Contact', () => { contact.hidden = !contact.hidden; }),
+    a.appointment_items.some((i) => i.pet_id && i.service_id) ? icon('🔁', 'Book again', () => { close(); bookAgain(a); }) : null);
+  const steps = stepsBox(a, () => { close(); load(); openSheet(a.id); });
+  close = sheet(pets.map((p) => petIcon(p.species) + ' ' + p.name).join('  ·  ') || 'Visit',
+    el('p', { class: 'sheet-when' }, dateFmt.format(new Date(a.starts_at)) + ' · ' + timeFmt.format(new Date(a.starts_at)) + ' – ' + timeFmt.format(new Date(a.ends_at))),
+    el('p', { class: 'sheet-who' }, el('button', { class: 'link', onclick: () => { close(); openClient(a.client_id); } }, name || 'Client'),
+      ...a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean)
+        .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n))),
+    el('p', { class: 'line' }, a.appointment_items.map((i) => i.description).join(' + ')),
+    badges.length ? el('div', { class: 'sheet-badges' }, ...badges) : null,
+    steps, icons, contact,
+    booked ? el('div', { class: 'small-actions sheet-more-actions' },
+      el('button', { class: 'mini', onclick: () => full('noshow') }, 'No-show'),
+      el('button', { class: 'mini', onclick: () => full('late') }, 'Late')) : null,
+    el('button', { class: 'd-btn sheet-full', onclick: () => full() }, 'More about this visit ›'));
+}
 
 
 // ---------- Find a client: contact, pets, notes, coming up + past visits ----------
@@ -835,6 +891,7 @@ async function awaySection(a, section) {
     saved);
 }
 async function openDetail(id) {
+  document.querySelectorAll('.sheet-back').forEach((b) => b.remove());   // the visit sheet hands over to the full page
   const box = $('detail');
   box.hidden = false; document.body.classList.add('detail-open');
   box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading...')));
@@ -905,6 +962,8 @@ async function openDetail(id) {
   // Rewards: members get their perks; others see how close they are.
   const extras = []; // VIP, gifts, rewards: at the bottom, so the basics come first
   const rw = (await db.rpc('staff_rewards', { p_client: a.client_id })).data;
+  // ⭐ VIP right in the header, no scrolling (audit plan stage 8).
+  if (rw?.member) head.querySelector('.d-tags')?.append(el('span', { class: 'badge-chip vip' }, '⭐ VIP' + (rw.pass_ready ? ' · pass unused' : '')));
   if (rw?.member) extras.push(vipAlert(a, rw, pets));
   else if (rw && rw.kept > 0) extras.push(el('div', { class: 'alert reward-progress' }, '⭐ ' + rw.name + ': ' + rw.kept + ' of ' + rw.needed + ' visits kept on time.'));
 
@@ -1708,6 +1767,11 @@ function manageControls(a) {
       passReady ? el('p', { class: 'muted' }, 'VIP pass: once a year, one late cancellation OR one no-show where they get back to us the same day.') : null,
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'), msg));
   }
+  // Opened from the visit sheet's Move / Cancel / No-show / Late: open that panel straight away.
+  if (openPanelFor && openPanelFor.id === a.id) {
+    const w = openPanelFor.which; openPanelFor = null;
+    setTimeout(() => { ({ move: showMove, cancel: showCancel, noshow: showNoShow, late: showLate })[w]?.(); box.scrollIntoView({ block: 'start' }); }, 0);
+  }
   return box;
 }
 
@@ -2114,8 +2178,8 @@ function drawTimeline(rows) {
         class: 'tl-block k-' + kindOf(a) + state + (a.id === justBooked ? ' new' : ''),
         style: 'top:' + top + 'px;height:' + h + 'px' + (across(a) > 1
           ? ';left:calc(' + (100 * side.get(a.id) / across(a)) + '% + 2px);right:auto;width:calc(' + (100 / across(a)) + '% - 4px)' : ''),
-        onclick: () => openDetail(a.id),
-      }, el('strong', {}, timeFmt.format(new Date(a.starts_at)) + ' ' + pets),
+        onclick: () => openSheet(a.id),
+      }, el('strong', {}, timeFmt.format(new Date(a.starts_at)).replace(/\s?[ap]\.m\./i, '') + ' ' + pets),
          el('span', {}, a.appointment_items.map((i) => i.description).join(' + '))));
     }
     for (const t of personalToday.filter((x) => (x.staff?.display_name || 'Groomer') === name)) {

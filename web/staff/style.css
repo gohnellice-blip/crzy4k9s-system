@@ -669,5 +669,24 @@ header { background: var(--bg); padding: 4px 0 10px; }
   .nav button { padding-top: 6px; padding-bottom: 6px; }
   .nav .date-label { font-size: 17px; }
   .filters .chip { padding: 4px 10px; font-size: 13px; }
-  .two-buttons button { padding: 8px 10px; font-size: 15px; }
+  .two-buttons button { padding: 7px 8px; font-size: 14px; white-space: nowrap; }
+  .to-close-bar { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tl-block { padding: 3px 4px; }
 }
+
+/* ---- The visit sheet (audit plan stage 8) ---- */
+.sheet-when { margin: 0 0 4px; font-weight: 700; }
+.sheet-who { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 4px; }
+.sheet-who .link { font-size: 16px; font-weight: 700; padding: 0; }
+.sheet-badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.badge-chip { display: inline-block; border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 700; background: #f1eff6; color: #3d3550; }
+.badge-chip.vip { background: #ede9fe; color: #5b21b6; }
+.badge-chip.money { background: #fee2e2; color: #991b1b; }
+.badge-chip.new { background: #e0f2fe; color: #075985; }
+.badge-chip.notes { background: #f1f5f9; color: #334155; }
+.sheet-icons { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 12px 0 8px; }
+.sheet-icon { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 1px solid #e5e1ee; background: #fff; border-radius: 14px; padding: 10px 2px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.sheet-icon span { font-size: 22px; line-height: 1; }
+.sheet-contact { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.sheet-more-actions { margin: 4px 0 10px; }
+.sheet-full { width: 100%; margin-top: 4px; }
