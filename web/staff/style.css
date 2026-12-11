@@ -604,3 +604,26 @@ header { background: var(--bg); padding: 4px 0 10px; }
 .m-cell.past { opacity: .55; }
 .m-cell.closed { background: repeating-linear-gradient(135deg, #f3f4f6 0 6px, #e5e7eb 6px 12px); }
 @media (max-width: 420px) { .m-bar { height: 18px; } .m-bar-label { font-size: 10px; padding: 0 3px; } }
+
+/* ---------- Easier for Shauntra (Dec 10): messages pill, find a client, notes, move times ---------- */
+.msg-banner { position: static; }
+.msg-pill { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 999px; border: 2px solid var(--ellice); background: var(--ellice-soft); color: var(--ellice); font-weight: 700; font-size: 16px; }
+.msg-pill-tap { font-weight: 600; font-size: 13px; opacity: .8; }
+.msg-tools { display: flex; justify-content: space-between; }
+.to-close-bar.quiet { background: none; border: 0; box-shadow: none; color: var(--muted); font-weight: 600; font-size: 14px; text-decoration: underline; padding: 4px 0; }
+.find { margin: 8px 0; position: relative; }
+.find input { width: 100%; font-size: 16px; padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--line); background: #fff; }
+.find-results { display: grid; gap: 6px; margin-top: 6px; }
+.visit-row { width: 100%; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: #fff; margin-bottom: 6px; }
+.visit-when { font-weight: 700; }
+.visit-what { grid-column: 1 / -1; color: var(--muted); font-size: 14px; }
+.visit-row .who-tags { grid-row: 1; grid-column: 2; }
+.care-note { margin: 4px 0; padding: 6px 10px; border-left: 3px solid var(--ellice); background: var(--ellice-soft); border-radius: 6px; }
+.pre { white-space: pre-wrap; }
+.note-choices { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.note-choices .chip.on { background: var(--ink); color: #fff; }
+.sheet textarea { width: 100%; font-size: 16px; margin-bottom: 8px; }
+.move-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.move-nav button { font-size: 22px; padding: 4px 14px; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+.move-day { font-size: 17px; text-align: center; flex: 1; }
+.times button.on { background: var(--ink); color: #fff; }
