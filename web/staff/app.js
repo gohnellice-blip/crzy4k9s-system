@@ -1108,7 +1108,10 @@ async function bookAgain(a) {
   const groomer = a.appointment_staff[0]?.staff_id;
   const seg = groomer && $('groomer-seg').querySelector('[data-v="' + groomer + '"]');
   if (seg && !$('groomer-row').hidden) seg.click();
-  $('booking-msg').textContent = 'Book again: ' + weeks + ' weeks after their last visit lands here. Use the arrows to look at other days.';
+  // A note above the times that the booking form doesn't overwrite.
+  document.getElementById('again-hint')?.remove();
+  $('times').before(el('p', { id: 'again-hint', class: 'again-hint' }, '🔁 Book again: this is ' + weeks + ' weeks after the last visit. Use the arrows for other days.'
+    + (svc ? '' : ' Pick the service: last time was "' + (item.description || '').replace(/\s+/g, ' ') + '" (from DaySmart, not on the new menu).')));
   $('booking').scrollIntoView({ behavior: 'smooth' });
 }
 // ---------- 📜 History of this visit: moves, cancels, no-shows, fees (paste-in 92) ----------
@@ -1844,6 +1847,7 @@ $('new-appt').addEventListener('click', async () => {
 });
 $('close-booking').addEventListener('click', resetBooking);
 function resetBooking() {
+  document.getElementById('again-hint')?.remove();
   $('booking').hidden = true; $('new-appt').hidden = false;
   bk.client = null; bk.pet = null; bk.pick = null;
   $('pet-area').hidden = true; $('client-search').value = '';

@@ -690,3 +690,4 @@ header { background: var(--bg); padding: 4px 0 10px; }
 .sheet-contact { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .sheet-more-actions { margin: 4px 0 10px; }
 .sheet-full { width: 100%; margin-top: 4px; }
+.again-hint { background: #ede9fe; color: #3b0764; border-radius: 12px; padding: 8px 12px; font-weight: 600; font-size: 14px; }
