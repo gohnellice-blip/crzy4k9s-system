@@ -14,6 +14,7 @@ const $ = (id) => document.getElementById(id);
 
 let me = null;          // { id, display_name }
 let teamList = [];      // active staff [{ id, display_name }] (for 🤝 helped)
+let msgOpen = false;    // messages pill opened
 let day = todayInToronto();
 // Remembered on this phone/computer between visits (falls back quietly if storage is blocked).
 const saved = (k, d) => { try { return localStorage.getItem('c4k9.' + k) ?? d; } catch { return d; } };
@@ -274,6 +275,116 @@ function render(rows) {
 
 let openCloseFor = null;   // open Cash out for this appointment when its detail opens
 
+
+// ---------- Find a client: contact, pets, notes, coming up + past visits ----------
+const visitWhen = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+function visitRows(rows, empty) {
+  if (!rows || !rows.length) return [el('p', { class: 'muted' }, empty)];
+  return rows.map((v) => el('button', { class: 'visit-row', onclick: () => openDetail(v.id) },
+    el('span', { class: 'visit-when' }, visitWhen.format(new Date(v.starts_at))),
+    el('span', { class: 'visit-what' }, [...new Set((v.appointment_items || []).map((i) => i.pets?.name).filter(Boolean))].join(', ')
+      + ' · ' + (v.appointment_items || []).map((i) => i.description).join(' + ')),
+    el('span', { class: 'who-tags' }, ...(v.appointment_staff || []).map((s) => s.staff?.display_name).filter(Boolean)
+      .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n)))));
+}
+let findTimer = null;
+async function findClients() {
+  const box = $('find-results');
+  const q = $('find-client').value.trim().replace(/[%,()]/g, '');
+  if (q.length < 2) { box.replaceChildren(); return; }
+  const digits = q.replace(/\D/g, '');
+  const people = db.from('clients').select('id, first_name, last_name, phone, pets ( name, species )').limit(8)
+    .or(digits.length >= 3 ? `phone.ilike.%${digits.slice(-4)}%` : `first_name.ilike.%${q}%,last_name.ilike.%${q}%`);
+  const byPet = digits.length >= 3 ? Promise.resolve({ data: [] })
+    : db.from('pets').select('name, species, clients ( id, first_name, last_name, phone )').ilike('name', `%${q}%`).limit(8);
+  const [c, p] = await Promise.all([people, byPet]);
+  const seen = new Map();
+  for (const r of c.data || []) seen.set(r.id, { ...r, petNames: (r.pets || []).map((x) => petIcon(x.species) + ' ' + x.name).join('  ') });
+  for (const r of p.data || []) if (r.clients && !seen.has(r.clients.id)) seen.set(r.clients.id, { ...r.clients, petNames: petIcon(r.species) + ' ' + r.name });
+  if (!seen.size) { box.replaceChildren(el('p', { class: 'line' }, 'Nobody matches "' + q + '".')); return; }
+  box.replaceChildren(...[...seen.values()].map((r) => el('button', { class: 'tile', onclick: () => { box.replaceChildren(); $('find-client').value = ''; openClient(r.id); } },
+    el('span', { class: 'tile-main' }, [r.first_name, r.last_name].filter(Boolean).join(' ')),
+    el('span', { class: 'tile-sub' }, [r.petNames, r.phone].filter(Boolean).join(' · ')))));
+}
+$('find-client').addEventListener('input', () => { clearTimeout(findTimer); findTimer = setTimeout(findClients, 250); });
+
+async function openClient(id) {
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading...')));
+  const nowIso = new Date().toISOString();
+  const pick = 'id, starts_at, status, appointment_items ( description, final_price, quoted_price, pets ( name ) ), appointment_staff ( staff ( display_name ) )';
+  const [cl, up, past, fees] = await Promise.all([
+    db.from('clients').select('id, first_name, last_name, phone, email, address, staff_notes, text_consent, pets ( id, name, species, breed, weight_lbs, status, pet_care_notes ( kind, body, created_at ) )').eq('id', id).single(),
+    db.from('appointments').select(pick).eq('client_id', id).eq('status', 'booked').gte('starts_at', nowIso).order('starts_at').limit(12),
+    db.from('appointments').select(pick).eq('client_id', id).eq('status', 'done').order('starts_at', { ascending: false }).limit(10),
+    db.from('balances').select('amount').eq('client_id', id).eq('status', 'open')]);
+  if (cl.error) { box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'error' }, cl.error.message), closeBtn())); return; }
+  const c = cl.data;
+  const name = [c.first_name, c.last_name].filter(Boolean).join(' ');
+  const digits = (c.phone || '').replace(/\D/g, '');
+  const pets = (c.pets || []).filter((p) => p.status === 'active');
+  const owing = (fees.data || []).reduce((t, f) => t + Number(f.amount), 0);
+  const section = (title, ...kids) => el('section', { class: 'd-box' }, el('h3', {}, title), ...kids);
+  const card = el('div', { class: 'detail-card' },
+    el('div', { class: 'd-top' }, el('div', { class: 'd-top-text' }, el('h2', {}, '👤 ' + name),
+      el('div', { class: 'd-when' }, pets.map((p) => petIcon(p.species) + ' ' + p.name).join('  ·  '))), closeBtn()),
+    el('div', { class: 'd-actions' },
+      digits ? el('a', { class: 'd-btn', href: 'tel:' + digits }, '📞 Call') : null,
+      digits ? el('button', { class: 'd-btn', onclick: () => openTexts({ client_id: c.id, phone: c.phone, name }) }, '💬 Text') : null,
+      el('button', { class: 'd-btn', onclick: () => openNoteSheet({ client: c, pets }, () => openClient(id)) }, '📝 Add a note'),
+      el('button', { class: 'd-btn', onclick: async () => {
+        closeDetail(); view = 'list'; remember('view', view); await load();
+        $('new-appt').click(); await chooseClient({ id: c.id, first_name: c.first_name, last_name: c.last_name, phone: c.phone });
+        $('booking').scrollIntoView({ behavior: 'smooth' });
+      } }, '+ Book')),
+    owing > 0 ? el('div', { class: 'alert money' }, '💲 Owing ' + money(owing)) : null,
+    section('📅 Coming up', ...visitRows(up.data, 'Nothing booked.')),
+    ...pets.map((p) => section(petIcon(p.species) + ' ' + p.name,
+      el('p', { class: 'line' }, [p.breed, p.weight_lbs ? p.weight_lbs + ' lb' : ''].filter(Boolean).join(' · ') || ' '),
+      ...(p.pet_care_notes || []).sort((x, y) => (y.created_at || '').localeCompare(x.created_at || '')).map((n) => el('p', { class: 'care-note' }, '📌 ' + n.body)))),
+    section('🔒 Client notes (private)', c.staff_notes ? el('p', { class: 'pre' }, c.staff_notes.replace(/^From DaySmart:\n/, '')) : el('p', { class: 'muted' }, 'No notes yet.')),
+    section('Contact', el('div', { class: 'facts' },
+      el('div', { class: 'fact' }, el('span', {}, 'Phone'), el('strong', {}, c.phone || '—')),
+      el('div', { class: 'fact' }, el('span', {}, 'Text reminders'), el('strong', {}, c.text_consent ? 'Yes' : 'No')),
+      el('div', { class: 'fact wide' }, el('span', {}, 'Email'), el('strong', {}, c.email || '—')),
+      el('div', { class: 'fact wide' }, el('span', {}, 'Address'), el('strong', {}, c.address || '—')))),
+    section('🕘 Past visits', ...visitRows(past.data, 'No past visits on file.')));
+  box.replaceChildren(card);
+  box.scrollTop = 0;
+}
+
+// 📝 One "Add a note" with three clear places it can go. Nothing here is ever sent to the client.
+function openNoteSheet({ client, pets = [], appt = null }, after) {
+  const text = el('textarea', { rows: '3', placeholder: 'Type the note' });
+  const choices = [
+    ...(appt ? [{ key: 'visit', label: '📝 This visit only' }] : []),
+    ...pets.map((p) => ({ key: 'pet:' + p.id, label: '📌 Always for ' + p.name })),
+    { key: 'client', label: '🔒 About ' + (client.first_name || 'the client') },
+  ];
+  let pick = choices[0].key;
+  const seg = el('div', { class: 'note-choices' }, ...choices.map((c) => el('button', { class: 'chip' + (c.key === pick ? ' on' : ''), onclick: (e) => {
+    pick = c.key; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
+  } }, c.label)));
+  const msg = el('p', { class: 'error' });
+  const stamp = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, month: 'short', day: 'numeric', year: 'numeric' }).format(new Date()) + ' (' + me.display_name + '): ';
+  const close = sheet('📝 Add a note', el('p', { class: 'line' }, 'Private: only staff see notes. Where should it go?'), seg, text,
+    el('button', { class: 'primary', onclick: async () => {
+      const body = text.value.trim();
+      if (!body) { msg.textContent = 'Type the note first.'; return; }
+      let error = null;
+      if (pick === 'visit') {
+        ({ error } = await db.rpc('set_appointment_notes', { p_appointment: appt.id, p_notes: [appt.notes, body].filter(Boolean).join(' · ') }));
+      } else if (pick.startsWith('pet:')) {
+        ({ error } = await db.from('pet_care_notes').insert({ pet_id: pick.slice(4), kind: 'groomer_note', body: stamp + body, author_id: me.id, appointment_id: appt?.id || null }));
+      } else {
+        const cur = (await db.from('clients').select('staff_notes').eq('id', client.id).single()).data?.staff_notes || '';
+        ({ error } = await db.from('clients').update({ staff_notes: (cur ? cur + '\n' : '') + stamp + body }).eq('id', client.id));
+      }
+      if (error) { msg.textContent = 'Could not save: ' + error.message; return; }
+      close(); toast('Note saved'); after?.();
+    } }, 'Save note'), msg);
+}
 
 // ---------- Visit times from steps you already take (paste-in 90) ----------
 // 🔔 Here when the doorbell rings (arrival; starts the clock), 🐾 Ready when the pet is ready
@@ -594,7 +705,7 @@ async function openReportCard(a, pet, slot) {
     slot.replaceChildren(el('p', { class: 'ok' }, send ? '✓ Sent to the client.' : '✓ Draft saved.'));
   };
   slot.replaceChildren(el('div', { class: 'rc-card' },
-    el('h4', {}, '📝 Visit notes for ' + pet.name + (existing?.status === 'sent' ? ' (already sent: sending again updates it)' : '')),
+    el('h4', {}, '📨 Report card for ' + pet.name + ' (goes to the client)' + (existing?.status === 'sent' ? ' (already sent: sending again updates it)' : '')),
     allWell, sectionsBox,
     el('div', { class: 'mini-label' }, 'Home care'), careBox,
     note, el('div', { class: 'mini-label' }, 'After photo (optional)'), file, photoNote, msg,
@@ -742,6 +853,8 @@ async function openDetail(id) {
 
   // 2. Big buttons: the things you do most.
   const actions = el('div', { class: 'd-actions' },
+    el('button', { class: 'd-btn', onclick: () => openNoteSheet({ client: { id: a.client_id, ...c }, pets, appt: a }, () => openDetail(a.id)) }, '📝 Add a note'),
+    el('button', { class: 'd-btn', onclick: () => openClient(a.client_id) }, '👤 Client page'),
     digits ? el('a', { class: 'd-btn', href: 'tel:' + digits }, '📞 Call') : null,
     digits ? el('button', { class: 'd-btn', onclick: () => openTexts({ client_id: a.client_id, phone: c.phone, name: [c.first_name, c.last_name].filter(Boolean).join(' ') }) }, '💬 Text') : null,
     digits && ['booked', 'done'].includes(a.status) && a.ready_at ? el('button', { class: 'd-btn', onclick: () => textReady(a) }, '🐾 Text "ready" again') : null,
@@ -787,7 +900,7 @@ async function openDetail(id) {
     const notes = p.pet_care_notes || [];
     const rcSlot = el('div', { class: 'rc-slot' });
     const rcBtn = ['booked', 'done'].includes(a.status)
-      ? el('button', { class: 'd-btn rc-open', onclick: () => openReportCard(a, p, rcSlot) }, '📝 Visit notes') : null;
+      ? el('button', { class: 'd-btn rc-open', onclick: () => openReportCard(a, p, rcSlot) }, '📨 Report card for the client') : null;
     return section(petIcon(p.species) + ' ' + p.name,
       rcBtn, rcSlot,
       el('div', { class: 'facts' },
@@ -828,7 +941,7 @@ async function openDetail(id) {
       c.text_alt_phone ? fact('Also texts', c.text_alt_name + ', ' + c.text_alt_phone + (c.text_alt_on ? '' : ' (replied STOP)')
         + (c.text_alt_access === 'full' ? ' · FULL ACCESS: can confirm/cancel/accept fees' : ' · texts only'), 'wide') : null,
       a.pickup_phone ? fact('Picking up this visit', a.pickup_name + ', ' + a.pickup_phone + ' (gets the ready text)', 'wide') : null),
-    c.staff_notes ? el('details', { class: 'd-notes' }, el('summary', {}, 'Client notes'), el('p', {}, c.staff_notes.replace(/^From DaySmart:\n/, ''))) : null,
+    c.staff_notes ? el('div', { class: 'd-notes' }, el('strong', {}, '🔒 Client notes (private)'), el('p', { class: 'pre' }, c.staff_notes.replace(/^From DaySmart:\n/, ''))) : null,
     retireBox('client_moved', c.id, 'Moved away', 'all of ' + (c.first_name || 'this client') + "'s upcoming visits will be cancelled and the household archived"));
 
   // 7. History, compact.
@@ -837,6 +950,11 @@ async function openDetail(id) {
       el('span', {}, el('b', {}, shortDate.format(new Date(h.starts_at))), '  ' + h.appointment_items.map((i) => i.description).join(' + ')),
       el('strong', {}, money(h.appointment_items.reduce((t, i) => t + Number(i.final_price ?? i.quoted_price ?? 0), 0)))))
       : [el('p', { class: 'muted' }, 'No earlier visits on file.')]));
+
+  // 7b. Coming up: this client's next booked visits.
+  const upNext = await db.from('appointments').select('id, starts_at, appointment_items ( description, pets ( name ) ), appointment_staff ( staff ( display_name ) )')
+    .eq('client_id', a.client_id).eq('status', 'booked').gt('starts_at', a.starts_at).order('starts_at').limit(6);
+  const comingUp = section('📅 Coming up', ...visitRows(upNext.data, 'Nothing booked after this visit.'));
 
   // 7c. Actual times: fill in or fix Start/Done afterwards (e.g. you were at the door, not the screen).
   const timesBox = ['booked', 'done'].includes(a.status) ? timesSection(a, section) : null;
@@ -866,7 +984,7 @@ async function openDetail(id) {
 
   const card = el('div', { class: 'detail-card k-' + kind }, head, stepsBox(a, again), helpChips(a, again), actions,
     alerts.length ? el('div', { class: 'alerts' }, ...alerts) : null, awayBox,
-    services, timesBox, ...petBoxes, fromClient, planBox, client, history, changes);
+    services, timesBox, ...petBoxes, fromClient, planBox, client, comingUp, history, changes);
   box.replaceChildren(card);
   box.scrollTop = 0;
 }
@@ -1069,15 +1187,29 @@ function editControls(a, pets) {
 
 // ---------- To cash out: finished visits not cashed out yet, and e-Transfers to check ----------
 const notPersonal = (rows) => rows.filter((a) => !personalClientIds.has(a.client_id));
+// The bar on the day screen counts the last 2 weeks only, so the old DaySmart backlog doesn't look like
+// something's wrong. Everything (old included) is still on "To cash out" when you tap it.
+const RECENT_DAYS = 14;
 async function countToClose() {
-  const [open, etr, auto] = await Promise.all([
-    db.from('appointments').select('id, client_id').eq('status', 'booked').lt('ends_at', new Date().toISOString()).limit(2000),
-    db.from('etransfers').select('id', { count: 'exact', head: true }).eq('status', 'check'),
-    db.from('etransfers').select('id', { count: 'exact', head: true }).eq('status', 'matched').is('reviewed_at', null)]);
+  const since = new Date(Date.now() - RECENT_DAYS * 86400000).toISOString();
+  const [open, etr, auto, old] = await Promise.all([
+    db.from('appointments').select('id, client_id').eq('status', 'booked').lt('ends_at', new Date().toISOString()).gte('starts_at', since).limit(2000),
+    db.from('etransfers').select('id', { count: 'exact', head: true }).eq('status', 'check').gte('received_at', since),
+    db.from('etransfers').select('id', { count: 'exact', head: true }).eq('status', 'matched').is('reviewed_at', null).gte('received_at', since),
+    db.from('appointments').select('id', { count: 'exact', head: true }).eq('status', 'booked').lt('starts_at', since)]);
   const nr = await db.from('etransfers_not_received').select('payment_id', { count: 'exact', head: true });
   const n = notPersonal(open.data || []).length, m = etr.count || 0, r = auto.count || 0, k = nr.count || 0;
-  $('to-close').hidden = !(n || m || r || k);
-  $('to-close').textContent = '🧾 ' + [n ? n + ' visit' + (n === 1 ? '' : 's') + ' to cash out' : '', m ? m + ' e-Transfer' + (m === 1 ? '' : 's') + ' to check' : '',
+  const bar = $('to-close');
+  bar.classList.remove('quiet');
+  if (!(n || m || r || k)) {
+    // Only the old backlog is left: Ellice gets a quiet link to it; Shauntra sees nothing.
+    bar.hidden = !(me.can_track_others && (old.count || 0) > 0);
+    bar.classList.add('quiet');
+    bar.textContent = '🧾 Older cash-outs to tidy up';
+    return;
+  }
+  bar.hidden = false;
+  bar.textContent = '🧾 ' + [n ? n + ' visit' + (n === 1 ? '' : 's') + ' to cash out' : '', m ? m + ' e-Transfer' + (m === 1 ? '' : 's') + ' to check' : '',
     r ? r + ' auto-match' + (r === 1 ? '' : 'es') + ' to review' : '', k ? k + ' e-Transfer' + (k === 1 ? '' : 's') + ' not received' : ''].filter(Boolean).join(' · ');
 }
 $('to-close').addEventListener('click', () => showToClose());
@@ -1255,11 +1387,20 @@ async function loadMessages() {
   const forMe = data.filter((m) => !m.done && m.author_id !== me.id && (!m.to_id || m.to_id === me.id));
   const banner = $('msg-banner');
   banner.hidden = !forMe.length;
-  banner.replaceChildren(...forMe.map((m) => el('div', { class: 'msg' + (m.urgent ? ' urgent' : '') + (m.author?.display_name === 'Shauntra' ? ' from-shauntra' : ' from-ellice') },
+  // One message shows as a card; more than one fold into a small pill so the day stays visible on a phone.
+  const cards = forMe.map((m) => el('div', { class: 'msg' + (m.urgent ? ' urgent' : '') + (m.author?.display_name === 'Shauntra' ? ' from-shauntra' : ' from-ellice') },
     el('div', { class: 'msg-text' },
       el('div', { class: 'msg-from' }, (m.urgent ? '❗ ' : '✉ ') + (m.author?.display_name || 'Message') + ' · ' + timeFmt.format(new Date(m.created_at))),
       el('div', { class: 'msg-body' }, m.body)),
-    el('button', { class: 'msg-ok', onclick: async () => { await db.rpc('ack_staff_message', { p_id: m.id }); loadMessages(); } }, 'Got it ✓'))));
+    el('button', { class: 'msg-ok', onclick: async () => { await db.rpc('ack_staff_message', { p_id: m.id }); loadMessages(); } }, 'Got it ✓')));
+  if (forMe.length > 1 && !msgOpen) {
+    banner.replaceChildren(el('button', { class: 'msg-pill', onclick: () => { msgOpen = true; loadMessages(); } },
+      '✉ ' + forMe.length + ' messages', el('span', { class: 'msg-pill-tap' }, 'tap to read')));
+  } else {
+    banner.replaceChildren(...cards, forMe.length > 1 ? el('div', { class: 'msg-tools' },
+      el('button', { class: 'link', onclick: async () => { for (const m of forMe) await db.rpc('ack_staff_message', { p_id: m.id }); msgOpen = false; loadMessages(); } }, '✓ Got them all'),
+      el('button', { class: 'link', onclick: () => { msgOpen = false; loadMessages(); } }, 'Fold up')) : null);
+  }
   // Urgent: takes over the whole screen until "Got it".
   const urgentOne = forMe.find((m) => m.urgent);
   const over = $('urgent-overlay');
@@ -1355,20 +1496,52 @@ function manageControls(a) {
       el('button', { class: 'secondary', onclick: () => { closeDetail(); load(); } }, 'OK')));
   }
 
+  // Move: pick a day, tap one of the times that work (same checks as the move itself).
   function showMove() {
-    const input = el('input', { type: 'datetime-local', step: '900' });
+    let moveDay = dayOf(a.starts_at);
     const anyway = el('input', { type: 'checkbox' });
+    const dateIn = el('input', { type: 'date', value: moveDay });
+    const times = el('div');
     const msg = el('p', { class: 'error' });
-    panel.replaceChildren(el('div', { class: 'confirm' },
-      el('label', {}, 'New date and start time ', input),
-      el('label', { class: 'check ignore-rules' }, anyway, ' Move outside the rules (only for a move you have planned)'),
-      el('button', { class: 'secondary', onclick: async () => {
-        if (!input.value) { msg.textContent = 'Pick a date and time.'; return; }
-        const alone = await leftAlone(a.id);
-        const { error } = await db.rpc(anyway.checked ? 'move_appointment_anyway' : 'move_appointment', { p_appointment: a.id, p_new_start: new Date(input.value).toISOString() });
-        if (error) msg.textContent = error.message; else doneWithWarning(alone);
-      } }, 'Move it'),
+    const confirmBox = el('div');
+    const fmtDay = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, weekday: 'long', month: 'short', day: 'numeric' });
+    const label = el('strong', { class: 'move-day' });
+    async function draw() {
+      label.textContent = fmtDay.format(torontoMidnight(moveDay).getTime() + 12 * 3600000);
+      dateIn.value = moveDay; confirmBox.replaceChildren(); msg.textContent = '';
+      times.replaceChildren(el('p', { class: 'line' }, 'Finding times that work...'));
+      const { data, error } = await db.rpc('staff_move_times', { p_appointment: a.id, p_day: moveDay, p_any: anyway.checked });
+      if (error) { times.replaceChildren(); msg.textContent = error.message; return; }
+      if (!data.length) { times.replaceChildren(el('p', { class: 'line' }, 'No times work on this day. Try the next day with ›.')); return; }
+      const parts = [['Morning', 0, 12], ['Afternoon', 12, 17], ['Evening', 17, 24]];
+      times.replaceChildren();
+      for (const [name, from, to] of parts) {
+        const inPart = data.filter((t) => { const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', hour12: false }).format(new Date(t))); return h >= from && h < to; });
+        if (!inPart.length) continue;
+        times.append(el('p', { class: 'mini-label' }, name), el('div', { class: 'times' }, ...inPart.map((t) => el('button', { onclick: (e) => {
+          for (const x of times.querySelectorAll('button')) x.classList.toggle('on', x === e.currentTarget);
+          confirmBox.replaceChildren(el('div', { class: 'confirm' },
+            el('p', {}, 'Move to ' + label.textContent + ' at ' + timeFmt.format(new Date(t)) + '?'),
+            el('button', { class: 'primary', onclick: async () => {
+              const alone = await leftAlone(a.id);
+              const { error: e2 } = await db.rpc(anyway.checked ? 'move_appointment_anyway' : 'move_appointment', { p_appointment: a.id, p_new_start: t });
+              if (e2) msg.textContent = e2.message; else doneWithWarning(alone);
+            } }, 'Move it')));
+        } }, timeFmt.format(new Date(t))))));
+      }
+    }
+    dateIn.addEventListener('change', () => { if (dateIn.value) { moveDay = dateIn.value; draw(); } });
+    anyway.addEventListener('change', draw);
+    panel.replaceChildren(el('div', { class: 'confirm move-box' },
+      el('div', { class: 'nav move-nav' },
+        el('button', { onclick: () => { moveDay = addDays(moveDay, -1); draw(); }, 'aria-label': 'Previous day' }, '‹'),
+        label,
+        el('button', { onclick: () => { moveDay = addDays(moveDay, 1); draw(); }, 'aria-label': 'Next day' }, '›')),
+      el('label', { class: 'mini-label' }, 'Or pick a date ', dateIn),
+      times, confirmBox,
+      el('label', { class: 'check ignore-rules' }, anyway, ' Show times outside the rules (only for a move you have planned)'),
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'), msg));
+    draw();
   }
   // Notice counts from when the client told you (a call, in person), not when you get to it.
   async function showCancel(toldAt) {
