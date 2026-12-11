@@ -627,3 +627,22 @@ header { background: var(--bg); padding: 4px 0 10px; }
 .move-nav button { font-size: 22px; padding: 4px 14px; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
 .move-day { font-size: 17px; text-align: center; flex: 1; }
 .times button.on { background: var(--ink); color: #fff; }
+
+/* ---------- Fewer tabs, "Mine" shows others small, visit order (Dec 10) ---------- */
+.staff-tabs.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.staff-tabs.five > * { position: relative; }
+.more-menu { display: grid; gap: 6px; margin: 6px 0 4px; padding: 8px; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.08); }
+.more-menu > button { position: relative; text-align: left; font-size: 16px; font-weight: 600; padding: 12px 14px; border-radius: 10px; border: 0; background: var(--bg); }
+.more-menu .badge { position: static; margin-left: 6px; }
+.filters { flex-wrap: wrap; }
+.day-style { display: inline-flex; gap: 4px; margin-left: 8px; }
+.day-style[hidden] { display: none; }
+.card.other { padding: 8px 12px; opacity: .9; background: #fff; border-left: 4px solid var(--ellice); box-shadow: none; }
+.card.other.other-shauntra { border-left-color: var(--red); }
+.other-line { display: flex; align-items: center; gap: 10px; }
+.other-line .time { font-size: 14px; }
+.other-pet { flex: 1; font-weight: 600; }
+.card.other .help-row { margin-top: 6px; }
+.d-change .small-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.d-change .d-edit { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.detail-card > .steps, .detail-card > .help-row { margin-left: 16px; margin-right: 16px; }

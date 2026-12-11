@@ -139,6 +139,8 @@ async function load() {
   $('view-list').classList.toggle('on', view === 'list');
   $('view-timeline').classList.toggle('on', view === 'timeline');
   $('view-month').classList.toggle('on', view === 'month');
+  $('tab-today').classList.toggle('on', view !== 'month');
+  $('day-style').hidden = view === 'month';
   $('month').hidden = view !== 'month';
   document.querySelector('.key-box').hidden = view === 'month';
   if (view === 'month') {
@@ -175,11 +177,14 @@ async function load() {
     const had = new Set((seen.data || []).map((r) => r.client_id));
     firstVisitClients = new Set(ids.filter((id) => !had.has(id)));
   }
-  const rows = showMine ? data.filter((a) => a.appointment_staff.some((s) => s.staff_id === me.id)) : data;
+  const isMine = (a) => a.appointment_staff.some((s) => s.staff_id === me.id);
+  const rows = showMine ? data.filter(isMine) : data;
   $('timeline').hidden = view !== 'timeline';
   $('list').hidden = view !== 'list';
   drawClosed();
-  if (view === 'timeline') { drawTimeline(rows); $('empty').hidden = rows.length + personalToday.length + closedToday.length > 0; } else render(rows);
+  // "Mine" still shows the other groomer's visits as small rows (so 🤝 I helped is one tap away).
+  if (view === 'timeline') { drawTimeline(rows); $('empty').hidden = rows.length + personalToday.length + closedToday.length > 0; }
+  else render(rows, showMine ? data.filter((a) => !isMine(a)) : []);
   countRequests();
   countToClose();
 }
@@ -233,14 +238,15 @@ function personalCard(t) {
   return card;
 }
 
-function render(rows) {
+function render(rows, others = []) {
   const list = $('list');
   list.replaceChildren();
-  $('empty').hidden = rows.length + personalToday.length + closedToday.length > 0;
-  const items = [...rows.map((a) => ({ at: a.starts_at, a })), ...personalToday.map((t) => ({ at: t.starts_at, t }))]
+  $('empty').hidden = rows.length + others.length + personalToday.length + closedToday.length > 0;
+  const items = [...rows.map((a) => ({ at: a.starts_at, a })), ...others.map((a) => ({ at: a.starts_at, other: a })), ...personalToday.map((t) => ({ at: t.starts_at, t }))]
     .sort((x, y) => new Date(x.at) - new Date(y.at));
   for (const item of items) {
     if (item.t) { list.append(personalCard(item.t)); continue; }
+    if (item.other) { list.append(otherCard(item.other)); continue; }
     const a = item.a;
     const running = !!a.arrived_at && !a.ready_at;
     const finished = !!a.ready_at;
@@ -268,9 +274,21 @@ function render(rows) {
     if (steps) card.append(steps);
     const help = helpChips(a, load);
     if (help) card.append(help);
-    if (a.status === 'booked') card.append(manageControls(a));
     list.append(card);
   }
+}
+
+// Someone else's visit, shown small in "Mine": time, pet, who. Tap to open; 🤝 helped right there.
+function otherCard(a) {
+  const pets = [...new Set(a.appointment_items.map((i) => i.pets ? (i.pets.species === 'cat' ? '🐱 ' : '🐶 ') + i.pets.name : ''))].filter(Boolean).join('  ');
+  const names = a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean);
+  return el('article', { class: 'card appt other' + (names.includes('Shauntra') ? ' other-shauntra' : ' other-ellice'),
+    onclick: (e) => { if (!e.target.closest('button')) openDetail(a.id); } },
+    el('div', { class: 'other-line' },
+      el('span', { class: 'time' }, timeFmt.format(new Date(a.starts_at))),
+      el('span', { class: 'other-pet' }, pets || 'Visit'),
+      el('span', { class: 'who-tags' }, ...names.map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n)))),
+    helpChips(a, load));
 }
 
 let openCloseFor = null;   // open Cash out for this appointment when its detail opens
@@ -870,9 +888,10 @@ async function openDetail(id) {
   }
   if (a.notes) alerts.push(el('div', { class: 'alert note' }, '📝 ' + a.notes));
   // Rewards: members get their perks; others see how close they are.
+  const extras = []; // VIP, gifts, rewards: at the bottom, so the basics come first
   const rw = (await db.rpc('staff_rewards', { p_client: a.client_id })).data;
-  if (rw?.member) alerts.push(vipAlert(a, rw, pets));
-  else if (rw && rw.kept > 0) alerts.push(el('div', { class: 'alert reward-progress' }, '⭐ ' + rw.name + ': ' + rw.kept + ' of ' + rw.needed + ' visits kept on time.'));
+  if (rw?.member) extras.push(vipAlert(a, rw, pets));
+  else if (rw && rw.kept > 0) extras.push(el('div', { class: 'alert reward-progress' }, '⭐ ' + rw.name + ': ' + rw.kept + ' of ' + rw.needed + ' visits kept on time.'));
 
   // New estimate: any price above what the client agreed to needs their OK first.
   if (a.status === 'booked') {
@@ -960,9 +979,11 @@ async function openDetail(id) {
   const timesBox = ['booked', 'done'].includes(a.status) ? timesSection(a, section) : null;
 
   // 8. Changes: closed until you ask for them.
+  // ✏️ Change this visit: Move / Cancel / No-show / Late in plain sight; edit + cash out one tap away.
   const changes = a.status === 'booked'
-    ? el('details', { class: 'd-box d-edit', ...(openCloseFor === a.id ? { open: '' } : {}) }, el('summary', {}, '✏️ Edit, cash out or cancel this appointment'), editControls(a, pets),
-        el('div', { class: 'danger-zone' }, el('p', { class: 'mini-label' }, 'Move, cancel or no-show'), manageControls(a)))
+    ? el('section', { class: 'd-box d-change' }, el('h3', {}, '✏️ Change this visit'), manageControls(a),
+        el('details', { class: 'd-edit', ...(openCloseFor === a.id ? { open: '' } : {}) },
+          el('summary', {}, '💳 Cash out · + Add service · Length · Groomer · Note'), editControls(a, pets)))
     : null;
 
   // 7b. Plan the year (pre-booked schedule) from this visit.
@@ -982,9 +1003,12 @@ async function openDetail(id) {
 
   const awayBox = kind === 'personal' && a.status === 'booked' ? await awaySection(a, section) : null;
 
+  // Order (Ellice, Dec 10): who/when/what → today's steps → contact + notes buttons → alerts → change it →
+  // today's services → pets + notes → client → coming up + past → times → extras (plan, VIP) last.
   const card = el('div', { class: 'detail-card k-' + kind }, head, stepsBox(a, again), helpChips(a, again), actions,
-    alerts.length ? el('div', { class: 'alerts' }, ...alerts) : null, awayBox,
-    services, timesBox, ...petBoxes, fromClient, planBox, client, comingUp, history, changes);
+    alerts.length ? el('div', { class: 'alerts' }, ...alerts) : null, awayBox, changes,
+    services, ...petBoxes, fromClient, client, comingUp, history, timesBox, planBox,
+    extras.length ? section('⭐ Extras', ...extras) : null);
   box.replaceChildren(card);
   box.scrollTop = 0;
 }
@@ -1864,6 +1888,14 @@ const OPEN_HOUR = 9, CLOSE_HOUR = 20, PX_PER_HOUR = 56;
 let view = saved('view', 'list');
 if (!['list', 'timeline', 'month'].includes(view)) view = 'list';
 $('view-list').addEventListener('click', () => { view = 'list'; remember('view', view); remember('dayView', view); load(); });
+$('tab-today').addEventListener('click', () => {
+  if (view !== 'month') day = todayInToronto();
+  view = saved('dayView', 'list'); remember('view', view); load();
+});
+$('open-clients').addEventListener('click', () => { $('more-menu').hidden = true; $('find-client').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('find-client').focus(); });
+$('open-more').addEventListener('click', () => { const m = $('more-menu'); m.hidden = !m.hidden; $('open-more').classList.toggle('on', !m.hidden); });
+for (const id of ['open-requests', 'open-learn', 'open-prices', 'open-onboarding'])
+  $(id).addEventListener('click', () => { $('more-menu').hidden = true; $('open-more').classList.remove('on'); });
 $('view-timeline').addEventListener('click', () => { view = 'timeline'; remember('view', view); remember('dayView', view); load(); });
 $('view-month').addEventListener('click', () => { view = 'month'; remember('view', view); load(); });
 
@@ -2027,8 +2059,9 @@ const KIND_LABEL = { appointment: 'Appointment request', cancel: 'Cancel request
 async function countRequests() {
   const { count } = await db.from('requests').select('id', { count: 'exact', head: true }).eq('done', false);
   $('req-count').hidden = !count; $('req-count').textContent = count || '';
+  $('more-count').hidden = !count; $('more-count').textContent = count || '';
 }
-$('open-requests').addEventListener('click', () => { const open = $('requests').hidden; $('requests').hidden = !open; $('open-requests').classList.toggle('on', open); if (open) loadRequests(); });
+$('open-requests').addEventListener('click', () => { const open = $('requests').hidden; $('requests').hidden = !open; $('open-requests').classList.toggle('on', open); if (open) { loadRequests(); $('requests').scrollIntoView({ behavior: 'smooth' }); } });
 $('close-requests').addEventListener('click', () => { $('requests').hidden = true; $('open-requests').classList.remove('on'); });
 
 // Online booking setting: approve each one, instant for pets seen in the last 8 weeks, or instant for all.
