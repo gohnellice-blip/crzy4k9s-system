@@ -101,25 +101,33 @@ select pg_temp.check('87o: "Never Shauntra" keeps even an easy dog with Ellice',
   private.easy_dog_groomer('20000000-0000-0000-0000-0000000087b1', (select id from fs87), current_date + 7) is null);
 
 -- Learning: an hour staff keep declining loses points.
+-- Use an hour with no booked/done visits for Ellice in the last 120 days (other tests book relative
+-- to now(), so a fixed 4 pm collided with them in the evening and the test failed by time of day).
+create temp table h87 as select make_time(h, 15, 0) t15, make_time(h, 30, 0) t30 from generate_series(7, 20) h
+ where not exists (select 1 from public.appointments a join public.appointment_staff s on s.appointment_id = a.id
+                    where s.staff_id = '00000000-0000-0000-0000-00000000000e' and a.status in ('booked', 'done')
+                      and extract(hour from a.starts_at at time zone 'America/Toronto') = h)
+ order by abs(h - 16) limit 1;
+select pg_temp.check('87p set-up: found an hour with no visits', (select count(*) = 1 from h87));
 create temp table base87 as select private.time_score(array['00000000-0000-0000-0000-00000000000e'::uuid],
-  ((select d from d87) + time '16:15') at time zone 'America/Toronto', 15, null, null) s;
+  ((select d from d87) + (select t15 from h87)) at time zone 'America/Toronto', 15, null, null) s;
 insert into public.appointments (id, client_id, starts_at, ends_at, status, cancel_reason)
 select ('30000000-0000-0000-0000-0000000087c' || k)::uuid, '10000000-0000-0000-0000-0000000087b1',
-       (current_date - 10 * k + time '16:15') at time zone 'America/Toronto', (current_date - 10 * k + time '16:30') at time zone 'America/Toronto',
-       'cancelled', 'Online request declined' from generate_series(1, 3) k;
+       (current_date - 10 * k + h.t15) at time zone 'America/Toronto', (current_date - 10 * k + h.t30) at time zone 'America/Toronto',
+       'cancelled', 'Online request declined' from generate_series(1, 3) k, h87 h;
 insert into public.appointment_staff (appointment_id, staff_id)
 select ('30000000-0000-0000-0000-0000000087c' || k)::uuid, '00000000-0000-0000-0000-00000000000e' from generate_series(1, 3) k;
 insert into public.requests (kind, client_id, appointment_id, status, details)
 select 'appointment', '10000000-0000-0000-0000-0000000087b1', ('30000000-0000-0000-0000-0000000087c' || k)::uuid, 'denied', '{"online": true}'::jsonb from generate_series(1, 3) k;
 insert into public.appointments (id, client_id, starts_at, ends_at, status)
-select '30000000-0000-0000-0000-0000000087c4', '10000000-0000-0000-0000-0000000087b1', (d + time '16:15') at time zone 'America/Toronto', (d + time '16:30') at time zone 'America/Toronto', 'requested' from d87;
+select '30000000-0000-0000-0000-0000000087c4', '10000000-0000-0000-0000-0000000087b1', (d + h.t15) at time zone 'America/Toronto', (d + h.t30) at time zone 'America/Toronto', 'requested' from d87, h87 h;
 insert into public.appointment_staff (appointment_id, staff_id) values ('30000000-0000-0000-0000-0000000087c4', '00000000-0000-0000-0000-00000000000e');
 insert into public.appointment_items (appointment_id, pet_id, service_id)
 select '30000000-0000-0000-0000-0000000087c4', '20000000-0000-0000-0000-0000000087b1', id from nail87;
 insert into public.requests (kind, client_id, appointment_id, status, details)
 values ('appointment', '10000000-0000-0000-0000-0000000087b1', '30000000-0000-0000-0000-0000000087c4', 'pending', '{"online": true}'::jsonb);
-select pg_temp.check('87p: learning: 3 declines at 4 pm lower the score of 4 pm times',
-  private.time_score(array['00000000-0000-0000-0000-00000000000e'::uuid], ((select d from d87) + time '16:15') at time zone 'America/Toronto', 15, null, null)
+select pg_temp.check('87p: learning: 3 declines at one hour lower the score of that hour',
+  private.time_score(array['00000000-0000-0000-0000-00000000000e'::uuid], ((select d from d87) + (select t15 from h87)) at time zone 'America/Toronto', 15, null, null)
   = (select s from base87) - 2);
 select pg_temp.check('87q: online requests record a score for tuning',
   (select details ? 'score' and details ->> 'suggested' = 'false' from public.requests where appointment_id = '30000000-0000-0000-0000-0000000087c4'));

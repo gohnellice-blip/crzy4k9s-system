@@ -86,10 +86,13 @@ select pg_temp.check('personal link shows the client''s pets and upcoming appoin
   (select jsonb_array_length(result -> 'pets') > 0 and jsonb_array_length(result -> 'appointments') > 0
           and result -> 'staff' is null from r where label = 'maple'));
 
+-- Another client's code, looked up before switching to the anonymous role (anon can't read clients).
+create temp table jane as select link_code from public.clients c where c.first_name = 'TEST Jane';
+grant select on jane to anon;
 set role anon;
 insert into r select 'cancel', public.site_post(jsonb_build_object('type', 'cancel', 'code', (select link_code from maple),
   'ticket', (select result -> 'appointments' -> 0 ->> 'ticket' from r where label = 'maple'), 'acknowledged', true));
-insert into r select 'cancel other client', public.site_post(jsonb_build_object('type', 'cancel', 'code', (select link_code from public.clients c where c.first_name = 'TEST Jane'),
+insert into r select 'cancel other client', public.site_post(jsonb_build_object('type', 'cancel', 'code', (select link_code from jane),
   'ticket', (select result -> 'appointments' -> 0 ->> 'ticket' from r where label = 'maple'), 'acknowledged', true));
 reset role;
 set role anon;

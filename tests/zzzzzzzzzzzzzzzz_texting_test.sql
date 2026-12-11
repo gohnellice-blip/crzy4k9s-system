@@ -30,6 +30,10 @@ insert into public.appointment_items (appointment_id, pet_id, description) value
   ('30000000-0000-0000-0000-00000000f7d2', '20000000-0000-0000-0000-00000000f7d1', 'Nails'),
   ('30000000-0000-0000-0000-00000000f7d3', '20000000-0000-0000-0000-00000000f7d2', 'Nails'),
   ('30000000-0000-0000-0000-00000000f7d4', '20000000-0000-0000-0000-00000000f7d1', 'Groom');
+-- These rows test texts, not the calendar: let them overlap other tests' visits, so moving them
+-- an hour or a day never trips the double-booking rule at some times of day.
+update public.appointments set allow_overlap = true
+ where id in ('30000000-0000-0000-0000-00000000f7d1', '30000000-0000-0000-0000-00000000f7d4');
 insert into public.appointment_staff (appointment_id, staff_id) values
   ('30000000-0000-0000-0000-00000000f7d1', '00000000-0000-0000-0000-00000000000e'),
   ('30000000-0000-0000-0000-00000000f7d4', '00000000-0000-0000-0000-00000000000e');

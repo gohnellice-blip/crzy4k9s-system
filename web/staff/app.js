@@ -306,23 +306,36 @@ function visitRows(rows, empty) {
       .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n)))));
 }
 let findTimer = null;
+let findArchived = false;   // "Show archived": off by default, so old clients don't crowd the list (Dec 11)
 async function findClients() {
   const box = $('find-results');
   const q = $('find-client').value.trim().replace(/[%,()]/g, '');
-  if (q.length < 2) { box.replaceChildren(); return; }
+  if (q.length < 2) { box.replaceChildren(); findArchived = false; return; }
   const digits = q.replace(/\D/g, '');
-  const people = db.from('clients').select('id, first_name, last_name, phone, pets ( name, species )').limit(8)
+  let people = db.from('clients').select('id, first_name, last_name, phone, status, pets ( name, species, status )').limit(8)
     .or(digits.length >= 3 ? `phone.ilike.%${digits.slice(-4)}%` : `first_name.ilike.%${q}%,last_name.ilike.%${q}%`);
-  const byPet = digits.length >= 3 ? Promise.resolve({ data: [] })
-    : db.from('pets').select('name, species, clients ( id, first_name, last_name, phone )').ilike('name', `%${q}%`).limit(8);
-  const [c, p] = await Promise.all([people, byPet]);
+  if (!findArchived) people = people.eq('status', 'active');
+  let byPet = digits.length >= 3 ? null
+    : db.from('pets').select('name, species, status, clients!inner ( id, first_name, last_name, phone, status )').ilike('name', `%${q}%`).limit(8);
+  if (byPet && !findArchived) byPet = byPet.eq('status', 'active').eq('clients.status', 'active');
+  const [c, p] = await Promise.all([people, byPet || Promise.resolve({ data: [] })]);
   const seen = new Map();
-  for (const r of c.data || []) seen.set(r.id, { ...r, petNames: (r.pets || []).map((x) => petIcon(x.species) + ' ' + x.name).join('  ') });
+  const petLine = (list) => list.filter((x) => findArchived || x.status === 'active').map((x) => petIcon(x.species) + ' ' + x.name).join('  ');
+  for (const r of c.data || []) seen.set(r.id, { ...r, petNames: petLine(r.pets || []) });
   for (const r of p.data || []) if (r.clients && !seen.has(r.clients.id)) seen.set(r.clients.id, { ...r.clients, petNames: petIcon(r.species) + ' ' + r.name });
-  if (!seen.size) { box.replaceChildren(el('p', { class: 'line' }, 'Nobody matches "' + q + '".')); return; }
-  box.replaceChildren(...[...seen.values()].map((r) => el('button', { class: 'tile', onclick: () => { box.replaceChildren(); $('find-client').value = ''; openClient(r.id); } },
-    el('span', { class: 'tile-main' }, [r.first_name, r.last_name].filter(Boolean).join(' ')),
-    el('span', { class: 'tile-sub' }, [r.petNames, r.phone].filter(Boolean).join(' · ')))));
+  // Last visit under each name (like DaySmart's "Last visited on …").
+  const ids = [...seen.keys()];
+  if (ids.length) {
+    const { data: last } = await db.from('appointments').select('client_id, starts_at').in('client_id', ids).eq('status', 'done')
+      .order('starts_at', { ascending: false }).limit(200);
+    for (const v of last || []) { const r = seen.get(v.client_id); if (r && !r.lastVisit) r.lastVisit = v.starts_at; }
+  }
+  const more = el('button', { class: 'link find-archived', onclick: () => { findArchived = !findArchived; findClients(); } },
+    findArchived ? 'Hide archived clients' : 'Show archived clients too');
+  if (!seen.size) { box.replaceChildren(el('p', { class: 'line' }, (findArchived ? 'Nobody matches "' : 'No active client matches "') + q + '".'), more); return; }
+  box.replaceChildren(...[...seen.values()].map((r) => el('button', { class: 'tile' + (r.status === 'active' ? '' : ' archived'), onclick: () => { box.replaceChildren(); $('find-client').value = ''; findArchived = false; openClient(r.id); } },
+    el('span', { class: 'tile-main' }, [r.first_name, r.last_name].filter(Boolean).join(' ') + (r.status === 'active' ? '' : ' (archived)')),
+    el('span', { class: 'tile-sub' }, [r.petNames, r.phone, r.lastVisit ? 'last visit ' + shortDate.format(new Date(r.lastVisit)) : 'no visits yet'].filter(Boolean).join(' · ')))), more);
 }
 $('find-client').addEventListener('input', () => { clearTimeout(findTimer); findTimer = setTimeout(findClients, 250); });
 
@@ -1002,15 +1015,47 @@ async function openDetail(id) {
         : el('button', { class: 'd-btn', onclick: () => openPlanYear(a, pets, planSlot) }, 'Plan the year'), planSlot) : null;
 
   const awayBox = kind === 'personal' && a.status === 'booked' ? await awaySection(a, section) : null;
+  const changeLog = await visitHistory(a, section);
 
   // Order (Ellice, Dec 10): who/when/what → today's steps → contact + notes buttons → alerts → change it →
   // today's services → pets + notes → client → coming up + past → times → extras (plan, VIP) last.
   const card = el('div', { class: 'detail-card k-' + kind }, head, stepsBox(a, again), helpChips(a, again), actions,
     alerts.length ? el('div', { class: 'alerts' }, ...alerts) : null, awayBox, changes,
-    services, ...petBoxes, fromClient, client, comingUp, history, timesBox, planBox,
+    services, ...petBoxes, fromClient, client, comingUp, history, timesBox, changeLog, planBox,
     extras.length ? section('⭐ Extras', ...extras) : null);
   box.replaceChildren(card);
   box.scrollTop = 0;
+}
+// ---------- 📜 History of this visit: moves, cancels, no-shows, fees (paste-in 92) ----------
+// Written by the database the moment anything changes. "We asked for this" marks a move or cancel
+// as the salon's idea, so it never counts against the client (VIP, reliability).
+const changeWhen = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const SOURCE_WORD = { staff: 'by staff', client: 'by the client', daysmart: 'DaySmart copy', system: 'automatic' };
+const FEE_WORD = { cancellation_fee: 'Late-cancellation fee', no_show_fee: 'No-show fee', late_fee: 'Late fee', other: 'Fee' };
+async function visitHistory(a, section) {
+  const { data, error } = await db.from('visit_changes').select('id, kind, at, old_starts_at, new_starts_at, notice_hours, fee_kind, fee_amount, fee_status, reason, source, salon_asked')
+    .eq('appointment_id', a.id).order('at');
+  if (error || !data || !data.length) return null;
+  const notice = (h) => h == null ? '' : h >= 48 ? Math.round(h / 24) + ' days notice' : Math.max(0, Math.round(h)) + ' h notice';
+  const rows = data.map((c) => {
+    let text;
+    if (c.kind === 'moved') text = '↪ Moved ' + changeWhen.format(new Date(c.old_starts_at)) + ' → ' + changeWhen.format(new Date(c.new_starts_at));
+    else if (c.kind === 'cancelled') text = '✖ Cancelled' + (c.reason ? ' (' + c.reason + ')' : '');
+    else if (c.kind === 'no_show') text = '🚫 No-show';
+    else if (c.kind === 'restored') text = '↩ Put back on the calendar';
+    else text = '💲 ' + (FEE_WORD[c.fee_kind] || 'Fee') + ' ' + money(c.fee_amount) + (c.fee_status === 'waived' ? ' (waived)' : c.fee_status === 'paid' ? ' (paid)' : '')
+      + (c.reason ? ' · ' + c.reason : '');
+    const meta = [changeWhen.format(new Date(c.at)), ['moved', 'cancelled'].includes(c.kind) ? notice(c.notice_hours) : '', SOURCE_WORD[c.source] || ''].filter(Boolean).join(' · ');
+    const ours = ['moved', 'cancelled'].includes(c.kind) && c.source !== 'daysmart'
+      ? el('button', { class: 'chip' + (c.salon_asked ? ' on' : ''), title: 'Our idea: never counts against the client',
+          onclick: async (e) => { e.target.disabled = true;
+            const r = await db.rpc('staff_change_ours', { p_change: c.id, p_on: !c.salon_asked });
+            if (r.error) { toast('Could not save: ' + r.error.message); e.target.disabled = false; return; }
+            c.salon_asked = !c.salon_asked; e.target.classList.toggle('on', c.salon_asked); e.target.disabled = false; } },
+        'We asked for this') : null;
+    return el('div', { class: 'line-item small history-row' }, el('span', {}, el('b', {}, text), el('br'), el('span', { class: 'muted' }, meta)), ours);
+  });
+  return section('📜 History of this visit', ...rows);
 }
 // ---------- Actual times, set or fixed after the visit ----------
 // Same rules as the Start/Done buttons: your own line always; Ellice can also do Shauntra's.
@@ -1574,6 +1619,13 @@ function manageControls(a) {
     const p = data[0];
     const reason = el('input', { placeholder: 'Reason (optional)' });
     const msg = el('p', { class: 'error' });
+    const go = async (usePass) => {
+      const alone = await leftAlone(a.id);
+      const args = { p_appointment: a.id, p_confirmed_fee: usePass ? p.fee_amount : p.full_fee, p_reason: reason.value || null, p_told_at: toldAt || null };
+      if (p.pass_available) args.p_use_pass = usePass;
+      const r = await db.rpc('cancel_appointment', args);
+      if (r.error) msg.textContent = r.error.message; else doneWithWarning(alone);
+    };
     const pad = (n) => String(n).padStart(2, '0');
     const local = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
     const told = el('input', { type: 'datetime-local', value: local(new Date(p.told_at)), max: local(new Date()) });
@@ -1582,15 +1634,16 @@ function manageControls(a) {
       el('label', {}, 'When did the client tell you? ', told),
       el('p', { class: 'muted' }, 'Counted from ' + new Date(p.told_at).toLocaleString('en-CA', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
         + ' (their page request or a cancel text counts automatically if it came first).'),
-      el('p', {}, p.hours_notice + ' hours notice. ' + (Number(p.fee_amount) > 0
-        ? 'Fee: ' + money(p.fee_amount) + ' (' + p.fee_percent + '%), added to the client\'s next visit.'
-        : 'No fee.')),
+      // One line that says exactly why (paste-in 93). Older database: the plain line as before.
+      p.reason ? el('p', { class: 'fee-reason' }, p.reason)
+        : el('p', {}, p.hours_notice + ' hours notice. ' + (Number(p.fee_amount) > 0
+          ? 'Fee: ' + money(p.fee_amount) + ' (' + p.fee_percent + '%), added to the client\'s next visit.' : 'No fee.')),
+      Number(p.fee_amount) > 0 ? el('p', { class: 'muted' }, 'The fee is added to the client\'s next visit.') : null,
       reason,
-      el('button', { class: 'secondary', onclick: async () => {
-        const alone = await leftAlone(a.id);
-        const r = await db.rpc('cancel_appointment', { p_appointment: a.id, p_confirmed_fee: p.fee_amount, p_reason: reason.value || null, p_told_at: toldAt || null });
-        if (r.error) msg.textContent = r.error.message; else doneWithWarning(alone);
-      } }, 'Confirm cancel'),
+      el('button', { class: 'secondary', onclick: () => go(true) },
+        p.pass_available ? 'Confirm cancel: VIP pass, no fee' : 'Confirm cancel' + (Number(p.fee_amount) > 0 ? ': ' + money(p.fee_amount) + ' fee' : '')),
+      // "Charge the fee instead" (Ellice, Dec 11): keep the client's once-a-year pass for something bigger.
+      p.pass_available ? el('button', { class: 'link', onclick: () => go(false) }, 'Charge the fee instead (' + money(p.full_fee) + ')') : null,
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Keep it'), msg));
   }
   // Late arrival policy: 10+ min late without letting us know -> $20. 20+ min late: $20 if we fit them in
@@ -1613,8 +1666,10 @@ function manageControls(a) {
   async function showNoShow() {
     const msg = el('p', { class: 'error' });
     const passReady = (await db.rpc('staff_vip_pass_ready', { p_appointment: a.id })).data === true;
+    const why = (await db.rpc('no_show_preview', { p_appointment: a.id })).data?.reason;   // paste-in 93
     panel.replaceChildren(el('div', { class: 'confirm' },
-      el('p', {}, 'Mark as a no-show? The full estimate is recorded as a fee on the client\'s account.'),
+      el('p', { class: 'fee-reason' }, why || 'No-show: the full estimate is recorded as a fee.'),
+      el('p', { class: 'muted' }, 'The fee is added to the client\'s next visit.'),
       el('button', { class: 'secondary', onclick: async () => {
         const r = await db.rpc('mark_no_show', { p_appointment: a.id });
         if (r.error) { msg.textContent = r.error.message; return; }
@@ -1626,7 +1681,7 @@ function manageControls(a) {
         const r = await db.rpc('mark_no_show', { p_appointment: a.id, p_vip_pass: true });
         if (r.error) { msg.textContent = r.error.message; return; }
         closeDetail(); load();
-      } }, '⭐ Use VIP pass (they got back to us today): no fee') : null,
+      } }, '⭐ They got back to us today: use the VIP pass, no fee') : null,
       passReady ? el('p', { class: 'muted' }, 'VIP pass: once a year, one late cancellation OR one no-show where they get back to us the same day.') : null,
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'), msg));
   }

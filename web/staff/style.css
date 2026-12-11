@@ -646,3 +646,10 @@ header { background: var(--bg); padding: 4px 0 10px; }
 .d-change .small-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .d-change .d-edit { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
 .detail-card > .steps, .detail-card > .help-row { margin-left: 16px; margin-right: 16px; }
+/* Find a client: archived clients only show when asked for, greyed (Dec 11) */
+.tile.archived { opacity: .6; }
+.find-archived { justify-self: start; font-size: 13px; }
+.history-row { align-items: center; gap: 8px; }
+.history-row .chip { flex: none; font-size: 12px; }
+/* The one-line "why" on cancel / no-show (paste-in 93) */
+.fee-reason { font-weight: 700; font-size: 15px; line-height: 1.35; margin: 6px 0; }
