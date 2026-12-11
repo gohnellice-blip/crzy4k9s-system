@@ -886,6 +886,8 @@ async function openDetail(id) {
   const actions = el('div', { class: 'd-actions' },
     el('button', { class: 'd-btn', onclick: () => openNoteSheet({ client: { id: a.client_id, ...c }, pets, appt: a }, () => openDetail(a.id)) }, '📝 Add a note'),
     el('button', { class: 'd-btn', onclick: () => openClient(a.client_id) }, '👤 Client page'),
+    a.appointment_items.some((i) => i.pet_id && i.service_id) && a.status !== 'requested'
+      ? el('button', { class: 'd-btn', onclick: () => bookAgain(a) }, '🔁 Book again') : null,
     digits ? el('a', { class: 'd-btn', href: 'tel:' + digits }, '📞 Call') : null,
     digits ? el('button', { class: 'd-btn', onclick: () => openTexts({ client_id: a.client_id, phone: c.phone, name: [c.first_name, c.last_name].filter(Boolean).join(' ') }) }, '💬 Text') : null,
     digits && ['booked', 'done'].includes(a.status) && a.ready_at ? el('button', { class: 'd-btn', onclick: () => textReady(a) }, '🐾 Text "ready" again') : null,
@@ -1025,6 +1027,27 @@ async function openDetail(id) {
     extras.length ? section('⭐ Extras', ...extras) : null);
   box.replaceChildren(card);
   box.scrollTop = 0;
+}
+// ---------- 🔁 Book again (audit plan stage 6): same pet, service and groomer, on their usual gap ----------
+// Opens the normal booking form already filled in, on the day their usual gap lands (or today if that's past),
+// so every booking rule still applies. Change anything before picking a time.
+async function bookAgain(a) {
+  const item = a.appointment_items.find((i) => i.pet_id && i.service_id);
+  const { data: pref } = await db.from('client_preferences').select('how_often').eq('client_id', a.client_id).maybeSingle();
+  const weeks = Number(pref?.how_often) || 6;
+  const due = addDays(dayOf(a.starts_at), weeks * 7);
+  const today = todayInToronto();
+  closeDetail();
+  day = due > today ? due : today; view = 'list'; remember('view', view); await load();
+  $('new-appt').click();
+  await chooseClient({ id: a.client_id, first_name: a.clients?.first_name, last_name: a.clients?.last_name, phone: a.clients?.phone });
+  await loadPets(item.pet_id);
+  if ([...$('service').options].some((o) => o.value === item.service_id)) { $('service').value = item.service_id; await refreshBooking('service'); }
+  const groomer = a.appointment_staff[0]?.staff_id;
+  const seg = groomer && $('groomer-seg').querySelector('[data-v="' + groomer + '"]');
+  if (seg && !$('groomer-row').hidden) seg.click();
+  $('booking-msg').textContent = 'Book again: ' + weeks + ' weeks after their last visit lands here. Use the arrows to look at other days.';
+  $('booking').scrollIntoView({ behavior: 'smooth' });
 }
 // ---------- 📜 History of this visit: moves, cancels, no-shows, fees (paste-in 92) ----------
 // Written by the database the moment anything changes. "We asked for this" marks a move or cancel
@@ -1940,12 +1963,15 @@ async function book(startIso, button, msg) {
 
 // ---------- timeline view: the day at a glance, one column per groomer ----------
 const OPEN_HOUR = 9, CLOSE_HOUR = 20, PX_PER_HOUR = 56;
-let view = saved('view', 'list');
-if (!['list', 'timeline', 'month'].includes(view)) view = 'list';
+// The day opens on the hour grid, one column per groomer, like DaySmart (audit plan stage 7, Dec 11).
+// Once per device: switch to the grid; after that whatever they pick last is remembered.
+if (saved('gridDefault', '') !== '1') { remember('view', 'timeline'); remember('dayView', 'timeline'); remember('gridDefault', '1'); }
+let view = saved('view', 'timeline');
+if (!['list', 'timeline', 'month'].includes(view)) view = 'timeline';
 $('view-list').addEventListener('click', () => { view = 'list'; remember('view', view); remember('dayView', view); load(); });
 $('tab-today').addEventListener('click', () => {
   if (view !== 'month') day = todayInToronto();
-  view = saved('dayView', 'list'); remember('view', view); load();
+  view = saved('dayView', 'timeline'); remember('view', view); load();
 });
 $('open-clients').addEventListener('click', () => { $('more-menu').hidden = true; $('find-client').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('find-client').focus(); });
 $('open-more').addEventListener('click', () => { const m = $('more-menu'); m.hidden = !m.hidden; $('open-more').classList.toggle('on', !m.hidden); });
@@ -2017,7 +2043,7 @@ async function drawMonth() {
     });
     cells.push(el('button', {
       class: 'm-cell' + (d === today ? ' today' : '') + (d === day ? ' picked' : '') + (d < today ? ' past' : '') + (allClosed ? ' closed' : ''),
-      onclick: () => { day = d; view = saved('dayView', 'list'); remember('view', view); load(); },
+      onclick: () => { day = d; view = saved('dayView', 'timeline'); remember('view', view); load(); },
     },
       el('span', { class: 'm-num' }, String(Number(d.slice(8)))),
       allClosed ? el('span', { class: 'm-closed' }, 'CLOSED') : null,
@@ -2038,9 +2064,14 @@ function hourOf(iso) {
   const h = Number(parts.find((p) => p.type === 'hour').value), m = Number(parts.find((p) => p.type === 'minute').value);
   return h + m / 60;
 }
+// Nail trims get their own lane (Ellice's colour), like DaySmart's "Nail T" column.
+const NAIL_LANE = 'Nails';
+const nailsOnly = (a) => a.appointment_items.length > 0 && a.appointment_items.every((i) => /nail/i.test(i.description || ''));
 function drawTimeline(rows) {
   const box = $('timeline');
   const people = [];
+  // Everyone: both groomers always get a column (Shauntra first), even on a quiet day. Mine: just me.
+  if (!showMine) for (const m of teamList) if (!people.includes(m.display_name)) people.push(m.display_name);
   for (const a of rows) for (const s of a.appointment_staff) {
     const name = s.staff?.display_name || 'Groomer';
     if (!people.includes(name)) people.push(name);
@@ -2050,7 +2081,10 @@ function drawTimeline(rows) {
     if (!people.includes(name)) people.push(name);
   }
   if (!people.length) people.push(me.display_name);
-  people.sort();
+  const laneOf = (a, name) => (name === 'Ellice' && nailsOnly(a) && a.appointment_staff.length === 1 ? NAIL_LANE : name);
+  if (rows.some((a) => a.appointment_staff.some((s) => laneOf(a, s.staff?.display_name) === NAIL_LANE))) people.push(NAIL_LANE);
+  const order = (n) => (n === 'Shauntra' ? 0 : n === 'Ellice' ? 1 : n === NAIL_LANE ? 2 : 3);
+  people.sort((x, y) => order(x) - order(y) || x.localeCompare(y));
   const height = (CLOSE_HOUR - OPEN_HOUR) * PX_PER_HOUR;
   const grid = 'grid-template-columns: 52px repeat(' + people.length + ', minmax(0, 1fr))';
   const hours = el('div', { class: 'tl-hours', style: 'height:' + height + 'px' });
@@ -2061,7 +2095,7 @@ function drawTimeline(rows) {
     const col = el('div', { class: 'tl-col', style: 'height:' + height + 'px' });
     for (let h = OPEN_HOUR; h < CLOSE_HOUR; h++) col.append(el('div', { class: 'tl-line', style: 'top:' + ((h - OPEN_HOUR) * PX_PER_HOUR) + 'px' }));
     for (const a of rows) {
-      const mine = a.appointment_staff.find((s) => (s.staff?.display_name || 'Groomer') === name);
+      const mine = a.appointment_staff.find((s) => laneOf(a, s.staff?.display_name || 'Groomer') === name);
       if (!mine) continue;
       const top = Math.max(0, (hourOf(a.starts_at) - OPEN_HOUR) * PX_PER_HOUR);
       const h = Math.max(22, (hourOf(a.ends_at) - hourOf(a.starts_at)) * PX_PER_HOUR - 2);
@@ -2083,7 +2117,7 @@ function drawTimeline(rows) {
     return col;
   });
   box.replaceChildren(
-    el('div', { class: 'tl-head', style: grid }, el('span'), ...people.map((n) => el('span', { class: n === 'Shauntra' ? 'shauntra' : '' }, n))),
+    el('div', { class: 'tl-head', style: grid }, el('span'), ...people.map((n) => el('span', { class: n === 'Shauntra' ? 'shauntra' : n === 'Ellice' || n === NAIL_LANE ? 'ellice' : '' }, n === NAIL_LANE ? '✂ Nails' : n))),
     el('div', { class: 'tl-body', style: grid }, hours, ...cols));
 }
 
