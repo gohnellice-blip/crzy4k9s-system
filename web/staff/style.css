@@ -578,3 +578,29 @@ header { background: var(--bg); padding: 4px 0 10px; }
 .why-not { margin-top: 0.6rem; }
 .why-row { display: flex; gap: 0.4rem; align-items: center; margin: 0.3rem 0; }
 .why-out p { margin: 0.3rem 0; }
+
+/* ---------- Visit times from steps you already take (paste-in 90) ---------- */
+.card .big.here, .big.here { background: var(--red); color: #fff; font-size: 20px; padding: 16px; flex: 1 1 100%; }
+.card .big.cashout, .big.cashout { background: var(--ink); color: #fff; }
+.steps .clock { flex: 1 1 100%; }
+.steps .times-ok { flex: 1 1 auto; }
+.help-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.help-chip { border-radius: 999px; padding: 8px 14px; font-weight: 700; font-size: 15px; border: 2px solid var(--ellice); background: var(--ellice-soft); color: var(--ellice); }
+.help-chip.shauntra { border-color: var(--red); background: var(--shauntra-soft); color: var(--red); }
+.help-chip.on { background: var(--ellice); color: #fff; }
+.help-chip.shauntra.on { background: var(--red); color: #fff; }
+.row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.row3 input { width: 100%; }
+
+/* ---------- Month = quick snapshot: a bar per groomer that fills as the day books up ---------- */
+.m-bar { position: relative; display: flex; align-items: center; height: 20px; border-radius: 6px; overflow: hidden; background: #fff; border: 1.5px solid var(--ellice); }
+.m-bar.shauntra { border-color: var(--red); }
+.m-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ellice); opacity: .85; }
+.m-bar.shauntra .m-fill { background: var(--red); }
+.m-bar-label { position: relative; font-family: system-ui, sans-serif; font-size: 11px; font-weight: 700; padding: 0 4px; line-height: 1; color: var(--ink); white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+.m-bar.none { border-style: dashed; background: #f0fdf4; }
+.m-bar.none .m-bar-label { color: var(--ok); }
+.m-bar.full .m-bar-label { color: #fff; text-shadow: none; }
+.m-cell.past { opacity: .55; }
+.m-cell.closed { background: repeating-linear-gradient(135deg, #f3f4f6 0 6px, #e5e7eb 6px 12px); }
+@media (max-width: 420px) { .m-bar { height: 18px; } .m-bar-label { font-size: 10px; padding: 0 3px; } }

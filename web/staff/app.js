@@ -13,6 +13,7 @@ const TZ = 'America/Toronto';
 const $ = (id) => document.getElementById(id);
 
 let me = null;          // { id, display_name }
+let teamList = [];      // active staff [{ id, display_name }] (for 🤝 helped)
 let day = todayInToronto();
 // Remembered on this phone/computer between visits (falls back quietly if storage is blocked).
 const saved = (k, d) => { try { return localStorage.getItem('c4k9.' + k) ?? d; } catch { return d; } };
@@ -97,6 +98,7 @@ async function enter() {
     $('login-error').hidden = false; show('login'); return;
   }
   me = staff;
+  teamList = (await db.from('staff').select('id, display_name').eq('active', true).order('display_name')).data || [];
   const ps = await db.from('staff').select('personal_client_id');
   personalClientIds = new Set((ps.data || []).map((r) => r.personal_client_id).filter(Boolean));
   drawKey();
@@ -148,10 +150,11 @@ async function load() {
   const from = torontoMidnight(day).toISOString();
   const to = torontoMidnight(addDays(day, 1)).toISOString();
   const { data, error } = await db.from('appointments')
-    .select(`id, client_id, starts_at, ends_at, status, notes,
-             clients ( first_name, last_name ),
+    .select(`id, client_id, starts_at, ends_at, status, notes, arrived_at, ready_at, picked_up_at,
+             clients ( first_name, last_name, phone ),
              appointment_items ( description, quoted_price, final_price, planned_minutes, pets ( name, species ) ),
-             appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) )`)
+             appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) ),
+             visit_help ( staff_id, started_at, ended_at )`)
     .gte('starts_at', from).lt('starts_at', to)
     .in('status', ['booked', 'done'])
     .order('starts_at');
@@ -238,8 +241,8 @@ function render(rows) {
   for (const item of items) {
     if (item.t) { list.append(personalCard(item.t)); continue; }
     const a = item.a;
-    const running = a.appointment_staff.some((s) => s.actual_start && !s.actual_end);
-    const finished = a.appointment_staff.length > 0 && a.appointment_staff.every((s) => s.actual_end);
+    const running = !!a.arrived_at && !a.ready_at;
+    const finished = !!a.ready_at;
     const planned = a.appointment_items.reduce((t, i) => t + (i.planned_minutes || 0), 0);
     const price = a.appointment_items.reduce((t, i) => t + Number(i.final_price ?? i.quoted_price ?? 0), 0);
     const pets = [...new Set(a.appointment_items.map((i) => i.pets ? (i.pets.species === 'cat' ? '🐱 ' : '🐶 ') + i.pets.name : ''))].filter(Boolean).join('  ');
@@ -259,50 +262,90 @@ function render(rows) {
         el('span', { class: 'est' }, money(price))),
     );
 
-    // Buttons for each groomer on this appointment that I'm allowed to record times for:
-    // always my own; everyone's if I can track others (Ellice).
-    const controllable = a.appointment_staff.filter((s) => s.staff_id === me.id || me.can_track_others);
-    for (const s of controllable) {
-      const label = s.staff_id === me.id ? '' : ' for ' + (s.staff?.display_name || 'groomer');
-      const actions = el('div', { class: 'actions' });
-      if (!s.actual_start && new Date(a.ends_at) < new Date()) {
-        actions.append(el('button', { class: 'big missed', onclick: () => openDetail(a.id) }, '⏱ Add times' + label));
-      } else if (!s.actual_start) {
-        actions.append(el('button', { class: 'big start', onclick: () => tap(a.id, s.staff_id, 'start') }, 'Start' + label));
-      } else if (!s.actual_end) {
-        actions.append(
-          el('span', { class: 'clock' }, (label ? s.staff?.display_name + ': ' : '') + 'started ' + timeFmt.format(new Date(s.actual_start)) + ' · ' + minutesBetween(s.actual_start, new Date()) + ' min so far'),
-          el('button', { class: 'big finish', onclick: () => tap(a.id, s.staff_id, 'done') }, 'Done' + label),
-          el('button', { class: 'link', onclick: () => tap(a.id, s.staff_id, 'undo') }, 'Undo start'));
-      } else {
-        actions.append(
-          el('span', { class: 'clock' }, (label ? s.staff?.display_name + ': ' : '') + 'done · ' + minutesBetween(s.actual_start, s.actual_end) + ' min (booked ' + planned + ')'),
-          el('button', { class: 'link', onclick: () => tap(a.id, s.staff_id, 'undo') }, 'Undo done'));
-      }
-      card.append(actions);
-    }
+    // 🔔 Here → 🐾 Ready → picked up (at cash out), and 🤝 helped (paste-in 90).
+    const steps = stepsBox(a, load);
+    if (steps) card.append(steps);
+    const help = helpChips(a, load);
+    if (help) card.append(help);
     if (a.status === 'booked') card.append(manageControls(a));
     list.append(card);
   }
 }
 
-let openCloseFor = null;   // after Done, open Cash out for this appointment
-async function tap(appointmentId, staffId, what, fromDetail = false) {
-  const row = await db.from('appointment_staff').select('actual_start, actual_end')
-    .eq('appointment_id', appointmentId).eq('staff_id', staffId).single();
-  if (row.error) { $('status').textContent = 'Could not save: ' + row.error.message; return; }
-  let change;
-  const now = new Date().toISOString();
-  if (what === 'start') change = { actual_start: now, actual_end: null };
-  else if (what === 'done') change = { actual_end: now };
-  else change = row.data.actual_end ? { actual_end: null } : { actual_start: null };
-  const { error } = await db.from('appointment_staff').update(change)
-    .eq('appointment_id', appointmentId).eq('staff_id', staffId);
-  $('status').textContent = error ? 'Could not save: ' + error.message : '';
-  if (!error && what === 'done') { openCloseFor = appointmentId; if (!fromDetail) openDetail(appointmentId); }
-  load();
-}
+let openCloseFor = null;   // open Cash out for this appointment when its detail opens
 
+
+// ---------- Visit times from steps you already take (paste-in 90) ----------
+// 🔔 Here when the doorbell rings (arrival; starts the clock), 🐾 Ready when the pet is ready
+// (offers the "ready for pickup" text), picked up = cash out on the day (done in the database).
+const dayOf = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(iso));
+const canTrack = (a) => a.appointment_staff.some((s) => s.staff_id === me.id || me.can_track_others);
+async function visitStep(a, step) {
+  const { error } = await db.rpc('staff_visit_step', { p_appointment: a.id, p_step: step });
+  if (error) { toast('Could not save: ' + error.message); return false; }
+  return true;
+}
+async function readyNow(a) {
+  if (!a.ready_at && canTrack(a) && !(await visitStep(a, 'ready'))) return;
+  if ((a.clients?.phone || '').replace(/\D/g, '')) await sendTemplate(a, 'ready');
+}
+function lateText(a) {
+  const m = minutesBetween(a.starts_at, a.arrived_at);
+  return m >= 5 ? ' (' + m + ' min late)' : m <= -10 ? ' (' + -m + ' min early)' : '';
+}
+function stepsBox(a, after) {
+  if (!canTrack(a) || !['booked', 'done'].includes(a.status)) return null;
+  const today = todayInToronto();
+  const d = dayOf(a.starts_at);
+  const t = (iso) => timeFmt.format(new Date(iso));
+  const booked = minutesBetween(a.starts_at, a.ends_at);
+  const box = el('div', { class: 'actions steps' });
+  if (!a.arrived_at && !a.ready_at) {
+    if (d > today) return null;
+    if (d === today) box.append(el('button', { class: 'big here', onclick: async () => { if (await visitStep(a, 'here')) after(); } }, '🔔 Here'));
+    if (d < today || new Date(a.ends_at) < new Date()) {
+      box.append(
+        el('button', { class: 'secondary times-ok', onclick: async () => {
+          const { error } = await db.rpc('staff_fix_visit_times', { p_appointment: a.id, p_arrived: a.starts_at, p_ready: a.ends_at, p_picked_up: null });
+          if (error) toast('Could not save: ' + error.message); else after();
+        } }, '✓ Booked times were right'),
+        el('button', { class: 'link', onclick: () => openDetail(a.id) }, '⏱ Fix times'));
+    }
+  } else if (!a.ready_at) {
+    box.append(
+      el('span', { class: 'clock' }, '🔔 Here ' + t(a.arrived_at) + lateText(a) + ' · ' + minutesBetween(a.arrived_at, new Date()) + ' min so far'),
+      el('button', { class: 'big finish', onclick: async () => { await readyNow(a); after(); } }, '🐾 Ready'),
+      el('button', { class: 'link', onclick: async () => { if (confirm('Undo 🔔 Here?')) { if (await visitStep(a, 'undo_here')) after(); } } }, 'Undo'));
+  } else {
+    box.append(
+      el('span', { class: 'clock' }, '🐾 Ready ' + t(a.ready_at)
+        + (a.arrived_at ? ' · ' + minutesBetween(a.arrived_at, a.ready_at) + ' min (booked ' + booked + ')' : '')
+        + (a.picked_up_at ? ' · 👋 picked up ' + t(a.picked_up_at) : '')),
+      a.status === 'booked' ? el('button', { class: 'big cashout', onclick: () => { openCloseFor = a.id; openDetail(a.id); } }, '💳 Cash out') : null,
+      el('button', { class: 'link', onclick: async () => { if (confirm('Undo 🐾 Ready?')) { if (await visitStep(a, 'undo_ready')) after(); } } }, 'Undo'));
+  }
+  return box;
+}
+// 🤝 Helped: on someone else's visit (Ellice doing nails for Shauntra's dog, Shauntra helping Ellice).
+// One tap starts the helper clock, one tap stops it. Ellice can also record Shauntra's help.
+function helpChips(a, after) {
+  if (!['booked', 'done'].includes(a.status) || dayOf(a.starts_at) !== todayInToronto()) return null;
+  const onVisit = new Set(a.appointment_staff.map((s) => s.staff_id));
+  const help = a.visit_help || [];
+  const chips = teamList.filter((m) => !onVisit.has(m.id) && (m.id === me.id || me.can_track_others)).map((m) => {
+    const open = help.find((h) => h.staff_id === m.id && !h.ended_at);
+    const mins = help.filter((h) => h.staff_id === m.id && h.ended_at).reduce((n, h) => n + minutesBetween(h.started_at, h.ended_at), 0);
+    const who = m.id === me.id ? 'I' : m.display_name;
+    const label = open ? '🤝 ' + (m.id === me.id ? 'Helping' : who + ' helping') + ' · ' + minutesBetween(open.started_at, new Date()) + ' min · tap when done'
+      : '🤝 ' + who + ' helped' + (mins ? ' · ' + mins + ' min' : '');
+    return el('button', { class: 'help-chip ' + (m.display_name === 'Shauntra' ? 'shauntra' : 'ellice') + (open ? ' on' : ''),
+      onclick: async () => {
+        const { error } = await db.rpc('staff_help', { p_appointment: a.id, p_on: !open, p_staff: m.id });
+        if (error) toast('Could not save: ' + error.message); else after();
+      } }, label);
+  });
+  return chips.length ? el('div', { class: 'help-row' }, ...chips) : null;
+}
 
 // ---------- New estimate: the client OKs any increase before we go ahead ----------
 function estimateAlert(a, est) {
@@ -655,7 +698,8 @@ async function openDetail(id) {
   box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading...')));
   const { data: a, error } = await db.from('appointments')
     .select(`id, client_id, starts_at, ends_at, status, notes, source, cancel_reason,
-             pickup_name, pickup_phone, away_before_min, away_after_min,
+             pickup_name, pickup_phone, away_before_min, away_after_min, arrived_at, ready_at, picked_up_at,
+             visit_help ( staff_id, started_at, ended_at ),
              clients ( id, first_name, last_name, phone, email, address, alternate_contact, text_consent, staff_notes, text_alt_name, text_alt_phone, text_alt_on, text_alt_access ),
              appointment_items ( id, description, quoted_price, final_price, planned_minutes, pet_id, service_id,
                pets ( id, name, species, breed, weight_lbs, birth_date, age_note, coat_type, estimate_hold, needs_both_groomers,
@@ -685,8 +729,7 @@ async function openDetail(id) {
   const section = (title, ...kids) => el('section', { class: 'd-box' }, el('h3', {}, title), ...kids);
   const fact = (label, value, cls = '') => el('div', { class: 'fact ' + cls }, el('span', {}, label), el('strong', {}, value || '—'));
   const owing = (fees.data || []).reduce((t, f) => t + Number(f.amount), 0);
-  const mineLine = a.appointment_staff.find((s) => s.staff_id === me.id) || (me.can_track_others ? a.appointment_staff[0] : null);
-  const tapThen = (what) => async () => { await tap(a.id, mineLine.staff_id, what, true); openDetail(a.id); };
+  const again = () => { openDetail(a.id); load(); };
 
   // 1. Header: who, when, what kind, who's grooming.
   const head = el('div', { class: 'd-top' },
@@ -699,11 +742,9 @@ async function openDetail(id) {
 
   // 2. Big buttons: the things you do most.
   const actions = el('div', { class: 'd-actions' },
-    mineLine && a.status === 'booked' && !mineLine.actual_start && new Date(a.ends_at) > new Date() ? el('button', { class: 'big start', onclick: tapThen('start') }, '▶ Start') : null,
-    mineLine && a.status === 'booked' && mineLine.actual_start && !mineLine.actual_end ? el('button', { class: 'big finish', onclick: tapThen('done') }, '✓ Done') : null,
     digits ? el('a', { class: 'd-btn', href: 'tel:' + digits }, '📞 Call') : null,
     digits ? el('button', { class: 'd-btn', onclick: () => openTexts({ client_id: a.client_id, phone: c.phone, name: [c.first_name, c.last_name].filter(Boolean).join(' ') }) }, '💬 Text') : null,
-    digits && ['booked', 'done'].includes(a.status) ? el('button', { class: 'd-btn', onclick: () => textReady(a) }, '🐾 Ready for pickup') : null,
+    digits && ['booked', 'done'].includes(a.status) && a.ready_at ? el('button', { class: 'd-btn', onclick: () => textReady(a) }, '🐾 Text "ready" again') : null,
     digits && a.status === 'booked' ? el('button', { class: 'd-btn', onclick: () => textEarlier(a) }, '⏰ Offer earlier time') : null,
     digits && a.status === 'done' ? el('button', { class: 'd-btn', onclick: () => textDueVisit(a) }, '📅 Due for a visit') : null);
 
@@ -823,7 +864,7 @@ async function openDetail(id) {
 
   const awayBox = kind === 'personal' && a.status === 'booked' ? await awaySection(a, section) : null;
 
-  const card = el('div', { class: 'detail-card k-' + kind }, head, actions,
+  const card = el('div', { class: 'detail-card k-' + kind }, head, stepsBox(a, again), helpChips(a, again), actions,
     alerts.length ? el('div', { class: 'alerts' }, ...alerts) : null, awayBox,
     services, timesBox, ...petBoxes, fromClient, planBox, client, history, changes);
   box.replaceChildren(card);
@@ -838,43 +879,42 @@ function atTime(dayIso, hm) {
   d.setHours(h, m, 0, 0); return d.toISOString();
 }
 function timesSection(a, section) {
-  const lines = a.appointment_staff.filter((s) => s.staff_id === me.id || me.can_track_others);
-  if (!lines.length) return null;
+  if (!canTrack(a)) return null;
   const booked = minutesBetween(a.starts_at, a.ends_at);
-  const missing = lines.some((s) => !s.actual_start || !s.actual_end) && new Date(a.ends_at) < new Date();
-  const rows = lines.map((s) => {
-    const start = el('input', { type: 'time', step: 300, value: s.actual_start ? hhmm(s.actual_start) : '' });
-    const end = el('input', { type: 'time', step: 300, value: s.actual_end ? hhmm(s.actual_end) : '' });
-    const msg = el('p', { class: 'error' });
-    const took = el('p', { class: 'muted' });
-    const showTook = () => {
-      if (!start.value || !end.value) { took.textContent = 'Booked for ' + booked + ' min.'; return; }
-      const mins = minutesBetween(atTime(a.starts_at, start.value), atTime(a.starts_at, end.value));
-      took.textContent = mins > 0 ? 'Took ' + mins + ' min (booked ' + booked + ').' : '';
-    };
-    start.addEventListener('input', showTook); end.addEventListener('input', showTook); showTook();
-    const save = async () => {
-      msg.textContent = '';
-      if (!start.value) { msg.textContent = 'Put in the start time.'; return; }
-      if (end.value && end.value <= start.value) { msg.textContent = 'Done has to be after Start.'; return; }
-      const change = { actual_start: atTime(a.starts_at, start.value), actual_end: end.value ? atTime(a.starts_at, end.value) : null };
-      const { error } = await db.from('appointment_staff').update(change).eq('appointment_id', a.id).eq('staff_id', s.staff_id);
-      if (error) { msg.textContent = 'Could not save: ' + error.message; return; }
-      openDetail(a.id); load();
-    };
-    const who = s.staff_id === me.id ? '' : (s.staff?.display_name || 'Groomer') + ': ';
-    return el('div', { class: 'times-row' },
-      who ? el('div', { class: 'mini-label' }, who) : null,
-      el('div', { class: 'row2' },
-        el('label', { class: 'mini-label' }, 'Started', start),
-        el('label', { class: 'mini-label' }, 'Done', end)),
-      took,
-      el('div', { class: 'rc-buttons' },
-        el('button', { class: 'link', type: 'button', onclick: () => { start.value = hhmm(a.starts_at); end.value = hhmm(a.ends_at); showTook(); } }, 'Fill in the booked times'),
-        el('button', { class: 'secondary', type: 'button', onclick: save }, 'Save times')),
-      msg);
-  });
-  return section(missing ? '⏱ Times — not recorded yet' : '⏱ Times', ...rows);
+  const missing = !a.arrived_at && !a.ready_at && new Date(a.ends_at) < new Date();
+  const here = el('input', { type: 'time', step: 300, value: a.arrived_at ? hhmm(a.arrived_at) : '' });
+  const ready = el('input', { type: 'time', step: 300, value: a.ready_at ? hhmm(a.ready_at) : '' });
+  const gone = el('input', { type: 'time', step: 300, value: a.picked_up_at ? hhmm(a.picked_up_at) : '' });
+  const msg = el('p', { class: 'error' });
+  const took = el('p', { class: 'muted' });
+  const showTook = () => {
+    if (!here.value || !ready.value) { took.textContent = 'Booked for ' + booked + ' min.'; return; }
+    const mins = minutesBetween(atTime(a.starts_at, here.value), atTime(a.starts_at, ready.value));
+    took.textContent = mins > 0 ? 'Door to ready: ' + mins + ' min (booked ' + booked + ').' : '';
+  };
+  for (const i of [here, ready]) i.addEventListener('input', showTook);
+  showTook();
+  const save = async () => {
+    msg.textContent = '';
+    if (ready.value && here.value && ready.value <= here.value) { msg.textContent = 'Ready has to be after Here.'; return; }
+    if (gone.value && ready.value && gone.value < ready.value) { msg.textContent = 'Picked up can\'t be before Ready.'; return; }
+    const at = (v) => (v ? atTime(a.starts_at, v) : null);
+    const { error } = await db.rpc('staff_fix_visit_times', { p_appointment: a.id, p_arrived: at(here.value), p_ready: at(ready.value), p_picked_up: at(gone.value) });
+    if (error) { msg.textContent = 'Could not save: ' + error.message; return; }
+    openDetail(a.id); load();
+  };
+  const helped = (a.visit_help || []).filter((h) => h.ended_at).map((h) =>
+    el('p', { class: 'muted' }, '🤝 ' + ((teamList.find((m) => m.id === h.staff_id) || {}).display_name || 'Helper') + ' helped ' + minutesBetween(h.started_at, h.ended_at) + ' min'));
+  return section(missing ? '⏱ Times: not recorded yet' : '⏱ Times',
+    el('div', { class: 'row3' },
+      el('label', { class: 'mini-label' }, '🔔 Here', here),
+      el('label', { class: 'mini-label' }, '🐾 Ready', ready),
+      el('label', { class: 'mini-label' }, '👋 Picked up', gone)),
+    took, ...helped,
+    el('div', { class: 'rc-buttons' },
+      el('button', { class: 'link', type: 'button', onclick: () => { here.value = hhmm(a.starts_at); ready.value = hhmm(a.ends_at); showTook(); } }, 'Fill in the booked times'),
+      el('button', { class: 'secondary', type: 'button', onclick: save }, 'Save times')),
+    msg);
 }
 
 // Colour key under the day, so the colours never have to be memorised.
@@ -1664,11 +1704,14 @@ async function drawMonth() {
   const to = torontoMidnight(next).toISOString();
   const box = $('month');
   box.replaceChildren(el('p', { class: 'muted' }, 'Loading the month...'));
-  const [ap, off] = await Promise.all([
+  const [ap, off, caps] = await Promise.all([
     db.from('appointments').select('starts_at, ends_at, status, appointment_staff ( staff_id, staff ( display_name ) )')
       .gte('starts_at', from).lt('starts_at', to).in('status', ['booked', 'done']),
     db.from('time_off').select('staff_id, starts_at, ends_at, reason, staff ( display_name )').lt('starts_at', to).gt('ends_at', from),
+    db.from('staff').select('display_name, max_daily_minutes').eq('active', true),
   ]);
+  // A full day = the groomer's daily cap (Ellice 8 h, Shauntra 6 h) so the bars mean the same thing every day.
+  const cap = Object.fromEntries((caps.data || []).map((r) => [r.display_name, r.max_daily_minutes || 480]));
   if (ap.error) { box.replaceChildren(el('p', { class: 'error' }, 'Could not load the month: ' + ap.error.message)); return; }
   const dayKey = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(iso));
   const tally = {}; // date -> name -> { n, mins }
@@ -1702,29 +1745,33 @@ async function drawMonth() {
   for (let i = 0; i < lead; i++) cells.push(el('div', { class: 'm-cell empty' }));
   for (let d = first; d < next; d = addDays(d, 1)) {
     const people = tally[d] || {};
-    const names = Object.keys(people).sort();
+    const everyone = Object.keys(workDays || {}).filter((n) => !showMine || n === me.display_name).sort().reverse(); // Shauntra, then Ellice
+    const allClosed = closedDays[d] && closedDays[d].size >= everyone.length;
+    const bars = allClosed ? [] : everyone.filter((n) => !(closedDays[d] || new Set()).has(n) || people[n]).map((n) => {
+      const t = people[n] || { n: 0, mins: 0 };
+      const pct = Math.min(100, Math.round(t.mins * 100 / (cap[n] || 480)));
+      const cls = n === 'Shauntra' ? 'shauntra' : 'ellice';
+      return el('span', { class: 'm-bar ' + cls + (t.n ? '' : ' none') + (pct >= 90 ? ' full' : ''), title: n + ': ' + t.n + ' visits, ' + Math.round(t.mins / 6) / 10 + ' h booked' },
+        el('span', { class: 'm-fill', style: 'width:' + pct + '%' }),
+        el('span', { class: 'm-bar-label' }, (showMine ? '' : n[0] + ' ') + (t.n ? t.n : 'free')));
+    });
     cells.push(el('button', {
-      class: 'm-cell' + (d === today ? ' today' : '') + (d === day ? ' picked' : ''),
+      class: 'm-cell' + (d === today ? ' today' : '') + (d === day ? ' picked' : '') + (d < today ? ' past' : '') + (allClosed ? ' closed' : ''),
       onclick: () => { day = d; view = saved('dayView', 'list'); remember('view', view); load(); },
     },
       el('span', { class: 'm-num' }, String(Number(d.slice(8)))),
-      ...names.map((n) => el('span', { class: 'm-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') },
-        (showMine ? '' : n[0]) + people[n].n,
-        el('small', {}, ' ' + Math.round(people[n].mins / 6) / 10 + 'h'))),
-      ...(closedDays[d] && closedDays[d].size >= Object.keys(workDays || {}).filter((n) => !showMine || n === me.display_name).length
-        ? [el('span', { class: 'm-closed' }, 'CLOSED')]
-        : [...(closedDays[d] || [])].map((n) => el('span', { class: 'm-closed ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') },
-            (showMine ? '' : n[0] + ' ') + 'closed'))),
+      allClosed ? el('span', { class: 'm-closed' }, 'CLOSED') : null,
+      ...bars,
       ...[...(offDays[d] || [])].filter((n) => !(closedDays[d] || new Set()).has(n)).map((n) => el('span', { class: 'm-off ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') },
-        (showMine ? '' : n[0] + ' ') + 'off')),
+        (showMine ? '' : n[0] + ' ') + 'off part')),
     ));
   }
   box.replaceChildren(
     el('div', { class: 'm-head' }, ...['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => el('span', {}, w))),
     el('div', { class: 'm-grid' }, ...cells),
     el('p', { class: 'line m-key' }, showMine
-      ? 'Each day: number of appointments and booked hours. Striped = personal time. Tap a day to open it.'
-      : 'E = Ellice, S = Shauntra: number of appointments and booked hours. Striped = personal time. Tap a day to open it.'));
+      ? 'The bar fills up as the day books up (full bar = a full day). The number = visits. Tap a day to open it.'
+      : 'E = Ellice (purple), S = Shauntra (red). The bar fills up as the day books up (full bar = a full day). The number = visits. Tap a day to open it.'));
 }
 function hourOf(iso) {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(iso));
