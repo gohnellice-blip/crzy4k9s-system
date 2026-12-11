@@ -2094,6 +2094,15 @@ function drawTimeline(rows) {
   const cols = people.map((name) => {
     const col = el('div', { class: 'tl-col', style: 'height:' + height + 'px' });
     for (let h = OPEN_HOUR; h < CLOSE_HOUR; h++) col.append(el('div', { class: 'tl-line', style: 'top:' + ((h - OPEN_HOUR) * PX_PER_HOUR) + 'px' }));
+    // Visits that overlap sit side by side (like DaySmart), not on top of each other.
+    const here = rows.filter((a) => a.appointment_staff.some((s) => laneOf(a, s.staff?.display_name || 'Groomer') === name));
+    const side = new Map(); const ends = [];
+    for (const a of here) {
+      let i = ends.findIndex((e) => e <= new Date(a.starts_at));
+      if (i < 0) { i = ends.length; ends.push(0); }
+      ends[i] = new Date(a.ends_at); side.set(a.id, i);
+    }
+    const across = (a) => Math.max(1, ...here.filter((b) => new Date(b.starts_at) < new Date(a.ends_at) && new Date(b.ends_at) > new Date(a.starts_at)).map((b) => side.get(b.id) + 1));
     for (const a of rows) {
       const mine = a.appointment_staff.find((s) => laneOf(a, s.staff?.display_name || 'Groomer') === name);
       if (!mine) continue;
@@ -2103,7 +2112,8 @@ function drawTimeline(rows) {
       const pets = [...new Set(a.appointment_items.map((i) => i.pets ? petIcon(i.pets.species) + ' ' + i.pets.name : ''))].filter(Boolean).join(', ');
       col.append(el('button', {
         class: 'tl-block k-' + kindOf(a) + state + (a.id === justBooked ? ' new' : ''),
-        style: 'top:' + top + 'px;height:' + h + 'px',
+        style: 'top:' + top + 'px;height:' + h + 'px' + (across(a) > 1
+          ? ';left:calc(' + (100 * side.get(a.id) / across(a)) + '% + 2px);right:auto;width:calc(' + (100 / across(a)) + '% - 4px)' : ''),
         onclick: () => openDetail(a.id),
       }, el('strong', {}, timeFmt.format(new Date(a.starts_at)) + ' ' + pets),
          el('span', {}, a.appointment_items.map((i) => i.description).join(' + '))));

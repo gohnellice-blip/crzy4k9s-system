@@ -653,3 +653,21 @@ header { background: var(--bg); padding: 4px 0 10px; }
 .history-row .chip { flex: none; font-size: 12px; }
 /* The one-line "why" on cancel / no-show (paste-in 93) */
 .fee-reason { font-weight: 700; font-size: 15px; line-height: 1.35; margin: 6px 0; }
+
+/* ---- Phones: the calendar comes first (audit plan stage 7, Dec 11) ----
+   Smaller logo, thinner bars and buttons, so the hour grid starts in the top half of the screen. */
+@media (max-width: 600px) {
+  .brand-bar img { height: 52px !important; }
+  #test-banner { font-size: 11px; padding: 3px 8px; }
+  #day > header { gap: 6px; }
+  .who { font-size: 13px; }
+  .who .ghost.small { padding: 2px 10px; font-size: 12px; }
+  .msg-pill { padding: 6px 12px; font-size: 14px; }
+  .staff-tabs button { padding-top: 4px; padding-bottom: 4px; font-size: 12px; }
+  .find input { padding-top: 8px; padding-bottom: 8px; font-size: 15px; }
+  .to-close-bar { font-size: 13px; padding: 6px 10px; }
+  .nav button { padding-top: 6px; padding-bottom: 6px; }
+  .nav .date-label { font-size: 17px; }
+  .filters .chip { padding: 4px 10px; font-size: 13px; }
+  .two-buttons button { padding: 8px 10px; font-size: 15px; }
+}
