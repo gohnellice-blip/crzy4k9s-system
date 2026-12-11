@@ -333,7 +333,7 @@ async function openSheet(id) {
     booked ? icon('✖', 'Cancel', () => full('cancel')) : null,
     icon('📝', 'Notes', () => { close(); openNoteSheet({ client: { id: a.client_id, ...c }, pets, appt: a }, () => openSheet(a.id)); }),
     icon('📞', 'Contact', () => { contact.hidden = !contact.hidden; }),
-    a.appointment_items.some((i) => i.pet_id && i.service_id) ? icon('🔁', 'Book again', () => { close(); bookAgain(a); }) : null);
+    a.appointment_items.some((i) => i.pet_id) ? icon('🔁', 'Book again', () => { close(); bookAgain(a); }) : null);
   const steps = stepsBox(a, () => { close(); load(); openSheet(a.id); });
   close = sheet(pets.map((p) => petIcon(p.species) + ' ' + p.name).join('  ·  ') || 'Visit',
     el('p', { class: 'sheet-when' }, dateFmt.format(new Date(a.starts_at)) + ' · ' + timeFmt.format(new Date(a.starts_at)) + ' – ' + timeFmt.format(new Date(a.ends_at))),
@@ -943,7 +943,7 @@ async function openDetail(id) {
   const actions = el('div', { class: 'd-actions' },
     el('button', { class: 'd-btn', onclick: () => openNoteSheet({ client: { id: a.client_id, ...c }, pets, appt: a }, () => openDetail(a.id)) }, '📝 Add a note'),
     el('button', { class: 'd-btn', onclick: () => openClient(a.client_id) }, '👤 Client page'),
-    a.appointment_items.some((i) => i.pet_id && i.service_id) && a.status !== 'requested'
+    a.appointment_items.some((i) => i.pet_id) && a.status !== 'requested'
       ? el('button', { class: 'd-btn', onclick: () => bookAgain(a) }, '🔁 Book again') : null,
     digits ? el('a', { class: 'd-btn', href: 'tel:' + digits }, '📞 Call') : null,
     digits ? el('button', { class: 'd-btn', onclick: () => openTexts({ client_id: a.client_id, phone: c.phone, name: [c.first_name, c.last_name].filter(Boolean).join(' ') }) }, '💬 Text') : null,
@@ -1091,7 +1091,7 @@ async function openDetail(id) {
 // Opens the normal booking form already filled in, on the day their usual gap lands (or today if that's past),
 // so every booking rule still applies. Change anything before picking a time.
 async function bookAgain(a) {
-  const item = a.appointment_items.find((i) => i.pet_id && i.service_id);
+  const item = a.appointment_items.find((i) => i.pet_id && i.service_id) || a.appointment_items.find((i) => i.pet_id);
   const { data: pref } = await db.from('client_preferences').select('how_often').eq('client_id', a.client_id).maybeSingle();
   const weeks = Number(pref?.how_often) || 6;
   const due = addDays(dayOf(a.starts_at), weeks * 7);
@@ -1101,7 +1101,10 @@ async function bookAgain(a) {
   $('new-appt').click();
   await chooseClient({ id: a.client_id, first_name: a.clients?.first_name, last_name: a.clients?.last_name, phone: a.clients?.phone });
   await loadPets(item.pet_id);
-  if ([...$('service').options].some((o) => o.value === item.service_id)) { $('service').value = item.service_id; await refreshBooking('service'); }
+  // Visits copied from DaySmart have no service link yet: match the menu by name instead.
+  const norm = (t) => (t || '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const svc = item.service_id || bk.services.find((x) => norm(x.name) === norm(item.description))?.id;
+  if (svc && [...$('service').options].some((o) => o.value === svc)) { $('service').value = svc; await refreshBooking('service'); }
   const groomer = a.appointment_staff[0]?.staff_id;
   const seg = groomer && $('groomer-seg').querySelector('[data-v="' + groomer + '"]');
   if (seg && !$('groomer-row').hidden) seg.click();
