@@ -134,50 +134,49 @@
       </div>
     </section>
 
-    <!-- SCREEN: About us (plan 01b PR B, Dec 12). Open to everyone, no sign-in.
-         Never write "force free" / "fear free" (Ellice). Years: Ellice's own numbers (almost 20 / 10+).
-         PHOTOS: the two files below are the ONLY place the paths live. Until a file exists the
-         frame shows dalmatian spots + paw instead (app.js hides a missing photo).
+    <!-- SCREEN: About us (plan 01b PR B + story rewrite, Dec 12). Open to everyone, no sign-in.
+         Told as a story (prose, no bullets), mother-and-daughter voice. Never write "force free" / "fear free" (Ellice).
+         PHOTOS: the two files in the person cards are the ONLY place those paths live. Until a file exists the
+         frame shows spots + paw instead (app.js hides a missing photo).
          [data-post] buttons open that post by its exact title, and hide themselves if no such post exists. -->
     <section id="screen-about" class="screen" hidden>
       <h2 tabindex="-1">About us</h2>
 
+      <figure class="about-hero">
+        <img src="images/crzyselfie-team.webp" alt="Ellice (left) and Shauntra (right) in front of the Crzy4k9s &amp; Cats 2 salon" width="600" height="300">
+      </figure>
+      <p class="about-tagline">A mother, a daughter, and a whole lot of pets.</p>
+
       <div class="about-card">
         <div class="find-spots" aria-hidden="true"></div>
-        <p class="about-band"><span class="find-paw" aria-hidden="true"></span>OUR STORY</p>
-        <div class="about-body">
-          <p class="about-lead">Locally owned by a mother-and-daughter duo.</p>
-          <ol class="about-timeline">
-            <li><span class="about-year">2014</span><span>Shauntra starts Crzy4k9s at the Holland Landing Animal Hospital, where she finds her passion for cat grooming.</span></li>
-            <li><span class="about-year">2019</span><span>We move into the Grist Mill Plaza and officially become Crzy4k9s &amp; Cats 2.</span></li>
-          </ol>
+        <p class="about-band"><span class="find-paw" aria-hidden="true"></span>HOW WE STARTED</p>
+        <div class="about-body about-story">
+          <p>Shauntra's grooming story started with a setback. She was enrolled in grooming school when it told her it couldn't go ahead and sent her money back. Instead of giving up, she reached out to the groomer at Goldenvale Veterinary Hospital, where Ellice had just started as a kennel attendant. Shauntra started right around the same time.</p>
+          <p>She learned alongside Jane, a groomer who had spent years at Barks n Bubbles, and she travelled to other vet clinics to groom with and for Jane's clients. Then, in 2014, Shauntra took the leap and started Crzy4k9s on her own at the Holland Landing Animal Hospital.</p>
+          <p>Cats almost ended it before it began. Shauntra was so nervous about grooming them that she nearly didn't stay. But the clinic needed a cat groomer, and Ellice had cat experience from the kennels, so she stayed close, kept that first kitty calm and helped Shauntra settle too. Today, cat grooming is Shauntra's happy place.</p>
+          <p>Ellice, meanwhile, was finding her own way. She groomed at PetSmart, Doggieville and K9-5 before she knew for sure that grooming was it, and then she joined Shauntra full time. In 2019 we moved into the Grist Mill Plaza and became Crzy4k9s &amp; Cats 2.</p>
         </div>
       </div>
 
       <div class="about-card">
-        <p class="about-band"><span class="find-paw" aria-hidden="true"></span>HOW WE GROOM</p>
-        <div class="about-body">
-          <ul class="welcome-points about-points">
-            <li>One-on-one appointments, one pet at a time</li>
-            <li>Behaviour-based care</li>
-            <li>Vet-clinic experience. Recommended by many local vets.</li>
-            <li>Pet CPR certified</li>
-            <li>Always learning: ongoing education in skin and coat science</li>
-            <li>A clean salon and proper grooming techniques</li>
-          </ul>
-          <button type="button" class="about-more" data-post="Our love for grooming is skin deep">Read our philosophy ›</button>
+        <p class="about-band"><span class="find-paw" aria-hidden="true"></span>WHAT WE LEARNED ALONG THE WAY</p>
+        <div class="about-body about-story">
+          <p>Years in a vet clinic showed us what chronic skin problems do to a pet, and to the people who love them. A senior dog named Scruffy changed how Ellice grooms: she was practically hairless, miserable, and her dad was doing everything right. Finding Iv San Bernard and learning how skin and coat really work, and then watching Scruffy's hair grow back, is why we now focus on preventing problems before they start.</p>
+          <p>Everything we do begins with doing no harm. Your pet sets the pace, and what they're comfortable with shapes the service. We work with them, never against them, and we take the time to understand them so we can actually help. We'd rather have a long conversation with you than a quick sale, so you know why we recommend what we do.</p>
+          <p>To us, they aren't "pets". They're family.</p>
+          <button type="button" class="about-more" data-post="Our philosophy: do no harm, pets are family">Read our philosophy ›</button>
+          <button type="button" class="about-more" data-post="How it all started for Ellice: Scruffy's story">Read Scruffy's story ›</button>
         </div>
       </div>
 
-      <h3 class="about-team-title">MEET OUR CRZY TEAM</h3>
+      <h3 class="about-team-title">THE MOM &amp; THE DAUGHTER</h3>
 
       <article class="about-person">
         <div class="about-photo"><img src="images/about-shauntra.webp" alt="Shauntra holding a large Maine coon cat" loading="lazy"></div>
         <div class="about-body">
           <p class="about-name">Shauntra</p>
-          <p class="about-role">Owner · Cat Specialist</p>
-          <p>Hi, I'm Shauntra! I've been grooming for almost 20 years, and I started Crzy4k9s at the Holland Landing Animal Hospital in 2014.</p>
-          <p>They call me the "cat whisperer". I work with all breeds of cats and every kind of personality. Cats are creatures of habit, so regular visits are key.</p>
+          <p class="about-role">Mom · Owner · Cat Specialist</p>
+          <p>I've been grooming for almost 20 years, and I wouldn't trade a day of pampering pets. They call me the "cat whisperer": I work with all breeds of cats and every kind of personality, and since cats are creatures of habit, regular visits are key.</p>
           <button type="button" class="about-more" data-post='How it all started for Shauntra: how we became "&amp; Cats 2"'>Read Shauntra's story ›</button>
           <!-- Shows up by itself once Ellice's post with this EXACT title is in posts.js -->
           <button type="button" class="about-more" data-post="Do cats really groom themselves?">Do cats really groom themselves? ›</button>
@@ -188,9 +187,8 @@
         <div class="about-photo"><img src="images/about-ellice.webp" alt="Ellice holding two border terriers in bandanas" loading="lazy"></div>
         <div class="about-body">
           <p class="about-name">Ellice</p>
-          <p class="about-role">Manager · Skin and Coat Specialist</p>
-          <p>Hi, I'm Ellice! I've been grooming for more than 10 years. Before that, I worked in boarding kennels, daycares and vet clinics.</p>
-          <p>Healthy skin is my thing. Given the right conditions, skin is very good at healing itself. My job is to create those conditions and keep them there. Prevention is key, healing is possible.</p>
+          <p class="about-role">Daughter · Manager · Skin and Coat Specialist</p>
+          <p>I've been grooming for more than 10 years, after starting out in boarding kennels, daycares and vet clinics. Healthy skin is my thing: given the right conditions, skin is very good at healing itself, so my job is to create those conditions and keep them there. Prevention is key, healing is possible.</p>
           <button type="button" class="about-more" data-post="How it all started for Ellice: Scruffy's story">Read Ellice's story ›</button>
         </div>
       </article>
