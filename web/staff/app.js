@@ -465,7 +465,7 @@ async function openClient(id, tab) {
   // ---- top card ----
   const badges = [
     rw?.member ? el('span', { class: 'badge-chip vip' }, '⭐ VIP' + (rw.pass_ready ? ' · pass unused' : '')) : null,
-    owing > 0 ? el('span', { class: 'badge-chip money' }, '💲 Owes ' + money(owing)) : null,
+    owing > 0 ? el('button', { class: 'badge-chip money', onclick: () => openFees(c.id, name, again) }, '💲 Owes ' + money(owing) + ' ›') : null,
     signupBadge(c.id),
     !c.text_consent ? el('span', { class: 'badge-chip quiet' }, '🔕 Texts off') : null,
     c.status !== 'active' ? el('span', { class: 'badge-chip quiet' }, 'Archived') : null,
@@ -1350,7 +1350,7 @@ async function visitHistory(a, section) {
     else if (c.kind === 'no_show') text = '🚫 No-show';
     else if (c.kind === 'restored') text = '↩ Put back on the calendar';
     else if (c.kind === 'price') text = '💲 Price ' + money(c.old_price) + ' → ' + money(c.new_price) + (c.what ? ' · ' + c.what : '') + (c.reason ? ' · ' + c.reason + (c.note ? ': ' + c.note : '') : '');
-    else text = '💲 ' + (FEE_WORD[c.fee_kind] || 'Fee') + ' ' + money(c.fee_amount) + (c.fee_status === 'waived' ? ' (waived)' : c.fee_status === 'paid' ? ' (paid)' : '')
+    else text = '💲 ' + (FEE_WORD[c.fee_kind] || 'Fee') + ' ' + money(c.fee_amount) + (c.fee_status === 'waived' ? ' (waived)' : c.fee_status === 'paid' ? ' (paid)' : c.fee_status === 'applied' ? ' (added to a visit bill)' : '')
       + (c.reason ? ' · ' + c.reason : '');
     const meta = [changeWhen.format(new Date(c.at)), ['moved', 'cancelled'].includes(c.kind) ? notice(c.notice_hours) : '', c.kind === 'price' ? (c.staff?.display_name || '') : SOURCE_WORD[c.source] || ''].filter(Boolean).join(' · ');
     const ours = ['moved', 'cancelled'].includes(c.kind) && c.source !== 'daysmart'
@@ -1515,11 +1515,22 @@ function editControls(a, pets) {
     box(el('p', {}, el('strong', {}, 'Appointment note')), t,
       el('button', { class: 'secondary', onclick: () => run('set_appointment_notes', { p_appointment: a.id, p_notes: t.value }) }, 'Save note'));
   }
-  function closeOut() {
+  async function closeOut() {
     const sub = a.appointment_items.reduce((t, i) => t + price(i), 0);
     const tax = Math.round(sub * HST * 100) / 100;
-    const total = Math.round((sub + tax) * 100) / 100;
+    // Open fees (late cancel, no-show…) go on this bill, ticked by default, as-is (no HST on top).
+    const feeRes = await db.from('balances').select('id, kind, amount, created_at').eq('client_id', a.client_id).eq('status', 'open').order('created_at');
+    const feeTicks = (feeRes.data || []).map((f) => {
+      const c = el('input', { type: 'checkbox', value: f.id }); c.checked = true;
+      return { f, c, row: el('label', { class: 'd-row fee-row' }, c,
+        el('span', {}, (FEE_WORD[f.kind] || 'Fee') + ' · ' + shortDayFmt.format(new Date(f.created_at))), el('strong', {}, money(f.amount))) };
+    });
+    const feesOn = () => feeTicks.filter((t) => t.c.checked).reduce((x, t) => x + Number(t.f.amount), 0);
+    const totalNow = () => Math.round((sub + tax + feesOn()) * 100) / 100;
+    const total = totalNow();
+    const totalCell = el('strong', {}, money(total));
     const amount = el('input', { type: 'number', step: '0.01', min: '0', value: total.toFixed(2) });
+    for (const t of feeTicks) t.c.addEventListener('change', () => { totalCell.textContent = money(totalNow()); amount.value = totalNow().toFixed(2); });
     let method = 'debit';
     const seg = el('div', { class: 'seg' }, ...[['debit', 'Debit'], ['credit', 'Credit'], ['cash', 'Cash'], ['etransfer', 'E-transfer'], ['other', 'Other']].map(([v, t]) =>
       el('button', { 'data-v': v, class: v === method ? 'on' : '', onclick: (e) => { method = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget); } }, t)));
@@ -1527,12 +1538,15 @@ function editControls(a, pets) {
     box(el('p', {}, el('strong', {}, '💳 Cash out')),
       el('div', { class: 'd-row' }, el('span', {}, 'Services'), el('strong', {}, money(sub))),
       el('div', { class: 'd-row' }, el('span', {}, 'HST 13%'), el('strong', {}, money(tax))),
-      el('div', { class: 'd-row total' }, el('span', {}, 'Total'), el('strong', {}, money(total))),
+      ...feeTicks.map((t) => t.row),
+      el('div', { class: 'd-row total' }, el('span', {}, 'Total'), totalCell),
+      feeTicks.length ? el('p', { class: 'line' }, 'Ticked fees are added to this bill and cleared when you record the payment. Untick to leave a fee owing.') : null,
       el('p', { class: 'line' }, 'Take the payment on the TD terminal first, then record it here. Tips: type the amount actually paid.'),
       el('p', { class: 'line' }, '💸 Paying by e-Transfer? Cash out as E-transfer now: the Interac email confirms it when it arrives (tips are fine), and you hear about it if it never comes.'),
       el('label', { class: 'mini-label' }, 'Amount paid', amount), el('p', { class: 'mini-label' }, 'How'), seg, note,
       el('button', { class: 'primary', onclick: () => run('close_with_payment', { p_appointment: a.id,
-        p_payments: [{ amount: Number(amount.value), method, note: note.value || null }] }) }, 'Record payment & cash out'));
+        p_payments: [{ amount: Number(amount.value), method, note: note.value || null }],
+        p_fees: feeTicks.filter((t) => t.c.checked).map((t) => t.f.id) }) }, 'Record payment & cash out'));
   }
   async function bookNext() {
     closeDetail();
@@ -2967,6 +2981,33 @@ async function sendTemplate(a, template, detail = null) {
 }
 async function textReady(a) { if (await sendTemplate(a, 'ready')) alert('Sent: ready for pickup.'); }
 // A simple pop-up sheet (instead of browser pop-ups): title, content, a close button.
+// Fees a client owes: mark one paid (e-Transfer, debit, credit or cash; nothing else) or waive it with a reason.
+async function openFees(clientId, name, after) {
+  const { data, error } = await db.from('balances').select('id, kind, amount, reason, created_at').eq('client_id', clientId).eq('status', 'open').order('created_at');
+  if (error) { toast('Could not load fees: ' + error.message); return; }
+  let close;
+  const done = () => { close(); if (after) after(); };
+  const rows = (data || []).map((f) => {
+    const msg = el('p', { class: 'line' });
+    const act = async (fn, args) => {
+      const r = await db.rpc(fn, args);
+      if (r.error) { msg.textContent = 'Could not save: ' + (r.error.hint || r.error.message); return; }
+      toast('Saved'); done();
+    };
+    const paidBtns = el('div', { class: 'seg' }, ...[['etransfer', 'e-Transfer'], ['debit', 'Debit'], ['credit', 'Credit'], ['cash', 'Cash']]
+      .map(([v, t]) => el('button', { onclick: () => act('staff_fee_paid', { p_balance: f.id, p_method: v }) }, t)));
+    const why = el('input', { placeholder: 'Reason to waive (required)' });
+    return el('div', { class: 'd-box fee-box' },
+      el('div', { class: 'd-row total' }, el('span', {}, (FEE_WORD[f.kind] || 'Fee') + ' · ' + shortDayFmt.format(new Date(f.created_at))), el('strong', {}, money(f.amount))),
+      f.reason ? el('p', { class: 'line' }, f.reason) : null,
+      el('p', { class: 'mini-label' }, 'Paid on its own? Tap how:'), paidBtns,
+      el('div', { class: 'fee-waive' }, why, el('button', { class: 'secondary', onclick: () => act('staff_fee_waive', { p_balance: f.id, p_reason: why.value }) }, 'Waive')),
+      msg);
+  });
+  close = sheet('💲 ' + (name || 'Client') + ' owes',
+    rows.length ? el('div', {}, el('p', { class: 'line' }, 'Paying at their next visit? Leave it: it shows on that bill at cash out.'), ...rows)
+      : el('p', {}, 'Nothing owing.'));
+}
 function sheet(title, ...kids) {
   const back = el('div', { class: 'sheet-back', onclick: (e) => { if (e.target === back) back.remove(); } });
   const close = () => back.remove();
