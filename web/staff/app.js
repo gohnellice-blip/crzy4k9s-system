@@ -88,7 +88,6 @@ $('login-form').addEventListener('submit', async (e) => {
   if (error) { $('login-error').textContent = 'That email and password did not match. Try again.'; $('login-error').hidden = false; return; }
   await enter();
 });
-$('open-prices').addEventListener('click', () => showPriceChanges());
 $('sign-out').addEventListener('click', async () => { await db.auth.signOut(); me = null; show('login'); });
 
 async function enter() {
@@ -105,11 +104,11 @@ async function enter() {
   teamList = (await db.from('staff').select('id, display_name').eq('active', true).order('display_name')).data || [];
   const ps = await db.from('staff').select('personal_client_id');
   personalClientIds = new Set((ps.data || []).map((r) => r.personal_client_id).filter(Boolean));
-  drawKey();
   loadMessages();
   countTexts();
   await loadWorkDays();
   $('who').textContent = 'Signed in as ' + me.display_name;
+  $('open-settings').hidden = !me.can_track_others;
   show('day');
   await load();
 }
@@ -146,7 +145,6 @@ async function load() {
   $('tab-today').classList.toggle('on', view !== 'month');
   $('day-style').hidden = view === 'month';
   $('month').hidden = view !== 'month';
-  document.querySelector('.key-box').hidden = view === 'month';
   if (view === 'month') {
     $('timeline').hidden = true; $('list').hidden = true; $('empty').hidden = true;
     $('day-summary').hidden = true; $('next-up').hidden = true; $('next-day-peek').hidden = true;
@@ -1127,9 +1125,14 @@ const changeWhen = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, weekday: 'sh
 const SOURCE_WORD = { staff: 'by staff', client: 'by the client', daysmart: 'DaySmart copy', system: 'automatic' };
 const FEE_WORD = { cancellation_fee: 'Late-cancellation fee', no_show_fee: 'No-show fee', late_fee: 'Late fee', other: 'Fee' };
 async function visitHistory(a, section) {
-  const { data, error } = await db.from('visit_changes').select('id, kind, at, old_starts_at, new_starts_at, notice_hours, fee_kind, fee_amount, fee_status, reason, source, salon_asked')
-    .eq('appointment_id', a.id).order('at');
-  if (error || !data || !data.length) return null;
+  const [vc, pc] = await Promise.all([
+    db.from('visit_changes').select('id, kind, at, old_starts_at, new_starts_at, notice_hours, fee_kind, fee_amount, fee_status, reason, source, salon_asked')
+      .eq('appointment_id', a.id).order('at'),
+    db.from('price_changes').select('what, old_price, new_price, reason, note, changed_at, staff ( display_name )').eq('appointment_id', a.id).order('changed_at')]);
+  // Price edits live here now (the separate "Price changes" list under More was removed, Dec 11).
+  const data = [...(vc.error ? [] : vc.data || []),
+    ...(pc.error ? [] : pc.data || []).map((c) => ({ kind: 'price', at: c.changed_at, ...c }))].sort((x, y) => new Date(x.at) - new Date(y.at));
+  if (!data.length) return null;
   const notice = (h) => h == null ? '' : h >= 48 ? Math.round(h / 24) + ' days notice' : Math.max(0, Math.round(h)) + ' h notice';
   const rows = data.map((c) => {
     let text;
@@ -1137,9 +1140,10 @@ async function visitHistory(a, section) {
     else if (c.kind === 'cancelled') text = '✖ Cancelled' + (c.reason ? ' (' + c.reason + ')' : '');
     else if (c.kind === 'no_show') text = '🚫 No-show';
     else if (c.kind === 'restored') text = '↩ Put back on the calendar';
+    else if (c.kind === 'price') text = '💲 Price ' + money(c.old_price) + ' → ' + money(c.new_price) + (c.what ? ' · ' + c.what : '') + (c.reason ? ' · ' + c.reason + (c.note ? ': ' + c.note : '') : '');
     else text = '💲 ' + (FEE_WORD[c.fee_kind] || 'Fee') + ' ' + money(c.fee_amount) + (c.fee_status === 'waived' ? ' (waived)' : c.fee_status === 'paid' ? ' (paid)' : '')
       + (c.reason ? ' · ' + c.reason : '');
-    const meta = [changeWhen.format(new Date(c.at)), ['moved', 'cancelled'].includes(c.kind) ? notice(c.notice_hours) : '', SOURCE_WORD[c.source] || ''].filter(Boolean).join(' · ');
+    const meta = [changeWhen.format(new Date(c.at)), ['moved', 'cancelled'].includes(c.kind) ? notice(c.notice_hours) : '', c.kind === 'price' ? (c.staff?.display_name || '') : SOURCE_WORD[c.source] || ''].filter(Boolean).join(' · ');
     const ours = ['moved', 'cancelled'].includes(c.kind) && c.source !== 'daysmart'
       ? el('button', { class: 'chip' + (c.salon_asked ? ' on' : ''), title: 'Our idea: never counts against the client',
           onclick: async (e) => { e.target.disabled = true;
@@ -1199,9 +1203,6 @@ function timesSection(a, section) {
 }
 
 // Colour key under the day, so the colours never have to be memorised.
-function drawKey() {
-  $('kind-key').replaceChildren(...Object.keys(KINDS).map((k) => kindTag(k)));
-}
 // ---------- editing a booked appointment ----------
 // Every change goes through the database's own checks (schedule rules, who can do
 // what). Prices: the system's price is the default; changing it by hand is a
@@ -1458,69 +1459,6 @@ async function showToClose() {
         if (error) { msg.textContent = error.message; return; }
         msg.textContent = 'Cashed out ' + data + ' old visits.'; showToClose(); load();
       } }, 'Cash out old visits')) : null));
-}
-
-// ---------- Onboarding: who has done the welcome, details, policies and preferences ----------
-$('open-onboarding').addEventListener('click', () => showOnboarding());
-const PREF_DAY_NAMES = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat' };
-const PREF_WHEN_NAMES = { morning: 'AM', midday: 'midday', after2: 'after 2' };
-function prefsText(p) {
-  if (!p) return '';
-  const days = (p.days || []).map((d) => PREF_DAY_NAMES[d.day] + ' ' + (d.when || []).map((w) => PREF_WHEN_NAMES[w]).join('/')).join(', ');
-  return [days, p.how_often === 'help' ? 'needs help choosing how often' : 'every ' + p.how_often + ' wks',
-    p.same_groomer ? 'same groomer' : 'any groomer', p.earlier_ok ? 'open to earlier spots' : '',
-    (p.alternate || []).length ? 'cat alternates nails/full' : '', p.notes ? '“' + p.notes + '”' : ''].filter(Boolean).join(' · ');
-}
-async function showOnboarding() {
-  const box = $('detail');
-  box.hidden = false; document.body.classList.add('detail-open');
-  const [{ data, error }, site] = await Promise.all([db.rpc('staff_onboarding'),
-    db.from('app_settings').select('value').eq('key', 'texting').maybeSingle()]);
-  const base = (site.data?.value?.site || 'https://app.crzy4k9s.ca/').replace(/\/?$/, '/');
-  const rows = data || [];
-  let filter = 'todo';
-  const list = el('div');
-  const count = (k) => rows.filter((r) => r[k]).length;
-  const done = (r) => r.welcomed && r.details_ok && r.policies_ok && r.prefs_ok;
-  const tick = (ok, label) => el('span', { class: 'who-tag ' + (ok ? 'ellice' : 'shauntra') }, (ok ? '✓ ' : '✗ ') + label);
-  const draw = () => list.replaceChildren(...rows.filter((r) => filter === 'all' || (filter === 'todo' ? !done(r) : done(r))).map((r) =>
-    el('div', { class: 'd-sec' },
-      el('div', { class: 'd-row' }, el('span', {}, r.name), el('small', {}, r.next_visit ? 'next ' + shortDate.format(new Date(r.next_visit)) : 'no visit booked')),
-      el('div', { class: 'd-tags' }, tick(r.welcomed, 'welcome'), tick(r.details_ok, 'details'), tick(r.policies_ok, 'policies'), tick(r.prefs_ok, 'preferences')),
-      r.prefs ? el('div', { class: 'line' }, prefsText(r.prefs)) : null,
-      el('div', { class: 'small-actions' }, el('button', { class: 'link', onclick: async (e) => {
-        const link = base + '?c=' + r.link_code;
-        try { await navigator.clipboard.writeText(link); e.target.textContent = 'Copied ✓'; } catch { prompt('Copy this link:', link); }
-      } }, 'Copy their link')))));
-  const seg = el('div', { class: 'seg' }, ...[['todo', 'Not finished'], ['done', 'Finished'], ['all', 'Everyone']].map(([v, t]) =>
-    el('button', { class: v === filter ? 'on' : '', onclick: (e) => { filter = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget); draw(); } }, t)));
-  draw();
-  box.replaceChildren(el('div', { class: 'detail-card' },
-    el('div', { class: 'd-head' }, el('h2', {}, '👋 Onboarding'), closeBtn()),
-    error ? el('p', { class: 'error' }, error.message) : null,
-    el('p', { class: 'line' }, rows.length + ' active clients · ' + count('welcomed') + ' saw the welcome · ' + count('details_ok') + ' details complete · '
-      + count('policies_ok') + ' signed policies · ' + count('prefs_ok') + ' gave preferences · ' + rows.filter(done).length + ' finished'),
-    el('p', { class: 'line' }, 'Nothing is sent from here. When you are ready to invite clients, copy a link, or we switch on invite texts together.'),
-    seg, list));
-}
-
-// ---------- price-change list (last 2 weeks) ----------
-async function showPriceChanges() {
-  const box = $('detail');
-  box.hidden = false; document.body.classList.add('detail-open');
-  const since = new Date(Date.now() - 14 * 86400000).toISOString();
-  const { data, error } = await db.from('price_changes')
-    .select('what, old_price, new_price, reason, note, changed_at, staff ( display_name ), appointments ( starts_at, clients ( first_name, last_name ) )')
-    .gte('changed_at', since).order('changed_at', { ascending: false });
-  box.replaceChildren(el('div', { class: 'detail-card' },
-    el('div', { class: 'd-head' }, el('h2', {}, 'Price changes, last 2 weeks'), closeBtn()),
-    error ? el('p', { class: 'error' }, error.message) : null,
-    ...(data || []).map((c) => el('div', { class: 'd-sec' },
-      el('div', { class: 'd-row' }, el('span', {}, shortDate.format(new Date(c.changed_at)) + ' · ' + (c.staff?.display_name || 'System')),
-        el('strong', {}, money(c.old_price) + ' → ' + money(c.new_price))),
-      el('div', { class: 'line' }, [c.appointments?.clients?.first_name, c.appointments?.clients?.last_name].filter(Boolean).join(' ') + ' · ' + c.what),
-      el('div', { class: 'line' }, c.reason + (c.note ? ': ' + c.note : '')))),
-    (data || []).length ? null : el('p', { class: 'muted' }, 'No price changes in the last 2 weeks.')));
 }
 
 // ---------- messages between Ellice and Shauntra ----------
@@ -2061,10 +1999,9 @@ $('open-more').addEventListener('click', (e) => {
   $('open-more').classList.toggle('on', !m.hidden); document.body.classList.toggle('more-open', !m.hidden);
 });
 document.addEventListener('click', (e) => { if (!$('more-menu').hidden && !e.target.closest('#more-menu, #open-more')) closeMore(); });
-for (const id of ['open-requests', 'open-learn', 'open-prices', 'open-onboarding', 'open-todos', 'open-message-menu', 'open-cashout', 'close-day', 'view-list', 'view-timeline'])
+for (const id of ['open-requests', 'open-learn', 'open-settings', 'open-cashout', 'close-day', 'view-list', 'view-timeline'])
   $(id).addEventListener('click', closeMore);
-$('open-todos').addEventListener('click', () => openTodos());
-$('open-message-menu').addEventListener('click', () => $('open-message').click());
+$('open-settings').addEventListener('click', () => showSettings());
 $('open-cashout').addEventListener('click', () => showToClose());
 // Swipe left/right on the day to change day (like flipping a page). The arrows still work.
 {
@@ -2164,9 +2101,7 @@ function hourOf(iso) {
   const h = Number(parts.find((p) => p.type === 'hour').value), m = Number(parts.find((p) => p.type === 'minute').value);
   return h + m / 60;
 }
-// Nail trims get their own lane (Ellice's colour), like DaySmart's "Nail T" column.
-const NAIL_LANE = 'Nails';
-const nailsOnly = (a) => a.appointment_items.length > 0 && a.appointment_items.every((i) => /nail/i.test(i.description || ''));
+// Nail trims sit in Ellice's own column (Dec 11: the separate "Nail T" lane was only a DaySmart work-around).
 function drawTimeline(rows) {
   const box = $('timeline');
   const people = [];
@@ -2181,9 +2116,8 @@ function drawTimeline(rows) {
     if (!people.includes(name)) people.push(name);
   }
   if (!people.length) people.push(me.display_name);
-  const laneOf = (a, name) => (name === 'Ellice' && nailsOnly(a) && a.appointment_staff.length === 1 ? NAIL_LANE : name);
-  if (rows.some((a) => a.appointment_staff.some((s) => laneOf(a, s.staff?.display_name) === NAIL_LANE))) people.push(NAIL_LANE);
-  const order = (n) => (n === 'Shauntra' ? 0 : n === 'Ellice' ? 1 : n === NAIL_LANE ? 2 : 3);
+  const laneOf = (a, name) => name;
+  const order = (n) => (n === 'Shauntra' ? 0 : n === 'Ellice' ? 1 : 3);
   people.sort((x, y) => order(x) - order(y) || x.localeCompare(y));
   const height = (CLOSE_HOUR - OPEN_HOUR) * PX_PER_HOUR;
   const grid = 'grid-template-columns: 52px repeat(' + people.length + ', minmax(0, 1fr))';
@@ -2235,7 +2169,7 @@ function drawTimeline(rows) {
   const scroller = el('div', { class: 'tl-scroll' }, body);
   const keepTop = box.querySelector('.tl-scroll')?.scrollTop;
   box.replaceChildren(
-    el('div', { class: 'tl-head', style: grid }, el('span'), ...people.map((n) => el('span', { class: n === 'Shauntra' ? 'shauntra' : n === 'Ellice' || n === NAIL_LANE ? 'ellice' : '' }, n === NAIL_LANE ? '✂ Nails' : n))),
+    el('div', { class: 'tl-head', style: grid }, el('span'), ...people.map((n) => el('span', { class: n === 'Shauntra' ? 'shauntra' : n === 'Ellice' ? 'ellice' : '' }, n))),
     scroller);
   // First time this day is drawn: jump to now (today) or to the first visit; the 1-minute refresh keeps your place.
   if (gridScrolledFor !== day) {
@@ -2281,6 +2215,19 @@ async function countRequests() {
 $('open-requests').addEventListener('click', () => { const open = $('requests').hidden; $('requests').hidden = !open; $('open-requests').classList.toggle('on', open); if (open) { loadRequests(); $('requests').scrollIntoView({ behavior: 'smooth' }); } });
 $('close-requests').addEventListener('click', () => { $('requests').hidden = true; $('open-requests').classList.remove('on'); });
 
+// ⚙ Settings (Ellice only, Dec 11): the shop-wide switches that used to hide inside Requests.
+async function showSettings() {
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading...')));
+  const [modeBox, satBox] = await Promise.all([bookingModeControl(), openSaturdaysControl()]);
+  box.replaceChildren(el('div', { class: 'detail-card' },
+    el('div', { class: 'd-head' }, el('h2', {}, '⚙ Settings'), closeBtn()),
+    el('section', { class: 'd-box' }, modeBox),
+    el('section', { class: 'd-box' }, satBox),
+    el('p', { class: 'line' }, 'Texting on/off and test mode are at the top of Texts.')));
+  box.scrollTop = 0;
+}
 // Online booking setting: approve each one, instant for pets seen in the last 8 weeks, or instant for all.
 async function bookingModeControl() {
   const { data } = await db.from('app_settings').select('value').eq('key', 'client_booking').maybeSingle();
@@ -2300,10 +2247,8 @@ async function loadRequests() {
     .select('id, kind, status, details, message_to_client, created_at, appointment_id, clients ( id, first_name, last_name, phone, link_code )')
     .eq('done', false).order('created_at');
   if (error) { $('request-list').replaceChildren(el('p', { class: 'error' }, error.message)); return; }
-  const modeBox = await bookingModeControl();
-  const satBox = await openSaturdaysControl();
-  if (!data.length) { $('request-list').replaceChildren(modeBox, satBox, el('p', { class: 'muted' }, 'Nothing waiting. 🎉')); return; }
-  $('request-list').replaceChildren(modeBox, satBox, ...data.map(requestCard));
+  if (!data.length) { $('request-list').replaceChildren(el('p', { class: 'muted' }, 'Nothing waiting. 🎉')); return; }
+  $('request-list').replaceChildren(...data.map(requestCard));
 }
 
 // Open Saturdays (Ellice's nail days): the only Saturdays clients can book, and only inside these times.
