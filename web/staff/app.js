@@ -106,11 +106,34 @@ async function enter() {
   personalClientIds = new Set((ps.data || []).map((r) => r.personal_client_id).filter(Boolean));
   loadMessages();
   countTexts();
-  await loadWorkDays();
+  await Promise.all([loadWorkDays(), loadSignup()]);
   $('who').textContent = 'Signed in as ' + me.display_name;
   $('open-settings').hidden = !me.can_track_others;
   show('day');
   await load();
+}
+
+// ---------- ⏳ Sign-up not finished (Dec 11) ----------
+// Clients must finish the welcome, their details and the policies before they can book online.
+// Clients who still have a visit (e.g. copied from DaySmart) but never did it get a small badge on the visit and client page.
+let signupMissing = new Map(); // client_id -> ['details', 'policies', ...]
+async function loadSignup() {
+  if (!me) return;
+  const { data, error } = await db.rpc('staff_onboarding');
+  if (error || !Array.isArray(data)) return;
+  signupMissing = new Map();
+  for (const r of data) {
+    const miss = [!r.welcomed ? 'welcome' : '', !r.details_ok ? 'details' : '', !r.policies_ok ? 'policies' : ''].filter(Boolean);
+    if (miss.length) signupMissing.set(r.client_id, miss);
+  }
+}
+setInterval(() => { if (me && !document.hidden) loadSignup(); }, 5 * 60000);
+function signupBadge(clientId) {
+  const miss = signupMissing.get(clientId);
+  if (!miss) return null;
+  const text = 'Still needed: ' + miss.map((m) => ({ welcome: 'welcome', details: 'their details', policies: 'policies agreed' })[m]).join(', ')
+    + '. They finish it when they sign in on the client site.';
+  return el('button', { class: 'badge-chip signup', title: text, onclick: (e) => { e.stopPropagation(); toast('⏳ ' + text); } }, '⏳ Sign-up not finished');
 }
 
 // ---------- the day ----------
@@ -323,6 +346,7 @@ async function openSheet(id) {
     owing > 0 ? el('span', { class: 'badge-chip money' }, '💲 Owes ' + money(owing)) : null,
     firstVisitClients.has(a.client_id) ? el('span', { class: 'badge-chip new' }, '🆕 First visit') : null,
     noteCount ? el('span', { class: 'badge-chip notes' }, '📌 ' + noteCount + (noteCount === 1 ? ' note' : ' notes')) : null,
+    signupBadge(a.client_id),
   ].filter(Boolean);
   const digits = (c.phone || '').replace(/\D/g, '');
   let close = () => {};
@@ -430,6 +454,7 @@ async function openClient(id) {
         $('booking').scrollIntoView({ behavior: 'smooth' });
       } }, '+ Book')),
     owing > 0 ? el('div', { class: 'alert money' }, '💲 Owing ' + money(owing)) : null,
+    signupMissing.has(c.id) ? el('div', { class: 'sheet-badges' }, signupBadge(c.id)) : null,
     section('📅 Coming up', ...visitRows(up.data, 'Nothing booked.')),
     ...pets.map((p) => section(petIcon(p.species) + ' ' + p.name,
       el('p', { class: 'line' }, [p.breed, p.weight_lbs ? p.weight_lbs + ' lb' : ''].filter(Boolean).join(' · ') || ' '),
@@ -2728,7 +2753,8 @@ async function drawHome(rows) {
       const badges = el('div', { class: 'sheet-badges' },
         owing(a) ? el('span', { class: 'badge-chip money' }, '💲 Owes ' + money(owes.get(a.client_id))) : null,
         firstVisitClients.has(a.client_id) ? el('span', { class: 'badge-chip new' }, '🆕 First visit') : null,
-        noteCount ? el('span', { class: 'badge-chip notes' }, '📌 ' + noteCount + (noteCount === 1 ? ' note' : ' notes')) : null);
+        noteCount ? el('span', { class: 'badge-chip notes' }, '📌 ' + noteCount + (noteCount === 1 ? ' note' : ' notes')) : null,
+        signupBadge(a.client_id));
       const steps = stepsBox(a, load);
       nu.className = 'next-up card k-' + kindOf(a) + (a.arrived_at ? ' running' : '');
       nu.hidden = false;
