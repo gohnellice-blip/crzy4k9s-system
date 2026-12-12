@@ -38,7 +38,7 @@ select pg_temp.check('95f: Me tab: the client ticks yes, it shows as on',
   (public.site_set_offers('{"code":"OFFERS9504","on":true}') ->> 'offers')::boolean);
 select pg_temp.check('95g: the yes is recorded with where, the version and the exact wording (incl. the sending number + STOP)',
   exists (select 1 from public.text_consents where client_id = '10000000-0000-0000-0000-0000000095a4'
-           and choice = 'offers_yes' and source = 'texts_card' and wording_version like 'Offers v1%'
+           and choice = 'offers_yes' and source = 'texts_card' and wording_version like 'Offers v%'
            and wording like 'Yes, also text me%' and wording like '%Reply STOP%'));
 select pg_temp.check('95h: saying yes again records nothing new',
   (public.site_set_offers('{"code":"OFFERS9504","on":true}') ->> 'ok')::boolean
@@ -109,3 +109,7 @@ reset role;
 select pg_temp.check('95w: the wording names Quo and the sending number from the texting settings',
   (private.offers_wording() ->> 'explain') like '%using Quo%'
   and (private.offers_wording() ->> 'explain') ~ '\(\d{3}\) \d{3}-\d{4}|our salon number');
+select pg_temp.check('96a: the wording says appointment texts go to everyone and STOP still means responsible for appointments + fees',
+  (private.offers_wording() ->> 'version') = 'Offers v2 - 2026-12-12'
+  and (private.offers_wording() ->> 'explain') like 'Appointment texts%go to everyone who books.%'
+  and (private.offers_wording() ->> 'explain') like '%still responsible for your appointments and any cancellation or missed-appointment fees%');
