@@ -156,3 +156,8 @@ select pg_temp.check('98c: "Within the last 8 weeks" with nothing ticked has no 
   (select r ->> 'outcome' = 'book' and jsonb_array_length(r -> 'flags') = 0
      from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"full","coat":"full","lastGroom":"within8"}') r));
 reset role;
+set role anon;
+select pg_temp.check('99l: "More than 12 weeks" counts as a long time since the last groom',
+  (select r -> 'flags' ? 'long_time'
+     from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000ee","want":"full","coat":"full","lastGroom":"over12"}') r));
+reset role;
