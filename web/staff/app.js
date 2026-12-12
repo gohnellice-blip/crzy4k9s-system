@@ -165,8 +165,7 @@ async function load() {
   $('view-list').classList.toggle('on', view === 'list');
   $('view-timeline').classList.toggle('on', view === 'timeline');
   $('view-month').classList.toggle('on', view === 'month');
-  $('tab-today').classList.toggle('on', view !== 'month');
-  $('day-style').hidden = view === 'month';
+  $('tab-today').classList.toggle('on', !document.body.classList.contains('tabs-over'));
   $('month').hidden = view !== 'month';
   if (view === 'month') {
     $('timeline').hidden = true; $('list').hidden = true; $('empty').hidden = true;
@@ -2386,10 +2385,8 @@ if (saved('gridDefault', '') !== '1') { remember('view', 'timeline'); remember('
 let view = saved('view', 'timeline');
 if (!['list', 'timeline', 'month'].includes(view)) view = 'timeline';
 $('view-list').addEventListener('click', () => { view = 'list'; remember('view', view); remember('dayView', view); load(); });
-$('tab-today').addEventListener('click', () => {
-  if (view !== 'month') day = todayInToronto();
-  view = saved('dayView', 'timeline'); remember('view', view); load();
-});
+// 📅 Calendar tab: back to the calendar, on today. By the hour · List · Month is the switch under the date.
+$('tab-today').addEventListener('click', () => { day = todayInToronto(); load(); });
 // 🔍 Find a client: one search box that drops down under the header (🔍 at the top, or the Clients tab).
 function openFind() {
   closeMore();
@@ -2409,7 +2406,7 @@ $('open-more').addEventListener('click', (e) => {
   $('open-more').classList.toggle('on', !m.hidden); document.body.classList.toggle('more-open', !m.hidden);
 });
 document.addEventListener('click', (e) => { if (!$('more-menu').hidden && !e.target.closest('#more-menu, #open-more')) closeMore(); });
-for (const id of ['open-requests', 'open-learn', 'open-settings', 'open-cashout', 'close-day', 'view-list', 'view-timeline'])
+for (const id of ['open-requests', 'open-learn', 'open-settings', 'open-cashout', 'close-day'])
   $(id).addEventListener('click', closeMore);
 $('open-settings').addEventListener('click', () => showSettings());
 $('open-cashout').addEventListener('click', () => showToClose());
@@ -2862,8 +2859,7 @@ async function drawTextSwitch() {
 function tabsOver(which) {
   document.body.classList.toggle('tabs-over', !!which);
   $('open-texts').classList.toggle('on', which === 'texts');
-  $('tab-today').classList.toggle('on', !which && view !== 'month');
-  $('view-month').classList.toggle('on', !which && view === 'month');
+  $('tab-today').classList.toggle('on', !which);
 }
 function closeFullScreens() {
   $('texts').hidden = true; $('learn').hidden = true;
@@ -2925,7 +2921,7 @@ async function openTextThread(t) {
 $('open-texts').addEventListener('click', () => openTexts());
 $('close-texts').addEventListener('click', closeFullScreens);
 // Any other tab closes Texts / Learn first, then does its usual job.
-for (const id of ['tab-today', 'view-month', 'open-clients', 'open-more'])
+for (const id of ['tab-today', 'open-clients', 'open-more'])
   $(id).addEventListener('click', () => { if (document.body.classList.contains('tabs-over')) closeFullScreens(); }, true);
 setInterval(() => { if (me && !document.hidden) countTexts(); }, 60000);
 
