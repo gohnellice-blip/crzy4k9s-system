@@ -68,6 +68,7 @@
       <button id="open-requests"><span aria-hidden="true">📥</span> Requests from clients <span id="req-count" class="badge" hidden></span></button>
       <button id="open-cashout"><span aria-hidden="true">🧾</span> To cash out (all)</button>
       <button id="open-learn"><span aria-hidden="true">📚</span> Learn</button>
+      <button type="button" data-install hidden><span aria-hidden="true">📲</span> Add to home screen</button>
       <button id="open-settings" hidden><span aria-hidden="true">⚙</span> Settings</button>
       <button id="close-day" class="close-day-btn">🌨 Mark salon closed (weather or emergency)</button>
       <details id="test-tools" class="test-tools" hidden><summary>🧪 Testing tools</summary>
@@ -193,5 +194,6 @@
   </div>
   <div id="urgent-overlay" class="urgent-overlay" hidden></div>
   <script type="module" src="app.js"></script>
+  <script src="../install.js" defer></script>
 </body>
 </html>
