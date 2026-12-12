@@ -21,6 +21,53 @@
 
 const POSTS = [
   {
+    "title": "Our philosophy: do no harm, pets are family",
+    "date": "2026-11-27",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Holistic Pet Grooming"
+    ],
+    "image": "images/crzyselfie-team.webp",
+    "imageKind": "any",
+    "imageAlt": "Ellice and Shauntra in front of the salon",
+    "body": [
+      {
+        "p": "Everything we do starts with one rule: do no harm."
+      },
+      {
+        "p": "That rule came from experience. We've both spent years in vet clinics, kennels and busy grooming rooms, and we've seen what happens when a {pet} is rushed, restrained or pushed past what they can handle. We've done things the way we were taught, and we've since learned better. When you know better, you do better."
+      },
+      {
+        "h": "Your {pet} sets the pace"
+      },
+      {
+        "p": "We don't decide a groom is happening no matter what. Your {pet} tells us what they're ready for, and that shapes the service. Some days that's a full groom. Some days it's a bath and a brush, or just a nail trim and a treat, and we build from there. We work with them, never against them, and we'd rather take a little longer than ever force something."
+      },
+      {
+        "p": "A calm {pet} is also a safer {pet}. It's better for their skin, better for their coat and better for the next visit."
+      },
+      {
+        "h": "We try to understand, so we can help"
+      },
+      {
+        "p": "A {pet}'s skin, coat and behaviour are all clues. We look closely and ask a lot of questions, and we try to understand why something is happening before we decide what to do about it. Often the real answer is in the coat, the skin, the products or the routine, and not in the haircut."
+      },
+      {
+        "p": "That's also why we'll happily spend time talking with you. We'd rather you leave informed than just leave with a clean {pet}. You should know why we recommend what we do, what the options are and what they mean for your {pet}, so you can decide what's right for your family. For any medical concern, we'll always point you to your vet."
+      },
+      {
+        "h": "Family, not just pets"
+      },
+      {
+        "p": "Your {pet} isn't a pet to us. They're part of your family, and we treat them that way. We remember their quirks, their favourite spots and what scared them last time. We're a mother-and-daughter team, so family matters to us too."
+      },
+      {
+        "p": "If you'd like the full story of how we got here, you'll find it on our About us page."
+      }
+    ]
+  },
+  {
     "title": "Fleas: why a flea bath isn't enough",
     "date": "2026-12-01",
     "low": true,
