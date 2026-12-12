@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="Crzy4k9s Staff">
   <meta name="theme-color" content="#d60613">
 </head>
-<body>
+<body class="signed-out">
   <header class="brand-bar"><img src="../images/logo-web.webp" alt="Crzy4k9s &amp; Cats 2 Dog &amp; Cat Grooming"></header>
   <div id="test-banner">Staff only: real client information.</div>
 
@@ -26,51 +26,72 @@
   </main>
 
   <main id="day" hidden>
-    <div id="msg-banner" class="msg-banner" hidden></div>
-    <div id="health-banner" class="health-banner" role="alert" hidden></div>
-    <button id="open-message" class="msg-btn">✉ Message</button>
-    <header>
-      <div class="who"><span id="who"></span><button id="sign-out" class="ghost small">Sign out</button></div>
-      <nav class="staff-tabs five" aria-label="Staff sections">
-        <button id="tab-today" class="on"><span aria-hidden="true">📋</span> Day</button>
-        <button id="view-month"><span aria-hidden="true">📅</span> Month</button>
-        <button id="open-clients"><span aria-hidden="true">👤</span> Clients</button>
-        <button id="open-texts"><span aria-hidden="true">💬</span> Texts <span id="text-count" class="badge" hidden></span></button>
-        <button id="open-more"><span aria-hidden="true">☰</span> More <span id="more-count" class="badge" hidden></span></button>
-      </nav>
-      <div id="more-menu" class="more-menu" hidden>
-        <button id="open-requests"><span aria-hidden="true">📥</span> Requests from clients <span id="req-count" class="badge" hidden></span></button>
-        <button id="open-learn"><span aria-hidden="true">📚</span> Learn</button>
-        <button id="open-prices"><span aria-hidden="true">💲</span> Price changes</button>
-        <button id="open-onboarding"><span aria-hidden="true">👋</span> Onboarding</button>
+    <!-- Staff Home (screen 2, Dec 11): slim top, one "Needs you" row, next visit on screen without scrolling -->
+    <header class="home-top">
+      <div class="slim-head">
+        <img src="../images/logo-web.webp" alt="Crzy4k9s &amp; Cats 2" class="slim-logo">
+        <span class="slim-note">Staff only · real client info</span>
+        <button id="open-find" class="icon-btn" aria-label="Find a client or pet">🔍</button>
       </div>
-      <div class="find">
-        <input id="find-client" type="search" placeholder="🔍 Find a client or pet (name or phone)" autocomplete="off" aria-label="Find a client or pet">
+      <div id="find-panel" class="find" hidden>
+        <div class="find-row">
+          <input id="find-client" type="search" placeholder="Find a client or pet (name or phone)" autocomplete="off" aria-label="Find a client or pet">
+          <button id="close-find" class="icon-btn" aria-label="Close search">✕</button>
+        </div>
         <div id="find-results" class="find-results"></div>
       </div>
-      <button id="to-close" class="to-close-bar" hidden></button>
+      <div id="health-banner" class="health-banner" role="alert" hidden></div>
       <div class="nav">
         <button id="prev" aria-label="Previous day">&lsaquo;</button>
-        <button id="today" class="date-label"><span id="date-label"></span></button>
+        <button id="today" class="date-label" title="Back to today"><span id="date-label"></span></button>
         <button id="next" aria-label="Next day">&rsaquo;</button>
-      </div>
-      <div class="filters">
-        <button id="show-mine" class="chip on">Mine</button>
-        <button id="show-all" class="chip">Everyone</button>
-        <span id="day-style" class="day-style">
-          <button id="view-list" class="chip on">List</button>
-          <button id="view-timeline" class="chip">By the hour</button>
+        <span class="mine-seg">
+          <button id="show-mine" class="chip on">Mine</button>
+          <button id="show-all" class="chip">Everyone</button>
         </span>
       </div>
+      <div id="needs" class="needs-strip" aria-label="Needs you"></div>
     </header>
+    <nav class="staff-tabs five" aria-label="Staff sections">
+      <button id="tab-today" class="on"><span aria-hidden="true">📋</span> Day</button>
+      <button id="view-month"><span aria-hidden="true">📅</span> Month</button>
+      <button id="open-clients"><span aria-hidden="true">👤</span> Clients</button>
+      <button id="open-texts"><span aria-hidden="true">💬</span> Texts <span id="text-count" class="badge" hidden></span></button>
+      <button id="open-more"><span aria-hidden="true">☰</span> More <span id="more-count" class="badge" hidden></span></button>
+    </nav>
+    <div id="more-menu" class="more-menu" hidden>
+      <button id="open-requests"><span aria-hidden="true">📥</span> Requests from clients <span id="req-count" class="badge" hidden></span></button>
+      <button id="open-todos"><span aria-hidden="true">☑</span> To-do list</button>
+      <button id="open-message-menu"><span aria-hidden="true">✉</span> Message the other groomer</button>
+      <button id="open-cashout"><span aria-hidden="true">🧾</span> To cash out (all)</button>
+      <button id="open-learn"><span aria-hidden="true">📚</span> Learn</button>
+      <button id="open-prices"><span aria-hidden="true">💲</span> Price changes</button>
+      <button id="open-onboarding"><span aria-hidden="true">👋</span> Onboarding</button>
+      <div class="more-row"><span class="mini-label">Day shows</span>
+        <span id="day-style" class="day-style">
+          <button id="view-timeline" class="chip">By the hour</button>
+          <button id="view-list" class="chip on">List</button>
+        </span>
+      </div>
+      <details class="key-box"><summary>Colour key</summary><div id="kind-key" class="kind-key"></div></details>
+      <button id="close-day" class="close-day-btn">🌨 Mark salon closed (weather or emergency)</button>
+      <details id="test-tools" class="test-tools" hidden><summary>🧪 Testing tools</summary>
+        <button id="make-test" class="secondary">Add test appointments to this day</button>
+      </details>
+      <div class="who"><span id="who"></span><button id="sign-out" class="ghost small">Sign out</button></div>
+    </div>
+    <div id="day-summary" class="day-summary" hidden></div>
+    <div id="next-up" hidden></div>
     <section id="requests" class="card" hidden>
       <div class="booking-head"><h2>Requests</h2><button id="close-requests" class="link">‹ Back</button></div>
       <p class="line">Answer appointment and cancel requests here. Your reply shows on the client's page and goes to them by text.</p>
       <div id="request-list"></div>
     </section>
-    <div class="two-buttons">
+    <!-- Kept (hidden) so other screens can still open them; the floating + is how you start them. -->
+    <div class="two-buttons" hidden>
       <button id="new-appt" class="primary">+ New appointment</button>
       <button id="new-personal" class="secondary">+ Personal time</button>
+      <button id="open-message">✉ Message</button>
     </div>
     <section id="personal" class="card" hidden>
       <div class="booking-head"><h2>Personal time</h2><button id="close-personal" class="link">‹ Back</button></div>
@@ -153,12 +174,8 @@
     <div id="month" class="month" hidden></div>
     <section id="list" aria-live="polite"></section>
     <p id="empty" class="muted" hidden>Nothing booked this day.</p>
-    <!-- Colour key: tucked away at the bottom, open it when you need it -->
-    <details class="key-box"><summary>Colour key</summary><div id="kind-key" class="kind-key"></div></details>
-    <button id="close-day" class="link close-day">🌨 Mark salon closed (weather or emergency)</button>
-    <details id="test-tools" class="test-tools" hidden><summary>🧪 Testing tools</summary>
-      <button id="make-test" class="secondary">Add test appointments to this day</button>
-    </details>
+    <div id="next-day-peek" class="next-day-peek" hidden></div>
+    <button id="fab" class="fab" aria-label="Add: appointment, personal time, message or to-do">+</button>
     <p id="status" class="muted"></p>
   </main>
 

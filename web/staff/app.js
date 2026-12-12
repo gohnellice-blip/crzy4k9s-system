@@ -14,7 +14,6 @@ const $ = (id) => document.getElementById(id);
 
 let me = null;          // { id, display_name }
 let teamList = [];      // active staff [{ id, display_name }] (for 🤝 helped)
-let msgOpen = false;    // messages pill opened
 let day = todayInToronto();
 // Remembered on this phone/computer between visits (falls back quietly if storage is blocked).
 const saved = (k, d) => { try { return localStorage.getItem('c4k9.' + k) ?? d; } catch { return d; } };
@@ -53,6 +52,8 @@ function addDays(dateStr, n) {
 const timeFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
 const monthFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, month: 'long', year: 'numeric' });
 const dateFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, weekday: 'long', month: 'short', day: 'numeric' });
+const shortDayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' });
+const narrow = window.matchMedia('(max-width: 480px)');
 const money = (n) => (n == null ? '' : '$' + Number(n).toFixed(2));
 const minutesBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 60000);
 
@@ -77,6 +78,8 @@ async function start() {
 function show(which) {
   $('login').hidden = which !== 'login';
   $('day').hidden = which !== 'day';
+  document.body.classList.toggle('signed-out', which !== 'day');
+  document.body.classList.toggle('signed-in', which === 'day');
 }
 $('login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -129,7 +132,8 @@ $('make-test').addEventListener('click', async () => {
 });
 
 async function load() {
-  $('date-label').textContent = dateFmt.format(torontoMidnight(day).getTime() + 12 * 3600000);
+  // Phones get the short day name ("Fri, Dec 11") so the date, arrows and Mine | Everyone fit on one line.
+  $('date-label').textContent = (narrow.matches ? shortDayFmt : dateFmt).format(torontoMidnight(day).getTime() + 12 * 3600000);
   if (!$('booking').hidden) {
     $('booking-day').textContent = $('date-label').textContent;
     if (bk.client) refreshBooking('day');
@@ -145,6 +149,7 @@ async function load() {
   document.querySelector('.key-box').hidden = view === 'month';
   if (view === 'month') {
     $('timeline').hidden = true; $('list').hidden = true; $('empty').hidden = true;
+    $('day-summary').hidden = true; $('next-up').hidden = true; $('next-day-peek').hidden = true;
     $('date-label').textContent = monthFmt.format(torontoMidnight(day.slice(0, 8) + '01').getTime() + 12 * 3600000);
     await drawMonth();
     countRequests();
@@ -155,7 +160,7 @@ async function load() {
   const { data, error } = await db.from('appointments')
     .select(`id, client_id, starts_at, ends_at, status, notes, arrived_at, ready_at, picked_up_at,
              clients ( first_name, last_name, phone ),
-             appointment_items ( description, quoted_price, final_price, planned_minutes, pets ( name, species ) ),
+             appointment_items ( description, quoted_price, final_price, planned_minutes, pets ( name, species, birth_date, pet_care_notes ( kind ) ) ),
              appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) ),
              visit_help ( staff_id, started_at, ended_at )`)
     .gte('starts_at', from).lt('starts_at', to)
@@ -185,6 +190,7 @@ async function load() {
   // "Mine" still shows the other groomer's visits as small rows (so 🤝 I helped is one tap away).
   if (view === 'timeline') { drawTimeline(rows); $('empty').hidden = rows.length + personalToday.length + closedToday.length > 0; }
   else render(rows, showMine ? data.filter((a) => !isMine(a)) : []);
+  drawHome(rows);
   countRequests();
   countToClose();
 }
@@ -252,7 +258,7 @@ function render(rows, others = []) {
     const finished = !!a.ready_at;
     const planned = a.appointment_items.reduce((t, i) => t + (i.planned_minutes || 0), 0);
     const price = a.appointment_items.reduce((t, i) => t + Number(i.final_price ?? i.quoted_price ?? 0), 0);
-    const pets = [...new Set(a.appointment_items.map((i) => i.pets ? (i.pets.species === 'cat' ? '🐱 ' : '🐶 ') + i.pets.name : ''))].filter(Boolean).join('  ');
+    const pets = [...new Set(a.appointment_items.map((i) => petLabel(i.pets)))].filter(Boolean).join('  ');
 
     const kind = kindOf(a);
     const card = el('article', { id: 'appt-' + a.id, class: 'card appt k-' + kind + (running ? ' running' : '') + (finished ? ' finished' : '') + (a.id === justBooked ? ' new' : ''),
@@ -389,7 +395,7 @@ async function findClients() {
   const more = el('button', { class: 'link find-archived', onclick: () => { findArchived = !findArchived; findClients(); } },
     findArchived ? 'Hide archived clients' : 'Show archived clients too');
   if (!seen.size) { box.replaceChildren(el('p', { class: 'line' }, (findArchived ? 'Nobody matches "' : 'No active client matches "') + q + '".'), more); return; }
-  box.replaceChildren(...[...seen.values()].map((r) => el('button', { class: 'tile' + (r.status === 'active' ? '' : ' archived'), onclick: () => { box.replaceChildren(); $('find-client').value = ''; findArchived = false; openClient(r.id); } },
+  box.replaceChildren(...[...seen.values()].map((r) => el('button', { class: 'tile' + (r.status === 'active' ? '' : ' archived'), onclick: () => { closeFind(); openClient(r.id); } },
     el('span', { class: 'tile-main' }, [r.first_name, r.last_name].filter(Boolean).join(' ') + (r.status === 'active' ? '' : ' (archived)')),
     el('span', { class: 'tile-sub' }, [r.petNames, r.phone, r.lastVisit ? 'last visit ' + shortDate.format(new Date(r.lastVisit)) : 'no visits yet'].filter(Boolean).join(' · ')))), more);
 }
@@ -1355,21 +1361,11 @@ async function countToClose() {
     db.from('etransfers').select('id', { count: 'exact', head: true }).eq('status', 'matched').is('reviewed_at', null).gte('received_at', since),
     db.from('appointments').select('id', { count: 'exact', head: true }).eq('status', 'booked').lt('starts_at', since)]);
   const nr = await db.from('etransfers_not_received').select('payment_id', { count: 'exact', head: true });
-  const n = notPersonal(open.data || []).length, m = etr.count || 0, r = auto.count || 0, k = nr.count || 0;
-  const bar = $('to-close');
-  bar.classList.remove('quiet');
-  if (!(n || m || r || k)) {
-    // Only the old backlog is left: Ellice gets a quiet link to it; Shauntra sees nothing.
-    bar.hidden = !(me.can_track_others && (old.count || 0) > 0);
-    bar.classList.add('quiet');
-    bar.textContent = '🧾 Older cash-outs to tidy up';
-    return;
-  }
-  bar.hidden = false;
-  bar.textContent = '🧾 ' + [n ? n + ' visit' + (n === 1 ? '' : 's') + ' to cash out' : '', m ? m + ' e-Transfer' + (m === 1 ? '' : 's') + ' to check' : '',
-    r ? r + ' auto-match' + (r === 1 ? '' : 'es') + ' to review' : '', k ? k + ' e-Transfer' + (k === 1 ? '' : 's') + ' not received' : ''].filter(Boolean).join(' · ');
+  // Goes on the "Needs you" row (same rule as before: last 2 weeks only; the old backlog is under More › To cash out).
+  needs.cash = { n: notPersonal(open.data || []).length, m: etr.count || 0, r: auto.count || 0, k: nr.count || 0 };
+  drawNeeds();
 }
-$('to-close').addEventListener('click', () => showToClose());
+
 async function showToClose() {
   const box = $('detail');
   box.hidden = false; document.body.classList.add('detail-open');
@@ -1542,22 +1538,10 @@ async function loadMessages() {
     .gte('created_at', since).order('created_at', { ascending: false }).limit(40);
   if (error) return;
   const forMe = data.filter((m) => !m.done && m.author_id !== me.id && (!m.to_id || m.to_id === me.id));
-  const banner = $('msg-banner');
-  banner.hidden = !forMe.length;
-  // One message shows as a card; more than one fold into a small pill so the day stays visible on a phone.
-  const cards = forMe.map((m) => el('div', { class: 'msg' + (m.urgent ? ' urgent' : '') + (m.author?.display_name === 'Shauntra' ? ' from-shauntra' : ' from-ellice') },
-    el('div', { class: 'msg-text' },
-      el('div', { class: 'msg-from' }, (m.urgent ? '❗ ' : '✉ ') + (m.author?.display_name || 'Message') + ' · ' + timeFmt.format(new Date(m.created_at))),
-      el('div', { class: 'msg-body' }, m.body)),
-    el('button', { class: 'msg-ok', onclick: async () => { await db.rpc('ack_staff_message', { p_id: m.id }); loadMessages(); } }, 'Got it ✓')));
-  if (forMe.length > 1 && !msgOpen) {
-    banner.replaceChildren(el('button', { class: 'msg-pill', onclick: () => { msgOpen = true; loadMessages(); } },
-      '✉ ' + forMe.length + ' messages', el('span', { class: 'msg-pill-tap' }, 'tap to read')));
-  } else {
-    banner.replaceChildren(...cards, forMe.length > 1 ? el('div', { class: 'msg-tools' },
-      el('button', { class: 'link', onclick: async () => { for (const m of forMe) await db.rpc('ack_staff_message', { p_id: m.id }); msgOpen = false; loadMessages(); } }, '✓ Got them all'),
-      el('button', { class: 'link', onclick: () => { msgOpen = false; loadMessages(); } }, 'Fold up')) : null);
-  }
+  // Notes from the other groomer go on the "Needs you" row (✉ name: first words); tap = read them + Got it.
+  needs.notes = forMe;
+  drawNeeds();
+  if (notesBack?.isConnected) { notesBack.remove(); notesBack = null; if (forMe.length) openNotes(); }
   // Urgent: takes over the whole screen until "Got it".
   const urgentOne = forMe.find((m) => m.urgent);
   const over = $('urgent-overlay');
@@ -1586,6 +1570,20 @@ async function loadMessages() {
 setInterval(() => { if (!document.hidden) loadMessages(); }, 15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) loadMessages(); });
 
+let notesBack = null; // the open "Messages" sheet, so it refreshes after Got it (and stays shut once closed)
+function openNotes() {
+  const forMe = needs.notes || [];
+  const cards = forMe.map((m) => el('div', { class: 'msg' + (m.urgent ? ' urgent' : '') + (m.author?.display_name === 'Shauntra' ? ' from-shauntra' : ' from-ellice') },
+    el('div', { class: 'msg-text' },
+      el('div', { class: 'msg-from' }, (m.urgent ? '❗ ' : '✉ ') + (m.author?.display_name || 'Message') + ' · ' + timeFmt.format(new Date(m.created_at))),
+      el('div', { class: 'msg-body' }, m.body)),
+    el('button', { class: 'msg-ok', onclick: async () => { await db.rpc('ack_staff_message', { p_id: m.id }); loadMessages(); } }, 'Got it ✓')));
+  sheet('✉ Messages', ...(cards.length ? cards : [el('p', { class: 'muted' }, 'All read.')]),
+    el('div', { class: 'msg-tools' },
+      forMe.length > 1 ? el('button', { class: 'link', onclick: async () => { for (const m of forMe) await db.rpc('ack_staff_message', { p_id: m.id }); loadMessages(); } }, '✓ Got them all') : el('span'),
+      el('button', { class: 'link', onclick: () => { notesBack?.remove(); notesBack = null; $('open-message').click(); } }, '✉ Write a message')));
+  notesBack = document.body.lastElementChild;
+}
 $('open-message').addEventListener('click', async () => {
   if (!staffList.length) staffList = (await db.from('staff').select('id, display_name').eq('active', true).order('display_name')).data || [];
   const others = staffList.filter((s) => s.id !== me.id);
@@ -2044,10 +2042,41 @@ $('tab-today').addEventListener('click', () => {
   if (view !== 'month') day = todayInToronto();
   view = saved('dayView', 'timeline'); remember('view', view); load();
 });
-$('open-clients').addEventListener('click', () => { $('more-menu').hidden = true; $('find-client').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('find-client').focus(); });
-$('open-more').addEventListener('click', () => { const m = $('more-menu'); m.hidden = !m.hidden; $('open-more').classList.toggle('on', !m.hidden); });
-for (const id of ['open-requests', 'open-learn', 'open-prices', 'open-onboarding'])
-  $(id).addEventListener('click', () => { $('more-menu').hidden = true; $('open-more').classList.remove('on'); });
+// 🔍 Find a client: one search box that drops down under the header (🔍 at the top, or the Clients tab).
+function openFind() {
+  closeMore();
+  $('find-panel').hidden = false;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  $('find-client').focus();
+}
+function closeFind() { $('find-panel').hidden = true; $('find-client').value = ''; $('find-results').replaceChildren(); findArchived = false; }
+$('open-find').addEventListener('click', () => ($('find-panel').hidden ? openFind() : closeFind()));
+$('close-find').addEventListener('click', closeFind);
+$('open-clients').addEventListener('click', openFind);
+// ☰ More: everything that used to sit on Home (sign out, colour key, salon closed, list/hour) lives here now.
+function closeMore() { $('more-menu').hidden = true; $('open-more').classList.remove('on'); document.body.classList.remove('more-open'); }
+$('open-more').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const m = $('more-menu'); m.hidden = !m.hidden;
+  $('open-more').classList.toggle('on', !m.hidden); document.body.classList.toggle('more-open', !m.hidden);
+});
+document.addEventListener('click', (e) => { if (!$('more-menu').hidden && !e.target.closest('#more-menu, #open-more')) closeMore(); });
+for (const id of ['open-requests', 'open-learn', 'open-prices', 'open-onboarding', 'open-todos', 'open-message-menu', 'open-cashout', 'close-day', 'view-list', 'view-timeline'])
+  $(id).addEventListener('click', closeMore);
+$('open-todos').addEventListener('click', () => openTodos());
+$('open-message-menu').addEventListener('click', () => $('open-message').click());
+$('open-cashout').addEventListener('click', () => showToClose());
+// Swipe left/right on the day to change day (like flipping a page). The arrows still work.
+{
+  let sx = 0, sy = 0, st = 0;
+  const area = $('day');
+  area.addEventListener('touchstart', (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); }, { passive: true });
+  area.addEventListener('touchend', (e) => {
+    if (view === 'month' || !$('booking').hidden || !e.target.closest('#timeline, #list, #next-up, #day-summary, #empty, #closed-day')) return;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Date.now() - st < 600 && Math.abs(dx) > 70 && Math.abs(dy) < 45) $(dx < 0 ? 'next' : 'prev').click();
+  }, { passive: true });
+}
 $('view-timeline').addEventListener('click', () => { view = 'timeline'; remember('view', view); remember('dayView', view); load(); });
 $('view-month').addEventListener('click', () => { view = 'month'; remember('view', view); load(); });
 
@@ -2180,7 +2209,7 @@ function drawTimeline(rows) {
       const top = Math.max(0, (hourOf(a.starts_at) - OPEN_HOUR) * PX_PER_HOUR);
       const h = Math.max(22, (hourOf(a.ends_at) - hourOf(a.starts_at)) * PX_PER_HOUR - 2);
       const state = mine.actual_end ? ' done' : mine.actual_start ? ' running' : '';
-      const pets = [...new Set(a.appointment_items.map((i) => i.pets ? petIcon(i.pets.species) + ' ' + i.pets.name : ''))].filter(Boolean).join(', ');
+      const pets = [...new Set(a.appointment_items.map((i) => petLabel(i.pets)))].filter(Boolean).join(', ');
       col.append(el('button', {
         class: 'tl-block k-' + kindOf(a) + state + (a.id === justBooked ? ' new' : ''),
         style: 'top:' + top + 'px;height:' + h + 'px' + (across(a) > 1
@@ -2197,10 +2226,25 @@ function drawTimeline(rows) {
     }
     return col;
   });
+  // The "now" line across every column (today only); the grid scrolls to it when the day first opens.
+  const nowH = hourOf(new Date().toISOString());
+  const showNow = day === todayInToronto() && nowH >= OPEN_HOUR && nowH <= CLOSE_HOUR;
+  const nowTop = (nowH - OPEN_HOUR) * PX_PER_HOUR;
+  const body = el('div', { class: 'tl-body', style: grid }, hours, ...cols,
+    showNow ? el('div', { class: 'tl-now', style: 'top:' + nowTop + 'px', 'aria-label': 'Now' }, el('span', {}, timeFmt.format(new Date()).replace(/\s?[ap]\.m\./i, ''))) : null);
+  const scroller = el('div', { class: 'tl-scroll' }, body);
+  const keepTop = box.querySelector('.tl-scroll')?.scrollTop;
   box.replaceChildren(
     el('div', { class: 'tl-head', style: grid }, el('span'), ...people.map((n) => el('span', { class: n === 'Shauntra' ? 'shauntra' : n === 'Ellice' || n === NAIL_LANE ? 'ellice' : '' }, n === NAIL_LANE ? '✂ Nails' : n))),
-    el('div', { class: 'tl-body', style: grid }, hours, ...cols));
+    scroller);
+  // First time this day is drawn: jump to now (today) or to the first visit; the 1-minute refresh keeps your place.
+  if (gridScrolledFor !== day) {
+    gridScrolledFor = day;
+    const firstTop = rows.length ? Math.min(...rows.map((a) => (hourOf(a.starts_at) - OPEN_HOUR) * PX_PER_HOUR)) : 0;
+    scroller.scrollTop = Math.max(0, (showNow ? nowTop - PX_PER_HOUR * 0.75 : firstTop - 12));
+  } else if (keepTop != null) scroller.scrollTop = keepTop;
 }
+let gridScrolledFor = null;
 
 
 // ---------- personal time ----------
@@ -2229,7 +2273,10 @@ const KIND_LABEL = { appointment: 'Appointment request', cancel: 'Cancel request
 async function countRequests() {
   const { count } = await db.from('requests').select('id', { count: 'exact', head: true }).eq('done', false);
   $('req-count').hidden = !count; $('req-count').textContent = count || '';
-  $('more-count').hidden = !count; $('more-count').textContent = count || '';
+  // Requests go to Ellice (she does the booking): the chip shows for her; Shauntra still finds them under More.
+  $('more-count').hidden = !count || me?.can_track_others; $('more-count').textContent = count || '';
+  needs.requests = count || 0;
+  drawNeeds();
 }
 $('open-requests').addEventListener('click', () => { const open = $('requests').hidden; $('requests').hidden = !open; $('open-requests').classList.toggle('on', open); if (open) { loadRequests(); $('requests').scrollIntoView({ behavior: 'smooth' }); } });
 $('close-requests').addEventListener('click', () => { $('requests').hidden = true; $('open-requests').classList.remove('on'); });
@@ -2408,9 +2455,15 @@ async function checkHealth() {
   const box = $('health-banner');
   const items = error ? [{ text: 'The staff screen couldn\'t check the system (' + error.message + '). If this stays, tell Claude.' }] : (data || []);
   box.hidden = !items.length;
-  box.replaceChildren(el('strong', {}, '⚠ Needs attention'), ...items.map((i) => el('div', { class: 'health-item' }, i.text,
-    i.go === 'texts' ? el('button', { class: 'link', onclick: () => openTexts() }, 'Open Texts')
-      : i.go === 'requests' ? el('button', { class: 'link', onclick: () => $('open-requests').click() }, 'Open Requests') : null)));
+  if (!items.length) { box.replaceChildren(); return; }
+  // One slim red line; tap it for the details (never hidden behind the "Needs you" row).
+  const open = box.classList.contains('open');
+  box.replaceChildren(
+    el('button', { class: 'health-line', onclick: () => { box.classList.toggle('open'); checkHealth(); } },
+      el('strong', {}, '⚠ Needs attention'), el('span', { class: 'health-first' }, items.length > 1 ? items.length + ' things' : items[0].text), el('span', { 'aria-hidden': 'true' }, open ? '▴' : '▾')),
+    ...(open ? items.map((i) => el('div', { class: 'health-item' }, i.text,
+      i.go === 'texts' ? el('button', { class: 'link', onclick: () => openTexts() }, 'Open Texts')
+        : i.go === 'requests' ? el('button', { class: 'link', onclick: () => $('open-requests').click() }, 'Open Requests') : null)) : []));
 }
 async function countTexts() {
   if (!me) return;
@@ -2420,6 +2473,9 @@ async function countTexts() {
   const failed = (data || []).reduce((t, r) => t + r.failed, 0);
   $('text-count').hidden = !(unread || failed);
   $('text-count').textContent = unread || (failed ? '!' : '');
+  needs.texts = (data || []).filter((r) => r.unread).sort((x, y) => new Date(y.last_at) - new Date(x.last_at));
+  needs.textUnread = unread; needs.textFailed = failed;
+  drawNeeds();
   return data || [];
 }
 async function drawTextSwitch() {
@@ -2605,3 +2661,231 @@ async function closeThisDay() {
   load();
 }
 $('close-day').addEventListener('click', closeThisDay);
+
+// =====================================================================
+// Staff HOME (screen 2, Dec 11): see the day at a glance.
+// One "Needs you" row · a one-line day summary (+ heads up) · Next up card · tomorrow peek ·
+// a small shared to-do list · the floating + (new appointment, personal time, message, to-do).
+// Nothing here saves, moves or cancels anything by itself: every button opens the screens that already exist.
+// =====================================================================
+const needs = { texts: [], textUnread: 0, textFailed: 0, requests: 0, cash: null, notes: [], todos: [] };
+const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+function drawNeeds() {
+  const box = $('needs');
+  if (!box || !me) return;
+  const chips = [];
+  const chip = (cls, label, onclick, extra = {}) => chips.push(el('button', { class: 'need ' + cls, onclick, ...extra }, label));
+  // Small chips: icon + number, with the word after it (the word hides on narrow phones to keep one row).
+  const small = (cls, icon, n, word, onclick, extra = {}) => chips.push(el('button', { class: 'need ' + cls, onclick, 'aria-label': n + ' ' + word, title: n + ' ' + word, ...extra },
+    icon + ' ' + n, el('span', { class: 'need-word' }, ' ' + word)));
+  // 💬 Texts: who + the first words of the newest one (Ellice, Dec 11: "show name and preview").
+  if (needs.textUnread) {
+    const t = needs.texts[0];
+    const preview = t ? (t.name || t.phone) + ': ' + (t.last_dir === 'incoming' ? '' : 'You: ') + (t.last_body || '📷 Photo') : 'new texts';
+    chip('wide texts', '💬 ' + (needs.textUnread > 1 ? needs.textUnread + ' · ' : '') + cut(preview, 60),
+      () => (needs.texts.length === 1 ? openTexts({ client_id: t.client_id, phone: t.phone, name: t.name }) : openTexts()),
+      { title: 'Open Texts' });
+  } else if (needs.textFailed) chip('alert', '⚠ ' + needs.textFailed + ' text' + (needs.textFailed === 1 ? '' : 's') + ' not sent', () => openTexts());
+  // ✉ Notes from the other groomer: who + first words. Urgent ones still take over the whole screen.
+  if (needs.notes?.length) {
+    const m = needs.notes[0];
+    chip('wide notes' + (m.author?.display_name === 'Shauntra' ? ' from-shauntra' : ' from-ellice'),
+      '✉ ' + (needs.notes.length > 1 ? needs.notes.length + ' · ' : '') + cut((m.author?.display_name || 'Note') + ': ' + m.body, 60), openNotes);
+  }
+  // 📥 Requests go to Ellice (she does the booking). Shauntra finds them under More.
+  if (needs.requests && me.can_track_others) small('', '📥', needs.requests, needs.requests === 1 ? 'request' : 'requests', () => $('open-requests').click());
+  // 🧾 Cash out: last 2 weeks (same rule as the old bar). Older backlog: More › To cash out.
+  const c = needs.cash;
+  if (c && (c.n || c.m || c.r || c.k)) {
+    const total = c.n + c.m + c.r + c.k;
+    const full = [c.n ? c.n + ' visit' + (c.n === 1 ? '' : 's') + ' to cash out' : '', c.m ? c.m + ' e-Transfer' + (c.m === 1 ? '' : 's') + ' to check' : '',
+      c.r ? c.r + ' auto-match' + (c.r === 1 ? '' : 'es') + ' to review' : '', c.k ? c.k + ' e-Transfer' + (c.k === 1 ? '' : 's') + ' not received' : ''].filter(Boolean).join(' · ');
+    small('cash', '🧾', total, c.m || c.r || c.k ? 'to cash out / check' : 'to cash out', () => showToClose(), { id: 'to-close', title: full, 'aria-label': full });
+  }
+  // ☑ To-dos (things the system can't know, e.g. "order Soos cream").
+  if (needs.todos?.length) small('todo', '☑', needs.todos.length, needs.todos.length === 1 ? 'to-do' : 'to-dos', () => openTodos());
+  box.replaceChildren(...(chips.length ? chips : [el('span', { class: 'need-none' }, '✓ All caught up')]));
+}
+
+// 🎂 A pet's birthday within 3 days of the day showing (birth dates on file only).
+function birthdayNear(p, d) {
+  if (!p?.birth_date) return null;
+  const md = p.birth_date.slice(5);
+  for (let i = -3; i <= 3; i++) {
+    const x = addDays(d, i);
+    if (x.slice(5) === md) return i === 0 ? 'today' : new Intl.DateTimeFormat('en-CA', { weekday: 'short', timeZone: 'UTC' }).format(new Date(x + 'T12:00:00Z'));
+  }
+  return null;
+}
+const petLabel = (p) => (p ? petIcon(p.species) + ' ' + p.name + (birthdayNear(p, day) ? ' 🎂' : '') : '');
+
+let homeToken = 0;
+async function drawHome(rows) {
+  const token = ++homeToken;
+  const today = todayInToronto();
+  const isToday = day === today;
+  const visits = notPersonal(rows).filter((a) => ['booked', 'done'].includes(a.status));
+  const ids = [...new Set(visits.map((a) => a.client_id))];
+  const [bal] = await Promise.all([
+    ids.length ? db.from('balances').select('client_id, amount').in('client_id', ids).eq('status', 'open') : Promise.resolve({ data: [] }),
+    loadTodos()]);
+  if (token !== homeToken) return;
+  const owes = new Map();
+  for (const b of bal.data || []) owes.set(b.client_id, (owes.get(b.client_id) || 0) + Number(b.amount));
+  const owing = (a) => (owes.get(a.client_id) || 0) > 0;
+
+  // 1. One line: "6 visits · first 9:00 a.m. · last pickup about 3:30 p.m." + a quiet heads-up line.
+  const sum = $('day-summary');
+  if (!visits.length) sum.hidden = true;
+  else {
+    const last = visits.reduce((x, a) => (new Date(a.ends_at) > new Date(x.ends_at) ? a : x));
+    const left = isToday ? visits.filter((a) => a.status === 'booked' && !a.ready_at).length : 0;
+    const bdays = [];
+    for (const a of visits) for (const i of a.appointment_items) {
+      const when = birthdayNear(i.pets, day);
+      if (when && !bdays.some((b) => b.name === i.pets.name)) bdays.push({ name: i.pets.name, when });
+    }
+    const nOwe = new Set(visits.filter(owing).map((a) => a.client_id)).size;
+    const nNew = new Set(visits.filter((a) => firstVisitClients.has(a.client_id)).map((a) => a.client_id)).size;
+    const heads = [
+      nOwe ? el('span', { class: 'badge-chip money' }, '💲 ' + nOwe + (nOwe === 1 ? ' client owes a fee' : ' clients owe a fee')) : null,
+      nNew ? el('span', { class: 'badge-chip new' }, '🆕 ' + nNew + (nNew === 1 ? ' first visit' : ' first visits')) : null,
+      ...bdays.map((b) => el('span', { class: 'badge-chip bday' }, '🎂 ' + b.name + "'s birthday " + (b.when === 'today' ? 'today' : b.when))),
+    ].filter(Boolean);
+    sum.hidden = false;
+    sum.replaceChildren(
+      el('p', { class: 'sum-line' }, [visits.length + (visits.length === 1 ? ' visit' : ' visits'), 'first ' + timeFmt.format(new Date(visits[0].starts_at)),
+        'last pickup about ' + timeFmt.format(new Date(last.ends_at)), isToday && left < visits.length ? (left ? left + ' to go' : 'all done') : ''].filter(Boolean).join(' · ')),
+      heads.length ? el('div', { class: 'sum-heads' }, ...heads) : null);
+  }
+
+  // 2. Next up (today only): the visit in progress, or the next one coming in. One tap = the visit sheet.
+  const nu = $('next-up');
+  nu.hidden = true;
+  if (isToday && visits.length) {
+    const now = new Date();
+    const booked = visits.filter((a) => a.status === 'booked');
+    const running = booked.filter((a) => a.arrived_at && !a.ready_at);
+    const coming = booked.filter((a) => !a.arrived_at && !a.ready_at && new Date(a.ends_at) > now);
+    const a = running[0] || coming[0];
+    const after = a ? [...running, ...coming].find((b) => b.id !== a.id && new Date(b.starts_at) >= new Date(a.starts_at)) : null;
+    if (!a) {
+      const waiting = booked.filter((b) => b.ready_at && !b.picked_up_at).length;
+      nu.className = 'next-up done-line'; nu.hidden = false;
+      nu.replaceChildren(el('span', {}, "✓ That's everyone in for today" + (waiting ? ' · ' + waiting + ' ready for pickup' : '')));
+    } else {
+      const mins = minutesBetween(now, a.starts_at);
+      const label = a.arrived_at ? '🔔 In now · ' + minutesBetween(a.arrived_at, now) + ' min so far'
+        : mins > 0 ? 'Next up · in ' + (mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60 ? (mins % 60) + ' min' : '') : mins + ' min')
+          : 'Next up · was due ' + timeFmt.format(new Date(a.starts_at));
+      const pets = [...new Map(a.appointment_items.filter((i) => i.pets).map((i) => [i.pets.name, i.pets])).values()];
+      const noteCount = pets.reduce((t, p) => t + (p.pet_care_notes || []).length, 0) + (a.notes ? 1 : 0);
+      const badges = el('div', { class: 'sheet-badges' },
+        owing(a) ? el('span', { class: 'badge-chip money' }, '💲 Owes ' + money(owes.get(a.client_id))) : null,
+        firstVisitClients.has(a.client_id) ? el('span', { class: 'badge-chip new' }, '🆕 First visit') : null,
+        noteCount ? el('span', { class: 'badge-chip notes' }, '📌 ' + noteCount + (noteCount === 1 ? ' note' : ' notes')) : null);
+      const steps = stepsBox(a, load);
+      nu.className = 'next-up card k-' + kindOf(a) + (a.arrived_at ? ' running' : '');
+      nu.hidden = false;
+      nu.onclick = (e) => { if (!e.target.closest('button, a')) openSheet(a.id); };
+      nu.replaceChildren(...[
+        el('div', { class: 'nu-label' }, el('span', {}, label), el('span', { class: 'chev', 'aria-hidden': 'true' }, '›')),
+        el('div', { class: 'card-top' },
+          el('span', { class: 'time' }, timeFmt.format(new Date(a.starts_at)) + ' – ' + timeFmt.format(new Date(a.ends_at))),
+          el('span', { class: 'who-tags' }, ...a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean)
+            .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n)))),
+        el('div', { class: 'pet' }, pets.map(petLabel).join('  ') || 'Visit'),
+        el('div', { class: 'svc' }, a.appointment_items.map((i) => i.description).join(' + ') + ' · ' + [a.clients?.first_name, a.clients?.last_name].filter(Boolean).join(' ')),
+        badges.childElementCount ? badges : null,
+        steps,
+        after ? el('div', { class: 'nu-then' }, 'Then ' + timeFmt.format(new Date(after.starts_at)) + ' · ' + after.appointment_items.filter((i) => i.pets).map((i) => petLabel(i.pets)).filter((v, i, l) => l.indexOf(v) === i).join(', ')) : null].filter(Boolean));
+      // ⭐ VIP shows once it's checked (one quick look-up for this one client).
+      db.rpc('staff_rewards', { p_client: a.client_id }).then(({ data }) => {
+        if (token !== homeToken || !data?.member) return;
+        badges.prepend(el('span', { class: 'badge-chip vip' }, '⭐ VIP' + (data.pass_ready ? ' · pass unused' : '')));
+        if (!badges.isConnected) nu.insertBefore(badges, steps || nu.querySelector('.nu-then'));
+      }).catch(() => {});
+    }
+  }
+
+  // 3. Tomorrow peek, under the day: "Tomorrow: 5 visits · first 8:30 a.m. · 1 first visit".
+  const peek = $('next-day-peek');
+  const nd = addDays(day, 1);
+  const { data: nx } = await db.from('appointments').select('client_id, starts_at, appointment_staff ( staff_id )')
+    .gte('starts_at', torontoMidnight(nd).toISOString()).lt('starts_at', torontoMidnight(addDays(nd, 1)).toISOString())
+    .eq('status', 'booked').order('starts_at');
+  if (token !== homeToken) return;
+  const nRows = notPersonal((nx || []).filter((a) => !showMine || a.appointment_staff.some((s) => s.staff_id === me.id)));
+  let nNew = 0;
+  const nIds = [...new Set(nRows.map((a) => a.client_id))];
+  if (nIds.length) {
+    const { data: seen } = await db.from('appointments').select('client_id').in('client_id', nIds).eq('status', 'done').lt('starts_at', torontoMidnight(nd).toISOString());
+    const had = new Set((seen || []).map((r) => r.client_id));
+    nNew = nIds.filter((id) => !had.has(id)).length;
+  }
+  if (token !== homeToken) return;
+  const ndName = isToday ? 'Tomorrow' : new Intl.DateTimeFormat('en-CA', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(nd + 'T12:00:00Z'));
+  peek.hidden = false;
+  peek.replaceChildren(el('button', { class: 'peek-btn', onclick: () => $('next').click() },
+    el('strong', {}, ndName + ': '),
+    nRows.length ? [nRows.length + (nRows.length === 1 ? ' visit' : ' visits'), 'first ' + timeFmt.format(new Date(nRows[0].starts_at)),
+      nNew ? nNew + (nNew === 1 ? ' first visit' : ' first visits') : ''].filter(Boolean).join(' · ') : 'nothing booked',
+    el('span', { class: 'chev', 'aria-hidden': 'true' }, ' ›')));
+}
+
+// ☑ To-do list: one-off reminders for things the system can't know. Uses the existing staff-only "tasks"
+// table (one-off = no repeat). Ticking one off keeps it (inactive, with the date); nothing is deleted.
+async function loadTodos() {
+  if (!me) return;
+  const { data, error } = await db.from('tasks').select('id, title, assigned_to, notes, created_at')
+    .is('every_days', null).eq('active', true).order('created_at');
+  needs.todos = error ? [] : (data || []).filter((t) => !t.assigned_to || t.assigned_to === me.id);
+  drawNeeds();
+}
+let todosBack = null;
+async function openTodos() {
+  await loadTodos();
+  todosBack?.remove();
+  const msg = el('p', { class: 'error' });
+  const input = el('input', { placeholder: 'e.g. Order Soos cream', maxlength: '200' });
+  let forWho = 'both';
+  const seg = el('div', { class: 'seg todo-who' }, ...[['both', 'Both of us'], ['me', 'Just me']].map(([v, t]) =>
+    el('button', { class: v === forWho ? 'on' : '', onclick: (e) => { forWho = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget); } }, t)));
+  const add = async () => {
+    const title = input.value.trim();
+    if (!title) { msg.textContent = 'Type the to-do first.'; return; }
+    const { error } = await db.from('tasks').insert({ title, every_days: null, priority: 'medium', assigned_to: forWho === 'me' ? me.id : null, notes: 'Added by ' + me.display_name, active: true });
+    if (error) { msg.textContent = 'Could not save: ' + error.message; return; }
+    openTodos();
+  };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(); });
+  const rows = needs.todos.map((t) => el('div', { class: 'todo-row' },
+    el('button', { class: 'todo-tick', 'aria-label': 'Done: ' + t.title, onclick: async () => {
+      const { error } = await db.from('tasks').update({ active: false, last_done: todayInToronto() }).eq('id', t.id);
+      if (error) { msg.textContent = 'Could not save: ' + error.message; return; }
+      toast('✓ Done: ' + cut(t.title, 40)); openTodos();
+    } }, '○'),
+    el('span', { class: 'todo-text' }, t.title,
+      el('small', {}, [t.assigned_to ? 'just me' : 'both', (t.notes || '').replace(/^Added by /, 'from ')].filter(Boolean).join(' · ')))));
+  sheet('☑ To-do list',
+    rows.length ? el('div', { class: 'todo-list' }, ...rows) : el('p', { class: 'muted' }, 'Nothing on the list. 🎉'),
+    el('div', { class: 'todo-add' }, input, seg, el('button', { class: 'primary', onclick: add }, '+ Add to-do')), msg,
+    el('p', { class: 'line' }, 'Tap ○ when it\'s done. Only staff see this list.'));
+  todosBack = document.body.lastElementChild;
+  input.focus();
+}
+
+// ➕ The floating button: start something new, from anywhere on Home.
+$('fab').addEventListener('click', () => {
+  const other = teamList.find((m) => m.id !== me.id)?.display_name || 'the other groomer';
+  let close = () => {};
+  const go = (fn) => () => { close(); fn(); };
+  const big = (emoji, label, fn) => el('button', { class: 'fab-choice', onclick: go(fn) }, el('span', { 'aria-hidden': 'true' }, emoji), label);
+  close = sheet('Add',
+    el('p', { class: 'line' }, 'For ' + $('date-label').textContent + ' (use the arrows to change the day).'),
+    el('div', { class: 'fab-grid' },
+      big('📅', 'New appointment', () => { $('new-appt').click(); $('booking').scrollIntoView({ behavior: 'smooth' }); }),
+      big('🕒', 'Personal time', () => { $('new-personal').click(); setTimeout(() => $('personal').scrollIntoView({ behavior: 'smooth' }), 50); }),
+      big('✉', 'Message ' + other, () => $('open-message').click()),
+      big('☑', 'To-do', () => openTodos())));
+});
