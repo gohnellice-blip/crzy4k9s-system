@@ -3979,7 +3979,7 @@ async function drawTextsCard(card) {
   const h = document.createElement("h3"); h.className = "section-title"; h.textContent = "Text reminders";
   const status = bookEl("p", "texts-state " + (t.on ? "on" : "off"), t.on
     ? "On. We text " + (t.phone || "your phone") + " 3 days before and 1 hour before each visit, plus updates about your bookings."
-    : "Off. You won't get reminders before your appointments.");
+    : "Off. You won't get reminders before your appointments. You're still responsible for your appointments and any cancellation or missed-appointment fees.");
   card.replaceChildren(h, status);
   // Extra texts (offers): only while booking texts are on. Shows what they chose, never ticked for them.
   if (t.on && t.offers_wording) {
