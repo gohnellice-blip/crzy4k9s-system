@@ -691,3 +691,130 @@ header { background: var(--bg); padding: 4px 0 10px; }
 .sheet-more-actions { margin: 4px 0 10px; }
 .sheet-full { width: 100%; margin-top: 4px; }
 .again-hint { background: #ede9fe; color: #3b0764; border-radius: 12px; padding: 8px 12px; font-weight: 600; font-size: 14px; }
+
+/* =====================================================================
+   Staff HOME (screen 2, Dec 11): slim top, one "Needs you" row, Next up card,
+   now line, bottom tabs + floating + on phones. No yellow anywhere.
+   ===================================================================== */
+body.signed-in .brand-bar, body.signed-in #test-banner { display: none; }
+main#day { padding-top: 6px; }
+.home-top { display: grid; gap: 6px; }
+.slim-head { display: flex; align-items: center; gap: 8px; height: 44px; border-bottom: 3px solid var(--red); margin: 0 -14px; padding: 0 14px; background: #fff; }
+.slim-logo { height: 34px; width: auto; object-fit: contain; }
+.slim-note { flex: 1; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon-btn { flex: none; width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--line); background: #fff; font-size: 18px; cursor: pointer; padding: 0; }
+.find-row { display: flex; gap: 6px; align-items: center; }
+.find-row input { flex: 1; }
+.find[hidden] { display: none; }
+
+/* date row: ‹ Fri, Dec 11 › + Mine | Everyone on one line */
+.home-top .nav { margin: 0; gap: 6px; }
+.home-top .nav #prev, .home-top .nav #next { width: 38px; height: 38px; font-size: 20px; flex: none; }
+.home-top .nav .date-label { height: 38px; font-size: 16px; padding: 0 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mine-seg { display: inline-flex; flex: none; background: #ececef; border-radius: 999px; padding: 2px; gap: 2px; }
+.mine-seg .chip { border: 0; background: transparent; padding: 6px 10px; font-size: 13px; box-shadow: none; }
+.mine-seg .chip.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+
+/* the "Needs you" row: only what's waiting; previews show who + first words */
+.needs-strip { display: flex; flex-wrap: wrap; gap: 6px; min-height: 34px; align-items: center; }
+.need { display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 999px; border: 1.5px solid #d9d4e5; background: #fff;
+  font: inherit; font-size: 14px; font-weight: 700; color: var(--ink); cursor: pointer; white-space: nowrap; }
+.need.wide { flex: 1 1 180px; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: block; line-height: 31px; text-align: left; }
+.need.texts { border-color: #0e7490; background: #ecfeff; color: #164e63; }
+.need.notes.from-ellice { border-color: var(--ellice); background: var(--ellice-soft); color: #4c1d95; }
+.need.notes.from-shauntra { border-color: var(--red); background: var(--shauntra-soft); color: #9f1239; }
+.need.cash { border-color: #3d3550; background: #f1eff6; color: #3d3550; }
+.need.todo { border-color: #15803d; background: #f0fdf4; color: #14532d; }
+.need.alert { border-color: #b00020; background: #fdecea; color: #7f1d1d; }
+.need-none { font-size: 14px; font-weight: 600; color: var(--ok); padding: 0 4px; }
+
+/* system health: one slim red line, tap for details */
+.health-banner { margin: 0; padding: 0; gap: 4px; border-width: 1.5px; }
+.health-banner .health-line { all: unset; box-sizing: border-box; cursor: pointer; display: flex; gap: 8px; align-items: center; width: 100%; padding: 7px 12px; font-size: 14px; }
+.health-first { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.health-banner .health-item { padding: 0 12px 8px; font-size: 14px; }
+
+/* the day in one line + heads up */
+.day-summary { margin: 8px 0 0; }
+.sum-line { margin: 0; font-size: 14px; font-weight: 600; color: #3f3f46; }
+.sum-heads { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.badge-chip.bday { background: #fce7f3; color: #9d174d; }
+
+/* Next up */
+.next-up.card { cursor: pointer; margin: 8px 0; padding: 10px 12px; }
+.next-up .nu-label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #52525b; margin-bottom: 2px; }
+.next-up.running .nu-label { color: var(--ok); }
+.next-up .pet { font-size: 20px; }
+.next-up .svc { font-size: 14px; color: #3f3f46; }
+.next-up .sheet-badges { margin: 6px 0 0; }
+.next-up .steps { margin-top: 8px; }
+.next-up .big.here { padding: 12px; font-size: 18px; }
+.nu-then { margin-top: 6px; font-size: 13px; color: var(--muted); }
+.next-up.done-line { margin: 8px 0; padding: 10px 12px; border-radius: 14px; background: #f0fdf4; color: #14532d; font-weight: 600; font-size: 14px; }
+
+/* hour grid: scrolls inside itself, opens at "now" */
+.tl-scroll { max-height: 64vh; overflow-y: auto; overscroll-behavior: contain; padding-top: 8px; }
+.tl-body { position: relative; }
+.tl-now { position: absolute; left: 46px; right: 0; height: 0; border-top: 2px solid var(--ink); z-index: 3; pointer-events: none; }
+.tl-now::before { content: ""; position: absolute; left: -5px; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }
+.tl-now span { position: absolute; left: -46px; top: -9px; font-size: 10px; font-weight: 800; background: var(--ink); color: #fff; border-radius: 6px; padding: 1px 4px; }
+
+/* tomorrow peek */
+.next-day-peek { margin: 10px 0; }
+.peek-btn { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; padding: 10px 12px; border-radius: 14px; background: #fff; border: 1px dashed #cfcbd9; font-size: 14px; color: #3f3f46; }
+
+/* More menu extras */
+.more-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; flex-wrap: wrap; }
+.more-row .day-style { margin-left: 0; }
+.more-menu .key-box { padding: 6px 4px; }
+.more-menu .who { padding: 8px 4px 2px; border-top: 1px solid var(--line); }
+.close-day-btn { text-align: left; font-size: 15px; font-weight: 600; padding: 12px 14px; border-radius: 10px; border: 0; background: #fdecea; color: #b00020; }
+.more-menu .test-tools { text-align: left; padding: 0 4px; }
+
+/* the floating + */
+.fab { position: fixed; right: 18px; bottom: 24px; z-index: 30; width: 58px; height: 58px; border-radius: 50%; border: 0; background: var(--red); color: #fff;
+  font-size: 34px; line-height: 1; font-weight: 400; box-shadow: 0 8px 22px rgba(214,6,19,.38); cursor: pointer; }
+body.detail-open .fab, body.urgent-open .fab, body.signed-out .fab { display: none; }
+.fab-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.fab-choice { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 6px; border-radius: 16px; border: 1px solid #e5e1ee; background: #fff; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; }
+.fab-choice span { font-size: 26px; }
+
+/* to-do list */
+.todo-list { display: grid; gap: 6px; margin: 6px 0 12px; }
+.todo-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 12px; background: #f7f7fa; }
+.todo-tick { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 2px solid #15803d; background: #fff; color: #15803d; font-size: 18px; cursor: pointer; padding: 0; }
+.todo-text { flex: 1; font-weight: 600; padding-top: 5px; overflow-wrap: anywhere; }
+.todo-text small { display: block; font-weight: 500; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.todo-add { display: grid; gap: 8px; }
+.todo-add input { font-size: 16px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--line); }
+.todo-add .primary { margin-top: 0; }
+
+/* ---- Phones: tabs at the bottom, under the thumb ---- */
+@media (max-width: 700px) {
+  main#day { padding-bottom: 96px; }
+  #day > .staff-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; margin: 0; border-radius: 0; background: #fff;
+    padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); box-shadow: 0 -2px 12px rgba(0,0,0,.08); border-top: 1px solid var(--line); }
+  #day > .staff-tabs > * { padding: 6px 2px 5px; font-size: 11px; }
+  #day > .staff-tabs > .on { box-shadow: none; background: #fdf2f3; }
+  .fab { bottom: calc(76px + env(safe-area-inset-bottom)); right: 14px; width: 54px; height: 54px; font-size: 32px; }
+  #more-menu { position: fixed; left: 8px; right: 8px; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: 36; max-height: 72vh; overflow-y: auto; margin: 0; box-shadow: 0 -6px 24px rgba(0,0,0,.18); }
+  body.more-open .fab { display: none; }
+  .tl-scroll { max-height: calc(100vh - 330px); min-height: 300px; }
+  .slim-head { margin: 0 -14px; }
+}
+@media (min-width: 701px) {
+  #day > .staff-tabs { margin: 8px 0 4px; }
+  .slim-logo { height: 38px; }
+  .slim-note { font-size: 12px; }
+}
+/* keep the date row on one line: the date shrinks, the arrows and Mine | Everyone don't */
+.home-top .nav { min-width: 0; }
+.home-top .nav > #today { flex: 1 1 0; min-width: 0; }
+.home-top .nav > #today span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.needs-strip { min-width: 0; }
+/* Next up: the label already says "In now · 75 min so far", so the step line is just the button */
+.next-up .steps .clock { display: none; }
+.next-up .card-top .time { font-size: 15px; }
+@media (max-width: 480px) { .mine-seg .chip { padding: 6px 8px; font-size: 12.5px; } .home-top .nav > #today { font-size: 15px; } }
+/* narrow phones, when more than texts/notes are waiting: the small chips drop their word (the icon + number stay) */
+@media (max-width: 480px) { .needs-strip:has(.need.wide ~ .need:not(.wide)) .need-word { display: none; } .need.wide { flex-basis: 150px; } }
