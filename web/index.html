@@ -50,19 +50,20 @@
       <div class="welcome-blurb">
         <p class="welcome-headline">Boutique grooming, one pet at a time.</p>
         <ul class="welcome-points">
-          <li><span aria-hidden="true">🐾</span>One-on-one appointments</li>
-          <li><span aria-hidden="true">🏡</span>Locally owned by a mother-and-daughter duo</li>
-          <li><span aria-hidden="true">💛</span>Behaviour-based care</li>
-          <li><span aria-hidden="true">🩺</span>Vet-clinic experience. Recommended by many local vets.</li>
+          <li>One-on-one appointments</li>
+          <li>Locally owned by a mother-and-daughter duo</li>
+          <li>Behaviour-based care</li>
+          <li>Vet-clinic experience. Recommended by many local vets.</li>
         </ul>
       </div>
 
       <!-- Shauntra and Ellice in front of the salon -->
       <figure class="welcome-team">
-        <img src="images/crzyselfie.webp" alt="Shauntra and Ellice in front of Crzy4k9s &amp; Cats 2 salon in the Grist Mill Plaza" class="welcome-photo" width="1240" height="619">
+        <img src="images/crzyselfie-team.webp" alt="Ellice (left) and Shauntra (right) in front of the Crzy4k9s &amp; Cats 2 salon" class="welcome-photo" width="600" height="300">
+        <!-- Chips follow the photo: Ellice is on the left, Shauntra on the right (Ellice, Dec 12). -->
         <figcaption class="welcome-names">
-          <span class="name-chip"><b>Shauntra</b> · cat specialist</span>
           <span class="name-chip"><b>Ellice</b> · skin and coat specialist</span>
+          <span class="name-chip"><b>Shauntra</b> · cat specialist</span>
         </figcaption>
       </figure>
 
@@ -82,6 +83,9 @@
         </div>
       </div>
 
+      <!-- Add to home screen (install.js shows it, and hides it once the app is installed) -->
+      <button type="button" class="install-btn" data-install hidden><span class="install-ico" aria-hidden="true"></span>Add us to your home screen</button>
+
       <!-- What this site does: 4 small tiles, not a paragraph -->
       <ul class="welcome-does" aria-label="What you can do here">
         <li><span aria-hidden="true">📅</span>Book and manage visits</li>
@@ -92,16 +96,17 @@
 
       <!-- Open to everyone, no sign-in needed -->
       <div class="welcome-links">
-        <button type="button" class="acct-link" data-go="screen-feed"><span aria-hidden="true">📚</span> Skin and Coat School</button>
-        <button type="button" class="acct-link" data-go="screen-policies"><span aria-hidden="true">📋</span> Our policies</button>
+        <button type="button" class="welcome-link-btn" data-go="screen-feed">SKIN AND COAT SCHOOL</button>
+        <button type="button" class="welcome-link-btn" data-go="screen-policies">OUR POLICIES</button>
       </div>
 
-      <!-- Find us: black card (plan 01b, Dec 12). Red is only used for fills and icons here:
-           red text on black is too hard to read (~3.9:1), so small text stays white.
+      <!-- Find us card (Dec 12): dalmatian strip + black FIND US band on top, white body
+           (all-black was too severe). Red stays for fills and icons only.
            Facebook pill goes next to Instagram once we have the page link. -->
       <div class="welcome-find">
         <div class="find-spots" aria-hidden="true"></div>
         <p class="welcome-find-title"><span class="find-paw" aria-hidden="true"></span>FIND US</p>
+        <div class="find-body">
         <a class="find-addr" href="https://www.google.com/maps/search/?api=1&amp;query=45+Grist+Mill+Rd+Unit+11+Holland+Landing+ON" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" class="find-ico"><path d="M12 2.5a7 7 0 0 0-7 7c0 5.2 7 12 7 12s7-6.8 7-12a7 7 0 0 0-7-7zm0 9.6a2.6 2.6 0 1 1 0-5.2 2.6 2.6 0 0 1 0 5.2z"/></svg><span>45 Grist Mill Rd, Unit 11<br>Grist Mill Plaza, Holland Landing</span></a>
         <div class="find-two">
           <a class="find-pill" href="tel:+19059602142"><svg viewBox="0 0 24 24" aria-hidden="true" class="find-ico"><path d="M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>Call</a>
@@ -112,6 +117,7 @@
           <a class="find-outline" href="https://www.instagram.com/crzy4k9scats2/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" class="find-ico find-ico-line"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.3" cy="6.7" r="0.6"/></svg>Instagram</a>
         </div>
         <p class="find-note">By appointment only.</p>
+        </div>
       </div>
 
       <!-- Footer: privacy line + a small staff link (discreet, so clients don't tap it) -->
@@ -1210,5 +1216,6 @@
   <script src="lists.js" defer></script>
   <script src="posts.js" defer></script>
   <script src="app.js" defer></script>
+  <script src="install.js" defer></script>
 </body>
 </html>
