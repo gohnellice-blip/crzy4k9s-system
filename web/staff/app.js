@@ -3038,11 +3038,11 @@ function dueVisitOpt(btn, clientId) {
   });
   return btn;
 }
-const shortDate = (d) => new Date(d.length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
+const offersDate = (d) => new Date(d.length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
 function offersLine(o) {
-  return o.state === 'yes' ? 'Yes (they ticked it ' + shortDate(o.at) + ')'
-    : o.state === 'implied' ? 'Yes until ' + shortDate(o.until) + ' (recent visit, not asked yet)'
-    : o.state === 'no' ? 'No (since ' + shortDate(o.at) + ')'
+  return o.state === 'yes' ? 'Yes (they ticked it ' + offersDate(o.at) + ')'
+    : o.state === 'implied' ? 'Yes until ' + offersDate(o.until) + ' (recent visit, not asked yet)'
+    : o.state === 'no' ? 'No (since ' + offersDate(o.at) + ')'
     : o.state === 'stopped' ? 'Off (they replied STOP)'
     : o.state === 'error' ? 'Couldn\'t check' : 'No (not asked, no visit in 2 years)';
 }
