@@ -298,6 +298,12 @@ document.addEventListener("click", function (event) {
     })[0];
   }
 
+  // A link to a post by its exact title (About us): opens that post.
+  if (button.dataset.post) {
+    openPostByTitle(button.dataset.post);
+    return;
+  }
+
   // Go to the next screen, if this button leads somewhere.
   if (button.dataset.go) goTo(button.dataset.go);
 });
@@ -3854,6 +3860,36 @@ document.querySelectorAll('input[name="feed-kind"]').forEach(function (r) {
   });
 });
 
+/* ---------------- Opening a post from elsewhere (About us) ---------------- */
+function postExists(title) {
+  return typeof POSTS !== "undefined" && POSTS.some(function (p) { return p.title === title; });
+}
+// Shows ALL posts with an empty search first, so the post is in the list, then opens it.
+function openPostByTitle(title) {
+  if (!postExists(title)) return;
+  const all = document.querySelector('input[name="feed-kind"][value="all"]');
+  if (feedKind !== "all" && all) { all.checked = true; feedKind = "all"; buildFeed(); }
+  document.getElementById("feed-search").value = "";
+  filterFeed();
+  goTo("screen-feed");
+  setTimeout(function () {
+    const item = Array.prototype.find.call(document.querySelectorAll("#feed-list .post"), function (d) { return d.dataset.title === title; });
+    if (item) openPost(item, true);
+  }, 60);
+}
+// Links to posts that don't exist yet stay hidden (e.g. the cat self-grooming post).
+function hideMissingPostLinks() {
+  document.querySelectorAll("button[data-post]").forEach(function (b) { b.hidden = !postExists(b.dataset.post); });
+}
+// About us photos: until the file is added, the frame shows spots + paw instead.
+function watchAboutPhotos() {
+  document.querySelectorAll(".about-photo img").forEach(function (img) {
+    const missing = function () { img.closest(".about-photo").classList.add("no-photo"); };
+    if (img.complete && img.naturalWidth === 0 && img.getAttribute("src")) missing();
+    img.addEventListener("error", missing, { once: true });
+  });
+}
+
 /* ---------------- Opening the site ---------------- */
 
 // (The "COMING SOON" password lock was removed 2026-11-28 for the client trial.)
@@ -3865,6 +3901,8 @@ function unlockSite() {
 
 setUpCombos();
 buildFeed();
+hideMissingPostLinks();
+watchAboutPhotos();
 buildChips();
 document.querySelectorAll("form").forEach(checkRequiredGroups);
 

@@ -97,6 +97,7 @@
 
       <!-- Open to everyone, no sign-in needed -->
       <div class="welcome-links">
+        <button type="button" class="welcome-link-btn welcome-link-wide" data-go="screen-about">ABOUT US</button>
         <button type="button" class="welcome-link-btn" data-go="screen-feed">SKIN AND COAT SCHOOL</button>
         <button type="button" class="welcome-link-btn" data-go="screen-policies">OUR POLICIES</button>
       </div>
@@ -131,6 +132,72 @@
           <span><b>Your information is private.</b> Your file is stored in Canada and encrypted. You sign in with a one-time code and can only see your own pets and visits. Only Shauntra and Ellice can see your file.</span></p>
         <a class="welcome-staff" href="/staff/">Staff sign in</a>
       </div>
+    </section>
+
+    <!-- SCREEN: About us (plan 01b PR B, Dec 12). Open to everyone, no sign-in.
+         Never write "force free" / "fear free" (Ellice). Years: Ellice's own numbers (almost 20 / 10+).
+         PHOTOS: the two files below are the ONLY place the paths live. Until a file exists the
+         frame shows dalmatian spots + paw instead (app.js hides a missing photo).
+         [data-post] buttons open that post by its exact title, and hide themselves if no such post exists. -->
+    <section id="screen-about" class="screen" hidden>
+      <h2 tabindex="-1">About us</h2>
+
+      <div class="about-card">
+        <div class="find-spots" aria-hidden="true"></div>
+        <p class="about-band"><span class="find-paw" aria-hidden="true"></span>OUR STORY</p>
+        <div class="about-body">
+          <p class="about-lead">Locally owned by a mother-and-daughter duo.</p>
+          <ol class="about-timeline">
+            <li><span class="about-year">2014</span><span>Shauntra starts Crzy4k9s at the Holland Landing Animal Hospital, where she finds her passion for cat grooming.</span></li>
+            <li><span class="about-year">2019</span><span>We move into the Grist Mill Plaza and officially become Crzy4k9s &amp; Cats 2.</span></li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="about-card">
+        <p class="about-band"><span class="find-paw" aria-hidden="true"></span>HOW WE GROOM</p>
+        <div class="about-body">
+          <ul class="welcome-points about-points">
+            <li>One-on-one appointments, one pet at a time</li>
+            <li>Behaviour-based care</li>
+            <li>Vet-clinic experience. Recommended by many local vets.</li>
+            <li>Pet CPR certified</li>
+            <li>Always learning: ongoing education in skin and coat science</li>
+            <li>A clean salon and proper grooming techniques</li>
+          </ul>
+          <button type="button" class="about-more" data-post="Our love for grooming is skin deep">Read our philosophy ›</button>
+        </div>
+      </div>
+
+      <h3 class="about-team-title">MEET OUR CRZY TEAM</h3>
+
+      <article class="about-person">
+        <div class="about-photo"><img src="images/about-shauntra.webp" alt="Shauntra holding a large Maine coon cat" loading="lazy"></div>
+        <div class="about-body">
+          <p class="about-name">Shauntra</p>
+          <p class="about-role">Owner · Cat Specialist</p>
+          <p>Hi, I'm Shauntra! I've been grooming for almost 20 years, and I started Crzy4k9s at the Holland Landing Animal Hospital in 2014.</p>
+          <p>They call me the "cat whisperer". I work with all breeds of cats and every kind of personality. Cats are creatures of habit, so regular visits are key.</p>
+          <button type="button" class="about-more" data-post='How it all started for Shauntra: how we became "&amp; Cats 2"'>Read Shauntra's story ›</button>
+          <!-- Shows up by itself once Ellice's post with this EXACT title is in posts.js -->
+          <button type="button" class="about-more" data-post="Do cats really groom themselves?">Do cats really groom themselves? ›</button>
+        </div>
+      </article>
+
+      <article class="about-person">
+        <div class="about-photo"><img src="images/about-ellice.webp" alt="Ellice holding two border terriers in bandanas" loading="lazy"></div>
+        <div class="about-body">
+          <p class="about-name">Ellice</p>
+          <p class="about-role">Manager · Skin and Coat Specialist</p>
+          <p>Hi, I'm Ellice! I've been grooming for more than 10 years. Before that, I worked in boarding kennels, daycares and vet clinics.</p>
+          <p>Healthy skin is my thing. Given the right conditions, skin is very good at healing itself. My job is to create those conditions and keep them there. Prevention is key, healing is possible.</p>
+          <button type="button" class="about-more" data-post="How it all started for Ellice: Scruffy's story">Read Ellice's story ›</button>
+        </div>
+      </article>
+
+      <a class="about-where" href="https://www.google.com/maps/search/?api=1&amp;query=45+Grist+Mill+Rd+Unit+11+Holland+Landing+ON" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" class="find-ico"><path d="M12 2.5a7 7 0 0 0-7 7c0 5.2 7 12 7 12s7-6.8 7-12a7 7 0 0 0-7-7zm0 9.6a2.6 2.6 0 1 1 0-5.2 2.6 2.6 0 0 1 0 5.2z"/></svg><span><b>Grist Mill Plaza</b><br>45 Grist Mill Rd, Unit 11, Holland Landing</span></a>
+
+      <button type="button" class="back" data-back>Back</button>
     </section>
 
     <!-- SCREEN: Skin and Coat School (blog / education). Open to everyone; returning clients also
