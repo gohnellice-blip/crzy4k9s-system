@@ -1021,7 +1021,7 @@ h2 {
 }
 
 /* Notification cards: same style as the day cards */
-#notes-list li {
+#notes-list li:not(.req-card) {
   border: 2px solid var(--black);
   border-radius: 16px;
   box-shadow: 0 4px 0 var(--black);
@@ -2155,7 +2155,7 @@ body.acct-mode #screen-returning .notice { display: none; }
 body.acct-mode .screen { padding-bottom: 110px; }
 body.acct-mode .appt-list li.note-item { border: 0; border-radius: 18px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 18px rgba(0,0,0,.06); }
 body.acct-mode .file-input { max-width: 100%; }
-body.acct-mode #notes-list li { border: 0 !important; border-radius: 18px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 18px rgba(0,0,0,.06); }
+body.acct-mode #notes-list li:not(.req-card) { border: 0 !important; border-radius: 18px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 18px rgba(0,0,0,.06); }
 .acct-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 600px; }
 .acct-tabs button { font-size: 12px; padding: 8px 2px; }
 
@@ -2512,3 +2512,17 @@ details.pricing-notice summary { cursor: pointer; font-weight: 700; }
 .offers-box .tick { line-height: 1.4; }
 .offers-box .tick input { accent-color: var(--red); }
 .offers-box .hint { margin: 0.5rem 0 0; font-size: 0.85rem; color: var(--black); }
+
+/* Request cards on Home (paste-in 97): sticker card, black text, red only on the title rule + main button */
+#notes-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+#notes-list li.req-card { border: 2px solid var(--black); border-radius: 14px; box-shadow: 0 3px 0 var(--black); background: var(--white); padding: 0.8rem 0.9rem 0.9rem; margin: 0; }
+#notes-list .req-title { margin: 0 0 0.45rem; padding-bottom: 0.3rem; border-bottom: 3px solid var(--red); display: inline-block;
+  font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 700; font-size: 1.08rem; color: var(--black); }
+#notes-list .req-line { margin: 0.3rem 0; color: var(--black); line-height: 1.4; }
+#notes-list .req-note { margin: 0.5rem 0; padding: 0.5rem 0.7rem; border-left: 4px solid var(--black); background: #f6f6f6; color: var(--black); border-radius: 0 8px 8px 0; }
+.req-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 0.7rem; }
+.req-buttons .req-again { grid-column: 1 / -1; }
+.req-btn { width: 100%; min-height: 46px; display: flex; align-items: center; justify-content: center; text-decoration: none; text-align: center;
+  font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 0.95rem; }
+.req-buttons .pill.req-btn { padding: 0.7rem 1rem; }
+#notes-list .req-pending .req-title, #notes-list .req-approved .req-title { border-bottom-color: var(--black); }

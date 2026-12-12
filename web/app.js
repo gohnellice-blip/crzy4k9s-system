@@ -1536,7 +1536,7 @@ document.getElementById("agree-form").addEventListener("submit", async function 
 // Clients never see the service menu. They answer a few questions; the system
 // (site_recommend) picks the service, or suggests a free consultation / a call
 // whenever there's any doubt.
-const book = { options: null, pet: null, a: {}, trail: [], service: null, serviceName: "", from: null, move: null, vip: null };
+const book = { options: null, pet: null, a: {}, trail: [], service: null, serviceName: "", from: null, move: null, vip: null, pickPet: null };
 const dayLabel = new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const timeLabel = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return (h % 12 || 12) + ":" + String(m).padStart(2, "0") + (h < 12 ? " a.m." : " p.m."); };
 const dollars = (n) => "$" + Number(n).toFixed(2);
@@ -1662,6 +1662,12 @@ async function showBooking() {
     err.hidden = false; return;
   }
   if (book.vip) return showVipVisit();
+  // "Pick another time" on a declined request: start with that pet already chosen.
+  if (book.pickPet) {
+    const p = o.pets.find((x) => x.id === book.pickPet);
+    book.pickPet = null;
+    if (p) { book.pet = p; book.a = {}; book.trail = ["pet", p.rabies === "not_vaccinated" ? "rabies" : "want"]; rememberBooking(); }
+  }
   if (!book.trail.length) book.trail = ["pet"];
   drawStep();
 }
@@ -2978,33 +2984,76 @@ async function showPlans() {
   box.hidden = false;
 }
 
-// Notifications: their requests, newest first, with the Status and Message you set in your sheet.
+// Request cards: one warm card per request (waiting, answered in the last 72 hours).
+// The declined wording is the same as the "declined" text and the staff Decline preview (paste-in 97).
+function petWords(names) {
+  const n = (names || []).filter(Boolean);
+  if (!n.length) return "your pet";
+  return n.length === 1 ? n[0] : n.slice(0, -1).join(", ") + " and " + n[n.length - 1];
+}
+// "2026-12-08" + "1:00 PM" → "Tue, Dec 8 · 1:00 pm"
+function shortWhen(date, time) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || "");
+  if (!m) return "";
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  const day = d.toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" });
+  return day + (time ? " · " + String(time).toLowerCase() : "");
+}
+function requestCard(note) {
+  const pet = petWords(note.pet_names);
+  const when = shortWhen(note.when_date, note.when_time);
+  const card = bookEl("li", "req-card req-" + (note.state || "pending"));
+  const title = (t) => bookEl("p", "req-title", t);
+  const line = (t) => bookEl("p", "req-line", t);
+  const fromUs = note.message ? bookEl("p", "req-note", "A note from us: " + note.message) : null;
+  const buttons = (list) => { const b = bookEl("div", "req-buttons"); b.append(...list); return b; };
+  const textUs = () => { const a = bookEl("a", "welcome-link-btn req-btn", "TEXT US"); a.href = "sms:+19059602142"; return a; };
+  const callMe = () => { const b = bookEl("button", "welcome-link-btn req-btn", "REQUEST A CALL"); b.type = "button"; b.dataset.go = "screen-callback"; return b; };
+  const parts = [];
+  if (note.kind === "cancel") {
+    const visit = pet === "your pet" ? "your visit" : pet + "'s visit";
+    const on = when ? " on " + when : "";
+    if (note.state === "approved") {
+      parts.push(title("Cancellation confirmed"), line("Your cancellation for " + visit + on + " is confirmed."));
+      if (note.vip_pass) parts.push(line("Your VIP \"life happens\" pass covers the late-cancellation fee this time."));
+      else if (Number(note.fee) > 0) parts.push(line("A late-cancellation fee of " + dollars(note.fee) + " is added to your next visit."));
+      if (fromUs) parts.push(fromUs);
+    } else if (note.state === "denied") {
+      parts.push(title("About your cancellation"),
+        line("We couldn't confirm your cancellation for " + visit + on + " as sent."));
+      if (fromUs) parts.push(fromUs);
+      parts.push(line("Please text us or request a call and we'll sort it out together."), buttons([textUs(), callMe()]));
+    } else {
+      parts.push(title("Cancellation request received"),
+        line("We've got your request to cancel " + visit + on + ". We'll confirm as soon as we can."));
+    }
+  } else if (note.state === "denied") {
+    parts.push(title("We couldn't fit " + pet + " in"),
+      line("We're sorry, we can't fit " + pet + " in " + (when ? "on " + when : "at the time you asked for") + "."));
+    if (fromUs) parts.push(fromUs);
+    parts.push(line("Please pick another date and time, or send us a message and we'll get back to you as soon as we can."));
+    const again = bookEl("button", "pill req-btn req-again", "PICK ANOTHER TIME");
+    again.type = "button";
+    again.addEventListener("click", function () {
+      book.move = null; book.vip = null;
+      book.pickPet = (note.pet_ids || []).length === 1 ? note.pet_ids[0] : null;
+      location.hash = "screen-book";
+    });
+    parts.push(buttons([again, textUs(), callMe()]));
+  } else if (note.state === "approved") {
+    parts.push(title(pet + " is booked"), line(pet + " is booked" + (when ? " for " + when : "") + ". We can't wait to see you!"));
+    if (fromUs) parts.push(fromUs);
+  } else {
+    parts.push(title("Request received"),
+      line("We're reviewing your request for " + pet + (when ? " on " + when : "") + ". We'll answer as soon as we can."));
+  }
+  card.append(...parts);
+  return card;
+}
 function showNotifications() {
   const notes = returning.notifications || [];
   const list = document.getElementById("notes-list");
-  list.innerHTML = "";
-  notes.forEach(function (note) {
-    const item = document.createElement("li");
-    const head = document.createElement("p");
-    head.className = "price";
-    head.textContent = note.label + " · " + niceDate(note.date);
-    const status = document.createElement("span");
-    status.className = "badge badge-" + note.status.toLowerCase();
-    status.textContent = note.status;
-    const detail = document.createElement("p");
-    // "2026-12-08 1:00 PM | Service" → "Tuesday, December 8, 2026 · 1:00 PM · Service"
-    detail.textContent = note.detail
-      .replace(/^(\d{4}-\d{2}-\d{2})/, function (d) { return niceDate(d); })
-      .split(" | ").join(" · ");
-    item.append(head, status, detail);
-    if (note.message) {
-      const message = document.createElement("p");
-      message.className = "note-message";
-      message.textContent = note.message;
-      item.appendChild(message);
-    }
-    list.appendChild(item);
-  });
+  list.replaceChildren(...notes.map(requestCard));
   document.getElementById("ret-notes").hidden = notes.length === 0;
 }
 
