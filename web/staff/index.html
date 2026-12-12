@@ -50,11 +50,15 @@
           <button id="show-all" class="chip">Everyone</button>
         </span>
       </div>
+      <div id="cal-switch" class="cal-switch" role="group" aria-label="Calendar shows">
+        <button id="view-timeline">🕒 By the hour</button>
+        <button id="view-list">☰ List</button>
+        <button id="view-month">📅 Month</button>
+      </div>
       <div id="needs" class="needs-strip" aria-label="Needs you"></div>
     </header>
-    <nav class="staff-tabs five" aria-label="Staff sections">
-      <button id="tab-today" class="on"><span aria-hidden="true">📋</span> Day</button>
-      <button id="view-month"><span aria-hidden="true">📅</span> Month</button>
+    <nav class="staff-tabs four" aria-label="Staff sections">
+      <button id="tab-today" class="on"><span aria-hidden="true">📅</span> Calendar</button>
       <button id="open-clients"><span aria-hidden="true">👤</span> Clients</button>
       <button id="open-texts"><span aria-hidden="true">💬</span> Texts <span id="text-count" class="badge" hidden></span></button>
       <button id="open-more"><span aria-hidden="true">☰</span> More <span id="more-count" class="badge" hidden></span></button>
@@ -64,12 +68,6 @@
       <button id="open-cashout"><span aria-hidden="true">🧾</span> To cash out (all)</button>
       <button id="open-learn"><span aria-hidden="true">📚</span> Learn</button>
       <button id="open-settings" hidden><span aria-hidden="true">⚙</span> Settings</button>
-      <div class="more-row"><span class="mini-label">Day shows</span>
-        <span id="day-style" class="day-style">
-          <button id="view-timeline" class="chip">By the hour</button>
-          <button id="view-list" class="chip on">List</button>
-        </span>
-      </div>
       <button id="close-day" class="close-day-btn">🌨 Mark salon closed (weather or emergency)</button>
       <details id="test-tools" class="test-tools" hidden><summary>🧪 Testing tools</summary>
         <button id="make-test" class="secondary">Add test appointments to this day</button>
