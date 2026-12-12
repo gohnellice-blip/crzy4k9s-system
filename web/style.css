@@ -2495,6 +2495,5 @@ details.pricing-notice summary { cursor: pointer; font-weight: 700; }
 /* About us story rewrite (Dec 12): hero photo, tagline, prose cards */
 .about-hero { margin: 0; width: 100%; max-width: 400px; }
 .about-hero img { display: block; width: 100%; aspect-ratio: 5 / 2; object-fit: cover; object-position: center 30%; border: 2px solid var(--black); border-radius: 16px; box-shadow: 0 4px 0 var(--black); }
-.about-tagline { margin: -0.2rem 0 0; text-align: center; font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 700; font-size: 1.2rem; line-height: 1.25; max-width: 24ch; }
 .about-story { gap: 10px; }
 .about-story p { font-size: 0.95rem; line-height: 1.5; }
