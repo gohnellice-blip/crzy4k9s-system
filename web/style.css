@@ -2303,8 +2303,11 @@ details.pricing-notice summary { cursor: pointer; font-weight: 700; }
 
 /* ---------- Welcome screen: one front door (Dec 11) ---------- */
 #screen-welcome { gap: 0.8rem; }
-#screen-welcome .welcome-title { font-size: 2.6rem; line-height: 1; font-weight: 800; color: var(--red); }
-#screen-welcome .welcome-sub { font-size: 1rem; margin-top: 0.25rem; color: var(--black); letter-spacing: 0.02em; }
+/* Title (Dec 12): small black WELCOME over the big bold red business name */
+#screen-welcome .welcome-title { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; line-height: 1; letter-spacing: 0; }
+.welcome-kicker { font-size: 1.05rem; font-weight: 700; color: var(--black); letter-spacing: 0.18em; }
+.welcome-name { font-size: 2.05rem; font-weight: 800; color: var(--red); letter-spacing: 0.02em; line-height: 1.05; text-wrap: balance; }
+.welcome-name .nowrap { white-space: nowrap; }
 #screen-welcome .welcome-tagline { margin: -0.4rem 0 0; font-size: 1rem; font-style: normal; max-width: 30ch; line-height: 1.4; }
 
 /* What this site does: 4 small tiles, 2 across */
@@ -2422,6 +2425,9 @@ details.pricing-notice summary { cursor: pointer; font-weight: 700; }
 /* Footer: privacy line + discreet staff link */
 .welcome-foot { text-align: center; font-size: 0.82rem; color: #555; padding-bottom: 0.5rem; }
 .welcome-foot p { margin: 0 0 0.6rem; }
+.welcome-privacy { display: flex; align-items: flex-start; gap: 8px; max-width: 400px; margin: 0 auto 0.6rem; text-align: left; line-height: 1.4; color: #333; }
+.welcome-privacy b { color: var(--black); }
+.privacy-ico { width: 18px; height: 18px; flex-shrink: 0; margin-top: 1px; fill: none; stroke: var(--red); stroke-width: 2.2; }
 .welcome-staff { color: #777; font-size: 0.8rem; }
 
 /* Get in touch intro + personal-code link on sign in */

@@ -43,7 +43,8 @@
       <!-- One front door for everyone (plan: claude/screens/01_welcome_plan.md, Dec 11).
            Nothing here reads client data before sign-in. No email address on this screen:
            email is only shown where it's needed for e-Transfers (Ellice, Dec 11). -->
-      <h1 class="welcome-title" tabindex="-1">WELCOME<span class="welcome-sub">Crzy4k9s &amp; Cats 2</span></h1>
+      <!-- Small black WELCOME, big bold red business name (Ellice, Dec 12) -->
+      <h1 class="welcome-title" tabindex="-1"><span class="welcome-kicker">WELCOME</span><span class="welcome-name">CRZY4K9S <span class="nowrap">&amp; CATS 2</span></span></h1>
 
       <!-- Blurb (plan 01b, Dec 12): a headline + short lines that are easy to scan.
            The lines are NOT buttons. Never use the terms "force free" / "fear free" (Ellice). -->
@@ -120,9 +121,14 @@
         </div>
       </div>
 
-      <!-- Footer: privacy line + a small staff link (discreet, so clients don't tap it) -->
+      <!-- Footer: how we protect client info (Dec 12). Every claim here was checked:
+           database region ca-central-1 (Canada); Supabase states all customer data is encrypted
+           at rest (AES-256) and in transit (TLS); RLS means a client only sees their own records;
+           client sign-in is a one-time email code (no passwords). Re-check if hosting changes.
+           Plus a small staff link (discreet, so clients don't tap it). -->
       <div class="welcome-foot">
-        <p><span aria-hidden="true">🔒</span> Your information is private and only seen by Shauntra and Ellice.</p>
+        <p class="welcome-privacy"><svg viewBox="0 0 24 24" aria-hidden="true" class="privacy-ico"><path d="M7 10V7.5a5 5 0 0 1 10 0V10"/><rect x="4.5" y="10" width="15" height="11" rx="2.5"/></svg>
+          <span><b>Your information is private.</b> Your file is stored in Canada and encrypted. You sign in with a one-time code (no password to steal) and can only see your own pets and visits. Only Shauntra and Ellice can see your file.</span></p>
         <a class="welcome-staff" href="/staff/">Staff sign in</a>
       </div>
     </section>
