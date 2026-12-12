@@ -141,7 +141,7 @@ function showScreen(id) {
   showPetTag(id);
   // "Have more than one pet?" only shows before the first pet is added.
   if (id === "screen-pet-type") document.getElementById("more-pets-hint").hidden = pets.length > 0;
-  if (id === "screen-consent") fillSignName();
+  if (id === "screen-consent") { fillSignName(); fillOffersBox(document.getElementById("offers-new")); }
   if (id === "screen-cancel" && !cancelling) id = "screen-returning"; // nothing picked to cancel
   const APP_SCREENS = ["screen-returning", "screen-request", "screen-book", "screen-profile", "screen-visits", "screen-feed", "screen-work", "screen-alerts"];
   // Setup comes first: welcome, policies, details (rabies first), preferences, before anything else on their link.
@@ -841,6 +841,11 @@ intakeForm.addEventListener("submit", async function (event) {
   });
 
   if (result.ok) {
+    // Their answer to the offer-texts box (if it was shown), tied to this intake.
+    const offers = offersAnswer(document.getElementById("offers-new"));
+    if (offers !== null && result.intakeNo) {
+      try { await callSystem("site_intake_offers", { p: { intakeNo: result.intakeNo, phone: value("d-phone"), on: offers } }, 15000); } catch (e) { /* booking texts still work; they can tick it later on their page */ }
+    }
     // Close the form: show the thank-you, the note box and what to do next.
     intakeNo = result.intakeNo || "";
     intakeForm.hidden = true;
@@ -1296,6 +1301,7 @@ function fillPolicies(n) {
     const list = document.getElementById("agree-list");
     if (!list.children.length) list.append(policyGroupsCopy(false));
     document.getElementById("agree-name").textContent = n.name || "";
+    fillOffersBox(document.getElementById("offers-agree"), true);
   }
 }
 rememberBoxes(document.getElementById("checkin-fields"), "checkin");
@@ -1516,6 +1522,10 @@ document.getElementById("agree-form").addEventListener("submit", async function 
       signedAs: returning.needs.name, privacy: document.getElementById("agree-privacy").checked,
       emergencyNotes: document.getElementById("agree-notes").value.trim() } }, 20000);
     if (!result.ok) { error.textContent = "Please tick both boxes to agree."; error.hidden = false; return; }
+    const offers = offersAnswer(document.getElementById("offers-agree"));
+    if (offers !== null) {
+      try { await callSystem("site_set_offers", { p: { code: LINK_CODE, on: offers, source: "checkin" } }, 15000); } catch (e) { /* they can tick it later on their page */ }
+    }
     returning.needs = result;
     if (checkinNeeded()) showCheckin(); else afterCheckin();
     window.scrollTo(0, 0);
@@ -3923,6 +3933,41 @@ if (!LINK_CODE && !location.hash && (rememberedStaff() || rememberedClient())) {
 // Show the right screen when the page first opens.
 unlockSite();
 
+/* ---------------- Offer texts (paste-in 95) ---------------- */
+// Booking texts (confirmations, reminders, visit updates) go to everyone who books.
+// Offer texts ("due for a visit", the occasional extra) need a real yes: an UNTICKED box, never pre-ticked,
+// not needed to book. The words come from the system, so the record matches exactly what they saw.
+let offersWording = null;
+async function loadOffersWording() {
+  if (offersWording) return offersWording;
+  try { const r = await callSystem("site_offers_wording", {}, 10000); if (r && r.ok) offersWording = r; } catch (e) { /* box stays hidden */ }
+  return offersWording;
+}
+function offersTick(w, checked) {
+  const lab = bookEl("label", "tick offers-tick");
+  const input = document.createElement("input"); input.type = "checkbox"; input.checked = Boolean(checked);
+  lab.append(input, bookEl("span", null, w.label));
+  return lab;
+}
+// skipIfAsked: existing clients who already answered (Me tab) aren't asked again at setup.
+async function fillOffersBox(box, skipIfAsked) {
+  if (!box || box.dataset.ready) return;
+  const w = await loadOffersWording();
+  if (!w) return;
+  if (skipIfAsked && LINK_CODE) {
+    let t; try { t = await callSystem("site_texts", { p_code: LINK_CODE }, 15000); } catch (e) { t = null; }
+    if (!t || !t.ok || t.offers_asked || t.stopped) return;
+  }
+  box.replaceChildren(bookEl("h3", "offers-title", "Texts from us"), offersTick(w, false), bookEl("p", "hint", w.explain));
+  box.dataset.ready = "1";
+  box.hidden = false;
+}
+// true / false when the box was shown, null when it wasn't (nothing is recorded then).
+function offersAnswer(box) {
+  const input = box && box.dataset.ready ? box.querySelector(".offers-tick input") : null;
+  return input ? input.checked : null;
+}
+
 /* ---------------- Text reminders (Me tab) ---------------- */
 // On by default. Switching them off needs a tick: no reminders means the client keeps track,
 // and the cancellation policy still applies.
@@ -3936,6 +3981,19 @@ async function drawTextsCard(card) {
     ? "On. We text " + (t.phone || "your phone") + " 3 days before and 1 hour before each visit, plus updates about your bookings."
     : "Off. You won't get reminders before your appointments.");
   card.replaceChildren(h, status);
+  // Extra texts (offers): only while booking texts are on. Shows what they chose, never ticked for them.
+  if (t.on && t.offers_wording) {
+    const box = bookEl("div", "offers-box");
+    const tick = offersTick(t.offers_wording, t.offers);
+    tick.querySelector("input").addEventListener("change", async function () {
+      const input = this; input.disabled = true;
+      let r; try { r = await callSystem("site_set_offers", { p: { code: LINK_CODE, on: input.checked, source: "texts_card" } }, 15000); } catch (e) { r = { ok: false }; }
+      if (!r.ok) { input.checked = !input.checked; input.disabled = false; box.append(bookEl("p", "status error", "Sorry, that didn't save. Please try again.")); return; }
+      drawTextsCard(card);
+    });
+    box.append(bookEl("h3", "section-title", "Extra texts"), tick, bookEl("p", "hint", t.offers_wording.explain));
+    card.append(box);
+  }
   const btn = function (label, cls, fn) { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = label; b.addEventListener("click", fn); return b; };
   const save = async function (on, understood) {
     let r;

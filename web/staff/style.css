@@ -926,3 +926,8 @@ body.tabs-over .learn { bottom: calc(54px + env(safe-area-inset-bottom)); }
   border-radius: 9px; font-size: 13px; font-weight: 700; color: #3f3f46; white-space: nowrap; }
 .cal-switch > button.on { background: #fff; color: var(--red); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
 .cal-switch > button:focus-visible { outline: 2px solid var(--red); }
+
+/* Offer texts (paste-in 95) */
+.text-opt:disabled { opacity: 0.55; cursor: not-allowed; }
+.text-opt .opt-why { display: block; font-size: 0.8rem; font-weight: 600; margin-top: 0.15rem; }
+.fact .offers-off { margin-top: 0.4rem; font-size: 0.85rem; }

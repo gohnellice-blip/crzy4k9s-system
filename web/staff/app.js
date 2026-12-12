@@ -615,6 +615,7 @@ async function openClient(id, tab) {
     section('Contact', el('div', { class: 'facts' },
       fact('Phone', c.phone, c.phone ? '' : 'missing'),
       fact('Text reminders', c.text_consent ? 'On' : c.text_stopped_at ? 'Off (they replied STOP)' : 'Off'),
+      offersFact(c.id),
       fact('Address', c.address, c.address ? 'wide' : 'wide missing'),
       fact('Emergency contact', c.alternate_contact, 'wide'),
       c.text_alt_phone ? fact('Also texts', c.text_alt_name + ', ' + c.text_alt_phone + (c.text_alt_on ? '' : ' (replied STOP)')
@@ -1205,7 +1206,7 @@ async function openDetail(id) {
         opt('💬 Open the conversation', () => openTexts({ client_id: a.client_id, phone: c.phone, name: cname })),
         ['booked', 'done'].includes(a.status) && a.ready_at ? opt('🐾 Send "ready" again', () => textReady(a)) : null,
         a.status === 'booked' ? opt('⏰ Offer an earlier time', () => textEarlier(a)) : null,
-        a.status === 'done' ? opt('📅 Due for a visit', () => textDueVisit(a)) : null));
+        dueVisitOpt(a.status === 'done' ? opt('📅 Due for a visit', () => textDueVisit(a)) : null, a.client_id)));
   };
   const dIcon = (emoji, label, attrs) => el(attrs.href ? 'a' : 'button', { class: 'sheet-icon', ...attrs }, el('span', { 'aria-hidden': 'true' }, emoji), label);
   const actions = el('div', { class: 'sheet-icons d-icons' },
@@ -2989,6 +2990,50 @@ function toast(text) {
   const t = el('div', { class: 'toast' }, text);
   document.body.append(t);
   setTimeout(() => t.remove(), 3500);
+}
+// Offer texts (paste-in 95): "Due for a visit" is an offer, so it needs the client's yes
+// (or a visit in the last 2 years and not asked yet). Greyed out with the reason otherwise.
+async function offersFor(clientId) {
+  const { data, error } = await db.rpc('staff_offers', { p_client: clientId });
+  return error ? { ok: false, state: 'error' } : data;
+}
+function offersWhy(o) {
+  return o.state === 'stopped' ? 'Offers off: they replied STOP'
+    : o.state === 'error' ? 'Couldn\'t check offers. Try again.' : 'Offers off: they haven\'t said yes';
+}
+function dueVisitOpt(btn, clientId) {
+  if (!btn) return null;
+  btn.disabled = true;
+  offersFor(clientId).then((o) => {
+    if (o.ok) btn.disabled = false;
+    else btn.append(el('small', { class: 'opt-why' }, offersWhy(o)));
+  });
+  return btn;
+}
+const shortDate = (d) => new Date(d.length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' });
+function offersLine(o) {
+  return o.state === 'yes' ? 'Yes (they ticked it ' + shortDate(o.at) + ')'
+    : o.state === 'implied' ? 'Yes until ' + shortDate(o.until) + ' (recent visit, not asked yet)'
+    : o.state === 'no' ? 'No (since ' + shortDate(o.at) + ')'
+    : o.state === 'stopped' ? 'Off (they replied STOP)'
+    : o.state === 'error' ? 'Couldn\'t check' : 'No (not asked, no visit in 2 years)';
+}
+// Client page, Details: where they stand + "Turn offers off" (staff can never turn them on: only the client can say yes).
+function offersFact(clientId) {
+  const value = el('strong', {}, '…');
+  const box = el('div', { class: 'fact wide' }, el('span', {}, 'Offer texts ("due for a visit")'), value);
+  const draw = (o) => {
+    value.textContent = offersLine(o);
+    box.querySelector('.offers-off')?.remove();
+    if (o.ok || o.state === 'implied') box.append(el('button', { class: 'd-btn offers-off', onclick: async () => {
+      if (!confirm('Turn offer texts off for this client? Booking texts keep going. Only they can turn offers back on, from their page.')) return;
+      const { data, error } = await db.rpc('staff_offers_off', { p_client: clientId });
+      if (error) { alert(error.message); return; }
+      draw(data);
+    } }, 'Turn offers off'));
+  };
+  offersFor(clientId).then(draw);
+  return box;
 }
 async function textDueVisit(a) { if (await sendTemplate(a, 'due_visit')) alert('Sent.'); }
 
