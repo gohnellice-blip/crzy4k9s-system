@@ -2302,7 +2302,7 @@ details.pricing-notice summary { cursor: pointer; font-weight: 700; }
 }
 
 /* ---------- Welcome screen: one front door (Dec 11) ---------- */
-#screen-welcome { gap: 1rem; }
+#screen-welcome { gap: 0.8rem; }
 #screen-welcome .welcome-title { font-size: 2rem; line-height: 1.05; }
 #screen-welcome .welcome-sub { font-size: 1.2rem; margin-top: 0.3rem; }
 #screen-welcome .welcome-tagline { margin: -0.4rem 0 0; font-size: 1rem; font-style: normal; max-width: 30ch; line-height: 1.4; }
@@ -2330,24 +2330,72 @@ details.pricing-notice summary { cursor: pointer; font-weight: 700; }
 .welcome-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 #screen-welcome .welcome-photo { max-width: 400px; }
 
-/* Find us card */
+/* Blurb under the title (plan 01b, Dec 12): headline + short scannable lines (not buttons) */
+.welcome-blurb { width: 100%; max-width: 400px; margin-top: -0.3rem; }
+.welcome-headline {
+  margin: 0 0 0.45rem; text-align: center; font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 1.12rem; line-height: 1.25; color: var(--red);
+}
+.welcome-points { list-style: none; margin: 0 auto; padding: 0; display: flex; flex-direction: column; gap: 2px; width: fit-content; max-width: 100%; }
+.welcome-points li { display: flex; align-items: flex-start; gap: 6px; font-size: 0.84rem; line-height: 1.3; font-weight: 600; }
+.welcome-points li span { width: 1.3em; flex-shrink: 0; text-align: center; }
+
+/* Team photo with the two name chips under it */
+.welcome-team { margin: 0; width: 100%; max-width: 400px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+#screen-welcome .welcome-photo { aspect-ratio: 5 / 2; object-fit: cover; object-position: center 45%; }
+.welcome-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.name-chip {
+  padding: 3px 8px; border-radius: 999px; border: 2px solid var(--black); background: var(--white);
+  font-size: 0.72rem; line-height: 1.2; white-space: nowrap;
+}
+.name-chip b { font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 700; }
+
+/* Find us card: black, dalmatian strip on top (plan 01b, Dec 12).
+   Red #d60613 on black is ~3.9:1, so red is only fills and icons; small text stays white. */
 .welcome-find {
-  width: 100%; max-width: 400px; padding: 0.9rem 1rem 0.7rem;
-  border: 2px solid var(--black); border-radius: 18px; box-shadow: 0 4px 0 var(--black);
-  background: var(--white); display: flex; flex-direction: column; gap: 6px;
+  position: relative; overflow: hidden;
+  width: 100%; max-width: 400px; padding: 0 1rem 0.9rem;
+  border: 2px solid var(--black); border-radius: 18px; box-shadow: 0 4px 0 var(--red);
+  background: var(--black); color: var(--white);
+  display: flex; flex-direction: column; gap: 10px;
 }
-.welcome-find-title { margin: 0 0 2px; font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.2rem; color: var(--red); text-align: center; }
-.find-row {
-  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
-  border-radius: 12px; background: var(--grey); color: var(--black);
-  text-decoration: none; font-weight: 600; line-height: 1.3;
+.find-spots {
+  height: 30px; margin: 0 -1rem;
+  background: var(--spots), var(--white); background-size: 120px 30px;
+  border-bottom: 3px solid var(--red);
 }
-.find-row:hover { color: var(--red); }
-.find-row > span:first-child { font-size: 1.2rem; flex-shrink: 0; }
-.find-two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.find-two .find-row { justify-content: center; }
-.find-number { margin: 0; text-align: center; font-weight: 700; font-size: 1.05rem; }
-.find-note { margin: 2px 0 0; text-align: center; font-size: 0.9rem; font-style: italic; }
+.welcome-find-title {
+  margin: 2px 0 0; display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.35rem; font-weight: 700; letter-spacing: 0.04em; color: var(--white);
+}
+.find-paw { width: 28px; height: 28px; background: var(--paw) center / contain no-repeat; flex-shrink: 0; }
+.find-ico { width: 20px; height: 20px; flex-shrink: 0; fill: currentColor; }
+.find-ico-line { fill: none; stroke: currentColor; stroke-width: 2; }
+.find-addr {
+  display: flex; align-items: center; justify-content: center; gap: 8px; text-align: left;
+  color: var(--white); text-decoration: none; font-weight: 600; line-height: 1.3; font-size: 0.95rem;
+}
+.find-addr .find-ico { color: var(--red); width: 24px; height: 24px; }
+.find-addr:hover span { text-decoration: underline; }
+.find-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.find-pill {
+  display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px;
+  border-radius: 999px; background: var(--red); color: var(--white); text-decoration: none;
+  font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.1rem; font-weight: 700; letter-spacing: 0.03em;
+}
+.find-pill:hover, .find-pill:focus-visible { background: var(--red-dark); }
+.find-number {
+  text-align: center; color: var(--white); text-decoration: none;
+  font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.7rem; font-weight: 700; letter-spacing: 0.02em; line-height: 1.1;
+}
+.find-social { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.find-outline {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 18px; min-height: 40px;
+  border: 2px solid var(--white); border-radius: 999px; color: var(--white); text-decoration: none; font-weight: 600;
+}
+.find-outline:hover, .find-outline:focus-visible { background: var(--white); color: var(--black); }
+.welcome-find a:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
+.find-note { margin: 0; text-align: center; font-size: 0.9rem; font-style: italic; color: var(--white); }
 
 /* Footer: privacy line + discreet staff link */
 .welcome-foot { text-align: center; font-size: 0.82rem; color: #555; padding-bottom: 0.5rem; }
