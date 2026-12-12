@@ -19,8 +19,10 @@ insert into public.appointment_items (appointment_id, pet_id, service_id, descri
 select '30000000-0000-0000-0000-0000000000c3', '20000000-0000-0000-0000-0000000000c3', id, name from public.services where name = 'Nail Trim, single';
 set role anon;
 create temp table svc as select (public.site_recommend('{"code":"MOVERS2345","pet":"20000000-0000-0000-0000-0000000000c3","want":"nails"}') -> 'service' ->> 'id')::uuid as id;
+-- Look 5 to 47 days ahead (three 14-day windows): around holidays a single window can be all closed days.
 create temp table days as select d ->> 'date' as day, d -> 'times' as times
-  from jsonb_array_elements(public.site_available('MOVERS2345', '20000000-0000-0000-0000-0000000000c3', (select id from svc), current_date + 5, 14) -> 'days') d
+  from generate_series(5, 33, 14) w,
+       jsonb_array_elements(public.site_available('MOVERS2345', '20000000-0000-0000-0000-0000000000c3', (select id from svc), current_date + w, 14) -> 'days') d
  where jsonb_array_length(d -> 'times') > 0;
 create temp table b as select public.site_book(jsonb_build_object('code', 'MOVERS2345', 'pet', '20000000-0000-0000-0000-0000000000c3',
   'service', (select id from svc), 'start', (select times ->> 0 from days order by day limit 1))) r;
@@ -35,8 +37,15 @@ select pg_temp.check('another client can''t move it',
   (select public.site_move_options('ACCOUNT234', (select id from appt)) ->> 'ok') = 'false');
 select pg_temp.check('a time that isn''t open is refused',
   (select public.site_move(jsonb_build_object('code', 'MOVERS2345', 'ticket', (select id from appt), 'start', (select day from days order by day limit 1) || 'T03:00')) ->> 'error') = 'taken');
+-- Pick the move target from what's open NOW (after the booking), never the booked time itself.
+-- (Before: "first time of the last open day", which is the booked time when only one day is open,
+--  e.g. in the weeks around holidays: the test then failed depending on the date.)
+create temp table target as select t from generate_series(5, 33, 14) w, jsonb_array_elements(public.site_available('MOVERS2345', '20000000-0000-0000-0000-0000000000c3',
+    (select id from svc), current_date + w, 14) -> 'days') d, jsonb_array_elements_text(d -> 'times') t
+  where t <> (select times ->> 0 from days order by day limit 1) order by t desc limit 1;
+select pg_temp.check('there is another open time to move to', exists (select 1 from target));
 create temp table mv as select public.site_move(jsonb_build_object('code', 'MOVERS2345', 'ticket', (select id from appt),
-  'start', (select times ->> 0 from days order by day desc limit 1))) r;
+  'start', (select t from target))) r;
 select pg_temp.check('moved to an open time', (select (r ->> 'ok')::boolean and not (r ->> 'shortNotice')::boolean from mv));
 reset role;
 select pg_temp.check('the same appointment moved (not cancelled), and staff can see it',
