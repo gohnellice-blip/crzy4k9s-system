@@ -2654,6 +2654,26 @@ async function bookingModeControl() {
     el('p', { class: 'line' }, 'On-plan = the pet had a completed visit in the last 8 weeks. Clients only ever see times that pass every booking rule.'));
 }
 
+// The "declined" text, filled in for one online request (same wording the client's Home card uses).
+let declinedWording = null;
+async function declinePreview(r) {
+  if (!declinedWording) {
+    const { data } = await db.from('app_settings').select('value').eq('key', 'text_templates').maybeSingle();
+    declinedWording = data?.value?.declined || '';
+  }
+  const { data: a } = await db.from('appointments').select('starts_at, appointment_items ( pets ( name ) )').eq('id', r.appointment_id).maybeSingle();
+  const pets = [...new Set((a?.appointment_items || []).map((i) => i.pets?.name).filter(Boolean))].join(' & ') || 'your pet';
+  const at = a ? new Date(a.starts_at) : null;
+  const day = at ? at.toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'America/Toronto' }) : 'that day';
+  const time = at ? at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Toronto' }).toLowerCase() : 'that time';
+  const first = (r.clients?.first_name || '').replace(/^TEST\s+/, '') || 'there';
+  return (note) => {
+    const m = (note || '').trim();
+    return declinedWording.replaceAll('{first}', first).replaceAll('{pets}', pets).replaceAll('{day}', day).replaceAll('{time}', time)
+      .replaceAll('{message}', m ? m + ' ' : '').replaceAll('{link}', '[their link]');
+  };
+}
+
 async function loadRequests() {
   const { data, error } = await db.from('requests')
     .select('id, kind, status, details, message_to_client, created_at, appointment_id, clients ( id, first_name, last_name, phone, link_code )')
@@ -2734,6 +2754,7 @@ function requestCard(r) {
   }
   if ((r.kind === 'appointment' || r.kind === 'cancel') && r.status === 'pending') {
     const buttons = el('div', { class: 'actions' });
+    let declineBox = null;
     if (r.kind === 'appointment' && r.appointment_id) {
       // Booked online: approving re-checks the time and books it; declining frees it.
       const online = async (yes) => {
@@ -2744,6 +2765,13 @@ function requestCard(r) {
       buttons.append(
         el('button', { class: 'big finish', onclick: () => online(true) }, 'Approve & book'),
         el('button', { class: 'big deny', onclick: () => online(false) }, 'Decline'));
+      // What the client gets if you decline: the same words as their Home card (one wording, paste-in 97).
+      const preview = el('p', { class: 'decline-preview' });
+      declineBox = el('div', { class: 'decline-box' }, el('span', { class: 'mini-label' }, 'If you decline, they get this text (and the same words on their Home page):'), preview);
+      declinePreview(r).then((fill) => {
+        const draw = () => { preview.textContent = fill(msg.value); };
+        msg.addEventListener('input', draw); draw();
+      });
     } else if (r.kind === 'appointment') {
       buttons.append(
         el('button', { class: 'big finish', onclick: () => answer('approved') }, 'Approve'),
@@ -2770,7 +2798,7 @@ function requestCard(r) {
         } }, 'Approve'),
         el('button', { class: 'big deny', onclick: () => answer('denied') }, 'Deny'));
     }
-    card.append(el('label', { class: 'mini-label' }, 'Message to client', msg), buttons, panel);
+    card.append(el('label', { class: 'mini-label' }, 'Message to client', msg), buttons, declineBox || '', panel);
   }
   card.append(el('div', { class: 'small-actions' }, el('button', { class: 'link', onclick: async () => {
     const { error } = await db.from('requests').update({ done: true, handled_at: new Date().toISOString(), handled_by: me.id }).eq('id', r.id);

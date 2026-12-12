@@ -931,3 +931,8 @@ body.tabs-over .learn { bottom: calc(54px + env(safe-area-inset-bottom)); }
 .text-opt:disabled { opacity: 0.55; cursor: not-allowed; }
 .text-opt .opt-why { display: block; font-size: 0.8rem; font-weight: 600; margin-top: 0.15rem; }
 .fact .offers-off { margin-top: 0.4rem; font-size: 0.85rem; }
+
+/* Requests: what the client gets if you decline (same words as their Home card) */
+.decline-box { margin: 0.6rem 0 0.2rem; }
+.decline-box .mini-label { display: block; margin: 10px 0 0.3rem; text-transform: none; letter-spacing: 0; }
+.decline-preview { margin: 0; padding: 0.55rem 0.75rem; border: 2px dashed #bbb; border-radius: 10px; background: #fafafa; font-size: 0.9rem; line-height: 1.4; color: #222; }

@@ -53,4 +53,4 @@ update public.staff set personal_client_id = null where id = '00000000-0000-0000
 delete from public.clients where id = '10000000-0000-0000-0000-0000000084a1';
 
 select pg_temp.check('84h: declined text is warm and invites a new time or a text',
-  (select value ->> 'declined' from public.app_settings where key = 'text_templates') like 'Hi {first}! So sorry, we can''t fit {pets} in on {day} at {time}. {message}We''d love to see you another time!%or text us anytime and we''ll get back to you as soon as we can.%');
+  (select value ->> 'declined' from public.app_settings where key = 'text_templates') like 'Hi {first}, we''re sorry, we can''t fit {pets} in on {day} at {time}. {message}Please pick another date and time: {link} or reply here and we''ll get back to you as soon as we can.%');
