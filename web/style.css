@@ -2497,3 +2497,18 @@ details.pricing-notice summary { cursor: pointer; font-weight: 700; }
 .about-hero img { display: block; width: 100%; aspect-ratio: 5 / 2; object-fit: cover; object-position: center 30%; border: 2px solid var(--black); border-radius: 16px; box-shadow: 0 4px 0 var(--black); }
 .about-story { gap: 10px; }
 .about-story p { font-size: 0.95rem; line-height: 1.5; }
+
+/* Offer texts box (paste-in 95): new-client consent, setup step, Me tab. Sticker card, white body,
+   black text (red only for the tick). Never pre-ticked. */
+.offers-box {
+  margin: 1.25rem 0;
+  padding: 0.85rem 0.9rem;
+  border: 2px solid var(--black);
+  border-bottom-width: 4px;
+  border-radius: 14px;
+  background: var(--white);
+}
+.offers-box .offers-title, .offers-box .section-title { margin: 0 0 0.5rem; font-family: "Fredoka", sans-serif; }
+.offers-box .tick { line-height: 1.4; }
+.offers-box .tick input { accent-color: var(--red); }
+.offers-box .hint { margin: 0.5rem 0 0; font-size: 0.85rem; color: var(--black); }

@@ -678,6 +678,10 @@
         <textarea id="emergency-notes" name="emergencyNotes" rows="3"></textarea>
         <p class="hint">Preferred emergency veterinary hospital, or anything a veterinarian should know about your pet.</p>
 
+        <!-- Offer texts (paste-in 95): an UNTICKED box, filled in by app.js with the system's exact wording.
+             Stays hidden (nothing asked, nothing recorded) if the wording can't load. -->
+        <div id="offers-new" class="offers-box" hidden></div>
+
         <!-- Signature: their name comes from the Client information screen, so they never type it twice. -->
         <label class="tick policy signature">
           <input id="sign" type="checkbox" required>
@@ -854,6 +858,7 @@
           <label for="agree-notes">Emergency notes (optional)</label>
           <textarea id="agree-notes" rows="3"></textarea>
           <p class="hint">Preferred emergency veterinary hospital, or anything a veterinarian should know about your pet.</p>
+          <div id="offers-agree" class="offers-box" hidden></div>
           <label class="tick policy signature">
             <input id="agree-sign" type="checkbox" required>
             <span>I, <b id="agree-name"></b>, have read and agree to all of the policies above.</span>
