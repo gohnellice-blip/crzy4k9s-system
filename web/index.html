@@ -40,22 +40,63 @@
 
     <!-- SCREEN: Welcome (landing page) -->
     <section id="screen-welcome" class="screen">
-      <h1 class="welcome-title" tabindex="-1">WELCOME<span class="welcome-sub">to the Crzy family!</span></h1>
-      <p class="welcome-tagline">We're always working to improve your experience with us!</p>
+      <!-- One front door for everyone (plan: claude/screens/01_welcome_plan.md, Dec 11).
+           Nothing here reads client data before sign-in. No email address on this screen:
+           email is only shown where it's needed for e-Transfers (Ellice, Dec 11). -->
+      <h1 class="welcome-title" tabindex="-1">WELCOME<span class="welcome-sub">to Crzy4k9s &amp; Cats 2</span></h1>
+      <p class="welcome-tagline">Dog and cat grooming in Holland Landing, by Shauntra and Ellice.</p>
+
+      <!-- What this site does: 4 small tiles, not a paragraph -->
+      <ul class="welcome-does" aria-label="What you can do here">
+        <li><span aria-hidden="true">📅</span>Book and manage visits</li>
+        <li><span aria-hidden="true">🔔</span>Text reminders</li>
+        <li><span aria-hidden="true">💬</span>Message Shauntra and Ellice</li>
+        <li><span aria-hidden="true">📚</span>Skin and coat tips</li>
+      </ul>
+
+      <!-- Three doors: the button, with what it's for underneath -->
+      <div class="welcome-doors">
+        <div class="welcome-box">
+          <button type="button" class="pill" data-go="screen-returning">I'M A CLIENT: SIGN IN</button>
+          <p>We email you a code. No password to remember.</p>
+        </div>
+        <div class="welcome-box">
+          <button type="button" class="pill" data-go="screen-pet-type">I'M NEW HERE</button>
+          <p>A few quick questions about your pet, an estimate, then request your first visit.</p>
+        </div>
+        <div class="welcome-box">
+          <button type="button" class="skip" data-go="screen-callback">GET IN TOUCH</button>
+          <p>Ask a question or request a call back.</p>
+        </div>
+      </div>
+
+      <!-- Open to everyone, no sign-in needed -->
+      <div class="welcome-links">
+        <button type="button" class="acct-link" data-go="screen-feed"><span aria-hidden="true">📚</span> Skin and Coat School</button>
+        <button type="button" class="acct-link" data-go="screen-policies"><span aria-hidden="true">📋</span> Our policies</button>
+      </div>
+
       <!-- Shauntra and Ellice in front of the salon -->
-      <img src="images/crzyselfie.webp" alt="Shauntra and Ellice in front of Crzy4k9s &amp; Cats 2 salon in the Grist Mill Plaza" class="welcome-photo" width="1240" height="619">
-      <!-- Two boxes: the button with what it's for underneath -->
-      <div class="welcome-box">
-        <button type="button" class="pill" data-go="screen-pet-type">NEW CLIENT</button>
-        <p>New here? Answer a few quick questions about your pet, see a price estimate and request an appointment or a call back.</p>
+      <img src="images/crzyselfie.webp" alt="Shauntra and Ellice in front of Crzy4k9s &amp; Cats 2 salon in the Grist Mill Plaza" class="welcome-photo" width="1240" height="619" loading="lazy">
+
+      <!-- Find us: every line is one tap -->
+      <div class="welcome-find">
+        <p class="welcome-find-title">Find us</p>
+        <a class="find-row" href="https://www.google.com/maps/search/?api=1&amp;query=45+Grist+Mill+Rd+Unit+11+Holland+Landing+ON" target="_blank" rel="noopener"><span aria-hidden="true">📍</span><span>45 Grist Mill Rd, Unit 11<br>Grist Mill Plaza, Holland Landing</span></a>
+        <div class="find-two">
+          <a class="find-row" href="tel:+19059602142"><span aria-hidden="true">📞</span><span>Call</span></a>
+          <a class="find-row" href="sms:+19059602142"><span aria-hidden="true">💬</span><span>Text</span></a>
+        </div>
+        <p class="find-number">(905) 960-2142</p>
+        <a class="find-row" href="https://www.instagram.com/crzy4k9scats2/" target="_blank" rel="noopener"><span aria-hidden="true">📷</span><span>Instagram @crzy4k9scats2</span></a>
+        <p class="find-note">By appointment only.</p>
       </div>
-      <div class="welcome-box">
-        <button type="button" class="pill" data-go="screen-returning">EXISTING/RETURNING CLIENT</button>
-        <p>Already a client? Your personal link lets you book, see and change appointments, check your VIP status and keep your pet's details up to date. No password needed.</p>
+
+      <!-- Footer: privacy line + a small staff link (discreet, so clients don't tap it) -->
+      <div class="welcome-foot">
+        <p><span aria-hidden="true">🔒</span> Your information is private and only seen by Shauntra and Ellice.</p>
+        <a class="welcome-staff" href="/staff/">Staff sign in</a>
       </div>
-      <!-- Same white style as "Skip and request a call back" -->
-      <button type="button" class="skip" data-go="screen-callback">REQUEST CALL</button>
-      <button type="button" class="skip" data-go="screen-code-login">RECEIVED A CODE?</button>
     </section>
 
     <!-- SCREEN: Skin and Coat School (blog / education). Open to everyone; returning clients also
@@ -845,6 +886,8 @@
           <button type="button" id="signin-resend" class="skip">SEND ME A NEW CODE</button>
           <button type="button" id="signin-restart" class="link-button">Use a different email</button>
         </form>
+        <!-- Was "RECEIVED A CODE?" on the old welcome screen: the personal code from a texted link -->
+        <button type="button" class="link-button signin-personal" data-go="screen-code-login">Have a personal code from a text? Enter it here</button>
         <p id="signin-status" class="status" hidden></p>
 
         <details class="signin-help">
@@ -1073,7 +1116,8 @@
 
     <!-- Request a call back: name, phone, a day + time (or FLEXIBLE) and call/text/either are required. No policies here: nothing gets booked. -->
     <section id="screen-callback" class="screen" hidden>
-      <h2 tabindex="-1">Request a call back</h2>
+      <h2 tabindex="-1">Get in touch</h2>
+      <p class="text-block callback-intro">Ask a question, or ask us to call or text you back. We'll get back to you as soon as we can.</p>
       <form id="callback-form" class="form">
         <label for="cb-name">Name</label>
         <input id="cb-name" name="name" type="text" autocomplete="name" required>
@@ -1096,7 +1140,7 @@
           </div>
         </fieldset>
 
-        <label for="cb-notes">Anything else you'd like us to know? (optional)</label>
+        <label for="cb-notes">Your question, or anything else you'd like us to know (optional)</label>
         <textarea id="cb-notes" name="notes" rows="3"></textarea>
 
         <!-- Spam trap: hidden from people, only bots fill it in -->

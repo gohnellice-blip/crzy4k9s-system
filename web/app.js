@@ -187,6 +187,8 @@ function showScreen(id) {
 
   // Logo bar at the top of every screen (welcome screen included).
   document.getElementById("brand-bar").hidden = false;
+  // The welcome screen has its own "Find us" card and staff link, so the shared footer would repeat it.
+  document.getElementById("site-footer").hidden = id === "screen-welcome";
 
   // Bottom buttons (Home, +, Learn): only for a returning client, on those 3 screens.
   const showTabs = Boolean(returning) && APP_SCREENS.indexOf(id) !== -1;
