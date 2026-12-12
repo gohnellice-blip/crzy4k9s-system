@@ -818,3 +818,6 @@ body.detail-open .fab, body.urgent-open .fab, body.signed-out .fab { display: no
 @media (max-width: 480px) { .mine-seg .chip { padding: 6px 8px; font-size: 12.5px; } .home-top .nav > #today { font-size: 15px; } }
 /* narrow phones, when more than texts/notes are waiting: the small chips drop their word (the icon + number stay) */
 @media (max-width: 480px) { .needs-strip:has(.need.wide ~ .need:not(.wide)) .need-word { display: none; } .need.wide { flex-basis: 150px; } }
+
+/* ⏳ Sign-up not finished (Dec 11): quiet grey, tap = what's still needed */
+.badge-chip.signup { background: #eef0f3; color: #3f4651; border: 0; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
