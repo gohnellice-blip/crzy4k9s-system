@@ -936,3 +936,12 @@ body.tabs-over .learn { bottom: calc(54px + env(safe-area-inset-bottom)); }
 .decline-box { margin: 0.6rem 0 0.2rem; }
 .decline-box .mini-label { display: block; margin: 10px 0 0.3rem; text-transform: none; letter-spacing: 0; }
 .decline-preview { margin: 0; padding: 0.55rem 0.75rem; border: 2px dashed #bbb; border-radius: 10px; background: #fafafa; font-size: 0.9rem; line-height: 1.4; color: #222; }
+
+/* Fees: on the cash-out bill (ticked) and the "owes" sheet (paste-in 100) */
+.fee-row { align-items: center; gap: 8px; }
+.fee-row input { width: 20px; height: 20px; flex: none; }
+.fee-row span { flex: 1; }
+.fee-box .seg button { flex: 1; }
+.fee-waive { display: flex; gap: 8px; margin-top: 8px; }
+.fee-waive input { flex: 1; }
+button.badge-chip { border: 0; cursor: pointer; font: inherit; }
