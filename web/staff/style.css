@@ -276,7 +276,7 @@ label.check.ellice { color: var(--ellice); } label.check.shauntra { color: var(-
 main#day { padding-bottom: 90px; }
 
 /* ---------- urgent message: whole screen until "Got it" ---------- */
-.urgent-overlay { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 20px;
+.urgent-overlay { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 20px;
   background: var(--red); color: #fff; animation: urgentflash 1s steps(2, end) 6; }
 .urgent-overlay.from-ellice { background: #d60613; box-shadow: inset 0 0 0 14px var(--ellice); }
 .urgent-overlay.from-shauntra { box-shadow: inset 0 0 0 14px #111; }
@@ -909,3 +909,11 @@ body.detail-open .fab, body.urgent-open .fab, body.signed-out .fab { display: no
 a.sheet-icon, a.c-round { color: var(--ink); text-decoration: none; }
 .d-icons { padding-top: 10px; }
 .r-confirm { margin-bottom: 8px; }
+
+/* Texts and Learn: full screen, but the tabs stay along the bottom (phone and laptop) */
+body.tabs-over #day > .staff-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 61; margin: 0; border-radius: 0; background: #fff;
+  padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); box-shadow: 0 -2px 12px rgba(0,0,0,.08); border-top: 1px solid var(--line); }
+body.tabs-over #day > .staff-tabs > * { padding: 6px 2px 5px; font-size: 11px; }
+body.tabs-over #day > .staff-tabs > .on { box-shadow: none; background: #fdf2f3; }
+body.tabs-over .learn { bottom: calc(54px + env(safe-area-inset-bottom)); }
+@media (min-width: 701px) { body.tabs-over #day > .staff-tabs { padding-left: calc(50% - 320px); padding-right: calc(50% - 320px); } }

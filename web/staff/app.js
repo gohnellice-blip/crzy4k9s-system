@@ -2789,9 +2789,9 @@ start();
 // ---------- Skin and Coat School, inside the staff page (no new tab) ----------
 $('open-learn').addEventListener('click', () => {
   if (!$('learn-frame').src) $('learn-frame').src = '../?embed=1#screen-feed';
-  $('learn').hidden = false; document.body.classList.add('detail-open');
+  $('learn').hidden = false; document.body.classList.add('detail-open'); tabsOver('learn');
 });
-$('close-learn').addEventListener('click', () => { $('learn').hidden = true; document.body.classList.remove('detail-open'); });
+$('close-learn').addEventListener('click', () => closeFullScreens());
 
 // ---------- Texts with clients (sent through Quo; replies land here) ----------
 // Reply here or in the Quo app: texts typed in Quo are saved here too (and pause the helper for 3 hours). Automatic texts go out on their own;
@@ -2858,8 +2858,20 @@ async function drawTextSwitch() {
     } }, 'Go live')));
   $('texts-switch').replaceChildren(...rows);
 }
+// Texts and Learn are full screens, but the tabs stay at the bottom so you can jump straight to Day, Month, Clients or More.
+function tabsOver(which) {
+  document.body.classList.toggle('tabs-over', !!which);
+  $('open-texts').classList.toggle('on', which === 'texts');
+  $('tab-today').classList.toggle('on', !which && view !== 'month');
+  $('view-month').classList.toggle('on', !which && view === 'month');
+}
+function closeFullScreens() {
+  $('texts').hidden = true; $('learn').hidden = true;
+  document.body.classList.remove('detail-open'); tabsOver(null);
+}
 async function openTexts(client = null) {
-  $('texts').hidden = false; document.body.classList.add('detail-open');
+  closeMore(); $('learn').hidden = true;
+  $('texts').hidden = false; document.body.classList.add('detail-open'); tabsOver('texts');
   drawTextSwitch();
   if (client) return openTextThread(client);
   $('texts-thread').hidden = true; $('texts-list').hidden = false; $('texts-new').hidden = false; $('texts-title').textContent = 'Texts';
@@ -2911,7 +2923,10 @@ async function openTextThread(t) {
   const list = $('texts-thread').querySelector('.bubbles'); list.scrollTop = list.scrollHeight;
 }
 $('open-texts').addEventListener('click', () => openTexts());
-$('close-texts').addEventListener('click', () => { $('texts').hidden = true; document.body.classList.remove('detail-open'); });
+$('close-texts').addEventListener('click', closeFullScreens);
+// Any other tab closes Texts / Learn first, then does its usual job.
+for (const id of ['tab-today', 'view-month', 'open-clients', 'open-more'])
+  $(id).addEventListener('click', () => { if (document.body.classList.contains('tabs-over')) closeFullScreens(); }, true);
 setInterval(() => { if (me && !document.hidden) countTexts(); }, 60000);
 
 // Called from an appointment: "Ready for pickup", or open that client's texts.
