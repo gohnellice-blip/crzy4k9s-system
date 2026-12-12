@@ -43,11 +43,28 @@
       <!-- One front door for everyone (plan: claude/screens/01_welcome_plan.md, Dec 11).
            Nothing here reads client data before sign-in. No email address on this screen:
            email is only shown where it's needed for e-Transfers (Ellice, Dec 11). -->
-      <h1 class="welcome-title" tabindex="-1">WELCOME<span class="welcome-sub">to Crzy4k9s &amp; Cats 2</span></h1>
-      <p class="welcome-tagline">Behaviour-based dog and cat grooming in Holland Landing, by Shauntra and Ellice.</p>
+      <h1 class="welcome-title" tabindex="-1">WELCOME<span class="welcome-sub">Crzy4k9s &amp; Cats 2</span></h1>
+
+      <!-- Blurb (plan 01b, Dec 12): a headline + short lines that are easy to scan.
+           The lines are NOT buttons. Never use the terms "force free" / "fear free" (Ellice). -->
+      <div class="welcome-blurb">
+        <p class="welcome-headline">Boutique grooming, one pet at a time.</p>
+        <ul class="welcome-points">
+          <li><span aria-hidden="true">🐾</span>One-on-one appointments</li>
+          <li><span aria-hidden="true">🏡</span>Locally owned by a mother-and-daughter duo</li>
+          <li><span aria-hidden="true">💛</span>Behaviour-based care</li>
+          <li><span aria-hidden="true">🩺</span>Vet-clinic experience. Recommended by many local vets.</li>
+        </ul>
+      </div>
 
       <!-- Shauntra and Ellice in front of the salon -->
-      <img src="images/crzyselfie.webp" alt="Shauntra and Ellice in front of Crzy4k9s &amp; Cats 2 salon in the Grist Mill Plaza" class="welcome-photo" width="1240" height="619">
+      <figure class="welcome-team">
+        <img src="images/crzyselfie.webp" alt="Shauntra and Ellice in front of Crzy4k9s &amp; Cats 2 salon in the Grist Mill Plaza" class="welcome-photo" width="1240" height="619">
+        <figcaption class="welcome-names">
+          <span class="name-chip"><b>Shauntra</b> · cat specialist</span>
+          <span class="name-chip"><b>Ellice</b> · skin and coat specialist</span>
+        </figcaption>
+      </figure>
 
       <!-- Three doors: the button, with what it's for underneath -->
       <div class="welcome-doors">
@@ -79,16 +96,21 @@
         <button type="button" class="acct-link" data-go="screen-policies"><span aria-hidden="true">📋</span> Our policies</button>
       </div>
 
-      <!-- Find us: every line is one tap -->
+      <!-- Find us: black card (plan 01b, Dec 12). Red is only used for fills and icons here:
+           red text on black is too hard to read (~3.9:1), so small text stays white.
+           Facebook pill goes next to Instagram once we have the page link. -->
       <div class="welcome-find">
-        <p class="welcome-find-title">Find us</p>
-        <a class="find-row" href="https://www.google.com/maps/search/?api=1&amp;query=45+Grist+Mill+Rd+Unit+11+Holland+Landing+ON" target="_blank" rel="noopener"><span aria-hidden="true">📍</span><span>45 Grist Mill Rd, Unit 11<br>Grist Mill Plaza, Holland Landing</span></a>
+        <div class="find-spots" aria-hidden="true"></div>
+        <p class="welcome-find-title"><span class="find-paw" aria-hidden="true"></span>FIND US</p>
+        <a class="find-addr" href="https://www.google.com/maps/search/?api=1&amp;query=45+Grist+Mill+Rd+Unit+11+Holland+Landing+ON" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" class="find-ico"><path d="M12 2.5a7 7 0 0 0-7 7c0 5.2 7 12 7 12s7-6.8 7-12a7 7 0 0 0-7-7zm0 9.6a2.6 2.6 0 1 1 0-5.2 2.6 2.6 0 0 1 0 5.2z"/></svg><span>45 Grist Mill Rd, Unit 11<br>Grist Mill Plaza, Holland Landing</span></a>
         <div class="find-two">
-          <a class="find-row" href="tel:+19059602142"><span aria-hidden="true">📞</span><span>Call</span></a>
-          <a class="find-row" href="sms:+19059602142"><span aria-hidden="true">💬</span><span>Text</span></a>
+          <a class="find-pill" href="tel:+19059602142"><svg viewBox="0 0 24 24" aria-hidden="true" class="find-ico"><path d="M6.6 10.8a15.2 15.2 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>Call</a>
+          <a class="find-pill" href="sms:+19059602142"><svg viewBox="0 0 24 24" aria-hidden="true" class="find-ico"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 3.5V18a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>Text</a>
         </div>
-        <p class="find-number">(905) 960-2142</p>
-        <a class="find-row" href="https://www.instagram.com/crzy4k9scats2/" target="_blank" rel="noopener"><span aria-hidden="true">📷</span><span>Instagram @crzy4k9scats2</span></a>
+        <a class="find-number" href="tel:+19059602142">(905) 960-2142</a>
+        <div class="find-social">
+          <a class="find-outline" href="https://www.instagram.com/crzy4k9scats2/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" class="find-ico find-ico-line"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.3" cy="6.7" r="0.6"/></svg>Instagram</a>
+        </div>
         <p class="find-note">By appointment only.</p>
       </div>
 
