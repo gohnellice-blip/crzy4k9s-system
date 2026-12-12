@@ -1572,20 +1572,32 @@ const COATS = {
     hairless: { label: "Hairless", sub: "e.g. Sphynx" },
   },
 };
+// One tick = one thing (paste-in 98). Old saved answers still read (OLD_* below).
 const CONCERNS = {
   matting: "Tangles or matting",
-  skin: "Itchy, red, flaky or sore skin, or new lumps",
-  nervous: "Nervous or scared, or has snapped at a groomer",
-  health: "A health change or new medication",
+  skin: "Itchy, red, flaky or sore skin",
+  lump: "A new lump or bump",
+  nervous: "Nervous or anxious",
+  bite: "Has snapped at or bitten someone (a groomer, vet or person)",
+  health: "A health change since the last visit",
+  meds: "New medication, or needs medication during the visit",
+  different: "Something different this time (a new style or a special request)",
 };
-const LAST_GROOM = { under2: "Under 2 months ago", "2to4": "2 to 4 months ago", over4: "Over 4 months ago", never: "Never" };
+const LAST_GROOM = { within8: "Within the last 8 weeks", "8to10": "8 to 10 weeks ago", over10: "Over 10 weeks ago", never: "Never" };
+const OLD_LAST_GROOM = { under2: "Under 2 months ago", "2to4": "2 to 4 months ago", over4: "Over 4 months ago" };
+// The honesty note on the "Anything new?" step (wording waiting for Ellice's OK).
+const HONESTY_NOTE = "Please tell us everything, even if it seems small. It helps us plan the right time, care and products for {pet}. If we find something on the day that wasn't mentioned, like matting, skin trouble or nerves, we may need to change the plan or the estimate, or rebook, to keep {pet} safe and comfortable.";
 const FLAG_TEXT = {
   matting: "Tangles or matting (extra time or a different plan may be needed)",
   skin: "The skin concern (we may suggest checking with your vet)",
   health: "The health change or new medication",
   nervous: "Nerves: we'll plan a gentle, go-slow visit",
   senior: "A senior-friendly plan",
-  big: "Size (dogs over 50 lb)",
+  big: "Size (dogs over 60 lb)",
+  lump: "The new lump (we may suggest checking with your vet)",
+  bite: "Past snapping or biting: we'll plan a safe, go-slow visit",
+  meds: "The medication",
+  different: "Your special request",
   long_time: "The coat, since it's been a while",
 };
 const REASONS = {
@@ -1594,7 +1606,11 @@ const REASONS = {
   health: "A health change or new medication: we'd like to hear about it first.",
   nervous: "Nervous pets do best with a plan we make together.",
   senior: "Pets over 13 get a gentler, senior-friendly plan.",
-  big: "Dogs over 50 lb are booked after a quick look.",
+  big: "Dogs over 60 lb are booked after a quick look.",
+  lump: "We'd like to see the lump first, and we may suggest checking with your vet.",
+  bite: "Pets who have snapped or bitten do best with a plan we make together.",
+  meds: "Medication: we'd like to hear about it first.",
+  different: "We'd like to talk through your request first.",
   long_time: "It's been a while since the last groom, so we'd like to see the coat first.",
   coat: "We'd like to see the coat first.",
   talk: "Happy to talk it through!",
@@ -1631,8 +1647,8 @@ function answersText() {
     a.want && a.want !== "same" && "Wants: " + (isPuppy(pet) && a.want === "full" ? (species === "cat" ? "Kitten" : "Puppy") + " Program" : WANTS[a.want].label),
     a.help && "Help: " + HELPS[a.help],
     a.coat && "Coat: " + ((COATS[species][a.coat] || {}).label || a.coat),
-    a.concernsDone && "Anything new: " + ((a.concerns || []).map((c) => CONCERNS[c]).join(", ") || "Nothing new"),
-    a.lastGroom && "Last groom: " + LAST_GROOM[a.lastGroom],
+    a.concernsDone && "Anything new: " + ((a.concerns || []).map((c) => CONCERNS[c] || c).join(", ") || "Nothing new"),
+    a.lastGroom && "Last groom: " + (LAST_GROOM[a.lastGroom] || OLD_LAST_GROOM[a.lastGroom] || a.lastGroom),
     a.dontWant && a.dontWant.trim() && "Doesn't want: " + a.dontWant.trim(),
   ].filter(Boolean).join(" · ");
 }
@@ -1815,8 +1831,9 @@ function drawStep() {
   if (step === "concerns") {
     box.append(stepTitle("Anything new with " + name + " right now?"));
     box.append(bookEl("p", "hint", "Tick any that apply. Leave them all blank if nothing's new."));
+    box.append(bookEl("p", "honesty-note", HONESTY_NOTE.replaceAll("{pet}", name)));
     const ticks = bookEl("div", "book-ticks");
-    const chosen = book.a.concerns || [];
+    const chosen = (book.a.concerns || []).filter((k) => CONCERNS[k]);
     const nailsOnly = ["nails", "nails_plus"].indexOf(effectiveWant()) !== -1 || (book.a.want === "same" && /nail/i.test(book.pet.lastService || "") && !/extraordinaire/i.test(book.pet.lastService || ""));
     Object.keys(CONCERNS).filter((k) => !(nailsOnly && k === "matting")).forEach(function (key) {
       const label = bookEl("label", "tick");
@@ -1846,7 +1863,7 @@ function drawStep() {
 
   if (step === "last") {
     box.append(stepTitle("When was " + name + "'s last professional groom?"));
-    box.append(choiceButtons(LAST_GROOM, function (key) { book.a.lastGroom = key; goStep("result"); }, book.a.lastGroom));
+    box.append(choiceButtons(LAST_GROOM, function (key) { book.a.lastGroom = key; goStep("result"); }, LAST_GROOM[book.a.lastGroom] ? book.a.lastGroom : null));
     return;
   }
 

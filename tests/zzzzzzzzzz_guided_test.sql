@@ -142,3 +142,17 @@ reset role;
 select pg_temp.check('"anything you don''t want" lands on the pet''s staff notes',
   (select exists (select 1 from public.pet_care_notes where pet_id = '20000000-0000-0000-0000-0000000000e9'
                     and kind = 'owner_does_not_want' and body = 'No shave please')));
+
+-- Clearer questions (paste-in 98): each split tick is its own flag; "Over 10 weeks ago" counts as a long time.
+reset role;
+set role anon;
+select pg_temp.check('98a: new lump, has bitten, medication and "something different" each come back as their own flag (still bookable)',
+  (select r ->> 'outcome' = 'book' and r -> 'flags' ? 'lump' and r -> 'flags' ? 'bite' and r -> 'flags' ? 'meds' and r -> 'flags' ? 'different'
+     from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"full","coat":"full","lastGroom":"within8","concerns":["lump","bite","meds","different"]}') r));
+select pg_temp.check('98b: "Over 10 weeks ago" counts as a long time since the last groom',
+  (select r -> 'flags' ? 'long_time'
+     from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000ee","want":"full","coat":"full","lastGroom":"over10"}') r));
+select pg_temp.check('98c: "Within the last 8 weeks" with nothing ticked has no flags',
+  (select r ->> 'outcome' = 'book' and jsonb_array_length(r -> 'flags') = 0
+     from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"full","coat":"full","lastGroom":"within8"}') r));
+reset role;

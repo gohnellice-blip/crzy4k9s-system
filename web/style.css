@@ -2526,3 +2526,6 @@ details.pricing-notice summary { cursor: pointer; font-weight: 700; }
   font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 0.95rem; }
 .req-buttons .pill.req-btn { padding: 0.7rem 1rem; }
 #notes-list .req-pending .req-title, #notes-list .req-approved .req-title { border-bottom-color: var(--black); }
+
+/* Booking: honesty note on the "Anything new?" step (paste-in 98) */
+.honesty-note { margin: 0.4rem 0 0.8rem; padding: 0.6rem 0.8rem; border: 2px solid var(--black); border-left: 6px solid var(--red); border-radius: 10px; background: var(--white); color: var(--black); font-size: 0.92rem; line-height: 1.45; }
