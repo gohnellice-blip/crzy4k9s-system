@@ -1027,28 +1027,34 @@
 
     <!-- Cancel request for one appointment. The toggle must be on to send. -->
     <section id="screen-cancel" class="screen" hidden>
-      <h2 tabindex="-1">Cancel request</h2>
+      <h2 tabindex="-1">Cancel a visit</h2>
       <p id="cancel-summary" class="price-box"></p>
-      <p id="cancel-notice" class="price"></p>
+      <p id="cancel-notice" class="price">Checking your notice…</p>
       <div class="text-block">
         <p>We understand life happens, and we'll always do our best to help.</p>
-        <p>We save your time just for your pet, and last-minute openings are hard to fill. Moving or cancelling with 48 hours' notice or more is always free. With less than 48 hours' notice, a fee of up to 50% of the visit applies, and with less than 24 hours, up to 100%.</p>
-        <p>Your notice counts from the moment you send this request, not from when we reply. Any fee is added to your next visit and is never charged to your card.</p>
-        <p id="cancel-vip" hidden>⭐ VIP: your "life happens" pass covers one late cancellation (or one missed appointment) a year.</p>
+        <p>We save your time just for your pet, and last-minute openings are hard to fill. Moving or cancelling with 48 hours' notice or more is always free. With less than 48 hours' notice, a fee of 50% of the visit applies, and with less than 24 hours, 100%.</p>
+        <p>Your notice counts from the moment you cancel here. Any fee is added to your next visit and is never charged to your card.</p>
         <p>Thank you for your understanding: it's what lets us offer such personal care!</p>
       </div>
       <form id="cancel-form" class="form">
         <label class="toggle">
           <input id="cancel-ack" type="checkbox" role="switch" required>
           <span class="toggle-track" aria-hidden="true"></span>
-          <span>I understand the cancellation policy above.</span>
+          <span id="cancel-ack-text">I understand the cancellation policy above.</span>
         </label>
 
-        <button type="submit" class="pill">SEND REQUEST</button>
-        <p id="cancel-sending" class="status" hidden>Sending…</p>
-        <p id="cancel-success" class="status" hidden>Your cancel request has been sent.</p>
-        <p id="cancel-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905) 960-2142.</p>
+        <button type="submit" class="pill">CANCEL THIS VISIT</button>
+        <p id="cancel-sending" class="status" hidden>Cancelling…</p>
+        <p id="cancel-error" class="status" hidden>Sorry, that didn't go through. Please try again, or call us at (905) 960-2142.</p>
       </form>
+      <div id="cancel-done" hidden>
+        <p id="cancel-done-text" class="price-box"></p>
+        <p>We'll send you a text to confirm. Want to pick a new time?</p>
+        <div class="button-stack">
+          <button type="button" id="cancel-rebook" class="pill">PICK A NEW TIME</button>
+          <button type="button" class="welcome-link-btn" data-go="screen-returning">BACK TO HOME</button>
+        </div>
+      </div>
       <button type="button" class="back" data-back>Back</button>
     </section>
 

@@ -1583,8 +1583,8 @@ const CONCERNS = {
   meds: "New medication, or needs medication during the visit",
   different: "Something different this time (a new style or a special request)",
 };
-const LAST_GROOM = { within8: "Within the last 8 weeks", "8to10": "8 to 10 weeks ago", over10: "Over 10 weeks ago", never: "Never" };
-const OLD_LAST_GROOM = { under2: "Under 2 months ago", "2to4": "2 to 4 months ago", over4: "Over 4 months ago" };
+const LAST_GROOM = { within8: "8 weeks or less", within12: "12 weeks or less", over12: "More than 12 weeks", never: "Never" };
+const OLD_LAST_GROOM = { under2: "Under 2 months ago", "2to4": "2 to 4 months ago", over4: "Over 4 months ago", "8to10": "8 to 10 weeks ago", over10: "Over 10 weeks ago" };
 // The honesty note on the "Anything new?" step (wording waiting for Ellice's OK).
 const HONESTY_NOTE = "Please tell us everything, even if it seems small. It helps us plan the right time, care and products for {pet}. If we find something on the day that wasn't mentioned, like matting, skin trouble or nerves, we may need to change the plan or the estimate, or rebook, to keep {pet} safe and comfortable.";
 const FLAG_TEXT = {
@@ -3074,55 +3074,83 @@ function showNotifications() {
   document.getElementById("ret-notes").hidden = notes.length === 0;
 }
 
-// Cancel screen: shows which appointment, and starts with the toggle off.
-function showCancel() {
+// Cancel screen (paste-in 99): instant. The system works out the exact fee right now
+// (same math as the staff Cancel, VIP pass automatic); the client accepts it and it's done.
+let cancelFee = null, cancelPetIds = [];
+async function showCancel() {
   document.getElementById("cancel-summary").textContent =
     niceDate(cancelling.date) + " · " + cancelling.time + " · " +
     (cancelling.pet ? cancelling.pet + " · " : "") + cancelling.service;
-  // How much notice they're giving right now (the fee is worked out from this moment).
-  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(cancelling.date || "");
-  const tm = /^(\d{1,2}):(\d{2})\s*([AP]M)$/i.exec(cancelling.time || "");
-  const when = dm && tm ? new Date(+dm[1], +dm[2] - 1, +dm[3], (+tm[1] % 12) + (/p/i.test(tm[3]) ? 12 : 0), +tm[2]) : new Date(NaN);
-  const hrs = (when - new Date()) / 3600000;
-  const note = document.getElementById("cancel-notice");
-  note.textContent = isNaN(hrs) ? ""
-    : hrs >= 48 ? "You're giving " + (hrs >= 72 ? Math.floor(hrs / 24) + " days'" : "more than 48 hours'") + " notice, so there's no fee. Thank you!"
-    : hrs >= 24 ? "You're giving less than 48 hours' notice, so a fee of up to 50% may apply."
-    : "You're giving less than 24 hours' notice, so a fee of up to 100% may apply.";
-  const vip = document.getElementById("cancel-vip");
-  vip.hidden = true;
-  if (hrs < 48 && LINK_CODE) {
-    callSystem("site_rewards", { p_code: LINK_CODE }, 15000).then(function (r) { if (r && r.ok && r.pass_ready) vip.hidden = false; }).catch(function () {});
-  }
   const form = document.getElementById("cancel-form");
-  form.reset();
-  form.querySelector('button[type="submit"]').hidden = false;
-  showStatus(["cancel-sending", "cancel-success", "cancel-error"], "");
+  form.reset(); form.hidden = false;
+  document.getElementById("cancel-done").hidden = true;
+  document.querySelectorAll("#screen-cancel .text-block, #cancel-summary, #cancel-notice, #screen-cancel > .back").forEach((e) => { e.hidden = false; });
+  const send = form.querySelector('button[type="submit"]');
+  send.hidden = false; send.disabled = true;
+  showStatus(["cancel-sending", "cancel-error"], "");
+  const note = document.getElementById("cancel-notice");
+  const ackText = document.getElementById("cancel-ack-text");
+  note.textContent = "Checking your notice…";
+  ackText.textContent = "I understand the cancellation policy above.";
+  cancelFee = null;
+  let r;
+  try { r = await callSystem("site_cancel_preview", { p: { code: LINK_CODE, ticket: cancelling.ticket } }, 15000); } catch (e) { r = null; }
+  if (!r || !r.ok) {
+    note.textContent = r && r.error === "noappointment"
+      ? "This visit can't be cancelled online any more. Please text or call us at (905) 960-2142."
+      : "Sorry, we couldn't check your notice. Please try again, or call us at (905) 960-2142.";
+    send.hidden = true;
+    return;
+  }
+  cancelFee = Number(r.fee);
+  if (r.pass) {
+    note.textContent = "You're giving less than 48 hours' notice. Your VIP \"life happens\" pass covers the " + dollars(r.full_fee) + " late-cancellation fee this time, so there's no fee.";
+    ackText.textContent = "I understand, and I'd like to use my VIP pass.";
+  } else if (cancelFee > 0) {
+    note.textContent = "You're giving less than " + (r.percent >= 100 ? "24" : "48") + " hours' notice, so a late-cancellation fee of "
+      + dollars(cancelFee) + " (" + r.percent + "%) applies. It's added to your next visit.";
+    ackText.textContent = "I accept the " + dollars(cancelFee) + " late-cancellation fee.";
+  } else {
+    note.textContent = "You're giving more than 48 hours' notice, so there's no fee. Thank you!";
+  }
+  send.disabled = false;
 }
 
-// Sends the cancel request (the toggle must be on, or the browser stops it).
 document.getElementById("cancel-form").addEventListener("submit", async function (event) {
   event.preventDefault();
+  if (cancelFee == null) return;
   const sendButton = event.target.querySelector('button[type="submit"]');
-  const statusIds = ["cancel-sending", "cancel-success", "cancel-error"];
   sendButton.disabled = true;
-  showStatus(statusIds, "cancel-sending");
-
-  const worked = await sendToSheet({
-    type: "cancel",
-    code: LINK_CODE,
-    ticket: cancelling.ticket,
-    acknowledged: document.getElementById("cancel-ack").checked,
-  });
-
-  if (worked) {
-    showStatus(statusIds, "cancel-success");
-    sendButton.hidden = true; // already sent: stops a second copy
-    refreshHomeLater = true;
-  } else {
-    showStatus(statusIds, "cancel-error");
+  showStatus(["cancel-sending", "cancel-error"], "cancel-sending");
+  let r;
+  try {
+    r = await callSystem("site_cancel", { p: { code: LINK_CODE, ticket: cancelling.ticket, fee: cancelFee,
+      acknowledged: document.getElementById("cancel-ack").checked } }, 20000);
+  } catch (e) { r = null; }
+  if (r && r.error === "fee_changed") {
+    // Time passed while the page was open: show the new fee and ask again.
+    await showCancel();
+    document.getElementById("cancel-notice").textContent += " (This changed since you opened the page: please check and confirm again.)";
+    return;
   }
-  sendButton.disabled = false;
+  if (!r || !r.ok) {
+    showStatus(["cancel-sending", "cancel-error"], "cancel-error");
+    sendButton.disabled = false;
+    return;
+  }
+  showStatus(["cancel-sending", "cancel-error"], "");
+  event.target.hidden = true;
+  cancelPetIds = r.pet_ids || [];
+  document.getElementById("cancel-done-text").textContent = (r.pets || "Your pet") + "'s visit on " + r.when + " is cancelled."
+    + (Number(r.fee) > 0 ? " The " + dollars(r.fee) + " late-cancellation fee is added to your next visit." : "");
+  document.querySelectorAll("#screen-cancel .text-block, #cancel-summary, #cancel-notice, #screen-cancel > .back").forEach((e) => { e.hidden = true; });
+  document.getElementById("cancel-done").hidden = false;
+  refreshHomeLater = true;
+});
+document.getElementById("cancel-rebook").addEventListener("click", function () {
+  book.move = null; book.vip = null;
+  book.pickPet = cancelPetIds.length === 1 ? cancelPetIds[0] : null;
+  location.hash = "screen-book";
 });
 
 // Lost link: pet's name + last 4 digits of phone. You check and text them their link.
