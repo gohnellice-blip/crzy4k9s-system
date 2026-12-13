@@ -83,14 +83,14 @@ select pg_temp.check('client sees the service menu (active services only)', (sel
 
 -- Cancellation fees
 select pg_temp.check('72h notice: free', (select fee_percent = 0 and fee_amount = 0 from public.cancellation_preview('a0000000-0000-0000-0000-00000000000a')));
-select pg_temp.check('36h notice: 50% = $50', (select fee_percent = 50 and fee_amount = 50 from public.cancellation_preview('a0000000-0000-0000-0000-00000000000b')));
-select pg_temp.check('12h notice: 100% = $100', (select fee_percent = 100 and fee_amount = 100 from public.cancellation_preview('a0000000-0000-0000-0000-00000000000c')));
+select pg_temp.check('36h notice: 50% = $50 + HST = $56.50', (select fee_percent = 50 and fee_amount = 56.50 from public.cancellation_preview('a0000000-0000-0000-0000-00000000000b')));
+select pg_temp.check('12h notice: 100% = $100 + HST = $113', (select fee_percent = 100 and fee_amount = 113 from public.cancellation_preview('a0000000-0000-0000-0000-00000000000c')));
 select pg_temp.expect_error('client cannot preview another client''s appointment',
   $$select * from public.cancellation_preview('a0000000-0000-0000-0000-00000000000d')$$, '42501');
 select pg_temp.expect_error('a fee the client did not see is refused',
   $$select public.cancel_appointment('a0000000-0000-0000-0000-00000000000b', 0)$$, 'fee_changed');
-select pg_temp.check('cancelling with 36h notice records $50', public.cancel_appointment('a0000000-0000-0000-0000-00000000000b', 50, 'sick dog') = 50);
-select pg_temp.check('client sees their $50 balance', (select count(*) = 1 and sum(amount) = 50 from public.balances));
+select pg_temp.check('cancelling with 36h notice records $56.50', public.cancel_appointment('a0000000-0000-0000-0000-00000000000b', 56.50, 'sick dog') = 56.50);
+select pg_temp.check('client sees their $56.50 balance', (select count(*) = 1 and sum(amount) = 56.50 from public.balances));
 select pg_temp.check('appointment shows cancelled', (select status = 'cancelled' from public.appointments where id = 'a0000000-0000-0000-0000-00000000000b'));
 select pg_temp.check('free cancel records no fee', public.cancel_appointment('a0000000-0000-0000-0000-00000000000a', 0) = 0);
 select pg_temp.check('still only one balance', (select count(*) = 1 from public.balances));
@@ -111,7 +111,7 @@ select pg_temp.check('staff see every client', (select count(*) from public.clie
 select pg_temp.check('staff see every report, drafts included', (select count(*) from public.client_reports) = 3);
 select pg_temp.rows_changed('staff can waive a fee',
   $$update public.balances set status = 'waived', resolved_at = now()$$, 1);
-select pg_temp.check('no-show records 100%', public.mark_no_show('a0000000-0000-0000-0000-00000000000c') = 100);
+select pg_temp.check('no-show records 100% + HST', public.mark_no_show('a0000000-0000-0000-0000-00000000000c') = 113);
 select pg_temp.check('finished-but-not-closed list shows the past appointment', (select count(*) = 1 from public.unclosed_appointments));
 select pg_temp.check('checkout records two payments totalling $100',
   public.close_appointment('a0000000-0000-0000-0000-0000000000ee', '[{"amount": 80, "method": "debit"}, {"amount": 20, "method": "cash"}]') = 100);

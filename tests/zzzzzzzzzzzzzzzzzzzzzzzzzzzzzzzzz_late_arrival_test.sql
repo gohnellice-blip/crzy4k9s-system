@@ -23,15 +23,15 @@ select pg_temp.check('only staff can record a late arrival', pg_temp.client_try(
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
 select public.staff_late_arrival('30000000-0000-0000-0000-0000000fa101', true);
 select pg_temp.check('fit them in: $20 late fee, visit still booked',
-  (select amount = 20 and kind = 'late_fee' from public.balances where appointment_id = '30000000-0000-0000-0000-0000000fa101')
+  (select amount = 22.60 and kind = 'late_fee' from public.balances where appointment_id = '30000000-0000-0000-0000-0000000fa101')
   and (select status = 'booked' from public.appointments where id = '30000000-0000-0000-0000-0000000fa101'));
 select pg_temp.check('the $20 is only added once',
   (public.staff_late_arrival('30000000-0000-0000-0000-0000000fa101', true) ->> 'error') = 'already');
 select public.staff_late_arrival('30000000-0000-0000-0000-0000000fa102', false);
 select pg_temp.check('couldn''t fit them in: cancelled with a 50% late cancellation fee, no cancel text',
   (select status = 'cancelled' from public.appointments where id = '30000000-0000-0000-0000-0000000fa102')
-  and (select amount = 60 and kind = 'cancellation_fee' from public.balances where appointment_id = '30000000-0000-0000-0000-0000000fa102')
+  and (select amount = 67.80 and kind = 'cancellation_fee' from public.balances where appointment_id = '30000000-0000-0000-0000-0000000fa102')
   and not exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000fa102'));
 reset role;
 select pg_temp.check('running-late reply explains the 20-minute rule ($20 if we fit them in, 50% if not)',
-  (select value ->> 'late' like '%$20 if we can still fit you in%' and value ->> 'late' like '%50%%' from public.app_settings where key = 'helper_templates'));
+  (select value ->> 'late' like '%$20 + HST if we can still fit you in%' and value ->> 'late' like '%50%%' from public.app_settings where key = 'helper_templates'));
