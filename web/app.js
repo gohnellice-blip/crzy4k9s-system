@@ -1602,13 +1602,28 @@ function bookEl(tag, cls, text) { const e = document.createElement(tag); if (cls
 
 const isPuppy = (pet) => pet && pet.months != null && pet.months <= 8;
 const WANTS = {
-  full: { label: "Full groom", sub: "The works: bath, coat care or haircut" },
+  full: { label: "Full service", sub: "Bath, haircut or coat care: the works." },
   bath: { label: "Bath & tidy", sub: "A bath and a neaten-up between full grooms" },
   nails: { label: "Nails only", sub: null },
   nails_plus: { label: "Nails, eyes & ears", sub: null },
   ebb: { label: "Everything but the bath", sub: "Nails, brushing, sanitary trim, eye and ear care, and more" },
+  brush: { label: "Brushing / Combing", sub: "A brush-out on its own. Not a groom: no bath, no haircut." },
+  spot: { label: "Small Area Matting Removal", sub: "One small area only. More than that? Full service is the gentler choice." },
   unsure: { label: "Not sure, help me choose", sub: null },
 };
+// "What kind of visit?" (109, Ellice Dec 12): 4 big buttons, then one short second screen.
+const VISIT_TYPES = {
+  full: { label: "Full service", sub: "Bath, haircut or coat care: the works." },
+  monthly: { label: "Monthly maintenance", sub: "Between full grooms. No haircut." },
+  nailsmenu: { label: "Nails only", sub: "Nail trims, with or without eyes and ears." },
+  alacarte: { label: "À la carte", sub: "A single add-on. Not a groom: no bath, no haircut." },
+};
+const VISIT_OPTIONS = {
+  monthly: { dog: ["bath", "ebb"], cat: ["ebb"] },
+  nailsmenu: { dog: ["nails", "nails_plus"], cat: ["nails", "nails_plus"] },
+  alacarte: { dog: ["brush", "spot"], cat: ["brush", "spot"] },
+};
+const VISIT_TITLES = { monthly: "Which monthly visit for {pet}?", nailsmenu: "Which nail visit for {pet}?", alacarte: "Which add-on for {pet}?" };
 const HELPS = {
   coat: "Their coat is long, tangled or out of shape",
   fresh: "They need a freshen-up between grooms",
@@ -1861,7 +1876,7 @@ function drawStep() {
   if (step === "rabies") { drawRabiesStop(box); return; }
 
   if (step === "want") {
-    box.append(stepTitle("What would you like for " + name + "?"));
+    box.append(stepTitle(isPuppy(pet) ? "What would you like for " + name + "?" : "What kind of visit for " + name + "?"));
     let items;
     if (isPuppy(pet)) {
       box.append(bookEl("p", "text-block", (pet.species === "cat" ? "Kittens" : "Puppies") + " up to 8 months start with our "
@@ -1872,15 +1887,35 @@ function drawStep() {
       ageNote.append(fix); box.append(ageNote);
       items = { full: { label: (pet.species === "cat" ? "Kitten" : "Puppy") + " Program", sub: null }, nails: WANTS.nails };
     } else {
-      items = Object.assign({}, WANTS);
-      if (pet.species === "cat") delete items.bath;
-      // Regulars: one tap for the usual.
-      if (pet.lastService) items = Object.assign({ same: { label: "Same as last time", sub: "Last time: " + pet.lastService + " (re-checked for today's weight)" } }, items);
+      // 109: same as last time (pinned) · 4 kinds of visit · not sure.
+      items = Object.assign({}, VISIT_TYPES, { unsure: WANTS.unsure });
+      if (pet.lastService) items = Object.assign({ same: { label: "Same as last time", sub: "Last time: " + pet.lastService + " (re-checked for today's weight and price)" } }, items);
     }
     box.append(choiceButtons(items, function (key) {
-      book.a = { want: key };
+      if (VISIT_OPTIONS[key]) {
+        const opts = VISIT_OPTIONS[key][pet.species === "cat" ? "cat" : "dog"];
+        if (opts.length === 1) { book.a = { want: opts[0], visit: key }; return goStep(needsCoat() ? "coat" : "concerns"); }
+        book.a = { visit: key };
+        return goStep("pick");
+      }
+      book.a = { want: key, visit: key === "full" ? "full" : undefined };
       if (key === "unsure") return goStep("help");
       if (key === "same") return goStep("concerns");
+      goStep(needsCoat() ? "coat" : "concerns");
+    }, book.a.visit || book.a.want));
+    return;
+  }
+
+  if (step === "pick") {
+    const kind = book.a.visit;
+    box.append(stepTitle((VISIT_TITLES[kind] || "Which visit for {pet}?").replace("{pet}", name)));
+    const items = {};
+    ((VISIT_OPTIONS[kind] || {})[pet.species === "cat" ? "cat" : "dog"] || []).forEach(function (k) {
+      items[k] = Object.assign({}, WANTS[k]);
+      if (k === "brush" && pet.species === "cat") items[k].label = "Combing";
+    });
+    box.append(choiceButtons(items, function (key) {
+      book.a = { visit: kind, want: key };
       goStep(needsCoat() ? "coat" : "concerns");
     }, book.a.want));
     return;
@@ -1910,12 +1945,13 @@ function drawStep() {
     box.append(bookEl("p", "honesty-note", HONESTY_NOTE.replaceAll("{pet}", name)));
     const ticks = bookEl("div", "book-ticks");
     const chosen = (book.a.concerns || []).filter((k) => CONCERNS[k]);
+    const alaCarte = ["brush", "spot"].indexOf(effectiveWant()) !== -1 || (book.a.want === "same" && /brushing|combing|matting removal/i.test(book.pet.lastService || ""));
     const nailsOnly = ["nails", "nails_plus"].indexOf(effectiveWant()) !== -1 || (book.a.want === "same" && /nail/i.test(book.pet.lastService || "") && !/extraordinaire/i.test(book.pet.lastService || ""));
     Object.keys(CONCERNS).filter((k) => !(nailsOnly && k === "matting")).forEach(function (key) {
       const label = bookEl("label", "tick");
       const input = document.createElement("input");
       input.type = "checkbox"; input.value = key; input.checked = chosen.indexOf(key) !== -1;
-      label.append(input, bookEl("span", null, CONCERNS[key]));
+      label.append(input, bookEl("span", null, key === "matting" && alaCarte ? "More than a small area is tangled or matted" : CONCERNS[key]));
       ticks.append(label);
     });
     box.append(ticks);
@@ -2014,6 +2050,25 @@ async function drawResult(box) {
         c.addEventListener("click", function () { book.service = r.consult.id; book.serviceName = r.consult.name; book.flags = []; book.instant = true; goStep("times"); });
         note.append(c);
       }
+      card.append(note);
+    }
+    // 109: friendly suggestions, never a block.
+    const switchFull = function (label) {
+      const b = bookEl("button", "skip", label); b.type = "button";
+      b.addEventListener("click", function () {
+        book.a = { want: "full", visit: "full", concerns: book.a.concerns, concernsDone: book.a.concernsDone, dontWant: book.a.dontWant };
+        book.trail = ["pet", "want"]; goStep(needsCoat() ? "coat" : "concerns");
+      });
+      return b;
+    };
+    if (r.suggestFull) {
+      const note = bookEl("div", "notice-box");
+      note.append(bookEl("p", null, "When more than a small area is tangled or matted, a Full service is usually the gentlest, safest way to get " + book.pet.name + " comfortable again. You can still book this visit, or switch."),
+        switchFull("SWITCH TO FULL SERVICE"), callMeButton());
+      card.append(note);
+    } else if (r.cheaperFull) {
+      const note = bookEl("p", "hint", "Full service may suit " + book.pet.name + " better: starting at " + dollars(r.cheaperFull.price) + " plus HST (" + r.cheaperFull.name + "). ");
+      note.append(switchFull("Switch to Full service"));
       card.append(note);
     }
     card.append(bookEl("p", "hint", "Estimates are shown with each time, before you book."));
