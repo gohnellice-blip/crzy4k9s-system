@@ -51,13 +51,15 @@ select v.name, 'cat', 'Over 15 lb', v.price, 75, 1, false, true, false, true, v.
  where not exists (select 1 from public.services s where s.name = v.name);
 -- Same groomers as the up-to-15-lb service.
 insert into public.service_staff (service_id, staff_id, pet_species, role)
-select n.id, ss.staff_id, ss.pet_species, ss.role
+select distinct on (n.id, ss.staff_id, ss.pet_species) n.id, ss.staff_id, ss.pet_species, ss.role
   from public.services n
   join public.services o on o.name in ('Short Haired Feline Full Service', 'Long Haired Feline Full Service', 'Hairless Feline Full Service')
                         and o.coat_type = n.coat_type
   join public.service_staff ss on ss.service_id = o.id
  where n.name like '%Feline Full Service, over 15 lb'
-   and not exists (select 1 from public.service_staff x where x.service_id = n.id and x.staff_id = ss.staff_id and x.pet_species = ss.pet_species);
+   and not exists (select 1 from public.service_staff x where x.service_id = n.id and x.staff_id = ss.staff_id and x.pet_species = ss.pet_species)
+ order by n.id, ss.staff_id, ss.pet_species, (ss.role = 'lead') desc
+on conflict do nothing;   -- a groomer listed on two of the old lines is added once
 
 -- À la carte: Brushing / Combing and Small Area Matting Removal, condition tiers set at check-in (20 minute block).
 -- Online: the starting tier. Staff switch to Moderate / Heavy at check-in when the coat needs it.
@@ -77,14 +79,16 @@ select v.name, v.species, 'Any', v.price, 20, 1, false, v.online, false, true, v
  where not exists (select 1 from public.services s where s.name = v.name);
 -- Dogs = Ellice, cats = Shauntra: the same groomers as the old brushing / combing / spot matting lines.
 insert into public.service_staff (service_id, staff_id, pet_species, role)
-select n.id, ss.staff_id, ss.pet_species, ss.role
+select distinct on (n.id, ss.staff_id, ss.pet_species) n.id, ss.staff_id, ss.pet_species, ss.role
   from public.services n
   join public.services o on o.name in ('Brushing, per 10 minutes', 'Feline Combing, per 10 minutes', 'Small Area / Spot Matting Removal')
   join public.service_staff ss on ss.service_id = o.id and ss.pet_species = n.species
  where n.name in ('Brushing / Combing', 'Brushing / Combing, moderate', 'Brushing / Combing, heavy', 'Small Area Matting Removal',
                   'Feline Brushing / Combing', 'Feline Brushing / Combing, moderate', 'Feline Brushing / Combing, heavy',
                   'Feline Small Area Matting Removal')
-   and not exists (select 1 from public.service_staff x where x.service_id = n.id and x.staff_id = ss.staff_id and x.pet_species = ss.pet_species);
+   and not exists (select 1 from public.service_staff x where x.service_id = n.id and x.staff_id = ss.staff_id and x.pet_species = ss.pet_species)
+ order by n.id, ss.staff_id, ss.pet_species, (ss.role = 'lead') desc
+on conflict do nothing;   -- a groomer listed on two of the old lines is added once
 -- The old per-10-minute lines and the $39 flat spot matting are archived (kept for history, not offered).
 update public.services set active = false, online_bookable = false
  where name in ('Brushing, per 10 minutes', 'Feline Combing, per 10 minutes', 'Small Area / Spot Matting Removal');
