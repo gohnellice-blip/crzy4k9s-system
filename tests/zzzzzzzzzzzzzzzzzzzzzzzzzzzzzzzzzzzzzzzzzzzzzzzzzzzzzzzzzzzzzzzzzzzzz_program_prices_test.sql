@@ -133,20 +133,23 @@ select pg_temp.check('107p: staff typed a price: marked as staff',
   (select price_rule = 'staff' from public.appointment_items where appointment_id = '30000000-0000-0000-0000-000000107d03'));
 update public.appointments set starts_at = starts_at + interval '30 days', ends_at = ends_at + interval '30 days'
  where id in ('30000000-0000-0000-0000-000000107d01', '30000000-0000-0000-0000-000000107d03');
-select pg_temp.check('107q: moved 30 days later (off the 4-week schedule): $32 → $59, with a price-change record',
-  (select quoted_price = 59 and price_rule = 'regular' from public.appointment_items where appointment_id = '30000000-0000-0000-0000-000000107d01')
-  and exists (select 1 from public.price_changes where appointment_id = '30000000-0000-0000-0000-000000107d01'
-               and old_price = 32 and new_price = 59 and reason like 'Schedule price (system)%'));
+select pg_temp.check('107q (108 rule): moved off the 4-week schedule: price STAYS $32, $59 waits for the client''s OK, staff get a Price check',
+  (select quoted_price = 32 and price_pending = 59 from public.appointment_items where appointment_id = '30000000-0000-0000-0000-000000107d01')
+  and exists (select 1 from public.requests r join public.appointment_items i on i.id = (r.details ->> 'priceCheck')::uuid
+               where i.appointment_id = '30000000-0000-0000-0000-000000107d01' and r.kind = 'other' and not r.done
+                 and r.details ->> 'draft' like '%keep the program price (starting at $32 plus HST)%'));
 select pg_temp.check('107r: … the staff-typed price stays $28',
   (select quoted_price = 28 from public.appointment_items where appointment_id = '30000000-0000-0000-0000-000000107d03'));
 update public.appointments set starts_at = starts_at - interval '30 days', ends_at = ends_at - interval '30 days'
  where id = '30000000-0000-0000-0000-000000107d01';
-select pg_temp.check('107s: moved back onto the schedule: back to $32',
-  (select quoted_price = 32 and price_rule = 'program' from public.appointment_items where appointment_id = '30000000-0000-0000-0000-000000107d01'));
+select pg_temp.check('107s: moved back onto the schedule: $32, nothing waiting, the Price check closes by itself',
+  (select quoted_price = 32 and price_rule = 'program' and price_pending is null from public.appointment_items where appointment_id = '30000000-0000-0000-0000-000000107d01')
+  and not exists (select 1 from public.requests r join public.appointment_items i on i.id = (r.details ->> 'priceCheck')::uuid
+                   where i.appointment_id = '30000000-0000-0000-0000-000000107d01' and not r.done));
 -- The earlier visit is cancelled: the next one is now more than 35 days after the last visit.
 update public.appointments set status = 'cancelled' where id = '30000000-0000-0000-0000-000000107b01';
-select pg_temp.check('107t: the visit before it is cancelled: the gap is too long now, so à la carte $59',
-  (select quoted_price = 59 from public.appointment_items where appointment_id = '30000000-0000-0000-0000-000000107d01'));
+select pg_temp.check('107t (108 rule): the visit before it is cancelled by the client: price stays $32, $59 waits for an OK',
+  (select quoted_price = 32 and price_pending = 59 from public.appointment_items where appointment_id = '30000000-0000-0000-0000-000000107d01'));
 
 -- ---- Year plan card: program price + the price if a visit moves off the schedule ----
 insert into public.clients (id, first_name, phone, link_code) values ('10000000-0000-0000-0000-000000107a05', 'TEST Card', '905-555-1075', 'CARDYY1075');

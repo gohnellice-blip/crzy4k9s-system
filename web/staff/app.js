@@ -2748,7 +2748,7 @@ function requestCard(r) {
   const waited = hours < 1 ? 'just now' : hours < 48 ? hours + ' hr ago' : Math.round(hours / 24) + ' days ago';
   const line = (label, v) => (v ? el('div', { class: 'line' }, el('strong', {}, label + ': '), String(v)) : null);
   const card = el('article', { class: 'card req req-' + r.kind },
-    el('div', { class: 'req-top' }, el('span', { class: 'req-kind' }, KIND_LABEL[r.kind] || r.kind), el('span', { class: 'muted' }, waited)),
+    el('div', { class: 'req-top' }, el('span', { class: 'req-kind' }, d.priceCheck ? '💲 Price check' : (KIND_LABEL[r.kind] || r.kind)), el('span', { class: 'muted' }, waited)),
     el('div', { class: 'pet' }, who || 'No name given'),
     line('Phone', r.clients?.phone || d.phone),
     line('Appointment', d.summary), line('Notice', d.notice),
@@ -2771,6 +2771,29 @@ function requestCard(r) {
     }).eq('id', r.id);
     if (error) { err.textContent = error.message; return; }
     loadRequests(); load();
+  }
+  // Price check (paste-in 108): a move or cancel would raise a monthly price. Nothing changes without the client's OK.
+  if (d.priceCheck && r.status === 'pending') {
+    const draft = el('textarea', { rows: 6, class: 'price-draft' }); draft.value = d.draft || '';
+    const sent = el('p', { class: 'muted' });
+    const check = async (choice) => {
+      const { error } = await db.rpc('price_check_answer', { p_request: r.id, p_choice: choice });
+      if (error) { err.textContent = error.message; return; }
+      loadRequests(); countRequests(); load();
+    };
+    card.append(el('label', { class: 'mini-label' }, 'Text to the client (edit if you like)', draft),
+      el('div', { class: 'actions' },
+        r.clients ? el('button', { class: 'big', onclick: async () => {
+          err.textContent = '';
+          const { error } = await db.rpc('staff_send_text', { p_client: r.clients.id, p_body: draft.value });
+          if (error) { err.textContent = error.message; return; }
+          await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {});
+          sent.textContent = 'Sent. When they answer: tap below, or move the visit (back on schedule clears this by itself).';
+        } }, 'Send this text') : '',
+        el('button', { class: 'big finish', onclick: () => check('accept') }, 'Client OK\'d ' + money(d.pending)),
+        el('button', { class: 'big deny', onclick: () => check('keep') }, 'Keep ' + money(d.current))),
+      el('p', { class: 'muted small' }, '"Keep" if we moved it, or it\'s your call: the price stays and won\'t change by itself again.'),
+      sent);
   }
   if ((r.kind === 'appointment' || r.kind === 'cancel') && r.status === 'pending') {
     const buttons = el('div', { class: 'actions' });
