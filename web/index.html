@@ -316,7 +316,8 @@
       <h2 tabindex="-1">AGE</h2>
       <div class="button-stack">
         <button type="button" class="pill choice" data-answer="age" data-value="5 MONTHS AND UNDER" data-free data-go="screen-puppy">5 MONTHS AND UNDER</button>
-        <button type="button" class="pill choice" data-answer="age" data-value="6 MONTHS - 8 YEARS" data-go="screen-wants">6 MONTHS - 8 YEARS</button>
+        <button type="button" class="pill choice" data-answer="age" data-value="6 - 8 MONTHS" data-program data-go="screen-temperament">6 - 8 MONTHS</button>
+        <button type="button" class="pill choice" data-answer="age" data-value="9 MONTHS - 8 YEARS" data-go="screen-wants">9 MONTHS - 8 YEARS</button>
         <button type="button" class="pill choice" data-answer="age" data-value="8 - 13 YEARS" data-go="screen-wants">8 - 13 YEARS</button>
         <button type="button" class="pill choice" data-answer="age" data-value="OVER 13 YEARS" data-consult data-go="screen-wants">OVER 13 YEARS</button>
       </div>
@@ -363,19 +364,33 @@
       <button type="button" class="back" data-back>Back</button>
     </section>
 
-    <!-- SCREEN 5: Weight. data-price = estimate for dogs (from your reference sheet) -->
+    <!-- SCREEN 5: Weight. Bands match the service menu; the estimate comes from the live menu (site_price_list, paste-in 106).
+         Over 60 lb = consult first, the same rule as booking. -->
     <section id="screen-weight" class="screen" hidden>
       <h2 tabindex="-1">APPROX. WEIGHT</h2>
       <div class="button-stack">
-        <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 10 LBS" data-price="$99" data-go="screen-history">UP TO 10 LBS</button>
-        <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 20 LBS" data-price="$109.99" data-go="screen-history">UP TO 20 LBS</button>
-        <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 30 LBS" data-price="$129.99" data-go="screen-history">UP TO 30 LBS</button>
-        <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 40 LBS" data-price="$159.99" data-go="screen-history">UP TO 40 LBS</button>
-        <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 50 LBS" data-price="$199.99" data-go="screen-history">UP TO 50 LBS</button>
-        <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="OVER 50 LBS" data-consult data-go="screen-history">OVER 50 LBS</button>
+        <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 20 LBS" data-go="screen-dogcoat">UP TO 20 LBS</button>
+        <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 30 LBS" data-go="screen-dogcoat">UP TO 30 LBS</button>
+        <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 40 LBS" data-go="screen-dogcoat">UP TO 40 LBS</button>
+        <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 50 LBS" data-go="screen-dogcoat">UP TO 50 LBS</button>
+        <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 60 LBS" data-go="screen-dogcoat">50 TO 60 LBS</button>
+        <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="OVER 60 LBS" data-consult data-go="screen-dogcoat">OVER 60 LBS</button>
         <!-- Cats: only need to know if it's a large cat. OVER 15 LBS shows the large-cat pricing note. -->
         <button type="button" class="pill choice" data-track="cat" data-answer="weight" data-value="UP TO 15 LBS" data-go="screen-coat">UP TO 15 LBS</button>
         <button type="button" class="pill choice" data-track="cat" data-answer="weight" data-value="OVER 15 LBS" data-go="screen-coat">OVER 15 LBS</button>
+      </div>
+      <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- Dogs only: coat (the same 4 choices as booking; picks the price from the menu). Values = the coat keys booking uses. -->
+    <section id="screen-dogcoat" class="screen" hidden>
+      <h2 tabindex="-1">COAT</h2>
+      <div class="button-stack">
+        <button type="button" class="pill choice" data-answer="coat" data-value="short" data-go="screen-history">SHORT &amp; SMOOTH<br><small>e.g. Lab, Beagle, Boxer, Pug</small></button>
+        <button type="button" class="pill choice" data-answer="coat" data-value="shedding" data-go="screen-history">THICK, AND SHEDS A LOT<br><small>e.g. Husky, Shepherd, Golden Retriever</small></button>
+        <button type="button" class="pill choice" data-answer="coat" data-value="curly_dense" data-go="screen-history">CURLY OR WAVY, HARDLY SHEDS<br><small>e.g. Poodle, Doodle, Bichon</small></button>
+        <button type="button" class="pill choice" data-answer="coat" data-value="full" data-go="screen-history">GROWS LONG AND GETS HAIRCUTS<br><small>e.g. Shih Tzu, Yorkie, Schnauzer</small></button>
       </div>
       <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
       <button type="button" class="back" data-back>Back</button>
@@ -387,6 +402,7 @@
       <div class="button-stack">
         <button type="button" class="pill choice" data-answer="coat" data-value="SHORT HAIR" data-go="screen-history">SHORT HAIR</button>
         <button type="button" class="pill choice" data-answer="coat" data-value="LONG HAIR" data-go="screen-history">LONG HAIR</button>
+        <button type="button" class="pill choice" data-answer="coat" data-value="HAIRLESS" data-go="screen-history">HAIRLESS</button>
       </div>
       <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
       <button type="button" class="back" data-back>Back</button>
@@ -396,9 +412,9 @@
     <section id="screen-history" class="screen" hidden>
       <h2 tabindex="-1">CONDITION/GROOMING HISTORY</h2>
       <div class="button-stack">
-        <button type="button" class="pill choice" data-answer="history" data-value="GROOMED WITHIN THE LAST 2 MONTHS" data-go="screen-temperament">GROOMED WITHIN THE LAST 2 MONTHS</button>
-        <button type="button" class="pill choice" data-answer="history" data-value="GROOMED WITHIN THE LAST 4 MONTHS" data-warn data-go="screen-temperament">GROOMED WITHIN THE LAST 4 MONTHS</button>
-        <button type="button" class="pill choice" data-answer="history" data-value="MORE THAN 4 MONTHS" data-consult data-go="screen-temperament">MORE THAN 4 MONTHS</button>
+        <button type="button" class="pill choice" data-answer="history" data-value="GROOMED IN THE LAST 8 WEEKS" data-go="screen-temperament">GROOMED IN THE LAST 8 WEEKS</button>
+        <button type="button" class="pill choice" data-answer="history" data-value="GROOMED IN THE LAST 12 WEEKS" data-warn data-go="screen-temperament">GROOMED IN THE LAST 12 WEEKS</button>
+        <button type="button" class="pill choice" data-answer="history" data-value="MORE THAN 12 WEEKS" data-consult data-go="screen-temperament">MORE THAN 12 WEEKS</button>
         <button type="button" class="pill choice" data-answer="history" data-value="NEVER" data-consult data-go="screen-temperament">NEVER</button>
       </div>
       <button type="button" class="skip" data-go="screen-callback">Skip and request a call back</button>
@@ -456,6 +472,8 @@
 
         <!-- 5 months and under -->
         <p id="est-free" class="eyebrow" hidden>FREE VISIT UP TO 5 MONTHS OF AGE</p>
+        <!-- 6 to 8 months: the Puppy or Kitten Program (same as booking) -->
+        <p id="est-program" hidden></p>
 
         <!-- Very anxious / has snapped -->
         <div id="est-fearful" hidden>
@@ -468,21 +486,19 @@
         <!-- Full service -->
         <div id="est-full" hidden>
           <h3>Full service</h3>
-          <p id="est-consult" hidden>Not sure what your pet needs? Book a FREE meet &amp; greet (up to 15 minutes). For complex coats, matting or a specific style, our in-depth Specialist Consultation ($95 + tax, about 45 minutes) includes a written care plan and estimate. It's its own service, separate from the groom.</p>
-          <p id="est-dog" hidden>Starting at <span id="est-price"></span> + tax</p>
-          <div id="est-cat" hidden>
-            <p id="est-cat-short">Short hair starting at $109.99 + tax</p>
-            <p id="est-cat-long">Long hair starting at $159.99 + tax</p>
-          </div>
+          <p id="est-consult" hidden>Not sure what your pet needs? Book a FREE meet &amp; greet (up to 15 minutes). For complex coats, matting or a specific style, our in-depth Specialist Consultation (<span data-price-of="Specialist Consultation"></span> plus HST, about 45 minutes) includes a written care plan and estimate. It's its own service, separate from the groom.</p>
+          <!-- Filled from the live menu (paste-in 106): the same price booking shows. -->
+          <p id="est-dog" hidden></p>
+          <p id="est-cat" hidden></p>
           <p id="est-warn" hidden>Pets who need extra care and handling, whether for comfort, size, or because it's been a while since their last groom, may have a higher estimate. We'll always check with you before any price changes.</p>
         </div>
 
         <!-- Monthly maintenance packages -->
         <div id="est-monthly" hidden>
           <h3>Monthly maintenance packages</h3>
-          <p>Nail Trim — $25 + tax on a 4-week plan ($30 up to 8 weeks, $44 single visit)</p>
-          <p>Nail Trim and Then Some (nails, eyes &amp; ears) — starting at $32 + tax</p>
-          <p>Nail Trim Extraordinaire (everything but the bath) — $55 + tax (dogs up to 40 lbs) / $77 + tax (cats, dogs over 40 lbs) / $99 + tax (large cats)</p>
+          <p>Nail Trim — <span data-price-of="Nail Trim, 4-week plan"></span> plus HST on a 4-week plan (<span data-price-of="Nail Trim, up to 8-week plan"></span> up to 8 weeks, <span data-price-of="Nail Trim, single"></span> single visit)</p>
+          <p>Nail Trim and Then Some (nails, eyes &amp; ears) — starting at <span data-price-of="Nail Trim and Then Some (nails, eyes, ears)"></span> plus HST</p>
+          <p>Nail Trim Extraordinaire (everything but the bath) — <span data-price-of="Nail Trim Extraordinaire, dog up to 40 lb"></span> (dogs up to 40 lb) / <span data-price-of="Nail Trim Extraordinaire, dog over 40 lb"></span> (dogs over 40 lb) / <span data-price-of="Feline Nail Trim Extraordinaire"></span> (cats) / <span data-price-of="Feline Nail Trim Extraordinaire, large cat"></span> (large cats), plus HST</p>
           <p class="price">Monthly pricing applies after initial visit, with a pre-booked schedule.</p>
         </div>
 
@@ -499,7 +515,7 @@
           </ul>
         </div>
 
-        <!-- Coats that need extra time: poodles, doodles and -poos; Maine Coon, Sphynx and cats over 15 lbs -->
+        <!-- Cats that need extra time: Maine Coon and cats over 15 lb (dog coats are priced by coat now, 106) -->
         <p id="est-coat" hidden>Some coats need extra care and skill, which can increase the cost of full service grooming and monthly packages.</p>
 
         <!-- Always shown -->
