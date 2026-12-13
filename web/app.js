@@ -1589,10 +1589,10 @@ const LAST_GROOM = { within8: "8 weeks or less", within12: "12 weeks or less", o
 const OLD_LAST_GROOM = { under2: "Under 2 months ago", "2to4": "2 to 4 months ago", over4: "Over 4 months ago", "8to10": "8 to 10 weeks ago", over10: "Over 10 weeks ago" };
 // The honesty note on the "Anything new?" step (wording waiting for Ellice's OK).
 const HONESTY_NOTE = "Please tell us everything, even if it seems small. It helps us plan the right time, care and products for {pet}. If we find something on the day that wasn't mentioned, like matting, skin trouble or nerves, we may need to change the plan or the estimate, or rebook, to keep {pet} safe and comfortable.";
-// New-to-us pets booking a groom (paste-in 104; wording waiting for Ellice's OK).
-const NEW_PET_NOTE = "We haven't met {pet} yet, so the price shown is an estimate. It may be more depending on {pet}'s coat and condition on the day. We'll offer you the last spot of the day so there's time to do it right. Prefer to meet first? A FREE meet & greet (up to 15 minutes) is always an option.";
+// New-to-us pets booking a groom (paste-in 104; Ellice OK'd Dec 12 with a warmer middle line).
+const NEW_PET_NOTE = "We haven't met {pet} yet, so the price shown is an estimate. It may be more depending on {pet}'s coat and condition on the day. We'll save you the last spot of the day, so {pet} can take all the time they need. Prefer to meet first? A FREE meet & greet (up to 15 minutes) is always an option.";
 const FLAG_TEXT = {
-  matting: "Tangles or matting (extra time or a different plan may be needed)",
+  matting: "Tangles or matting: we'll take a hands-on look first and plan the safest, most comfortable way through it",
   skin: "The skin concern (we may suggest checking with your vet)",
   health: "The health change or new medication",
   nervous: "Nerves: we'll plan a gentle, go-slow visit",
@@ -1605,13 +1605,13 @@ const FLAG_TEXT = {
   long_time: "The coat, since it's been a while",
 };
 const REASONS = {
-  matting: "Tangles or matting need a hands-on look, so we can plan the gentlest way through them.",
+  matting: "Matted dogs need a hands-on look first, so we can plan the safest, most comfortable way through it.",
   skin: "We'd like to see the skin first, and we may suggest checking with your vet.",
   health: "A health change or new medication: we'd like to hear about it first.",
   nervous: "Nervous pets do best with a plan we make together.",
   senior: "Pets over 13 get a gentler, senior-friendly plan.",
   big: "Dogs over 60 lb are booked after a quick look.",
-  matted_cat: "Matted cats need a hands-on look first, so we can plan the gentlest, safest way through it.",
+  matted_cat: "Matted cats need a hands-on look first, so we can plan the safest, most comfortable way through it.",
   long_new: "We haven't met yet and it's been a while since the last groom, so we'd like to see the coat first.",
   lump: "We'd like to see the lump first, and we may suggest checking with your vet.",
   bite: "Pets who have snapped or bitten do best with a plan we make together.",

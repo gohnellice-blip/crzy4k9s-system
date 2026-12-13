@@ -62,8 +62,8 @@ select pg_temp.check('104g: a dog over 60 lb we know isn''t sent to a consult fo
 select pg_temp.check('104h: a matted cat = a look first',
   (select r ->> 'outcome' = 'look' and r -> 'reasons' ? 'matted_cat'
      from pg_temp.rec('{"pet":"20000000-0000-0000-0000-000000104a03","want":"full","coat":"long_hair","lastGroom":"within8","concerns":["matting"]}') r));
-select pg_temp.check('104i: new to us, groomed within 12 weeks: bookable, end-of-day, not instant yet, free meet & greet offered',
-  (select r ->> 'outcome' = 'book' and (r ->> 'newToUs')::boolean and r ->> 'rule' = 'end_of_day' and not (r ->> 'instant')::boolean
+select pg_temp.check('104i/105: new to us, groomed within 12 weeks: bookable, end-of-day (instant from 105), free meet & greet offered',
+  (select r ->> 'outcome' = 'book' and (r ->> 'newToUs')::boolean and r ->> 'rule' = 'end_of_day' and (r ->> 'instant')::boolean
           and r -> 'consult' ->> 'id' is not null
      from pg_temp.rec('{"pet":"20000000-0000-0000-0000-000000104a02","want":"full","coat":"short","lastGroom":"within12"}') r));
 select pg_temp.check('104j: a pet we know who ticks something new is still a request (flag)',
@@ -78,15 +78,10 @@ create temp table t104 as
             (select groom from s104), current_date + 1, 14) -> 'days') d where jsonb_array_length(d -> 'times') > 0 order by d ->> 'date' desc limit 1) groom_t;
 create temp table b104 as select
   public.site_book(jsonb_build_object('code', 'RULESY1041', 'pet', '20000000-0000-0000-0000-000000104a02', 'service', (select consult from s104),
-    'start', (select consult_t from t104))) consult_r,
-  public.site_book(jsonb_build_object('code', 'RULESY1041', 'pet', '20000000-0000-0000-0000-000000104a02', 'service', (select groom from s104),
-    'start', (select groom_t from t104), 'lastGroom', 'within12')) groom_r;
+    'start', (select consult_t from t104))) consult_r;
 reset role;
 select pg_temp.check('104k: a brand-new pet''s free consultation books instantly',
   (select consult_r ->> 'status' = 'booked' from b104));
-select pg_temp.check('104l: a new-to-us groom is a request until step 7, labelled "last spot of the day"',
-  (select groom_r ->> 'status' = 'requested' from b104)
-  and exists (select 1 from public.requests where client_id = '10000000-0000-0000-0000-000000104a01'
-               and details ->> 'booked' like 'Waiting for approval (new to us: give them the last spot of the day)'));
+-- 104l (new-to-us groom = request) replaced by 105f: it now books instantly into the last spot.
 update public.app_settings set value = to_jsonb('approve'::text) where key = 'client_booking';
 update public.booking_rules set active = true where key = 'condense_days';

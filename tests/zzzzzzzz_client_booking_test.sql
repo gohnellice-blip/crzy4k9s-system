@@ -42,8 +42,10 @@ update public.app_settings set value = to_jsonb('instant'::text) where key = 'cl
 -- Instant only once the pet has been seen: count the approved visit as done.
 update public.appointments set status = 'done' where client_id = '10000000-0000-0000-0000-0000000000b7';
 set role anon;
+-- 105: the times a pet sees change once it's known (no longer last-spot only), so look again.
+create temp table days2 as select public.site_available('BOOKER2345', '20000000-0000-0000-0000-0000000000b7', (select id from svc), current_date + 1, 7) r;
 create temp table res2 as select public.site_book(jsonb_build_object('code', 'BOOKER2345', 'pet', '20000000-0000-0000-0000-0000000000b7',
-  'service', (select id from svc), 'start', (select d -> 'times' ->> 0 from days, jsonb_array_elements(r -> 'days') d
+  'service', (select id from svc), 'start', (select d -> 'times' ->> 0 from days2, jsonb_array_elements(r -> 'days') d
                                              where jsonb_array_length(d -> 'times') > 0 and d ->> 'date' > (select day from pick) limit 1))) r;
 select pg_temp.check('with "instant" mode it books straight away', (select r ->> 'status' = 'booked' from res2));
 reset role;
