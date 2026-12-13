@@ -1520,7 +1520,7 @@ function editControls(a, pets) {
   async function closeOut() {
     const sub = a.appointment_items.reduce((t, i) => t + price(i), 0);
     const tax = Math.round(sub * HST * 100) / 100;
-    // Open fees (late cancel, no-show…) go on this bill, ticked by default, as-is (no HST on top).
+    // Open fees (late cancel, no-show…) go on this bill, ticked by default. Fees made since paste-in 101 already include their HST.
     const feeRes = await db.from('balances').select('id, kind, amount, created_at').eq('client_id', a.client_id).eq('status', 'open').order('created_at');
     const feeTicks = (feeRes.data || []).map((f) => {
       const c = el('input', { type: 'checkbox', value: f.id }); c.checked = true;
@@ -1849,7 +1849,7 @@ function manageControls(a) {
       p.pass_available ? el('button', { class: 'link', onclick: () => go(false) }, 'Charge the fee instead (' + money(p.full_fee) + ')') : null,
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Keep it'), msg));
   }
-  // Late arrival policy: 10+ min late without letting us know -> $20. 20+ min late: $20 if we fit them in
+  // Late arrival policy (+ HST since 101): 10+ min late without letting us know -> $20. 20+ min late: $20 if we fit them in
   // (even if they let us know), or a 50% late cancellation if we can't.
   function showLate() {
     const msg = el('p', { class: 'error' });
@@ -1861,9 +1861,9 @@ function manageControls(a) {
     };
     panel.replaceChildren(el('div', { class: 'confirm' },
       el('p', {}, 'Late arrival. No fee if they let us know before their time and arrived within 20 minutes.'),
-      el('button', { class: 'secondary', onclick: () => run(true) }, 'We fit them in: $20 late fee'),
-      el('button', { class: 'secondary', onclick: () => run(false) }, 'Over 20 min, couldn\'t fit: cancel, 50% fee'),
-      el('p', { class: 'muted' }, 'Fees go on their next visit. An unused VIP "life happens" pass covers the 50% late cancellation.'),
+      el('button', { class: 'secondary', onclick: () => run(true) }, 'We fit them in: $20 + HST late fee ($22.60)'),
+      el('button', { class: 'secondary', onclick: () => run(false) }, 'Over 20 min, couldn\'t fit: cancel, 50% + HST fee'),
+      el('p', { class: 'muted' }, 'Fees are plus HST and go on their next visit. An unused VIP "life happens" pass covers the 50% late cancellation.'),
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'), msg));
   }
   async function showNoShow() {

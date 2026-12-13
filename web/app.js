@@ -78,11 +78,11 @@ const answers = {};
 const pets = [];
 let petIndex = 0; // which pet the questions are about right now (0 = first pet)
 
-// Change this whenever the policy wording on the last screen changes,
-// so your sheet shows which version each client agreed to.
 // Shown when staff have blocked online booking for this client (paste-in 102). No reason, ever.
 const BLOCKED_NOTE = "To book your next visit, please text or call us at (905) 960-2142. We'll be happy to help.";
-const POLICY_VERSION = "Policies v3.3 - 2026-12-06";
+// Change this whenever the policy wording on the last screen changes,
+// so your sheet shows which version each client agreed to.
+const POLICY_VERSION = "Policies v3.4 - 2026-12-12";
 
 // How many screens deep the client is (so Back never leaves the site).
 let depth = 0;
@@ -1726,8 +1726,8 @@ async function showMove() {
     bookEl("p", "text-block", "Currently: " + m.when + ". Pick a new time below. Your current time stays booked until the new one is confirmed."));
   if (m.notice !== "ok") {
     box.append(bookEl("p", "notice-box", m.notice === "under24"
-      ? "This is less than 24 hours' notice, so a fee of up to 100% of the appointment cost may apply (see our cancellation policy)."
-      : "This is less than 48 hours' notice, so a fee of up to 50% of the appointment cost may apply (see our cancellation policy)."));
+      ? "This is less than 24 hours' notice, so a fee of up to 100% of the appointment cost (plus HST) may apply (see our cancellation policy)."
+      : "This is less than 48 hours' notice, so a fee of up to 50% of the appointment cost (plus HST) may apply (see our cancellation policy)."));
   }
   showTimes();
 }
@@ -3113,7 +3113,8 @@ async function showCancel() {
     ackText.textContent = "I understand, and I'd like to use my VIP pass.";
   } else if (cancelFee > 0) {
     note.textContent = "You're giving less than " + (r.percent >= 100 ? "24" : "48") + " hours' notice, so a late-cancellation fee of "
-      + dollars(cancelFee) + " (" + r.percent + "%) applies. It's added to your next visit.";
+      + dollars(cancelFee) + " applies (" + r.percent + "% of the visit"
+      + (r.before_hst != null ? ", " + dollars(r.before_hst) + " + HST" : " + HST") + "). It's added to your next visit.";
     ackText.textContent = "I accept the " + dollars(cancelFee) + " late-cancellation fee.";
   } else {
     note.textContent = "You're giving more than 48 hours' notice, so there's no fee. Thank you!";
@@ -4159,7 +4160,7 @@ async function drawTextsCard(card) {
     card.append(btn("Turn off text reminders", "acct-link", function () {
       const box = document.createElement("div"); box.className = "texts-off-box";
       box.append(bookEl("p", "text-block", "Without text reminders, you won't be reminded before your appointments. You're responsible for keeping track of your booked appointments."));
-      box.append(bookEl("p", "text-block", "Our cancellation policy still applies: less than 48 hours' notice may be charged up to 50% of the appointment cost, less than 24 hours' notice up to 100%, and missed appointments (no-shows) 100%."));
+      box.append(bookEl("p", "text-block", "Our cancellation policy still applies: less than 48 hours' notice may be charged up to 50% of the appointment cost, less than 24 hours' notice up to 100%, and missed appointments (no-shows) 100%, plus HST."));
       const lab = document.createElement("label"); lab.className = "check";
       const tick = document.createElement("input"); tick.type = "checkbox";
       lab.append(tick, document.createTextNode(" I understand I won't get reminders, and that I'm responsible for my appointments and any cancellation or missed-appointment fees."));

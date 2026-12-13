@@ -84,7 +84,7 @@ select pg_temp.check('VIP pass: the preview shows no fee for a late cancel',
 select public.cancel_appointment((select id from vip_appt), 0, 'Sick');
 reset role;
 select pg_temp.check('VIP pass: recorded as a waived fee, and the cancel text says the pass covered it',
-  exists (select 1 from public.balances where appointment_id = (select id from vip_appt) and status = 'waived' and amount = 50 and reason like 'VIP life happens pass%')
+  exists (select 1 from public.balances where appointment_id = (select id from vip_appt) and status = 'waived' and amount = 56.50 and reason like 'VIP life happens pass%')
   and not exists (select 1 from public.balances where appointment_id = (select id from vip_appt) and status = 'open')
   and exists (select 1 from public.messages where appointment_id = (select id from vip_appt) and template = 'cancelled'
               and body like '%VIP "life happens" pass covers the late-cancellation fee%'));
