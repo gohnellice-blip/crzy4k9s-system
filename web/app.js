@@ -1589,6 +1589,8 @@ const LAST_GROOM = { within8: "8 weeks or less", within12: "12 weeks or less", o
 const OLD_LAST_GROOM = { under2: "Under 2 months ago", "2to4": "2 to 4 months ago", over4: "Over 4 months ago", "8to10": "8 to 10 weeks ago", over10: "Over 10 weeks ago" };
 // The honesty note on the "Anything new?" step (wording waiting for Ellice's OK).
 const HONESTY_NOTE = "Please tell us everything, even if it seems small. It helps us plan the right time, care and products for {pet}. If we find something on the day that wasn't mentioned, like matting, skin trouble or nerves, we may need to change the plan or the estimate, or rebook, to keep {pet} safe and comfortable.";
+// New-to-us pets booking a groom (paste-in 104; wording waiting for Ellice's OK).
+const NEW_PET_NOTE = "We haven't met {pet} yet, so the price shown is an estimate. It may be more depending on {pet}'s coat and condition on the day. We'll offer you the last spot of the day so there's time to do it right. Prefer to meet first? A FREE meet & greet (up to 15 minutes) is always an option.";
 const FLAG_TEXT = {
   matting: "Tangles or matting (extra time or a different plan may be needed)",
   skin: "The skin concern (we may suggest checking with your vet)",
@@ -1609,6 +1611,8 @@ const REASONS = {
   nervous: "Nervous pets do best with a plan we make together.",
   senior: "Pets over 13 get a gentler, senior-friendly plan.",
   big: "Dogs over 60 lb are booked after a quick look.",
+  matted_cat: "Matted cats need a hands-on look first, so we can plan the gentlest, safest way through it.",
+  long_new: "We haven't met yet and it's been a while since the last groom, so we'd like to see the coat first.",
   lump: "We'd like to see the lump first, and we may suggest checking with your vet.",
   bite: "Pets who have snapped or bitten do best with a plan we make together.",
   meds: "Medication: we'd like to hear about it first.",
@@ -1710,7 +1714,7 @@ function showVipVisit() {
   const box = document.getElementById("book-step");
   const pet = book.options.pets.find((p) => p.id === book.vip.pet);
   if (!pet) { book.vip = null; location.hash = "screen-returning"; return; }
-  book.pet = pet; book.service = book.vip.service; book.serviceName = "VIP free visit: nails, eyes & ears"; book.flags = [];
+  book.pet = pet; book.service = book.vip.service; book.serviceName = "VIP free visit: nails, eyes & ears"; book.flags = []; book.instant = null;
   box.replaceChildren(stepTitle("⭐ " + pet.name + "'s free VIP visit"),
     bookEl("p", "text-block", "Nails, eyes and ears, on us. It's our thank-you for keeping " + pet.name + "'s visits on schedule. Pick a time that suits you below."));
   showTimes();
@@ -1735,7 +1739,7 @@ async function showMove() {
     book.move.loaded = r;
   }
   const m = book.move.loaded;
-  book.pet = m.pet; book.service = m.service.id; book.serviceName = m.service.name;
+  book.pet = m.pet; book.service = m.service.id; book.serviceName = m.service.name; book.instant = null;
   box.replaceChildren(stepTitle("Move " + m.pet.name + "'s " + m.service.name),
     bookEl("p", "text-block", "Currently: " + m.when + ". Pick a new time below. Your current time stays booked until the new one is confirmed."));
   if (m.notice !== "ok") {
@@ -1927,6 +1931,7 @@ async function drawResult(box) {
   if (!r.ok) { box.append(bookEl("p", "status", "Sorry, something went wrong. Please try again, or call us at (905) 960-2142.")); return; }
   if (r.outcome === "book") {
     book.service = r.service.id; book.serviceName = r.service.name;
+    book.instant = r.instant === undefined ? null : Boolean(r.instant);   // pet rules (paste-in 104)
     box.append(stepTitle("Here's what fits " + book.pet.name));
     const card = bookEl("div", "book-pick");
     card.append(bookEl("p", "book-confirm-title", r.service.name));
@@ -1940,11 +1945,21 @@ async function drawResult(box) {
       const opts = bookEl("div", "button-stack");
       if (r.consult) {
         const c = bookEl("button", "skip", "BOOK A FREE MEET & GREET INSTEAD"); c.type = "button";
-        c.addEventListener("click", function () { book.service = r.consult.id; book.serviceName = r.consult.name; book.flags = []; goStep("times"); });
+        c.addEventListener("click", function () { book.service = r.consult.id; book.serviceName = r.consult.name; book.flags = []; book.instant = true; goStep("times"); });
         opts.append(c);
       }
       opts.append(callMeButton());
       note.append(opts);
+      card.append(note);
+    } else if (r.newToUs && r.rule === "end_of_day") {
+      // New to us (paste-in 104): an estimate until we meet them, with a free meet & greet always on offer.
+      const note = bookEl("div", "notice-box");
+      note.append(bookEl("p", null, NEW_PET_NOTE.replaceAll("{pet}", book.pet.name)));
+      if (r.consult) {
+        const c = bookEl("button", "skip", "BOOK A FREE MEET & GREET INSTEAD"); c.type = "button";
+        c.addEventListener("click", function () { book.service = r.consult.id; book.serviceName = r.consult.name; book.flags = []; book.instant = true; goStep("times"); });
+        note.append(c);
+      }
       card.append(note);
     }
     card.append(bookEl("p", "hint", "Estimates are shown with each time, before you book."));
@@ -1962,10 +1977,10 @@ async function drawResult(box) {
   // Two kinds of consultation: the client always chooses.
   const pick = function (svc, label, cls, hint) {
     const c = bookEl("button", cls, label); c.type = "button";
-    c.addEventListener("click", function () { book.service = svc.id; book.serviceName = svc.name; book.flags = []; goStep("times"); });
+    c.addEventListener("click", function () { book.service = svc.id; book.serviceName = svc.name; book.flags = []; book.instant = true; goStep("times"); });
     return [c, bookEl("p", "hint", hint)];
   };
-  const specialistFirst = (r.reasons || []).some(function (k) { return k === "matting" || k === "coat" || k === "long_time"; });
+  const specialistFirst = (r.reasons || []).some(function (k) { return k === "matting" || k === "matted_cat" || k === "coat" || k === "long_time" || k === "long_new"; });
   const free = r.consult ? pick(r.consult, "BOOK A FREE MEET & GREET", specialistFirst ? "skip" : "pill",
     "Up to 15 minutes, free: a quick hello, a look at " + book.pet.name + "'s coat, and your questions answered.") : [];
   const spec = r.specialist ? pick(r.specialist, "BOOK A SPECIALIST CONSULTATION", specialistFirst ? "pill" : "skip",
@@ -2096,9 +2111,9 @@ function pickBookTime(day, t, button) {
   button.classList.add("on");
   book.suggested = button.dataset.suggested === "1";
   if (book.move) return pickMoveTime(day, t);
-  // A pet's first visit always waits for a yes from us.
+  // Instant or a request: the server's pet rules decide (paste-in 104); before 104 runs, only pets we've seen.
   const fees = book.options.fees || [];
-  const instant = book.options.mode !== "approve" && book.pet.seen && !(book.flags && book.flags.length) && fees.length < 2;
+  const instant = book.options.mode !== "approve" && (book.instant != null ? book.instant : book.pet.seen) && !(book.flags && book.flags.length) && fees.length < 2;
   const box = document.getElementById("book-confirm");
   const notes = bookEl("textarea"); notes.rows = 2; notes.maxLength = 500; notes.placeholder = "Anything else we should know? (optional)";
   const label = instant ? "BOOK IT" : "SEND BOOKING REQUEST";
@@ -2141,7 +2156,7 @@ function pickBookTime(day, t, button) {
     go.disabled = true; go.textContent = "Sending…";
     let r;
     const p = { code: LINK_CODE, pet: book.pet.id, service: book.service, start: t, notes: notes.value.trim(), answers: answersText(), dontWant: (book.a.dontWant || "").trim(), earlier: earlierBox.checked,
-      flagged: Boolean(book.flags && book.flags.length), acknowledged: Boolean(ack && ack.checked), flagText: (book.flags || []).map((f) => FLAG_TEXT[f]).join("; "), vip: Boolean(book.vip), suggested: Boolean(book.suggested), feesOk: Boolean(feeAck && feeAck.checked) };
+      flagged: Boolean(book.flags && book.flags.length), acknowledged: Boolean(ack && ack.checked), flagText: (book.flags || []).map((f) => FLAG_TEXT[f]).join("; "), vip: Boolean(book.vip), suggested: Boolean(book.suggested), feesOk: Boolean(feeAck && feeAck.checked), lastGroom: book.a.lastGroom || "" };
     try {
       r = await callSystem("site_book_suggested", { p: p }, 30000);
       // Before paste-in 87 runs, that step doesn't exist yet: book the usual way.

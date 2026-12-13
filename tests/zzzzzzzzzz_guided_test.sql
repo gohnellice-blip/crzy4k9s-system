@@ -46,7 +46,7 @@ select pg_temp.check('the coat answer is remembered on the pet',
 set role anon;
 select pg_temp.check('bath & tidy, 14 lb → Bath and Tidy up to 20 lb',
   (select r -> 'service' ->> 'name' = 'Bath and Tidy, up to 20 lb'
-     from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"bath","coat":"full","lastGroom":"2to4"}') r));
+     from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"bath","coat":"full","lastGroom":"within12"}') r));
 select pg_temp.check('nails with no recent nail visit → single nail trim',
   (select r -> 'service' ->> 'name' = 'Nail Trim, single' from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"nails"}') r));
 select pg_temp.check('everything but the bath, 14 lb dog → Extraordinaire up to 40 lb',
@@ -69,8 +69,8 @@ select pg_temp.check('dog over 50 lb → no online service yet, so a look first'
   (select r ->> 'outcome' = 'look' from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000ea","want":"bath","coat":"shedding","lastGroom":"under2"}') r));
 select pg_temp.check('over 13 years → bookable, flagged senior',
   (select r -> 'flags' ? 'senior' from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000ec","want":"full","coat":"long_hair","lastGroom":"under2"}') r));
-select pg_temp.check('never groomed / over 4 months → bookable, flagged',
-  (select r -> 'flags' ? 'long_time' from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"full","coat":"full","lastGroom":"over4"}') r));
+select pg_temp.check('104: new to us, last groom over 4 months → consult first',
+  (select r ->> 'outcome' = 'look' and r -> 'reasons' ? 'long_new' from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"full","coat":"full","lastGroom":"over4"}') r));
 select pg_temp.check('"I''d rather talk to someone" → look first, free meet & greet and the $95 specialist consultation',
   (select r -> 'reasons' ? 'talk' and r -> 'consult' ->> 'name' = 'Free Consultation' and (r -> 'specialist' ->> 'price')::numeric = 95 and (r -> 'specialist' ->> 'minutes')::int = 45 from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"unsure","help":"talk"}') r));
 select pg_temp.check('another household''s pet gets nothing',
@@ -87,7 +87,7 @@ reset role;
 select pg_temp.check('staff get a note about the new pet, and its vet is saved',
   (select exists (select 1 from public.requests where client_id = '10000000-0000-0000-0000-0000000000e9' and kind = 'other' and details ->> 'notes' like '%Rex%'))
   and (select vet_clinic = 'HLAH' and rabies_status = 'vaccinated' from public.pet_health where pet_id = (select (r -> 'pet' ->> 'id')::uuid from newpet)));
--- A first visit waits for approval even in instant mode.
+-- 104: a new-to-us pet booking nails only books instantly (it used to wait as a first visit).
 update public.app_settings set value = to_jsonb('instant'::text) where key = 'client_booking';
 grant select on newpet to anon;
 set role anon;
@@ -98,11 +98,11 @@ create temp table slot as select d -> 'times' ->> 0 as t
  where jsonb_array_length(d -> 'times') > 0 limit 1;
 create temp table first as select public.site_book(jsonb_build_object('code', 'GUIDED2345', 'pet', (select r -> 'pet' ->> 'id' from newpet),
   'service', (select r -> 'service' ->> 'id' from nails), 'start', (select t from slot), 'answers', 'Nails only · nothing new')) r;
-select pg_temp.check('a pet''s first visit waits for approval, even with instant booking on',
-  (select r ->> 'status' = 'requested' from first));
+select pg_temp.check('104: a new-to-us pet booking nails only books instantly',
+  (select r ->> 'status' = 'booked' from first));
 reset role;
 select pg_temp.check('staff see the client''s answers on the request',
-  (select details ->> 'answers' = 'Nails only · nothing new' and details ->> 'booked' like '%first visit%'
+  (select details ->> 'answers' = 'Nails only · nothing new' and details ->> 'booked' = 'Booked instantly online'
      from public.requests where client_id = '10000000-0000-0000-0000-0000000000e9' and kind = 'appointment'));
 update public.app_settings set value = to_jsonb('approve'::text) where key = 'client_booking';
 
@@ -149,15 +149,15 @@ set role anon;
 select pg_temp.check('98a: new lump, has bitten, medication and "something different" each come back as their own flag (still bookable)',
   (select r ->> 'outcome' = 'book' and r -> 'flags' ? 'lump' and r -> 'flags' ? 'bite' and r -> 'flags' ? 'meds' and r -> 'flags' ? 'different'
      from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"full","coat":"full","lastGroom":"within8","concerns":["lump","bite","meds","different"]}') r));
-select pg_temp.check('98b: "Over 10 weeks ago" counts as a long time since the last groom',
-  (select r -> 'flags' ? 'long_time'
+select pg_temp.check('98b/104: new to us + "Over 10 weeks ago" = consult first',
+  (select r -> 'reasons' ? 'long_new'
      from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000ee","want":"full","coat":"full","lastGroom":"over10"}') r));
 select pg_temp.check('98c: "Within the last 8 weeks" with nothing ticked has no flags',
   (select r ->> 'outcome' = 'book' and jsonb_array_length(r -> 'flags') = 0
      from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"full","coat":"full","lastGroom":"within8"}') r));
 reset role;
 set role anon;
-select pg_temp.check('99l: "More than 12 weeks" counts as a long time since the last groom',
-  (select r -> 'flags' ? 'long_time'
+select pg_temp.check('99l/104: new to us + "More than 12 weeks" = consult first',
+  (select r -> 'reasons' ? 'long_new'
      from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000ee","want":"full","coat":"full","lastGroom":"over12"}') r));
 reset role;
