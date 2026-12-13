@@ -30,7 +30,7 @@ select pg_temp.check('no fee recorded and the cancel text has no fee line',
 select pg_temp.check('a phone call: staff enter when they were told (3 days ago) and it is free',
   (select fee_amount = 0 from public.cancellation_preview('30000000-0000-0000-0000-0000000fc002', now() - interval '3 days')));
 select pg_temp.check('with no earlier notice, 20 hours = 100%',
-  (select fee_amount = 100 from public.cancellation_preview('30000000-0000-0000-0000-0000000fc002')));
+  (select fee_amount = 113 from public.cancellation_preview('30000000-0000-0000-0000-0000000fc002')));
 reset role;
 -- An X text sent 30 hours ago: their next visit then was the one 10 hours from now (40 hours' notice = 50%)
 insert into public.messages (client_id, direction, phone, body, status, created_at)
@@ -40,11 +40,11 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
 select pg_temp.check('an X text counts from when it was sent, for their next visit only',
   (select fee_percent = 50 from public.cancellation_preview('30000000-0000-0000-0000-0000000fc003'))
   and (select fee_percent = 100 from public.cancellation_preview('30000000-0000-0000-0000-0000000fc002')));
-select public.cancel_appointment('30000000-0000-0000-0000-0000000fc003', 50, 'Texted X');
+select public.cancel_appointment('30000000-0000-0000-0000-0000000fc003', 56.50, 'Texted X');
 reset role;
 select pg_temp.check('the fee and the cancel text match the told-us time',
-  exists (select 1 from public.balances where appointment_id = '30000000-0000-0000-0000-0000000fc003' and amount = 50 and reason like '%told us%')
-  and exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000fc003' and template = 'cancelled' and body like '%$50.00 (50%)%'));
+  exists (select 1 from public.balances where appointment_id = '30000000-0000-0000-0000-0000000fc003' and amount = 56.50 and reason like '%told us%')
+  and exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000fc003' and template = 'cancelled' and body like '%$56.50 (50% + HST)%'));
 select pg_temp.check('notice never counts from before the visit was booked',
   private.cancel_told_at('30000000-0000-0000-0000-0000000fc002', now() - interval '60 days') >= now() - interval '20 days' - interval '1 minute');
 

@@ -25,9 +25,9 @@ select pg_temp.check('ready for pickup: the total with HST and how to pay (Sophi
     like 'Hi Mona! Pickles is ready for pickup! Total: $77.97 (incl. HST). e-Transfer to crzy4k9s@gmail.com, or cash, credit or debit here (no Amex or Discover).%');
 -- late cancel: 30 hours ahead = 50%
 update public.appointments set status = 'cancelled', cancelled_at = now() where id = '30000000-0000-0000-0000-00000000f9a1';
-select pg_temp.check('cancelling with 24-48 hrs notice: the text says the 50% fee ($40.00) goes on the next visit',
+select pg_temp.check('cancelling with 24-48 hrs notice: the text says the 50% fee + HST ($45.20) goes on the next visit',
   exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-00000000f9a1' and template = 'cancelled'
-          and body like '%late-cancellation fee of $40.00 (50%) applies and will be added to your next visit.%'));
+          and body like '%late-cancellation fee of $45.20 (50% + HST) applies and will be added to your next visit.%'));
 -- closed today: no fee, its own text
 create temp table closed (n integer);
 grant all on closed to authenticated;

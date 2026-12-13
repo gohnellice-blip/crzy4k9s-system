@@ -37,13 +37,13 @@ set role authenticated;
 -- The reason line says exactly why there's no fee.
 create temp table p93 as select * from public.cancellation_preview('30000000-0000-0000-0000-0000000093b1');
 select pg_temp.check('93a: under 24 h with the VIP pass: $0, full fee shown, reason says the pass covers it',
-  (select fee_amount = 0 and full_fee = 25 and policy_percent = 100 and pass_available
-          and reason like '% h notice: under 24 h = 100% of $25.00 = $25.00. VIP life happens pass (unused this year) covers it: $0.' from p93));
+  (select fee_amount = 0 and full_fee = 28.25 and policy_percent = 100 and pass_available
+          and reason like '% h notice: under 24 h = 100% of $25.00 = $25.00 + HST = $28.25. VIP life happens pass (unused this year) covers it: $0.' from p93));
 -- "Charge the fee instead": staff can skip the pass; the fee is charged and the pass stays unused.
-select public.cancel_appointment('30000000-0000-0000-0000-0000000093b1', 25, 'Test: charge instead', null, false);
+select public.cancel_appointment('30000000-0000-0000-0000-0000000093b1', 28.25, 'Test: charge instead', null, false);
 select pg_temp.check('93b: "Charge the fee instead" records the full fee and says the pass wasn''t used',
   exists (select 1 from public.balances where appointment_id = '30000000-0000-0000-0000-0000000093b1' and status = 'open'
-           and amount = 25 and reason like '%VIP pass not used%'));
+           and amount = 28.25 and reason like '%VIP pass not used%'));
 reset role;
 select pg_temp.check('93c: a late cancel that was charged breaks the VIP streak',
   not (private.client_rewards('10000000-0000-0000-0000-0000000093a1') ->> 'member')::boolean
@@ -82,12 +82,12 @@ set role authenticated;
 update public.appointments set starts_at = now() + interval '30 hours', ends_at = now() + interval '30 hours 30 minutes'
  where id = '30000000-0000-0000-0000-0000000093b5';
 select pg_temp.check('93h: 24 to 48 h = 50%, said plainly',
-  (select fee_amount = 12.5 and not pass_available and reason like '% h notice: 24 to 48 h = 50% of $25.00 = $12.50.'
+  (select fee_amount = 14.13 and not pass_available and reason like '% h notice: 24 to 48 h = 50% of $25.00 = $12.50 + HST = $14.13.'
      from public.cancellation_preview('30000000-0000-0000-0000-0000000093b5')));
 select pg_temp.check('93i: no-show preview gives the same kind of reason',
-  public.no_show_preview('30000000-0000-0000-0000-0000000093b5') ->> 'reason' = 'No-show: 100% of $25.00 = $25.00.');
+  public.no_show_preview('30000000-0000-0000-0000-0000000093b5') ->> 'reason' = 'No-show: 100% of $25.00 + HST = $28.25.');
 select pg_temp.check('93j: the old way of cancelling (no pass choice) still works',
-  public.cancel_appointment('30000000-0000-0000-0000-0000000093b5', 12.5, 'Test plain') = 12.5);
+  public.cancel_appointment('30000000-0000-0000-0000-0000000093b5', 14.13, 'Test plain') = 14.13);
 reset role;
 reset request.jwt.claim.sub;
 -- Visitors can't preview a no-show.
