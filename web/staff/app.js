@@ -440,7 +440,7 @@ async function openClient(id, tab) {
   const pick = 'id, starts_at, ends_at, status, notes, appointment_items ( description, final_price, quoted_price, pet_id, service_id, pets ( id, name, species ) ), appointment_staff ( staff_id, staff ( display_name ) )';
   const [cl, up, past, fees, rwRes, vnotes, changes] = await Promise.all([
     db.from('clients').select(`id, first_name, last_name, phone, email, address, alternate_contact, staff_notes, text_consent, text_stopped_at,
-        text_alt_name, text_alt_phone, text_alt_on, text_alt_access, status,
+        text_alt_name, text_alt_phone, text_alt_on, text_alt_access, status, blocked_at,
         pets ( id, name, species, breed, weight_lbs, birth_date, age_note, status, estimate_hold, needs_both_groomers, shauntra_ok,
                pet_health ( vet_clinic, vet_notes, rabies_status, rabies_expires ),
                pet_care_notes ( kind, body, created_at ) )`).eq('id', id).single(),
@@ -464,6 +464,7 @@ async function openClient(id, tab) {
 
   // ---- top card ----
   const badges = [
+    c.blocked_at ? el('button', { class: 'badge-chip blocked', onclick: () => { clientTab = 'details'; drawTab(); } }, '⛔ Blocked from booking online ›') : null,
     rw?.member ? el('span', { class: 'badge-chip vip' }, '⭐ VIP' + (rw.pass_ready ? ' · pass unused' : '')) : null,
     owing > 0 ? el('button', { class: 'badge-chip money', onclick: () => openFees(c.id, name, again) }, '💲 Owes ' + money(owing) + ' ›') : null,
     signupBadge(c.id),
@@ -622,6 +623,7 @@ async function openClient(id, tab) {
         + (c.text_alt_access === 'full' ? ' · full access' : ' · texts only'), 'wide') : null,
       fact('Email (for e-Transfers)', c.email, 'wide')),
       el('button', { class: 'd-btn c-edit', onclick: () => editClient(c, () => again('details')) }, '✏️ Edit contact details')),
+    blockSection(c, name, () => again('details')),
     section('Sign-up', signupMissing.has(c.id)
       ? el('div', {}, signupBadge(c.id), el('p', { class: 'muted' }, 'They finish it when they sign in on the client site.'))
       : el('p', { class: 'line' }, '✓ Welcome, details and policies all done.')),
@@ -2421,10 +2423,11 @@ $('open-more').addEventListener('click', (e) => {
   $('open-more').classList.toggle('on', !m.hidden); document.body.classList.toggle('more-open', !m.hidden);
 });
 document.addEventListener('click', (e) => { if (!$('more-menu').hidden && !e.target.closest('#more-menu, #open-more')) closeMore(); });
-for (const id of ['open-requests', 'open-learn', 'open-settings', 'open-cashout', 'close-day'])
+for (const id of ['open-requests', 'open-learn', 'open-settings', 'open-cashout', 'open-blocked', 'close-day'])
   $(id).addEventListener('click', closeMore);
 $('open-settings').addEventListener('click', () => showSettings());
 $('open-cashout').addEventListener('click', () => showToClose());
+$('open-blocked').addEventListener('click', () => showBlocked());
 // Swipe left/right on the day to change day (like flipping a page). The arrows still work.
 {
   let sx = 0, sy = 0, st = 0;
@@ -3087,6 +3090,72 @@ function offersLine(o) {
     : o.state === 'stopped' ? 'Off (they replied STOP)'
     : o.state === 'error' ? 'Couldn\'t check' : 'No (not asked, no visit in 2 years)';
 }
+// Client page, Details: "Online booking" — block / unblock with a private reason (paste-in 102).
+// Blocking only stops ONLINE booking (page, schedule, texts). Visits already booked stay; staff can still book.
+function missedLine(m) {
+  if (!m || !Number(m.total)) return 'None in the last 12 months';
+  return m.total + ' in the last 12 months (' + [m.no_shows ? m.no_shows + ' no-show' + (m.no_shows > 1 ? 's' : '') : '',
+    m.late ? m.late + ' late cancel' + (m.late > 1 ? 's' : '') + ' / move' + (m.late > 1 ? 's' : '') : ''].filter(Boolean).join(', ') + ')';
+}
+function blockSection(c, name, after) {
+  const fact = (label, value, cls = '') => el('div', { class: 'fact ' + cls }, el('span', {}, label), el('strong', {}, value || '—'));
+  const box = el('section', { class: 'd-box' }, el('h3', {}, 'Online booking'), el('p', { class: 'muted' }, 'Checking…'));
+  db.rpc('staff_block_status', { p_client: c.id }).then(({ data, error }) => {
+    if (error) { box.replaceChildren(el('h3', {}, 'Online booking'), el('p', { class: 'error' }, error.message)); return; }
+    const msg = el('p', { class: 'error' });
+    const last = (data.history || []).find((h) => h.action === 'block');
+    const facts = el('div', { class: 'facts' },
+      fact('Status', data.blocked_at ? 'Blocked since ' + shortDate.format(new Date(data.blocked_at)) : 'Can book online'),
+      data.blocked_at && last ? fact('Private reason', last.reason + (last.by ? ' (' + last.by + ')' : ''), 'wide') : null,
+      fact('Missed visits', missedLine(data.missed), 'wide'));
+    const record = (data.history || []).length ? el('details', { class: 'c-more-list' }, el('summary', {}, 'Block record (' + data.history.length + ')'),
+      ...data.history.map((h) => el('div', { class: 'line-item small' },
+        el('span', {}, el('b', {}, h.action === 'block' ? 'Blocked' : 'Unblocked'), ' · ' + h.reason),
+        el('span', { class: 'muted' }, shortDate.format(new Date(h.at)) + (h.by ? ' · ' + h.by : ''))))) : null;
+    const why = el('textarea', { rows: '2', placeholder: data.blocked_at ? 'Why unblock? (optional, private)' : 'Private reason (only staff see this)' });
+    const form = el('div', { class: 'confirm', hidden: true }, why,
+      el('p', { class: 'muted' }, data.blocked_at
+        ? 'They can book online again right away.'
+        : (c.first_name || 'They') + ' will see "please text or call us" when they try to book online. No reason is shown. Visits already booked stay until you review them.'),
+      el('button', { class: data.blocked_at ? 'secondary' : 'danger', onclick: async () => {
+        msg.textContent = '';
+        const r = data.blocked_at
+          ? await db.rpc('staff_unblock_client', { p_client: c.id, p_reason: why.value || null })
+          : await db.rpc('staff_block_client', { p_client: c.id, p_reason: why.value });
+        if (r.error) { msg.textContent = r.error.hint || r.error.message; return; }
+        if (!data.blocked_at && r.data?.upcoming) alert(name + ' is blocked. ' + r.data.upcoming + (r.data.upcoming === 1 ? ' visit is' : ' visits are') + ' still booked: look at them on the Visits tab.');
+        after();
+      } }, data.blocked_at ? 'Unblock' : 'Block online booking'),
+      el('button', { class: 'link', onclick: () => { form.hidden = true; open.hidden = false; } }, 'Never mind'), msg);
+    const open = el('button', { class: 'd-btn', onclick: () => { form.hidden = false; open.hidden = true; why.focus(); } },
+      data.blocked_at ? '✓ Unblock…' : '⛔ Block online booking…');
+    box.replaceChildren(el('h3', {}, 'Online booking'), facts, record, open, form);
+  });
+  return box;
+}
+
+// More > Blocked clients: who's blocked (and why), plus "To review": 3+ missed visits in 12 months.
+// The system never blocks anyone by itself.
+async function showBlocked() {
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading…'), closeBtn()));
+  const { data, error } = await db.rpc('staff_blocked_list');
+  if (error) { box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'error' }, error.message), closeBtn())); return; }
+  const row = (x, sub, right) => el('button', { class: 'c-visit', onclick: () => openClient(x.id, 'details') },
+    el('span', { class: 'c-visit-when' }, x.name), el('span', { class: 'c-visit-what' }, sub), el('span', { class: 'c-visit-end' }, right || ''));
+  const blocked = data.blocked || [], review = data.review || [];
+  box.replaceChildren(el('div', { class: 'detail-card' },
+    el('div', { class: 'c-title' }, el('h2', {}, '⛔ Blocked clients'), closeBtn()),
+    el('p', { class: 'muted' }, 'Blocked clients can\'t book online: they\'re asked to text or call. Tap a name to unblock or see the record.'),
+    el('section', { class: 'd-box' }, el('h3', {}, 'Blocked (' + blocked.length + ')'),
+      ...(blocked.length ? blocked.map((x) => row(x, 'Since ' + shortDate.format(new Date(x.since)) + ' · ' + (x.reason || ''),
+        x.upcoming ? x.upcoming + ' booked' : '')) : [el('p', { class: 'line' }, 'Nobody is blocked.')])),
+    el('section', { class: 'd-box' }, el('h3', {}, 'To review (' + review.length + ')'),
+      el('p', { class: 'muted' }, '3 or more missed visits in the last 12 months (no-shows, cancels or moves with under 48 hours\' notice). Only a suggestion.'),
+      ...(review.length ? review.map((x) => row(x, missedLine(x.missed))) : [el('p', { class: 'line' }, 'Nobody right now.')]))));
+}
+
 // Client page, Details: where they stand + "Turn offers off" (staff can never turn them on: only the client can say yes).
 function offersFact(clientId) {
   const value = el('strong', {}, '…');

@@ -80,6 +80,8 @@ let petIndex = 0; // which pet the questions are about right now (0 = first pet)
 
 // Change this whenever the policy wording on the last screen changes,
 // so your sheet shows which version each client agreed to.
+// Shown when staff have blocked online booking for this client (paste-in 102). No reason, ever.
+const BLOCKED_NOTE = "To book your next visit, please text or call us at (905) 960-2142. We'll be happy to help.";
 const POLICY_VERSION = "Policies v3.3 - 2026-12-06";
 
 // How many screens deep the client is (so Back never leaves the site).
@@ -1674,6 +1676,8 @@ async function showBooking() {
   const o = book.options;
   if (!o.ok) {
     if (o.error === "checkin") { location.replace("#screen-checkin"); return; }
+    // Blocked by staff (paste-in 102): a polite note, never a reason.
+    if (o.error === "blocked") { book.options = null; err.textContent = BLOCKED_NOTE; err.hidden = false; return; }
     err.textContent = "Sorry, booking isn't available right now. Please call us at (905) 960-2142.";
     err.hidden = false; return;
   }
@@ -2118,6 +2122,7 @@ function pickBookTime(day, t, button) {
     if (!r.ok) {
       msg.textContent = r.error === "taken" ? "Sorry, that time was just taken. Please pick another."
         : r.error === "rabies" ? RABIES_REQUIRED + " " + RABIES_NEXT
+        : r.error === "blocked" ? BLOCKED_NOTE
         : r.error === "vip" ? "This free visit has already been booked or used. The next one opens after the next groom."
         : "Sorry, that didn't go through. Please try again or call us.";
       msg.hidden = false; go.disabled = false; go.textContent = label;
@@ -2985,7 +2990,7 @@ async function showPlans() {
       yes.disabled = no.disabled = sendNote.disabled = true;
       let a;
       try { a = await callSystem("site_plan_answer", { p: { code: LINK_CODE, plan: pl.id, approve: approve, note: note.value.trim() } }, 60000); } catch (e) { a = { ok: false }; }
-      if (!a.ok) { msg.textContent = "Sorry, that didn't go through. Please try again or call us."; msg.hidden = false; yes.disabled = no.disabled = sendNote.disabled = false; return; }
+      if (!a.ok) { msg.textContent = a.error === "blocked" ? BLOCKED_NOTE : "Sorry, that didn't go through. Please try again or call us."; msg.hidden = false; yes.disabled = no.disabled = sendNote.disabled = false; return; }
       card.replaceChildren(bookEl("p", "book-confirm-title", approve ? "✓ All booked!" : "✓ Thanks, we'll be in touch"),
         bookEl("p", null, approve
           ? a.booked + " visits are on your appointments now." + (a.moved ? " " + a.moved + " had to move to the closest open time." : "") + (a.missed ? " We'll call you about " + a.missed + " that need a different date." : "")
