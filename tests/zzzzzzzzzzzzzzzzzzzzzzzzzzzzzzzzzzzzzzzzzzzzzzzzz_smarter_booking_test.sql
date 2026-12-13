@@ -52,6 +52,13 @@ select pg_temp.check('87f: a time that fills a gap exactly scores higher than on
   > private.time_score(array['00000000-0000-0000-0000-00000000000e'::uuid], ((select d from d87) + time '14:45') at time zone 'America/Toronto', 15, null, null));
 
 -- "Why can't I book here?"
+-- 105: make the test pet a regular on plan (a groom 20 days ago), so the last-spot rule doesn't apply here.
+set session_replication_role = replica;
+insert into public.appointments (id, client_id, starts_at, ends_at, status, allow_overlap)
+values ('30000000-0000-0000-0000-0000000087f9', '10000000-0000-0000-0000-0000000000c5', now() - interval '20 days', now() - interval '20 days' + interval '1 hour', 'done', true);
+insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price)
+values ('30000000-0000-0000-0000-0000000087f9', '20000000-0000-0000-0000-0000000000c5', (select id from g87), 'Groom', 70);
+set session_replication_role = origin;
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
 create temp table w87 as select
@@ -64,6 +71,7 @@ select pg_temp.check('87g: why-not explains an already-booked time', (select bus
 select pg_temp.check('87h: why-not explains the no-gaps rule for clients', (select gap ->> 'staff' like 'Open:%' and gap ->> 'online' like '%gap%' from w87));
 select pg_temp.check('87b: why-not explains the latest online finish', (select late ->> 'staff' like 'Open:%' and late ->> 'online' like '%latest online finish%' from w87));
 select pg_temp.check('87i: why-not says when clients CAN book it', (select open ->> 'online' = 'Clients can book this time online.' from w87));
+delete from public.appointments where id = '30000000-0000-0000-0000-0000000087f9';
 set role anon;
 select pg_temp.check('87j: clients can''t use why-not', (select count(*) = 0 from pg_proc p where p.proname = 'staff_why_not' and has_function_privilege('anon', p.oid, 'execute')));
 reset role;
