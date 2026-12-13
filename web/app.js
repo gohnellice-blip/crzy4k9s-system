@@ -543,15 +543,24 @@ function dogGroom(coat, weightValue) {
                               && (s.maxLbs == null || Number(s.maxLbs) >= lbs))
                   .sort((a, b) => (a.maxLbs == null) - (b.maxLbs == null) || Number(a.maxLbs) - Number(b.maxLbs))[0] || null;
 }
-function catGroom(coatValue) {
+// A cat's groom from the menu (107): coat and weight (UP TO 15 LBS / OVER 15 LBS; no weight = the starting price).
+function catGroom(coatValue, weightValue) {
   const key = { "SHORT HAIR": "short_hair", "LONG HAIR": "long_hair", HAIRLESS: "hairless" }[coatValue];
-  return (priceList || []).find((s) => s.category === "groom" && s.species === "cat" && s.coat === key) || null;
+  const big = /OVER/i.test(weightValue || "");
+  return (priceList || []).filter((s) => s.category === "groom" && s.species === "cat" && s.coat === key
+                                        && (big ? s.maxLbs == null : true))
+                          .sort((a, b) => (a.maxLbs == null) - (b.maxLbs == null) || Number(a.maxLbs) - Number(b.maxLbs))[0] || null;
 }
 function programItem() { return menuItem("Puppy or Kitten Program, up to 8 months"); }
 function fillMenuPrices() {
   document.querySelectorAll("[data-price-of]").forEach(function (el) {
     const item = menuItem(el.dataset.priceOf);
     el.textContent = item ? money(item.price) : "(ask us)";
+  });
+  // 107: the regular (à la carte) price of a monthly service, from the same menu.
+  document.querySelectorAll("[data-alacarte-of]").forEach(function (el) {
+    const item = menuItem(el.dataset.alacarteOf);
+    el.textContent = item ? money(item.alacarte != null ? item.alacarte : item.price) : "(ask us)";
   });
 }
 
@@ -561,7 +570,6 @@ async function showEstimate() {
   fillMenuPrices();
   const result = recommend();
   const isDog = answers.petType === "DOG";
-  const breed = document.getElementById("breed").value;
   const services = ticked(document.getElementById("preferences-form"), "service");
   const wants = function (name) { return services.indexOf(name) !== -1; };
 
@@ -571,7 +579,7 @@ async function showEstimate() {
   show("est-free", result.kind === "free");
   const program = programItem();
   document.getElementById("est-program").textContent = (answers.petType === "CAT" ? "Kitten" : "Puppy") + " Program (6 to 8 months): "
-    + (program ? money(program.price) + " plus HST" : "we'll confirm the price with you") + ". A gentle, happy introduction to grooming.";
+    + (program ? "starting at " + money(program.price) + " plus HST" : "we'll confirm the price with you") + ". A gentle, happy introduction to grooming.";
   show("est-program", result.kind === "program");
   show("est-fearful", answers.temperamentConsult);
 
@@ -583,26 +591,26 @@ async function showEstimate() {
     ? "Starting at " + money(dog.price) + " plus HST (" + dog.name + ")"
     : "We'll confirm " + (document.getElementById("pet-name-input").value.trim() || "your dog") + "'s estimate with you.";
   show("est-dog", isDog && !answers.weightConsult);
-  const cat = !isDog ? catGroom(answers.coat) : null;
+  const cat = !isDog ? catGroom(answers.coat, answers.weight) : null;
   document.getElementById("est-cat").textContent = cat
     ? "Starting at " + money(cat.price) + " plus HST (" + cat.name + ")" : "We'll confirm your cat's estimate with you.";
   show("est-cat", !isDog);
   show("est-warn", answers.historyWarn && !youngster);
 
   show("est-monthly", wants("Monthly maintenance"));
+  document.querySelectorAll("#est-monthly [data-only]").forEach((li) => { li.hidden = li.dataset.only !== (isDog ? "dog" : "cat"); });
   show("est-alacarte", wants("A la carte"));
   // À la carte: the single services and add-ons on the menu for this pet (one price list).
   const kind = isDog ? "dog" : "cat";
   const alc = document.getElementById("est-alacarte-list"); alc.replaceChildren();
+  // 107: the regular price for monthly services (à la carte), "starting at" for everything.
   (priceList || []).filter((s) => (s.category === "add_on" || s.name === "Nail Trim, single" || s.name === "Nail Trim and Then Some (nails, eyes, ears)")
                                   && (s.species === "any" || s.species === kind))
-    .forEach(function (s) { const li = document.createElement("li"); li.textContent = s.name + ": " + money(s.price) + " plus HST"; alc.append(li); });
+    .forEach(function (s) { const li = document.createElement("li"); li.textContent = s.name + ": starting at " + money(s.alacarte != null ? s.alacarte : s.price) + " plus HST"; alc.append(li); });
   if (!alc.children.length) { const li = document.createElement("li"); li.textContent = "Ask us for prices"; alc.append(li); }
-  // Cats that need extra time: Maine Coon or over 15 lb. (Dogs are priced by coat from the menu.)
-  const extraCoat = !isDog && (/maine coon/i.test(breed) || answers.weight === "OVER 15 LBS");
-  show("est-coat", extraCoat);
+  // Cats are priced by weight from the menu now (107), so no separate "large cats may cost more" note.
   // Must tick: price may be higher (whenever a higher-price note shows).
-  setAck("ack-price", extraCoat || (answers.historyWarn && !youngster));
+  setAck("ack-price", answers.historyWarn && !youngster);
   // Must switch on: anything other than "Relaxed and comfortable being handled".
   setAck("ack-temp", answers.temperament !== "Relaxed and comfortable being handled");
 
@@ -627,9 +635,8 @@ function recommendationText() {
   const dog = answers.petType === "DOG" ? dogGroom(answers.coat, answers.weight) : null;
   if (dog) text += " | Est. from " + money(dog.price) + " (" + dog.name + ")";
   if (answers.petType === "CAT") {
-    const cat = catGroom(answers.coat);
-    if (answers.coat) text += " | " + answers.coat + (cat ? " est. from " + money(cat.price) : "");
-    if (answers.weight === "OVER 15 LBS") text += " | LARGE CAT (over 15 lbs): increased cost";
+    const cat = catGroom(answers.coat, answers.weight);
+    if (answers.coat) text += " | " + answers.coat + (cat ? " est. from " + money(cat.price) + " (" + cat.name + ")" : "");
   }
   return text;
 }
@@ -2187,14 +2194,18 @@ function pickBookTime(day, t, button) {
   const earlier = bookEl("label", "tick");
   const earlierBox = document.createElement("input"); earlierBox.type = "checkbox";
   earlier.append(earlierBox, bookEl("span", null, "Let me know if an earlier time opens up"));
-  box.replaceChildren(
+  box.replaceChildren(...[
     bookEl("p", "book-confirm-title", (book.pet.species === "cat" ? "🐱 " : "🐶 ") + book.pet.name + " · " + book.serviceName),
     bookEl("p", null, dayLabel.format(new Date(day.date + "T12:00:00Z")) + " at " + timeLabel(t.slice(11))),
     book.vip ? bookEl("p", null, "Free: a VIP thank-you 💜")
     : day.estimate == null
       ? bookEl("p", null, "Estimate: Shauntra or Ellice will confirm " + book.pet.name + "'s estimate with you before the visit.")
-      : bookEl("p", null, "Estimate: " + dollars(day.estimate) + " plus HST" + (day.timing ? " (" + day.timing + " pricing, as it's been a while since the last visit)" : "") + ". Estimates are subject to change based on condition."),
-    notes, ackLabel, feeBox, earlier, go, msg);
+      : bookEl("p", null, "Estimate: starting at " + dollars(day.estimate) + " plus HST" + (day.timing ? " (" + day.timing + " pricing, as it's been a while since the last visit)" : "") + ". Estimates are subject to change based on condition."),
+    // 107: monthly services off a year plan show what the program price would be (never blocks booking).
+    !book.vip && day.estimate != null && day.priceRule === "regular" && day.programPrice != null && Number(day.programPrice) < Number(day.estimate)
+      ? bookEl("p", "hint", "On a routine year plan, this visit starts at " + dollars(day.programPrice) + " plus HST. Routine schedules are the best way to keep costs low and predictable.")
+      : null,
+    notes, ackLabel, feeBox, earlier, go, msg].filter(Boolean));   // empty parts left out (a null would show as text)
   box.hidden = false;
   box.scrollIntoView({ behavior: "smooth", block: "center" });
   go.addEventListener("click", async function () {
@@ -3069,10 +3080,13 @@ async function showPlans() {
   box.replaceChildren(...r.plans.map(function (pl) {
     const card = bookEl("div", "book-confirm plan-card");
     card.append(bookEl("p", "book-confirm-title", "Your year ahead for " + (pl.species === "cat" ? "🐱 " : "🐶 ") + pl.pet),
-      bookEl("p", null, pl.service + ", every " + pl.weeks + " weeks" + (pl.groomer ? " with " + pl.groomer : "") + (pl.estimate == null ? ". Shauntra or Ellice will confirm the estimate with you." : ". Estimate " + dollars(pl.estimate) + " plus HST per visit. Estimates are subject to change based on condition.")));
+      bookEl("p", null, pl.service + ", every " + pl.weeks + " weeks" + (pl.groomer ? " with " + pl.groomer : "") + (pl.estimate == null ? ". Shauntra or Ellice will confirm the estimate with you."
+        // 107: monthly services: the program price while visits stay on this schedule; the regular price if a visit moves later.
+        : pl.regular != null ? ". Program price: starting at " + dollars(pl.estimate) + " plus HST per visit while visits stay on this schedule. If a visit moves later than the schedule, the regular price applies to that visit (starting at " + dollars(pl.regular) + " plus HST). Estimates are subject to change based on condition."
+        : ". Estimate: starting at " + dollars(pl.estimate) + " plus HST per visit. Estimates are subject to change based on condition.")));
     const ul = bookEl("ul", "book-reasons");
     pl.visits.forEach((v) => ul.append(bookEl("li", null, v)));
-    card.append(ul, bookEl("p", "hint", "Pre-booking keeps " + pl.pet + "'s coat and skin on track and saves you rebooking every visit. Our cancellation policy applies to each visit."));
+    card.append(ul, bookEl("p", "hint", "Routine schedules are the best way to keep " + pl.pet + "'s coat and skin on track, and to keep costs low and predictable. Approving books every visit above" + (pl.regular != null ? " and is your OK to this pricing" : "") + ". Our cancellation policy applies to each visit."));
     const msg = bookEl("p", "status"); msg.hidden = true;
     const yes = bookEl("button", "pill", "APPROVE ALL"); yes.type = "button";
     const no = bookEl("button", "skip", "I NEED CHANGES"); no.type = "button";

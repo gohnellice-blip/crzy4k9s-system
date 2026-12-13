@@ -375,7 +375,7 @@
         <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 50 LBS" data-go="screen-dogcoat">UP TO 50 LBS</button>
         <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 60 LBS" data-go="screen-dogcoat">UP TO 60 LBS</button>
         <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="OVER 60 LBS" data-consult data-go="screen-dogcoat">OVER 60 LBS</button>
-        <!-- Cats: only need to know if it's a large cat. OVER 15 LBS shows the large-cat pricing note. -->
+        <!-- Cats: priced by weight from the menu (107): UP TO 15 LBS / OVER 15 LBS. -->
         <button type="button" class="pill choice" data-track="cat" data-answer="weight" data-value="UP TO 15 LBS" data-go="screen-coat">UP TO 15 LBS</button>
         <button type="button" class="pill choice" data-track="cat" data-answer="weight" data-value="OVER 15 LBS" data-go="screen-coat">OVER 15 LBS</button>
       </div>
@@ -493,13 +493,19 @@
           <p id="est-warn" hidden>Pets who need extra care and handling, whether for comfort, size, or because it's been a while since their last groom, may have a higher estimate. We'll always check with you before any price changes.</p>
         </div>
 
-        <!-- Monthly maintenance packages -->
+        <!-- Monthly maintenance (107): program price on a routine year plan, regular (à la carte) price otherwise. Both from the live menu. -->
         <div id="est-monthly" hidden>
-          <h3>Monthly maintenance packages</h3>
-          <p>Nail Trim — <span data-price-of="Nail Trim, 4-week plan"></span> plus HST on a 4-week plan (<span data-price-of="Nail Trim, up to 8-week plan"></span> up to 8 weeks, <span data-price-of="Nail Trim, single"></span> single visit)</p>
-          <p>Nail Trim and Then Some (nails, eyes &amp; ears) — starting at <span data-price-of="Nail Trim and Then Some (nails, eyes, ears)"></span> plus HST</p>
-          <p>Nail Trim Extraordinaire (everything but the bath) — <span data-price-of="Nail Trim Extraordinaire, dog up to 40 lb"></span> (dogs up to 40 lb) / <span data-price-of="Nail Trim Extraordinaire, dog over 40 lb"></span> (dogs over 40 lb) / <span data-price-of="Feline Nail Trim Extraordinaire"></span> (cats) / <span data-price-of="Feline Nail Trim Extraordinaire, large cat"></span> (large cats), plus HST</p>
-          <p class="price">Monthly pricing applies after initial visit, with a pre-booked schedule.</p>
+          <h3>Monthly maintenance</h3>
+          <p>Between full grooms. Program prices are for pets booked on a routine year plan with us, with visits kept on schedule. Otherwise, the regular price applies.</p>
+          <ul class="est-prices">
+            <li>Nail Trim: starting at <span data-price-of="Nail Trim, 4-week plan"></span> on a 4-week plan (<span data-price-of="Nail Trim, up to 8-week plan"></span> up to 8 weeks). Regular: starting at <span data-price-of="Nail Trim, single"></span>.</li>
+            <li>Nail Trim and Then Some (nails, eyes &amp; ears): starting at <span data-price-of="Nail Trim and Then Some (nails, eyes, ears)"></span> on a plan. Regular: starting at <span data-alacarte-of="Nail Trim and Then Some (nails, eyes, ears)"></span>.</li>
+            <li data-only="dog">Everything but the bath, dogs up to 40 lb: starting at <span data-price-of="Nail Trim Extraordinaire, dog up to 40 lb"></span> on a plan. Regular: starting at <span data-alacarte-of="Nail Trim Extraordinaire, dog up to 40 lb"></span>.</li>
+            <li data-only="dog">Everything but the bath, dogs over 40 lb: starting at <span data-price-of="Nail Trim Extraordinaire, dog over 40 lb"></span> on a plan. Regular: starting at <span data-alacarte-of="Nail Trim Extraordinaire, dog over 40 lb"></span>.</li>
+            <li data-only="cat">Everything but the bath, cats up to 15 lb: starting at <span data-price-of="Feline Nail Trim Extraordinaire"></span> on a plan. Regular: starting at <span data-alacarte-of="Feline Nail Trim Extraordinaire"></span>.</li>
+            <li data-only="cat">Everything but the bath, cats over 15 lb: starting at <span data-price-of="Feline Nail Trim Extraordinaire, large cat"></span> on a plan. Regular: starting at <span data-alacarte-of="Feline Nail Trim Extraordinaire, large cat"></span>.</li>
+          </ul>
+          <p class="price">Routine schedules are the best way to keep costs low and predictable. All prices are estimates, plus HST, and may change based on your pet's condition.</p>
         </div>
 
         <!-- A la carte -->
@@ -509,8 +515,6 @@
           <ul id="est-alacarte-list"></ul>
         </div>
 
-        <!-- Cats that need extra time: Maine Coon and cats over 15 lb (dog coats are priced by coat now, 106) -->
-        <p id="est-coat" hidden>Some coats need extra care and skill, which can increase the cost of full service grooming and monthly packages.</p>
 
         <!-- Always shown -->
         <p>Please note our pricing estimates are based on a maintenance schedule and pricing may vary depending on coat condition, temperament, and service details. <span id="est-consult-note">Schedule a FREE consultation and receive a more accurate price estimate for your pet.</span></p>

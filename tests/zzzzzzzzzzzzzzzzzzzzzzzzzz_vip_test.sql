@@ -75,7 +75,7 @@ with v as (
   values ('10000000-0000-0000-0000-0000000fa001', now() + interval '20 hours', now() + interval '21 hours', 'booked', true) returning id)
 insert into vip_appt select id from v;
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price)
-select (select id from vip_appt), '20000000-0000-0000-0000-0000000fa001', s.id, s.name, 50 from public.services s where s.name = 'Nail Trim, single';
+select (select id from vip_appt), '20000000-0000-0000-0000-0000000fa001', s.id, s.name, 50 from public.services s where s.name = 'Ear Cleaning';  -- 107: a one-price service (nail prices now follow the year-plan rule)
 grant select on vip_appt to authenticated;
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
