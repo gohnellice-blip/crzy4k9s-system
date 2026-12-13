@@ -373,7 +373,7 @@
         <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 30 LBS" data-go="screen-dogcoat">UP TO 30 LBS</button>
         <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 40 LBS" data-go="screen-dogcoat">UP TO 40 LBS</button>
         <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 50 LBS" data-go="screen-dogcoat">UP TO 50 LBS</button>
-        <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 60 LBS" data-go="screen-dogcoat">50 TO 60 LBS</button>
+        <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="UP TO 60 LBS" data-go="screen-dogcoat">UP TO 60 LBS</button>
         <button type="button" class="pill choice" data-track="dog" data-answer="weight" data-value="OVER 60 LBS" data-consult data-go="screen-dogcoat">OVER 60 LBS</button>
         <!-- Cats: only need to know if it's a large cat. OVER 15 LBS shows the large-cat pricing note. -->
         <button type="button" class="pill choice" data-track="cat" data-answer="weight" data-value="UP TO 15 LBS" data-go="screen-coat">UP TO 15 LBS</button>
@@ -387,8 +387,8 @@
     <section id="screen-dogcoat" class="screen" hidden>
       <h2 tabindex="-1">COAT</h2>
       <div class="button-stack">
-        <button type="button" class="pill choice" data-answer="coat" data-value="short" data-go="screen-history">SHORT &amp; SMOOTH<br><small>e.g. Lab, Beagle, Boxer, Pug</small></button>
-        <button type="button" class="pill choice" data-answer="coat" data-value="shedding" data-go="screen-history">THICK, AND SHEDS A LOT<br><small>e.g. Husky, Shepherd, Golden Retriever</small></button>
+        <button type="button" class="pill choice" data-answer="coat" data-value="short" data-go="screen-history">SHORT &amp; SMOOTH<br><small>e.g. Boxer, Doberman, smooth Dachshund</small></button>
+        <button type="button" class="pill choice" data-answer="coat" data-value="shedding" data-go="screen-history">THICK, AND SHEDS A LOT<br><small>e.g. Lab, Husky, Shepherd, Golden Retriever</small></button>
         <button type="button" class="pill choice" data-answer="coat" data-value="curly_dense" data-go="screen-history">CURLY OR WAVY, HARDLY SHEDS<br><small>e.g. Poodle, Doodle, Bichon</small></button>
         <button type="button" class="pill choice" data-answer="coat" data-value="full" data-go="screen-history">GROWS LONG AND GETS HAIRCUTS<br><small>e.g. Shih Tzu, Yorkie, Schnauzer</small></button>
       </div>
@@ -505,14 +505,8 @@
         <!-- A la carte -->
         <div id="est-alacarte" hidden>
           <h3>A la carte</h3>
-          <!-- General list for now (words from your puppy/kitten list). Prices to be added later. -->
-          <ul>
-            <li>Nail trimming</li>
-            <li>Eye and ear cleaning</li>
-            <li>Brushing/combing</li>
-            <li>Eye tidy</li>
-            <li>Sanitary trim</li>
-          </ul>
+          <!-- From the live menu (single services + add-ons for this pet), plus HST. -->
+          <ul id="est-alacarte-list"></ul>
         </div>
 
         <!-- Cats that need extra time: Maine Coon and cats over 15 lb (dog coats are priced by coat now, 106) -->
@@ -1302,7 +1296,7 @@
 
   <!-- Company information, shown on every screen -->
   <footer class="site-footer" id="site-footer">
-    <p>45 Grist Mill Rd, East Gwillimbury, ON Unit #11</p>
+    <p>45 Grist Mill Rd, Unit 11, Holland Landing, ON</p>
     <p><a href="tel:+19059602142">(905) 960-2142</a></p>
     <p><a href="https://www.instagram.com/crzy4k9scats2/" target="_blank" rel="noopener">Instagram: @crzy4k9scats2</a></p>
     <p><button type="button" class="staff-link" data-go="screen-policies">Our policies</button></p>

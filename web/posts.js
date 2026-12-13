@@ -734,7 +734,7 @@ const POSTS = [
       },
       {
         "list": [
-          "Single application $10",
+          "Single application {price:Triple Oil Application}",
           "1oz Take home $29.99"
         ]
       }
@@ -1130,7 +1130,7 @@ const POSTS = [
       },
       {
         "list": [
-          "Professional nail trims: Ellice does our dog nail trims. Our monthly nail trim program is $25 plus HST. A single nail trim, or your first visit, is $44 plus HST. Curbside service is available on request.",
+          "Professional nail trims: Ellice does our dog nail trims. Our monthly nail trim program is {price:Nail Trim, 4-week plan} plus HST. A single nail trim, or your first visit, is {price:Nail Trim, single} plus HST. Curbside service is available on request.",
           "Scratch boards: buy one or make your own. A sliding door with a compartment to hide a treat, topped with sandpaper, then teach your {pet} to dig for it.",
           "Filing, or even a Dremel: safer at home than clipping. Remember, friction makes things hot. Don't hold the Dremel against the nail, or it can burn. Light taps are ideal.",
           "Walks: routine walks on concrete and asphalt can help."
@@ -1142,7 +1142,7 @@ const POSTS = [
       },
       {
         "list": [
-          "Professional nail trims: Shauntra and Ellice both offer cat nail trims. Our monthly nail trim program is $25 plus HST. A single nail trim, or your first visit, is $44 plus HST. Curbside service is available on request.",
+          "Professional nail trims: Shauntra and Ellice both offer cat nail trims. Our monthly nail trim program is {price:Nail Trim, 4-week plan} plus HST. A single nail trim, or your first visit, is {price:Nail Trim, single} plus HST. Curbside service is available on request.",
           "Scratching posts, or anything that gets them using their claws, helps keep a healthy length."
         ],
         "only": [

@@ -591,6 +591,13 @@ async function showEstimate() {
 
   show("est-monthly", wants("Monthly maintenance"));
   show("est-alacarte", wants("A la carte"));
+  // À la carte: the single services and add-ons on the menu for this pet (one price list).
+  const kind = isDog ? "dog" : "cat";
+  const alc = document.getElementById("est-alacarte-list"); alc.replaceChildren();
+  (priceList || []).filter((s) => (s.category === "add_on" || s.name === "Nail Trim, single" || s.name === "Nail Trim and Then Some (nails, eyes, ears)")
+                                  && (s.species === "any" || s.species === kind))
+    .forEach(function (s) { const li = document.createElement("li"); li.textContent = s.name + ": " + money(s.price) + " plus HST"; alc.append(li); });
+  if (!alc.children.length) { const li = document.createElement("li"); li.textContent = "Ask us for prices"; alc.append(li); }
   // Cats that need extra time: Maine Coon or over 15 lb. (Dogs are priced by coat from the menu.)
   const extraCoat = !isDog && (/maine coon/i.test(breed) || answers.weight === "OVER 15 LBS");
   show("est-coat", extraCoat);
@@ -1603,8 +1610,8 @@ const HELPS = {
 };
 const COATS = {
   dog: {
-    short: { label: "Short & smooth", sub: "e.g. Lab, Beagle, Boxer, Pug" },
-    shedding: { label: "Thick, and sheds a lot", sub: "e.g. Husky, Shepherd, Golden Retriever" },
+    short: { label: "Short & smooth", sub: "e.g. Boxer, Doberman, smooth Dachshund" },
+    shedding: { label: "Thick, and sheds a lot", sub: "e.g. Lab, Husky, Shepherd, Golden Retriever" },
     curly_dense: { label: "Curly or wavy, hardly sheds", sub: "e.g. Poodle, Doodle, Bichon" },
     full: { label: "Grows long and gets haircuts", sub: "e.g. Shih Tzu, Yorkie, Schnauzer" },
   },
@@ -1674,8 +1681,8 @@ function guessCoat(pet) {
   }
   if (/poo|oodle|bichon|doodle/.test(b)) return "curly_dense";
   if (/shih|york|maltese|schnau|lhasa|havanese|westie|west highland/.test(b)) return "full";
-  if (/husky|shepherd|golden|malamute|samoyed|pomeranian|corgi|akita|chow|bernese|collie|sheltie|newfoundland/.test(b)) return "shedding";
-  if (/lab|beagle|boxer|pug|bulldog|dachshund|chihuahua|pit|vizsla|dalmatian|doberman|boston|pointer/.test(b)) return "short";
+  if (/lab|husky|shepherd|golden|malamute|samoyed|pomeranian|corgi|akita|chow|bernese|collie|sheltie|newfoundland/.test(b)) return "shedding";
+  if (/boxer|bulldog|dachshund|chihuahua|pit|vizsla|dalmatian|doberman|boston|pointer/.test(b)) return "short";
   return "";
 }
 // What the client actually picked, after "not sure".
@@ -3691,6 +3698,8 @@ function forSide(text, kind) {
       return parts[kind === "dog" ? 0 : kind === "cat" ? 1 : 2] || parts[parts.length - 1];
     })
     .replace(/\{pet\}/g, word[0]).replace(/\{pets\}/g, word[1])
+    // Prices in posts come from the menu: {price:Service name} (one price list, paste-in 106).
+    .replace(/\{price:([^}]+)\}/g, function (m, name) { const it = menuItem(name); return it ? money(it.price) : "(ask us)"; })
     .replace(/\{Pet\}/g, cap(word[0])).replace(/\{Pets\}/g, cap(word[1]));
 }
 function postIsFor(post, kind) {
@@ -3711,6 +3720,8 @@ function bannerFor(post, kind) {
 }
 
 function buildFeed() {
+  // Posts show menu prices: load the price list once, then draw again with the real numbers.
+  if (!priceList && !buildFeed.askedPrices) { buildFeed.askedPrices = true; loadPriceList().then(function (l) { if (l) buildFeed(); }); }
   const feed = document.getElementById("feed-list");
   const kind = feedKind;
   feed.innerHTML = "";
