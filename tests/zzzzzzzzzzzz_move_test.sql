@@ -44,8 +44,12 @@ create temp table target as select t from generate_series(5, 33, 14) w, jsonb_ar
     (select id from svc), current_date + w, 14) -> 'days') d, jsonb_array_elements_text(d -> 'times') t
   where t <> (select times ->> 0 from days order by day limit 1) order by t desc limit 1;
 select pg_temp.check('there is another open time to move to', exists (select 1 from target));
-create temp table mv as select public.site_move(jsonb_build_object('code', 'MOVERS2345', 'ticket', (select id from appt),
+create temp table mv0 as select public.site_move(jsonb_build_object('code', 'MOVERS2345', 'ticket', (select id from appt),
   'start', (select t from target))) r;
+-- 110: a higher estimate for the new day is shown and agreed first (prices only change with the client's OK).
+create temp table mv as select case when r ->> 'error' = 'price'
+  then public.site_move(jsonb_build_object('code', 'MOVERS2345', 'ticket', (select id from appt), 'start', (select t from target), 'price', r ->> 'price'))
+  else r end r from mv0;
 select pg_temp.check('moved to an open time', (select (r ->> 'ok')::boolean and not (r ->> 'shortNotice')::boolean from mv));
 reset role;
 select pg_temp.check('the same appointment moved (not cancelled), and staff can see it',
@@ -56,9 +60,10 @@ select pg_temp.check('the same appointment moved (not cancelled), and staff can 
 update public.appointments set starts_at = now() + interval '20 hours', ends_at = now() + interval '21 hours'
  where id = (select id from appt);
 set role anon;
-select pg_temp.check('under 48 hours: must acknowledge the fee first',
-  (select public.site_move(jsonb_build_object('code', 'MOVERS2345', 'ticket', (select id from appt),
-     'start', (select times ->> 0 from days order by day limit 1))) ->> 'error') = 'acknowledge');
+select pg_temp.check('under 48 hours: must agree to the exact fee first (110: the cancel rule, 100% + HST under 24 h)',
+  (select r ->> 'error' = 'fee' and (r ->> 'feePercent')::int = 100 and (r ->> 'fee')::numeric > 0
+     from (select public.site_move(jsonb_build_object('code', 'MOVERS2345', 'ticket', (select id from appt),
+             'start', (select times ->> 0 from days order by day limit 1))) r) x));
 select pg_temp.check('move options say it''s under 24 hours',
   (select public.site_move_options('MOVERS2345', (select id from appt)) ->> 'notice') = 'under24');
 reset role;

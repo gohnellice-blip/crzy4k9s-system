@@ -1811,12 +1811,15 @@ async function showMove() {
   book.pet = m.pet; book.service = m.service.id; book.serviceName = m.service.name; book.instant = null;
   box.replaceChildren(stepTitle("Move " + m.pet.name + "'s " + m.service.name),
     bookEl("p", "text-block", "Currently: " + m.when + ". Pick a new time below. Your current time stays booked until the new one is confirmed."));
-  if (m.notice !== "ok") {
-    box.append(bookEl("p", "notice-box", m.notice === "under24"
-      ? "This is less than 24 hours' notice, so a fee of up to 100% of the appointment cost (plus HST) may apply (see our cancellation policy)."
-      : "This is less than 48 hours' notice, so a fee of up to 50% of the appointment cost (plus HST) may apply (see our cancellation policy)."));
-  }
+  if (m.feePercent > 0) box.append(bookEl("p", "notice-box", moveFeeText(m)));
   showTimes();
+}
+// Short-notice move (110): the same rule as a cancel, with the exact amount.
+function moveFeeText(m) {
+  const hours = m.notice === "under24" ? "24" : "48";
+  return m.pass
+    ? "This is less than " + hours + " hours' notice. Your VIP life happens pass covers the " + m.feePercent + "% short-notice fee (" + dollars(m.feeFull) + "), so there's nothing to pay. Using it now means it isn't available again this year."
+    : "This is less than " + hours + " hours' notice, so our cancellation policy's " + m.feePercent + "% short-notice fee applies: " + dollars(m.fee) + " (" + m.feePercent + "% of the visit, plus HST). It's added to your account.";
 }
 function goStep(step) { book.trail.push(step); rememberBooking(); drawStep(); window.scrollTo(0, 0); }
 document.getElementById("book-back").addEventListener("click", function () {
@@ -2155,7 +2158,8 @@ async function loadTimes(skipAhead, startedFrom) {
   const q = { p_code: LINK_CODE, p_pet: book.pet.id, p_service: book.service, p_from: book.from, p_days: 7 };
   try {
     // Flagged answers never get a late end-of-day spot (paste-in 88); before 88 runs, ask the usual way.
-    r = await callSystem("site_available_flagged", Object.assign({ p_flagged: Boolean(book.flags && book.flags.length) }, q), 30000);
+    r = await callSystem("site_available_flagged", Object.assign({ p_flagged: Boolean(book.flags && book.flags.length) },
+      book.move && book.move.ticket ? { p_move: book.move.ticket } : {}, q), 30000);   // 110: moving = same groomer, move estimate
     if (r && r.ok === undefined && r.code) r = await callSystem("site_available", q, 30000);
   } catch (e) { r = { ok: false }; }
   if (ask !== timesRequest) return; // a newer search started (Earlier/Later/Back)
@@ -2246,6 +2250,12 @@ function pickBookTime(day, t, button) {
     l.append(feeAck, bookEl("span", null, "I understand " + (fees.length === 1 ? "this fee is" : "these fees are") + " added to this visit."));
     feeBox.append(l);
   }
+  // Catch-up / Reset pricing (110): shown and ticked before booking.
+  let timingAck = null, timingLabel = null;
+  if (!book.vip && day.timing && day.estimate != null) {
+    timingLabel = bookEl("label", "tick ack-tick"); timingAck = document.createElement("input"); timingAck.type = "checkbox";
+    timingLabel.append(timingAck, bookEl("span", null, "I understand " + book.pet.name + "'s estimate includes " + day.timing + " pricing, as it's been a while since the last visit."));
+  }
   const earlier = bookEl("label", "tick");
   const earlierBox = document.createElement("input"); earlierBox.type = "checkbox";
   earlier.append(earlierBox, bookEl("span", null, "Let me know if an earlier time opens up"));
@@ -2260,16 +2270,17 @@ function pickBookTime(day, t, button) {
     !book.vip && day.estimate != null && day.priceRule === "regular" && day.programPrice != null && Number(day.programPrice) < Number(day.estimate)
       ? bookEl("p", "hint", "On a routine year plan, this visit starts at " + dollars(day.programPrice) + " plus HST. Routine schedules are the best way to keep costs low and predictable.")
       : null,
-    notes, ackLabel, feeBox, earlier, go, msg].filter(Boolean));   // empty parts left out (a null would show as text)
+    notes, timingLabel, ackLabel, feeBox, earlier, go, msg].filter(Boolean));   // empty parts left out (a null would show as text)
   box.hidden = false;
   box.scrollIntoView({ behavior: "smooth", block: "center" });
   go.addEventListener("click", async function () {
     if (ack && !ack.checked) { msg.textContent = "Please tick the box about pricing and limitations first."; msg.hidden = false; return; }
     if (feeAck && !feeAck.checked) { msg.textContent = "Please tick the box about the fee first."; msg.hidden = false; return; }
+    if (timingAck && !timingAck.checked) { msg.textContent = "Please tick the box about the estimate first."; msg.hidden = false; return; }
     go.disabled = true; go.textContent = "Sending…";
     let r;
     const p = { code: LINK_CODE, pet: book.pet.id, service: book.service, start: t, notes: notes.value.trim(), answers: answersText(), dontWant: (book.a.dontWant || "").trim(), earlier: earlierBox.checked,
-      flagged: Boolean(book.flags && book.flags.length), acknowledged: Boolean(ack && ack.checked), flagText: (book.flags || []).map((f) => FLAG_TEXT[f]).join("; "), vip: Boolean(book.vip), suggested: Boolean(book.suggested), feesOk: Boolean(feeAck && feeAck.checked), lastGroom: book.a.lastGroom || "" };
+      flagged: Boolean(book.flags && book.flags.length), acknowledged: Boolean(ack && ack.checked), flagText: (book.flags || []).map((f) => FLAG_TEXT[f]).join("; "), vip: Boolean(book.vip), suggested: Boolean(book.suggested), feesOk: Boolean(feeAck && feeAck.checked), timingOk: Boolean(timingAck && timingAck.checked), lastGroom: book.a.lastGroom || "" };
     try {
       r = await callSystem("site_book_suggested", { p: p }, 30000);
       // Before paste-in 87 runs, that step doesn't exist yet: book the usual way.
@@ -2282,6 +2293,7 @@ function pickBookTime(day, t, button) {
         : r.error === "noshow_fee" ? "There's a missed-appointment fee to pay before booking. Please text or call us at (905) 960-2142."
         : r.error === "fees" ? "Your fees owing just changed. Please go back and pick the time again."
         : r.error === "vip" ? "This free visit has already been booked or used. The next one opens after the next groom."
+        : r.error === "timing" ? "The estimate for this time includes " + (r.timing || "Catch-up") + " pricing (starting at " + dollars(r.estimate) + " plus HST). Please pick the time again to see it and tick the box."
         : "Sorry, that didn't go through. Please try again or call us.";
       msg.hidden = false; go.disabled = false; go.textContent = label;
       if (r.error === "taken") loadTimes();
@@ -2303,30 +2315,47 @@ function pickMoveTime(day, t) {
   const msg = bookEl("p", "status"); msg.hidden = true;
   const parts = [bookEl("p", "book-confirm-title", (m.pet.species === "cat" ? "🐱 " : "🐶 ") + m.pet.name + " · " + m.service.name),
     bookEl("p", null, "New time: " + dayLabel.format(new Date(day.date + "T12:00:00Z")) + " at " + timeLabel(t.slice(11)))];
-  let ack = null;
-  if (m.notice !== "ok") {
-    const label = bookEl("label", "tick"); ack = document.createElement("input"); ack.type = "checkbox";
-    label.append(ack, bookEl("span", null, "I understand a short-notice fee may apply."));
+  let ack = null, priceAck = null;
+  // 110: the estimate for the new day (a higher one is ticked first; a lower one applies by itself).
+  const newPrice = day.estimate != null ? Number(day.estimate) : null;
+  if (newPrice != null && m.price != null && newPrice !== Number(m.price)) {
+    parts.push(bookEl("p", null, "Estimate for the new time: starting at " + dollars(newPrice) + " plus HST (was " + dollars(m.price) + ")"
+      + (day.timing ? ", with " + day.timing + " pricing, as it will have been a while since the last visit" : "") + "."));
+  }
+  if (newPrice != null && m.price != null && newPrice > Number(m.price)) {
+    const label = bookEl("label", "tick ack-tick"); priceAck = document.createElement("input"); priceAck.type = "checkbox";
+    label.append(priceAck, bookEl("span", null, "I understand the estimate for the new time is " + dollars(newPrice) + " plus HST."));
     parts.push(label);
+  }
+  if (m.feePercent > 0) {
+    const label = bookEl("label", "tick ack-tick"); ack = document.createElement("input"); ack.type = "checkbox";
+    label.append(ack, bookEl("span", null, m.pass ? "I understand my VIP life happens pass is used for this move."
+      : "I agree to the " + dollars(m.fee) + " short-notice fee being added to my account."));
+    parts.push(label);   // the full notice is shown above the times
   }
   box.replaceChildren(...parts, go, msg);
   box.hidden = false;
   box.scrollIntoView({ behavior: "smooth", block: "center" });
   go.addEventListener("click", async function () {
-    if (ack && !ack.checked) { msg.textContent = "Please tick the box to confirm you've read the notice."; msg.hidden = false; return; }
+    if ((ack && !ack.checked) || (priceAck && !priceAck.checked)) { msg.textContent = "Please tick the box" + (ack && priceAck ? "es" : "") + " first."; msg.hidden = false; return; }
     go.disabled = true; go.textContent = "Moving…";
     let r;
-    try { r = await callSystem("site_move", { p: { code: LINK_CODE, ticket: m.ticket, start: t, acknowledged: Boolean(ack && ack.checked) } }, 30000); } catch (e) { r = { ok: false }; }
+    try { r = await callSystem("site_move", { p: { code: LINK_CODE, ticket: m.ticket, start: t, acknowledged: Boolean(ack && ack.checked),
+      fee: m.feePercent > 0 ? m.fee : 0, price: newPrice } }, 30000); } catch (e) { r = { ok: false }; }
     if (!r.ok) {
-      msg.textContent = r.error === "taken" ? "Sorry, that time was just taken. Please pick another." : "Sorry, that didn't go through. Please try again or call us.";
+      msg.textContent = r.error === "taken" ? "Sorry, that time was just taken. Please pick another."
+        : r.error === "fee" || r.error === "price" ? "The fee or estimate just changed. Please pick the time again to see it."
+        : "Sorry, that didn't go through. Please try again or call us.";
       msg.hidden = false; go.disabled = false; go.textContent = "MOVE TO THIS TIME";
       if (r.error === "taken") loadTimes();
+      if (r.error === "fee" || r.error === "price") { book.move.loaded = null; showMove(); }
       return;
     }
     book.move = null;
     finishBooking([bookEl("p", "book-confirm-title", "✓ Moved!"),
       bookEl("p", null, r.pet + " · " + r.service + ", now " + r.when + "."),
-      bookEl("p", null, r.shortNotice ? "Because it's short notice, we'll be in touch about any fee." : "Your page shows the new time.")]);
+      bookEl("p", null, r.pass ? "Your VIP life happens pass covered the short-notice fee."
+        : r.fee > 0 ? "The " + dollars(r.fee) + " short-notice fee is on your account." : "Your page shows the new time.")]);
   });
 }
 

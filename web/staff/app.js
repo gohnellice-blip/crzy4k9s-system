@@ -2748,7 +2748,7 @@ function requestCard(r) {
   const waited = hours < 1 ? 'just now' : hours < 48 ? hours + ' hr ago' : Math.round(hours / 24) + ' days ago';
   const line = (label, v) => (v ? el('div', { class: 'line' }, el('strong', {}, label + ': '), String(v)) : null);
   const card = el('article', { class: 'card req req-' + r.kind },
-    el('div', { class: 'req-top' }, el('span', { class: 'req-kind' }, d.priceCheck ? '💲 Price check' : (KIND_LABEL[r.kind] || r.kind)), el('span', { class: 'muted' }, waited)),
+    el('div', { class: 'req-top' }, el('span', { class: 'req-kind' }, d.priceCheck ? '💲 Price check' : d.timeOpened ? '⏰ A time opened' : (KIND_LABEL[r.kind] || r.kind)), el('span', { class: 'muted' }, waited)),
     el('div', { class: 'pet' }, who || 'No name given'),
     line('Phone', r.clients?.phone || d.phone),
     line('Appointment', d.summary), line('Notice', d.notice),
@@ -2794,6 +2794,23 @@ function requestCard(r) {
         el('button', { class: 'big deny', onclick: () => check('keep') }, 'Keep ' + money(d.current))),
       el('p', { class: 'muted small' }, '"Keep" if we moved it, or it\'s your call: the price stays and won\'t change by itself again.'),
       sent);
+  }
+  // A cancelled time opened (paste-in 110): who could move up. Offer = the earlier-time text, sent by staff.
+  if (d.timeOpened && r.status === 'pending') {
+    const list = el('div', { class: 'stack' });
+    (d.candidates || []).forEach((c) => {
+      const status = el('span', { class: 'muted small' });
+      const offer = el('button', { class: 'big', onclick: async () => {
+        offer.disabled = true; err.textContent = '';
+        const { error } = await db.rpc('staff_offer_earlier', { p_appt: c.appt, p_start: d.timeOpened, p_send: true });
+        if (error) { err.textContent = error.message; offer.disabled = false; return; }
+        await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {});
+        status.textContent = ' Offered. They reply YES to take it.';
+      } }, 'Offer');
+      list.append(el('div', { class: 'line' }, el('strong', {}, (c.pets || 'Pet') + ' · ' + (c.client || '')), ' booked ' + c.when,
+        c.wants ? el('span', { class: 'muted small' }, ' (asked for earlier)') : '', ' ', offer, status));
+    });
+    card.append(list);
   }
   if ((r.kind === 'appointment' || r.kind === 'cancel') && r.status === 'pending') {
     const buttons = el('div', { class: 'actions' });
