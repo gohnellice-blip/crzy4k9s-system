@@ -14,7 +14,7 @@ insert into public.appointments (id, client_id, starts_at, ends_at, status, sour
 select '30000000-0000-0000-0000-0000000083a1', '10000000-0000-0000-0000-0000000083a1',
        (d + time '15:00') at time zone 'America/Toronto', (d + time '15:15') at time zone 'America/Toronto', 'booked', 'staff' from d83;
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price, planned_minutes)
-select '30000000-0000-0000-0000-0000000083a1', '20000000-0000-0000-0000-0000000083a1', id, name, 30, 15 from public.services where name = 'Nail Trim, single';
+select '30000000-0000-0000-0000-0000000083a1', '20000000-0000-0000-0000-0000000083a1', id, name, 30, 15 from public.services where name = 'Ear Cleaning';  -- 107: a one-price service (nail prices now follow the year-plan rule)
 insert into public.appointment_staff (appointment_id, staff_id) values ('30000000-0000-0000-0000-0000000083a1', '00000000-0000-0000-0000-00000000000e');
 commit;
 

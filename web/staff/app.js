@@ -55,6 +55,8 @@ const dateFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, weekday: 'long'
 const shortDayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' });
 const narrow = window.matchMedia('(max-width: 480px)');
 const money = (n) => (n == null ? '' : '$' + Number(n).toFixed(2));
+// 107: monthly services: year-plan price / regular price (the system picks the right one when it's booked).
+const svcPrice = (s) => s.alacarte_price != null ? money(s.base_price) + ' on a plan / ' + money(s.alacarte_price) : money(s.base_price);
 const minutesBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 60000);
 
 // ---------- small safe DOM helper ----------
@@ -1423,7 +1425,7 @@ const PRICE_REASONS = ['Goodwill', 'Vet staff', 'Trade', 'Care case', 'Fixing a 
 const HST = 0.13;
 async function ensureServices() {
   if (!bk.services.length) {
-    const { data } = await db.from('services').select('id, name, species, category, base_price, planned_minutes, active, sort_order').eq('active', true).order('sort_order');
+    const { data } = await db.from('services').select('id, name, species, category, base_price, alacarte_price, planned_minutes, active, sort_order').eq('active', true).order('sort_order');
     bk.services = data || [];
   }
   return bk.services;
@@ -1453,7 +1455,7 @@ function editControls(a, pets) {
 
   async function serviceFields(species) {
     const list = (await ensureServices()).filter((s) => s.species === 'any' || s.species === species);
-    const sel = el('select', {}, ...list.map((s) => el('option', { value: s.id }, s.name + ' · ' + money(s.base_price))));
+    const sel = el('select', {}, ...list.map((s) => el('option', { value: s.id }, s.name + ' · ' + svcPrice(s))));
     const level = el('select', {}, ...['No handling level', 'Level 1 · +$25', 'Level 2 · +$50', 'Level 3 · +$75'].map((t, n) => el('option', { value: n }, t)));
     const timing = el('select', {}, el('option', { value: 0 }, 'On plan'), el('option', { value: 10 }, 'Catch-up (+22%)'), el('option', { value: 40 }, 'Reset (+55%)'));
     return { sel, level, timing, nodes: [el('label', { class: 'mini-label' }, 'Service', sel), el('label', { class: 'mini-label' }, 'Handling level', level),
@@ -2203,7 +2205,7 @@ $('new-appt').addEventListener('click', async () => {
   $('booking').hidden = false; $('new-appt').hidden = true; $('booked-banner').hidden = true;
   $('booking-day').textContent = $('date-label').textContent;
   if (!bk.services.length) {
-    const { data } = await db.from('services').select('id, name, species, category, base_price, planned_minutes, active, sort_order').eq('active', true).order('sort_order');
+    const { data } = await db.from('services').select('id, name, species, category, base_price, alacarte_price, planned_minutes, active, sort_order').eq('active', true).order('sort_order');
     bk.services = data || [];
   }
   searchClients();
@@ -2297,7 +2299,7 @@ function fillServices() {
     g.items.push(s);
   }
   $('service').replaceChildren(...groups.map((g) => el('optgroup', { label: g.label },
-    ...g.items.map((s) => el('option', { value: s.id }, s.name + ' · ' + money(s.base_price) + (s.planned_minutes ? ' · ' + s.planned_minutes + ' min' : ''))))));
+    ...g.items.map((s) => el('option', { value: s.id }, s.name + ' · ' + svcPrice(s) + (s.planned_minutes ? ' · ' + s.planned_minutes + ' min' : ''))))));
   refreshBooking();
 }
 $('service').addEventListener('change', () => refreshBooking('service'));
