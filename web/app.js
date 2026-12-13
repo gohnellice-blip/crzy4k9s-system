@@ -113,8 +113,8 @@ function goTo(id) {
 // Nails only: no weight, coat or grooming history. Monthlys: no coat or history.
 function skipIrrelevant(id) {
   const w = answers.wants || "";
-  if (w === "NAILS ONLY" && (id === "screen-weight" || id === "screen-coat" || id === "screen-history")) return "screen-temperament";
-  if (w === "MONTHLY MAINTENANCE" && (id === "screen-coat" || id === "screen-history")) return "screen-temperament";
+  if (w === "NAILS ONLY" && (id === "screen-weight" || id === "screen-coat" || id === "screen-dogcoat" || id === "screen-history")) return "screen-temperament";
+  if (w === "MONTHLY MAINTENANCE" && (id === "screen-coat" || id === "screen-dogcoat" || id === "screen-history")) return "screen-temperament";
   return id;
 }
 
@@ -255,7 +255,7 @@ document.addEventListener("click", function (event) {
     answers[key + "Consult"] = button.hasAttribute("data-consult");
     answers[key + "Warn"] = button.hasAttribute("data-warn");
     answers[key + "Free"] = button.hasAttribute("data-free");
-    answers[key + "Price"] = button.dataset.price || "";
+    answers[key + "Program"] = button.hasAttribute("data-program");   // 6 - 8 months: puppy/kitten program
     // Cat or dog: switches the cat/dog track (see "Cat / dog tracks" in style.css).
     if (key === "petType") document.body.dataset.track = button.dataset.value.toLowerCase();
     // Pre-tick the matching service type on the "What I'm hoping for" screen.
@@ -511,22 +511,54 @@ document.addEventListener("input", function (event) {
 // Reasons a consult is needed before full service (these go to your sheet, not the client).
 const CONSULT_REASONS = {
   age: "over 13 yrs",
-  weight: "over 50 lbs",
-  history: "groomed over 4 months ago or never",
+  weight: "over 60 lb",
+  history: "groomed over 12 weeks ago or never",
   temperament: "very anxious or has snapped",
 };
 
 // Works out what to recommend from the answers.
 function recommend() {
   if (answers.ageFree) return { kind: "free", reasons: [] };
+  if (answers.ageProgram) return { kind: "program", reasons: answers.temperamentConsult ? [CONSULT_REASONS.temperament] : [] };
   const reasons = Object.keys(CONSULT_REASONS).filter(function (key) {
     return answers[key + "Consult"];
   }).map(function (key) { return CONSULT_REASONS[key]; });
   return { kind: reasons.length ? "consult" : "ok", reasons: reasons };
 }
 
+// ONE price list (paste-in 106): the live service menu, the same prices booking and staff use. Never typed into the page.
+let priceList = null;
+async function loadPriceList() {
+  if (priceList) return priceList;
+  try { const r = await callSystem("site_price_list", {}, 15000); if (Array.isArray(r)) priceList = r; } catch (e) { /* shown as "we'll confirm" */ }
+  return priceList;
+}
+const money = (n) => "$" + (Number(n) % 1 === 0 ? String(Number(n)) : Number(n).toFixed(2));   // $25, $109.99
+function menuItem(name) { return (priceList || []).find((s) => s.name === name) || null; }
+// A dog's groom from the menu: its coat, and the smallest weight band that fits ("50 TO 60" = the over-50 price).
+function dogGroom(coat, weightValue) {
+  const lbs = Number(((weightValue || "").match(/\d+/) || [])[0]);
+  if (!priceList || !coat || !lbs || /OVER/i.test(weightValue || "")) return null;
+  return priceList.filter((s) => s.category === "groom" && s.species === "dog" && s.coat === coat
+                              && (s.maxLbs == null || Number(s.maxLbs) >= lbs))
+                  .sort((a, b) => (a.maxLbs == null) - (b.maxLbs == null) || Number(a.maxLbs) - Number(b.maxLbs))[0] || null;
+}
+function catGroom(coatValue) {
+  const key = { "SHORT HAIR": "short_hair", "LONG HAIR": "long_hair", HAIRLESS: "hairless" }[coatValue];
+  return (priceList || []).find((s) => s.category === "groom" && s.species === "cat" && s.coat === key) || null;
+}
+function programItem() { return menuItem("Puppy or Kitten Program, up to 8 months"); }
+function fillMenuPrices() {
+  document.querySelectorAll("[data-price-of]").forEach(function (el) {
+    const item = menuItem(el.dataset.priceOf);
+    el.textContent = item ? money(item.price) : "(ask us)";
+  });
+}
+
 // Shows only the parts of the estimate screen that apply.
-function showEstimate() {
+async function showEstimate() {
+  await loadPriceList();
+  fillMenuPrices();
   const result = recommend();
   const isDog = answers.petType === "DOG";
   const breed = document.getElementById("breed").value;
@@ -534,33 +566,38 @@ function showEstimate() {
   const wants = function (name) { return services.indexOf(name) !== -1; };
 
   function show(id, yes) { document.getElementById(id).hidden = !yes; }
+  const youngster = result.kind === "free" || result.kind === "program";
 
   show("est-free", result.kind === "free");
+  const program = programItem();
+  document.getElementById("est-program").textContent = (answers.petType === "CAT" ? "Kitten" : "Puppy") + " Program (6 to 8 months): "
+    + (program ? money(program.price) + " plus HST" : "we'll confirm the price with you") + ". A gentle, happy introduction to grooming.";
+  show("est-program", result.kind === "program");
   show("est-fearful", answers.temperamentConsult);
 
-  // Full service section: for "Full service" or "Other" (not for the free puppy/kitten visit).
-  show("est-full", result.kind !== "free" && (wants("Full service") || wants("Other")));
+  // Full service section: for "Full service" or "Other" (not for puppies and kittens).
+  show("est-full", !youngster && (wants("Full service") || wants("Other")));
   show("est-consult", result.kind === "consult");
-  show("est-dog", isDog && answers.weightPrice !== "");
+  const dog = isDog ? dogGroom(answers.coat, answers.weight) : null;
+  document.getElementById("est-dog").textContent = dog
+    ? "Starting at " + money(dog.price) + " plus HST (" + dog.name + ")"
+    : "We'll confirm " + (document.getElementById("pet-name-input").value.trim() || "your dog") + "'s estimate with you.";
+  show("est-dog", isDog && !answers.weightConsult);
+  const cat = !isDog ? catGroom(answers.coat) : null;
+  document.getElementById("est-cat").textContent = cat
+    ? "Starting at " + money(cat.price) + " plus HST (" + cat.name + ")" : "We'll confirm your cat's estimate with you.";
   show("est-cat", !isDog);
-  show("est-warn", answers.historyWarn && result.kind !== "free");
+  show("est-warn", answers.historyWarn && !youngster);
 
   show("est-monthly", wants("Monthly maintenance"));
   show("est-alacarte", wants("A la carte"));
-  // Coats that need extra time: poodles, doodles and -poos; Maine Coon, Sphynx, cats over 15 lbs.
-  const extraCoat = isDog ? /poo|oodle/i.test(breed)
-    : (/maine coon|sphynx/i.test(breed) || answers.weight === "OVER 15 LBS");
+  // Cats that need extra time: Maine Coon or over 15 lb. (Dogs are priced by coat from the menu.)
+  const extraCoat = !isDog && (/maine coon/i.test(breed) || answers.weight === "OVER 15 LBS");
   show("est-coat", extraCoat);
   // Must tick: price may be higher (whenever a higher-price note shows).
-  setAck("ack-price", extraCoat || (answers.historyWarn && result.kind !== "free"));
+  setAck("ack-price", extraCoat || (answers.historyWarn && !youngster));
   // Must switch on: anything other than "Relaxed and comfortable being handled".
   setAck("ack-temp", answers.temperament !== "Relaxed and comfortable being handled");
-  // Maine Coon / Sphynx, or any cat over 15 lbs: the large-cat pricing note.
-  // Cats: only the price line for their coat length.
-  show("est-cat-short", answers.coat !== "LONG HAIR");
-  show("est-cat-long", answers.coat !== "SHORT HAIR");
-
-  document.getElementById("est-price").textContent = answers.weightPrice || "";
 
   // When a consult is REQUIRED, say so (instead of "a free consultation is available").
   const needsConsult = result.kind === "consult";
@@ -577,11 +614,14 @@ function recommendationText() {
   const result = recommend();
   let text;
   if (result.kind === "free") text = "FREE PUPPY/KITTEN PROGRAM";
+  else if (result.kind === "program") text = "PUPPY/KITTEN PROGRAM (6-8 months)" + (programItem() ? " est. " + money(programItem().price) : "");
   else if (result.kind === "consult") text = "CONSULT BEFORE FULL SERVICE (" + result.reasons.join("; ") + ")";
-  else text = "FULL SERVICE OK" + (answers.historyWarn ? " (2-4 months since groom: cost may vary)" : "");
-  if (answers.weightPrice && answers.petType === "DOG") text += " | Est. from " + answers.weightPrice;
+  else text = "FULL SERVICE OK" + (answers.historyWarn ? " (8-12 weeks since groom: cost may vary)" : "");
+  const dog = answers.petType === "DOG" ? dogGroom(answers.coat, answers.weight) : null;
+  if (dog) text += " | Est. from " + money(dog.price) + " (" + dog.name + ")";
   if (answers.petType === "CAT") {
-    if (answers.coat) text += " | " + answers.coat + (answers.coat === "LONG HAIR" ? " est. from $159.99" : " est. from $109.99");
+    const cat = catGroom(answers.coat);
+    if (answers.coat) text += " | " + answers.coat + (cat ? " est. from " + money(cat.price) : "");
     if (answers.weight === "OVER 15 LBS") text += " | LARGE CAT (over 15 lbs): increased cost";
   }
   return text;
@@ -1592,7 +1632,7 @@ const HONESTY_NOTE = "Please tell us everything, even if it seems small. It help
 // New-to-us pets booking a groom (paste-in 104; Ellice OK'd Dec 12 with a warmer middle line).
 const NEW_PET_NOTE = "We haven't met {pet} yet, so the price shown is an estimate. It may be more depending on {pet}'s coat and condition on the day. We'll save you the last spot of the day, so {pet} can take all the time they need. Prefer to meet first? A FREE meet & greet (up to 15 minutes) is always an option.";
 const FLAG_TEXT = {
-  matting: "Tangles or matting: we'll take a hands-on look first and plan the safest, most comfortable way through it",
+  matting: "Tangles or matting: we'll take a hands-on look first and plan the gentlest, safest way through it. Matting takes extra time and care, so the price will likely be higher than the estimate",
   skin: "The skin concern (we may suggest checking with your vet)",
   health: "The health change or new medication",
   nervous: "Nerves: we'll plan a gentle, go-slow visit",
@@ -1605,13 +1645,13 @@ const FLAG_TEXT = {
   long_time: "The coat, since it's been a while",
 };
 const REASONS = {
-  matting: "Matted dogs need a hands-on look first, so we can plan the safest, most comfortable way through it.",
+  matting: "Matted dogs need a hands-on look first, so we can plan the gentlest, safest way through it.",
   skin: "We'd like to see the skin first, and we may suggest checking with your vet.",
   health: "A health change or new medication: we'd like to hear about it first.",
   nervous: "Nervous pets do best with a plan we make together.",
   senior: "Pets over 13 get a gentler, senior-friendly plan.",
   big: "Dogs over 60 lb are booked after a quick look.",
-  matted_cat: "Matted cats need a hands-on look first, so we can plan the safest, most comfortable way through it.",
+  matted_cat: "Matted cats need a hands-on look first, so we can plan the gentlest, safest way through it.",
   long_new: "We haven't met yet and it's been a while since the last groom, so we'd like to see the coat first.",
   lump: "We'd like to see the lump first, and we may suggest checking with your vet.",
   bite: "Pets who have snapped or bitten do best with a plan we make together.",
@@ -1627,7 +1667,7 @@ function guessCoat(pet) {
   if (valid[pet.coat]) return pet.coat;
   const b = (pet.breed || "").toLowerCase();
   if (pet.species === "cat") {
-    if (/sphynx|hairless/.test(b)) return "hairless";
+    if (/sphynx|hairless/.test(b) || /hairless/i.test(pet.coat || "")) return "hairless";
     if (/persian|maine|ragdoll|himalayan|norwegian|siberian|long/.test(b) || /long/.test(pet.coat || "")) return "long_hair";
     if (/short/.test(b) || /short/.test(pet.coat || "")) return "short_hair";
     return "";
