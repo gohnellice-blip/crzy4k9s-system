@@ -82,7 +82,7 @@ let petIndex = 0; // which pet the questions are about right now (0 = first pet)
 const BLOCKED_NOTE = "To book your next visit, please text or call us at (905) 960-2142. We'll be happy to help.";
 // Change this whenever the policy wording on the last screen changes,
 // so your sheet shows which version each client agreed to.
-const POLICY_VERSION = "Policies v3.4 - 2026-12-12";
+const POLICY_VERSION = "Policies v3.5 - 2026-12-12";
 
 // How many screens deep the client is (so Back never leaves the site).
 let depth = 0;
@@ -1656,6 +1656,18 @@ function answersText() {
 }
 function rememberBooking() { saveDraft("book", { pet: book.pet && book.pet.id, a: book.a, trail: book.trail }); }
 
+// Unpaid missed-appointment fee (paste-in 103): a friendly card instead of the booking steps.
+function showNoShowFee(o) {
+  const step = document.getElementById("book-step");
+  document.getElementById("book-times-area").hidden = true;
+  const text = bookEl("a", "pill", "TEXT US"); text.href = "sms:+19059602142";
+  step.replaceChildren(
+    bookEl("p", "book-confirm-title", "One thing before booking"),
+    bookEl("p", null, "There's a missed-appointment fee of " + dollars(o.amount) + " (including HST) on your account. Once it's paid, you can book online again right away."),
+    bookEl("p", null, "You can pay by e-Transfer to " + (o.payEmail || "crzy4k9s@gmail.com") + ", or in person. Questions? We're happy to help."),
+    text);
+}
+
 async function showBooking() {
   const err = document.getElementById("book-error");
   err.hidden = true;
@@ -1678,6 +1690,8 @@ async function showBooking() {
     if (o.error === "checkin") { location.replace("#screen-checkin"); return; }
     // Blocked by staff (paste-in 102): a polite note, never a reason.
     if (o.error === "blocked") { book.options = null; err.textContent = BLOCKED_NOTE; err.hidden = false; return; }
+    // Unpaid missed-appointment fee (paste-in 103): pay first, then book. Staff "Mark paid" opens booking again.
+    if (o.error === "noshow_fee") { book.options = null; return showNoShowFee(o); }
     err.textContent = "Sorry, booking isn't available right now. Please call us at (905) 960-2142.";
     err.hidden = false; return;
   }
@@ -2083,7 +2097,8 @@ function pickBookTime(day, t, button) {
   book.suggested = button.dataset.suggested === "1";
   if (book.move) return pickMoveTime(day, t);
   // A pet's first visit always waits for a yes from us.
-  const instant = book.options.mode !== "approve" && book.pet.seen && !(book.flags && book.flags.length);
+  const fees = book.options.fees || [];
+  const instant = book.options.mode !== "approve" && book.pet.seen && !(book.flags && book.flags.length) && fees.length < 2;
   const box = document.getElementById("book-confirm");
   const notes = bookEl("textarea"); notes.rows = 2; notes.maxLength = 500; notes.placeholder = "Anything else we should know? (optional)";
   const label = instant ? "BOOK IT" : "SEND BOOKING REQUEST";
@@ -2095,6 +2110,18 @@ function pickBookTime(day, t, button) {
     ackLabel = bookEl("label", "tick ack-tick"); ack = document.createElement("input"); ack.type = "checkbox";
     ackLabel.append(ack, bookEl("span", null, "I understand my pet's price may be higher than this estimate, and that the concerns above may limit what can be safely done on the day. A FREE consultation is available first if I'd prefer."));
   }
+  // Fees owing (paste-in 103): shown and ticked before booking. 2 or more = we look at it first.
+  let feeBox = null, feeAck = null;
+  if (fees.length) {
+    const feeTotal = fees.reduce((t, f) => t + Number(f.amount), 0);
+    feeBox = bookEl("div", "notice-box");
+    feeBox.append(bookEl("p", null, fees.length === 1
+      ? "You have a " + fees[0].what.toLowerCase() + " of " + dollars(fees[0].amount) + " (from " + fees[0].date + "). It will be added to this visit."
+      : "You have " + fees.length + " fees owing, " + dollars(feeTotal) + " in total. They will be added to this visit, and we'll confirm your booking with you shortly."));
+    const l = bookEl("label", "tick ack-tick"); feeAck = document.createElement("input"); feeAck.type = "checkbox";
+    l.append(feeAck, bookEl("span", null, "I understand " + (fees.length === 1 ? "this fee is" : "these fees are") + " added to this visit."));
+    feeBox.append(l);
+  }
   const earlier = bookEl("label", "tick");
   const earlierBox = document.createElement("input"); earlierBox.type = "checkbox";
   earlier.append(earlierBox, bookEl("span", null, "Let me know if an earlier time opens up"));
@@ -2105,15 +2132,16 @@ function pickBookTime(day, t, button) {
     : day.estimate == null
       ? bookEl("p", null, "Estimate: Shauntra or Ellice will confirm " + book.pet.name + "'s estimate with you before the visit.")
       : bookEl("p", null, "Estimate: " + dollars(day.estimate) + " plus HST" + (day.timing ? " (" + day.timing + " pricing, as it's been a while since the last visit)" : "") + ". Estimates are subject to change based on condition."),
-    notes, ackLabel, earlier, go, msg);
+    notes, ackLabel, feeBox, earlier, go, msg);
   box.hidden = false;
   box.scrollIntoView({ behavior: "smooth", block: "center" });
   go.addEventListener("click", async function () {
     if (ack && !ack.checked) { msg.textContent = "Please tick the box about pricing and limitations first."; msg.hidden = false; return; }
+    if (feeAck && !feeAck.checked) { msg.textContent = "Please tick the box about the fee first."; msg.hidden = false; return; }
     go.disabled = true; go.textContent = "Sending…";
     let r;
     const p = { code: LINK_CODE, pet: book.pet.id, service: book.service, start: t, notes: notes.value.trim(), answers: answersText(), dontWant: (book.a.dontWant || "").trim(), earlier: earlierBox.checked,
-      flagged: Boolean(book.flags && book.flags.length), acknowledged: Boolean(ack && ack.checked), flagText: (book.flags || []).map((f) => FLAG_TEXT[f]).join("; "), vip: Boolean(book.vip), suggested: Boolean(book.suggested) };
+      flagged: Boolean(book.flags && book.flags.length), acknowledged: Boolean(ack && ack.checked), flagText: (book.flags || []).map((f) => FLAG_TEXT[f]).join("; "), vip: Boolean(book.vip), suggested: Boolean(book.suggested), feesOk: Boolean(feeAck && feeAck.checked) };
     try {
       r = await callSystem("site_book_suggested", { p: p }, 30000);
       // Before paste-in 87 runs, that step doesn't exist yet: book the usual way.
@@ -2123,10 +2151,13 @@ function pickBookTime(day, t, button) {
       msg.textContent = r.error === "taken" ? "Sorry, that time was just taken. Please pick another."
         : r.error === "rabies" ? RABIES_REQUIRED + " " + RABIES_NEXT
         : r.error === "blocked" ? BLOCKED_NOTE
+        : r.error === "noshow_fee" ? "There's a missed-appointment fee to pay before booking. Please text or call us at (905) 960-2142."
+        : r.error === "fees" ? "Your fees owing just changed. Please go back and pick the time again."
         : r.error === "vip" ? "This free visit has already been booked or used. The next one opens after the next groom."
         : "Sorry, that didn't go through. Please try again or call us.";
       msg.hidden = false; go.disabled = false; go.textContent = label;
       if (r.error === "taken") loadTimes();
+      if (r.error === "fees") book.options = null;
       return;
     }
     finishBooking([

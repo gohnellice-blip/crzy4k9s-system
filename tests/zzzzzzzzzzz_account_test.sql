@@ -50,7 +50,7 @@ create temp table sl as select d -> 'times' ->> 0 as t
   from jsonb_array_elements(public.site_available('ACCOUNT234', '20000000-0000-0000-0000-0000000000d9', (select (r -> 'service' ->> 'id')::uuid from rs), current_date + 1, 7) -> 'days') d
  where jsonb_array_length(d -> 'times') > 0 limit 1;
 select public.site_book(jsonb_build_object('code', 'ACCOUNT234', 'pet', '20000000-0000-0000-0000-0000000000d9',
-  'service', (select r -> 'service' ->> 'id' from rs), 'start', (select t from sl), 'earlier', true));
+  'service', (select r -> 'service' ->> 'id' from rs), 'start', (select t from sl), 'earlier', true, 'feesOk', true));
 reset role;
 select pg_temp.check('"tell me if an earlier time opens" reaches staff',
   (select details ->> 'earlier' like 'Yes%' from public.requests where client_id = '10000000-0000-0000-0000-0000000000d9' and kind = 'appointment'));

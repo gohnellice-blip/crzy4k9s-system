@@ -446,7 +446,7 @@ async function openClient(id, tab) {
                pet_care_notes ( kind, body, created_at ) )`).eq('id', id).single(),
     db.from('appointments').select(pick).eq('client_id', id).eq('status', 'booked').gte('starts_at', nowIso).order('starts_at').limit(30),
     db.from('appointments').select(pick).eq('client_id', id).eq('status', 'done').order('starts_at', { ascending: false }).limit(3),
-    db.from('balances').select('amount').eq('client_id', id).eq('status', 'open'),
+    db.from('balances').select('amount, kind').eq('client_id', id).eq('status', 'open'),
     db.rpc('staff_rewards', { p_client: id }),
     db.from('appointments').select('id, starts_at, notes').eq('client_id', id).not('notes', 'is', null).neq('notes', '').order('starts_at', { ascending: false }).limit(20),
     db.from('detail_changes').select('field, old_value, new_value, at, pet_id, staff ( display_name )').eq('client_id', id).order('at', { ascending: false }).limit(15),
@@ -457,6 +457,7 @@ async function openClient(id, tab) {
   const digits = (c.phone || '').replace(/\D/g, '');
   const pets = (c.pets || []).filter((p) => p.status === 'active').sort((x, y) => x.name.localeCompare(y.name));
   const owing = (fees.data || []).reduce((t, f) => t + Number(f.amount), 0);
+  const noShowOwed = (fees.data || []).some((f) => f.kind === 'no_show_fee');   // can't book online until paid (103)
   const rw = rwRes.data;
   const again = (t) => openClient(id, t);
   const section = (title, ...kids) => el('section', { class: 'd-box' }, title ? el('h3', {}, title) : null, ...kids);
@@ -466,7 +467,7 @@ async function openClient(id, tab) {
   const badges = [
     c.blocked_at ? el('button', { class: 'badge-chip blocked', onclick: () => { clientTab = 'details'; drawTab(); } }, '⛔ Blocked from booking online ›') : null,
     rw?.member ? el('span', { class: 'badge-chip vip' }, '⭐ VIP' + (rw.pass_ready ? ' · pass unused' : '')) : null,
-    owing > 0 ? el('button', { class: 'badge-chip money', onclick: () => openFees(c.id, name, again) }, '💲 Owes ' + money(owing) + ' ›') : null,
+    owing > 0 ? el('button', { class: 'badge-chip money', onclick: () => openFees(c.id, name, again) }, '💲 Owes ' + money(owing) + (noShowOwed ? ' · can\'t book online until the no-show fee is paid' : '') + ' ›') : null,
     signupBadge(c.id),
     !c.text_consent ? el('span', { class: 'badge-chip quiet' }, '🔕 Texts off') : null,
     c.status !== 'active' ? el('span', { class: 'badge-chip quiet' }, 'Archived') : null,
