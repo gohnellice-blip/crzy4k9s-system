@@ -31,8 +31,8 @@ insert into public.appointment_items (appointment_id, pet_id, service_id, descri
 select v.id, '20000000-0000-0000-0000-0000000fa002', s.id, s.name, 99 from v, public.services s where s.name = 'Full Service, up to 20 lb';
 
 set role anon;
-select pg_temp.check('a VIP sees the new name, 10 perks with the gift choice, and a free visit ready for each pet',
-  (select (r ->> 'member')::boolean and r ->> 'name' = 'VIP: Very Important Pets' and jsonb_array_length(r -> 'perks') = 10
+select pg_temp.check('a VIP sees the new name, 5 perks (115) with the gift choice, and a free visit ready for each pet',
+  (select (r ->> 'member')::boolean and r ->> 'name' = 'VIP: Very Important Pets' and jsonb_array_length(r -> 'perks') = 5
           and r -> 'perks' ? 'A yearly gift of your choice: a reversible bandana or a paw balm application'
           and r -> 'pets' -> 0 ->> 'free_visit' = 'ok' and r ->> 'service' is not null
      from (select public.site_rewards('VERAVERAV2') r) x));
