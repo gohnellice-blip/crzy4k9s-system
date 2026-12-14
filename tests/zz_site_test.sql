@@ -100,15 +100,14 @@ insert into r select 'plus', public.site_post(jsonb_build_object('type', 'appoin
   'pet', 'Biscuit', 'service', 'Full groom', 'bookingWorks', '1st: MON AM', 'bookingNot', '', 'notes', ''));
 insert into r select 'maple again', public.site_get((select link_code from maple));
 reset role;
-select pg_temp.check('cancel request is saved with the notice level',
-  (select result ->> 'ok' from r where label = 'cancel') = 'true'
-  and exists (select 1 from public.requests where kind = 'cancel' and details ->> 'notice' like 'LESS THAN 24%'
-                 or (kind = 'cancel' and details ->> 'notice' is not null)));
-select pg_temp.check('a client cannot cancel someone else''s appointment',
-  (select result ->> 'error' from r where label = 'cancel other client') = 'noappointment');
+select pg_temp.check('114: the old cancel REQUEST path is closed (cancelling is instant through site_cancel)',
+  (select result ->> 'error' from r where label = 'cancel') = 'use_cancel'
+  and not exists (select 1 from public.requests where kind = 'cancel' and status = 'pending'));
+select pg_temp.check('114: closed for every client (nothing saved for someone else''s appointment either)',
+  (select result ->> 'error' from r where label = 'cancel other client') = 'use_cancel');
 select pg_temp.check('"+" request is saved', (select result ->> 'ok' from r where label = 'plus') = 'true');
-select pg_temp.check('the client sees both requests as Pending notifications',
-  (select jsonb_array_length(result -> 'notifications') from r where label = 'maple again') = 2
+select pg_temp.check('the client sees the "+" request as a Pending notification',
+  (select jsonb_array_length(result -> 'notifications') from r where label = 'maple again') = 1
   and (select result -> 'notifications' -> 0 ->> 'status' from r where label = 'maple again') = 'Pending');
 
 -- ---------- staff links ----------
@@ -133,7 +132,7 @@ select pg_temp.check('staff note is saved and returned',
 select pg_temp.check('a client code cannot write staff notes', (select result ->> 'error' from r where label = 'note by client') = 'notstaff');
 select pg_temp.check('open requests show on Ellice''s NOTIFICATIONS',
   (select jsonb_array_length(result -> 'staff' -> 'alerts' -> 'urgent') + jsonb_array_length(result -> 'staff' -> 'alerts' -> 'requests')
-     from r where label = 'ellice') >= 6);
+     from r where label = 'ellice') >= 5);
 
 set role anon;
 insert into r select 'done', public.site_post(jsonb_build_object('type', 'staff done', 'code', (select link_code from codes where display_name = 'Ellice'),

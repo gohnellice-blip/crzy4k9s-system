@@ -350,7 +350,7 @@ document.addEventListener("click", function (event) {
     return;
   }
 
-  // A "CANCEL REQUEST" button remembers which appointment it belongs to.
+  // A "CANCEL VISIT" button remembers which appointment it belongs to.
   if (button.dataset.ticket) {
     cancelling = returning.appointments.filter(function (a) {
       return a.ticket === button.dataset.ticket;
@@ -634,7 +634,7 @@ const SERVICE_ABOUT = {
   "Eye Trim": "Only the hair in front of the eyes, so your pet can see. Not a face trim.",
   "Impawfect Paw Tidy": "We trim the long hair around and on top of the paws to make them look neat. It's \"impawfect\" because without a bath it can't be perfect: dirty hair doesn't cooperate. No nail trim.",
   "Sanitary Trim": "A hygiene trim of the hair around the rear and underside.",
-  "Nail Grinding": "Smooths nail edges. Add to a nail trim, full service or monthly visit.",
+  "Nail Grinding": "Dogs only. Smooths the nail edges after a nail trim.",
   "Triple Oil Application": "Iv San Bernard triple oil, applied to the coat.",
   "Spa Upgrade": "An extra spa treatment with your visit.",
   "Breath Spray": "By request.",
@@ -677,21 +677,21 @@ async function showServices() {
     return /large cat/i.test(n) ? "Cats over 15 lb" : /^Feline/.test(n) ? "Cats up to 15 lb" : /over 40/i.test(n) ? "Dogs over 40 lb" : "Dogs up to 40 lb";
   };
   const monthly = mine.filter(function (s) { return s.family === "ebb"; }).map(function (s) {
-    return serviceRow(monthlyName(s.name), from(s.alacarte != null ? s.alacarte : s.price), "On a monthly plan: " + from(s.price));
+    return serviceRow(monthlyName(s.name), from(s.alacarte != null ? s.alacarte : s.price), "On a year plan: " + from(s.price));
   });
   const nails = [];
   const single = mine.find(function (s) { return s.name === "Nail Trim, single"; });
   const four = mine.find(function (s) { return s.name === "Nail Trim, 4-week plan"; });
   if (single) nails.push(serviceRow("Nail trim", from(single.price),
-    four ? "On a plan, every 4 weeks: " + from(four.price) + "." : null));
+    four ? "On a year plan, every 4 weeks: " + from(four.price) + "." : null));
   const some = mine.find(function (s) { return s.family === "then_some"; });
   if (some) nails.push(serviceRow("Nail Trim and Then Some", from(some.alacarte != null ? some.alacarte : some.price),
-    "Nails, eyes and ears. On a yearly plan: " + from(some.price) + "."));
+    "Nails, eyes and ears. On a year plan: " + from(some.price) + "."));
   const rowOf = function (s) { return serviceRow(s.name.replace(/^Feline /, "").replace(" (take home)", ""), from(s.price), SERVICE_ABOUT[s.name]); };
   const singles = mine.filter(function (s) { return s.category === "add_on" && !s.addOn; }).map(rowOf);
   const addOns = mine.filter(function (s) { return s.addOn; }).map(rowOf);
   const young = mine.filter(function (s) { return s.category === "program"; }).map(function (s) {
-    return serviceRow(/5 months/.test(s.name) ? "Up to 5 months" : "Up to 8 months", Number(s.price) ? from(s.price) : "Free");
+    return serviceRow(/5 months/.test(s.name) ? "Up to 5 months" : "Up to 8 months", Number(s.price) ? from(s.price) : "Complimentary");
   });
   const consults = mine.filter(function (s) { return s.category === "consult"; }).map(function (s) {
     return Number(s.price) ? serviceRow("Specialist consultation", money(s.price), "About 45 minutes: skin and coat assessment, your goals, a written care plan and estimate.")
@@ -736,7 +736,7 @@ async function showEstimate() {
   show("est-free", result.kind === "free");
   const program = programItem();
   document.getElementById("est-program").textContent = "Puppies & Kittens 2 (6 to 8 months): "
-    + (program ? "starting at " + money(program.price) + " plus HST" : "we'll confirm the price with you") + ". A gentle, happy introduction to grooming.";
+    + (program ? "starting at " + money(program.price) + " plus HST" : "just ask us for the current estimate") + ". A gentle, happy introduction to grooming.";
   show("est-program", result.kind === "program");
   show("est-fearful", answers.temperamentConsult);
 
@@ -785,7 +785,7 @@ async function showEstimate() {
 function recommendationText() {
   const result = recommend();
   let text;
-  if (result.kind === "free") text = "FREE PUPPIES & KITTENS 2";
+  if (result.kind === "free") text = "COMPLIMENTARY PUPPIES & KITTENS 2";
   else if (result.kind === "program") text = "PUPPIES & KITTENS 2 (6-8 months)" + (programItem() ? " est. " + money(programItem().price) : "");
   else if (result.kind === "consult") text = "CONSULT BEFORE FULL SERVICE (" + result.reasons.join("; ") + ")";
   else text = "FULL SERVICE OK" + (answers.historyWarn ? " (8-12 weeks since groom: cost may vary)" : "");
@@ -2642,7 +2642,7 @@ async function showProfile() {
   if (!profile.ok) { msg.textContent = "Sorry, we couldn't load your details. Please try again."; msg.hidden = false; form.hidden = false; return; }
   const box = document.getElementById("profile-fields");
   box.replaceChildren();
-  const pluralPets = profile.pets.length === 1 ? "My pet" : "My pets";
+  const pluralPets = profile.pets.length === 1 ? "Your pet" : "Your pets";
   document.getElementById("profile-title").textContent = profilePart === "pets" ? pluralPets : "My details";
   const petsTab = document.querySelector('#acct-tabs button[data-part="pets"]');
   if (petsTab) petsTab.lastChild.textContent = " " + pluralPets;
@@ -2933,7 +2933,7 @@ async function showReportCards(list) {
       signedUrl(path, token).then((url) => { if (url) img.src = url; });
       card.append(img);
     });
-    const learn = bookEl("button", "link-button", "Learn more in Skin School"); learn.type = "button";
+    const learn = bookEl("button", "link-button", "Learn more in Skin and Coat School"); learn.type = "button";
     learn.addEventListener("click", function () { location.hash = "screen-feed"; });
     card.append(learn);
     list.append(card);
@@ -3076,7 +3076,7 @@ async function loadReturning() {
 }
 
 // Builds the appointment cards: one card per day (2 pets on the same day share a card).
-// Tapping a card opens it to show each appointment, with its own CANCEL REQUEST button.
+// Tapping a card opens it to show each appointment, with its own CANCEL VISIT button.
 function showAppointments() {
   selectedPet = -1;   // Home shows every pet together
   drawDashboard();
@@ -3164,7 +3164,7 @@ function showAppointments() {
       const cancel = document.createElement("button");
       cancel.type = "button";
       cancel.className = "skip";
-      cancel.textContent = "CANCEL REQUEST";
+      cancel.textContent = "CANCEL VISIT";
       cancel.dataset.ticket = appt.ticket;
       cancel.dataset.go = "screen-cancel";
       const move = document.createElement("button");
@@ -3241,7 +3241,7 @@ function drawNextVisit(visible) {
     bookEl("p", null, (next.pet ? next.pet + " · " : "") + next.service));
   head.append(badge, text);
   const move = bookEl("button", "skip", "MOVE"); move.type = "button"; move.dataset.move = next.ticket;
-  const cancel = bookEl("button", "skip", "CANCEL REQUEST"); cancel.type = "button";
+  const cancel = bookEl("button", "skip", "CANCEL VISIT"); cancel.type = "button";
   cancel.dataset.ticket = next.ticket; cancel.dataset.go = "screen-cancel";
   const buttons = bookEl("div", "dash-next-buttons"); buttons.append(move, cancel);
   box.append(head, buttons, pickupBox(next));
@@ -3477,7 +3477,7 @@ async function showCancel() {
   } else if (cancelFee > 0) {
     note.textContent = "You're giving less than " + (r.percent >= 100 ? "24" : "48") + " hours' notice, so a late-cancellation fee of "
       + dollars(cancelFee) + " applies (" + r.percent + "% of the visit"
-      + (r.before_hst != null ? ", " + dollars(r.before_hst) + " + HST" : " + HST") + "). It's added to your next visit.";
+      + (r.before_hst != null ? ", " + dollars(r.before_hst) + " plus HST" : " plus HST") + "). It's added to your next visit.";
     ackText.textContent = "I accept the " + dollars(cancelFee) + " late-cancellation fee.";
   } else {
     note.textContent = "You're giving more than 48 hours' notice, so there's no fee. Thank you!";

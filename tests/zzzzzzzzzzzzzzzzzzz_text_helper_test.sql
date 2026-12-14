@@ -30,15 +30,15 @@ select public.texts_incoming('+19055550191', 'Hi! Can you see Biscuit tuesday fo
 reset role;
 select pg_temp.check('"can you see Biscuit Tuesday?" gets real open times with 1/2/3 and says it is an automated helper',
   exists (select 1 from public.messages where phone = '+19055550191' and template in ('helper_times', 'helper_times_other')
-          and body ~ 'Reply (1|1 or 2|1, 2 or 3) to request one \(we''ll confirm\)' and body like '%Automated helper, still being tested%Text HUMAN%')
+          and body ~ 'Reply (1|1 or 2|1, 2 or 3) to book one' and body like '%Automated helper, still being tested%Text HUMAN%')
   and exists (select 1 from public.text_sessions where phone = '+19055550191' and kind = 'offer'));
 set role service_role;
 select public.texts_incoming('+19055550191', '1', 'AC-h-2');
 reset role;
-select pg_temp.check('replying "1" makes a REQUEST waiting for OK (even with instant booking on), and says so',
-  exists (select 1 from public.appointments where client_id = '10000000-0000-0000-0000-00000000fb01' and status = 'requested' and source = 'client')
-  and exists (select 1 from public.requests where client_id = '10000000-0000-0000-0000-00000000fb01' and status = 'pending' and details ->> 'booked' like 'Requested by text%')
-  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_requested' and body like 'Got it, Hana! I''ve requested Biscuit on %')
+select pg_temp.check('114: replying "1" BOOKS instantly when the rules allow (instant booking on), and says so',
+  exists (select 1 from public.appointments where client_id = '10000000-0000-0000-0000-00000000fb01' and status = 'booked' and source = 'client' and starts_at > now())
+  and not exists (select 1 from public.requests where client_id = '10000000-0000-0000-0000-00000000fb01' and status = 'pending')
+  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_booked' and body like 'You''re booked, Hana! Biscuit is booked %')
   and not exists (select 1 from public.messages where phone = '+19055550191' and template in ('approved', 'request_received') and status = 'queued'));
 
 set role service_role;
@@ -50,8 +50,8 @@ reset role;
 select pg_temp.check('address, payment, price (estimate + HST) and next appointment answered',
   exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_address' and body like '45 Grist Mill Rd, Unit 11%')
   and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_payment' and body like '%no Amex or Discover%')
-  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_price_plain' and body like '%Biscuit''s Nail Trim, single estimate is $% + HST. Estimates are subject to change based on condition.%')
-  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_pending_appt' and body like '%request for % is waiting to be confirmed%'));
+  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_price_booked' and body like '%Biscuit''s estimate for % is $% + HST. Estimates are subject to change based on condition.%')
+  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_next_appt' and body like '%Biscuit''s next appointment is %'));
 
 set role service_role;
 select public.texts_incoming('+19055550191', 'she has a rash on her belly, is that ok?', 'AC-h-7');
@@ -90,3 +90,18 @@ select pg_temp.check('adding a pet with both a birthday and "12 years": treated 
 update public.pets set birth_date = '2026-10-01' where name = 'Oldie';
 update public.pets set age_note = 'About 11 years (owner, Dec 2026)' where name = 'Oldie';
 select pg_temp.check('a new approximate age later clears an old birthday', (select birth_date is null from public.pets where name = 'Oldie'));
+
+-- 114: consistency fixes
+set role anon;
+create temp table oldcancel as select public.site_post('{"type":"cancel","code":"HANAHANA23","ticket":"x","acknowledged":"true"}'::jsonb) r;
+reset role;
+select pg_temp.check('114: the old cancel-REQUEST path is closed (cancelling is instant)',
+  (select r ->> 'error' from oldcancel) = 'use_cancel'
+  and not exists (select 1 from public.requests where kind = 'cancel' and status = 'pending'));
+select pg_temp.check('114: no "force free" / "fear free" in any text wording; every automated appointment text we start says Reply STOP',
+  not exists (select 1 from public.app_settings s, jsonb_each_text(s.value) t(k, v)
+              where s.key in ('text_templates', 'helper_templates') and v ~* '(force|fear)[- ]?free')
+  and not exists (select 1 from public.app_settings s, jsonb_each_text(s.value) t(k, v)
+              where s.key = 'text_templates' and k in ('approved','moved','cancelled','closed','declined','earlier','no_show','ready',
+                'ready_pickup','reminder_1hr','reminder_3day','request_received','plan_saved','visit_notes','due_visit','vip_birthday')
+                and v not like '%Reply STOP to opt out.'));

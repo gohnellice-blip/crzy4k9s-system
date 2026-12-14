@@ -2729,7 +2729,7 @@ $('personal-save').addEventListener('click', async () => {
 });
 
 // ---------- answering client requests ----------
-const KIND_LABEL = { appointment: 'Appointment request', cancel: 'Cancel request', intake: 'New client', callback: 'Call back', lost_link: 'Lost link', feedback: 'Feedback', other: 'Other' };
+const KIND_LABEL = { appointment: 'Appointment request', cancel: 'Cancelled online', intake: 'New client', callback: 'Call back', lost_link: 'Lost link', feedback: 'Feedback', other: 'Other' };
 async function countRequests() {
   const { count } = await db.from('requests').select('id', { count: 'exact', head: true }).eq('done', false);
   $('req-count').hidden = !count; $('req-count').textContent = count || '';
@@ -2754,7 +2754,7 @@ async function showSettings() {
     el('p', { class: 'line' }, 'Texting on/off and test mode are at the top of Texts.')));
   box.scrollTop = 0;
 }
-// Online booking setting: approve each one, instant for pets seen in the last 8 weeks, or instant for all.
+// Online booking setting: approve each one, instant for pets seen in the last 12 weeks, or instant for all.
 async function bookingModeControl() {
   const { data } = await db.from('app_settings').select('value').eq('key', 'client_booking').maybeSingle();
   let mode = data?.value || 'approve';
@@ -2765,7 +2765,7 @@ async function bookingModeControl() {
     mode = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
   } }, t)));
   return el('div', { class: 'booking-mode' }, el('p', { class: 'mini-label' }, 'Online booking by clients'), seg,
-    el('p', { class: 'line' }, 'On-plan = the pet had a completed visit in the last 8 weeks. Clients only ever see times that pass every booking rule.'));
+    el('p', { class: 'line' }, 'On-plan = the pet had a completed visit in the last 12 weeks. Clients only ever see times that pass every booking rule.'));
 }
 
 // The "declined" text, filled in for one online request (same wording the client's Home card uses).
