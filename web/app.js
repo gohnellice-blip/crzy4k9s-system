@@ -137,6 +137,7 @@ function showPolicies() {
 }
 function showScreen(id) {
   if (id === "screen-policies") showPolicies();
+  if (id === "screen-services") showServices();
   if (id === "screen-breed") document.getElementById("breed").dataset.combo = "breeds"; // cat or dog list chosen when opened
   if (id === "screen-estimate") showEstimate();
   if (id === "screen-pets") showPets();
@@ -209,13 +210,15 @@ function showScreen(id) {
   });
 
   // My account tabs: Home, My pets, Visits, Policies (signed-in clients only).
-  const ACCT = ["screen-returning", "screen-book", "screen-profile", "screen-visits", "screen-policies", "screen-feed"];
+  const ACCT = ["screen-returning", "screen-book", "screen-profile", "screen-visits", "screen-policies", "screen-services", "screen-feed"];
   const inAcct = Boolean(returning && !returning.staff) && ACCT.indexOf(id) !== -1;
   document.getElementById("acct-tabs").hidden = !inAcct;
   // Signed-in clients use the tabs at the top instead of the old bottom bar.
   if (inAcct) { document.getElementById("tabbar").hidden = true; document.body.classList.remove("has-tabs"); }
   const pol = document.querySelector("#profile-form .profile-policies");
   if (pol) pol.hidden = profilePart !== "me";
+  const svcLink = document.querySelector("#profile-form .profile-services");
+  if (svcLink) svcLink.hidden = profilePart !== "me";
   document.body.classList.toggle("acct-mode", inAcct);
   document.querySelectorAll("#acct-tabs button").forEach(function (b) {
     const on = b.dataset.acct === id && (!b.dataset.part || b.dataset.part === profilePart);
@@ -250,7 +253,7 @@ function updatePublicNav(id) {
     b.setAttribute("aria-current", on ? "page" : "false");
   });
   document.getElementById("public-doors").hidden =
-    !visitor || ["screen-about", "screen-feed", "screen-policies", "screen-callback"].indexOf(id) === -1;
+    !visitor || ["screen-about", "screen-services", "screen-feed", "screen-policies", "screen-callback"].indexOf(id) === -1;
   document.getElementById("public-new").textContent = newClientAt ? "CONTINUE MY PET'S QUESTIONS" : "I'M NEW HERE";
   document.getElementById("post-back").textContent = visitor ? "‹ All posts" : "‹ Home";
 }
@@ -618,6 +621,107 @@ function fillMenuPrices() {
   });
 }
 
+/* ---------------- Services and prices (Dec 14): read from the live menu ---------------- */
+let servicesPet = "dog";
+const SERVICE_ABOUT = {
+  "Brushing / Combing": "Brushing and combing only. No bath, no haircut.",
+  "Feline Brushing / Combing": "Combing only. No bath, no haircut.",
+  "Small Area Matting Removal": "One small area only. More than that? Full service is the gentler choice.",
+  "Feline Small Area Matting Removal": "One small area only. More than that? Full service is the gentler choice.",
+  "Ear Cleaning": "A gentle ear clean.",
+  "Eye Cleaning": "A gentle clean around the eyes.",
+  "Eye and Ear Care": "Eye cleaning and ear cleaning together.",
+  "Eye Trim": "Only the hair in front of the eyes, so your pet can see. Not a face trim.",
+  "Impawfect Paw Tidy": "We trim the long hair around and on top of the paws to make them look neat. It's \"impawfect\" because without a bath it can't be perfect: dirty hair doesn't cooperate. No nail trim.",
+  "Sanitary Trim": "A hygiene trim of the hair around the rear and underside.",
+  "Nail Grinding": "Smooths nail edges. Add to a nail trim, full service or monthly visit.",
+  "Triple Oil Application": "Iv San Bernard triple oil, applied to the coat.",
+  "Spa Upgrade": "An extra spa treatment with your visit.",
+  "Breath Spray": "By request.",
+};
+function serviceRow(name, price, about) {
+  const row = bookEl("div", "svc-row");
+  const head = bookEl("div", "svc-head");
+  head.append(bookEl("span", "svc-name", name), bookEl("span", "svc-price", price));
+  row.append(head);
+  if (about) row.append(bookEl("p", "svc-about", about));
+  return row;
+}
+function serviceSection(title, intro, rows) {
+  if (!rows.length) return null;
+  const box = bookEl("section", "svc-section");
+  box.append(bookEl("h3", null, title));
+  if (intro) box.append(bookEl("p", "svc-about", intro));
+  rows.forEach(function (r) { box.append(r); });
+  return box;
+}
+async function showServices() {
+  const list = document.getElementById("services-list");
+  document.querySelectorAll("#services-pets button").forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.pet === servicesPet ? "true" : "false"); });
+  document.getElementById("services-book").hidden = !(returning && !returning.staff);
+  if (!priceList) list.replaceChildren(bookEl("p", "status", "Loading…"));
+  await loadPriceList();
+  if (!priceList) { list.replaceChildren(bookEl("p", "status", "We couldn't load prices just now. Please try again, or text us.")); return; }
+  const kind = servicesPet, cat = kind === "cat";
+  const mine = priceList.filter(function (s) { return s.species === kind || s.species === "any"; });
+  const from = function (n) { return "starting at " + money(n); };
+  const lowest = function (rows) { return Math.min.apply(null, rows.map(function (s) { return Number(s.price); })); };
+  const coats = cat ? [["short_hair", "Short hair"], ["long_hair", "Long hair"], ["hairless", "Hairless"]]
+                    : [["short", "Short & smooth coat"], ["shedding", "Thick, shedding coat"], ["full", "Coat that gets haircuts"], ["curly_dense", "Curly or wavy coat"]];
+  const full = coats.map(function (c) {
+    const rows = mine.filter(function (s) { return s.category === "groom" && s.coat === c[0]; });
+    return rows.length ? serviceRow(c[1], from(lowest(rows))) : null;
+  }).filter(Boolean);
+  const bath = mine.filter(function (s) { return s.category === "bath_tidy"; });
+  const monthlyName = function (n) {
+    return /large cat/i.test(n) ? "Cats over 15 lb" : /^Feline/.test(n) ? "Cats up to 15 lb" : /over 40/i.test(n) ? "Dogs over 40 lb" : "Dogs up to 40 lb";
+  };
+  const monthly = mine.filter(function (s) { return s.family === "ebb"; }).map(function (s) {
+    return serviceRow(monthlyName(s.name), from(s.alacarte != null ? s.alacarte : s.price), "On a monthly plan: " + from(s.price));
+  });
+  const nails = [];
+  const single = mine.find(function (s) { return s.name === "Nail Trim, single"; });
+  const four = mine.find(function (s) { return s.name === "Nail Trim, 4-week plan"; });
+  const eight = mine.find(function (s) { return s.name === "Nail Trim, up to 8-week plan"; });
+  if (single) nails.push(serviceRow("Nail trim", from(single.price),
+    four && eight ? "On a plan: " + from(four.price) + " every 4 weeks, " + from(eight.price) + " up to every 8 weeks." : null));
+  const some = mine.find(function (s) { return s.family === "then_some"; });
+  if (some) nails.push(serviceRow("Nail Trim and Then Some", from(some.alacarte != null ? some.alacarte : some.price),
+    "Nails, eyes and ears. On a yearly plan: " + from(some.price) + "."));
+  const rowOf = function (s) { return serviceRow(s.name.replace(/^Feline /, "").replace(" (take home)", ""), from(s.price), SERVICE_ABOUT[s.name]); };
+  const singles = mine.filter(function (s) { return s.category === "add_on" && !s.addOn; }).map(rowOf);
+  const addOns = mine.filter(function (s) { return s.addOn; }).map(rowOf);
+  const young = mine.filter(function (s) { return s.category === "program"; }).map(function (s) {
+    return serviceRow(/5 months/.test(s.name) ? "Up to 5 months" : "Up to 8 months", Number(s.price) ? from(s.price) : "Free");
+  });
+  const consults = mine.filter(function (s) { return s.category === "consult"; }).map(function (s) {
+    return Number(s.price) ? serviceRow("Specialist consultation", money(s.price), "About 45 minutes: skin and coat assessment, your goals, a written care plan and estimate.")
+                           : serviceRow("Meet & greet", "Free", "A quick hello, up to 15 minutes.");
+  });
+  const takeHome = mine.filter(function (s) { return s.category === "retail"; }).map(function (s) {
+    const n = s.name.replace(" (take home)", "");
+    return serviceRow(n, n === "Hydration Spray" ? from(s.price) : money(s.price));
+  });
+  list.replaceChildren.apply(list, [
+    serviceSection("Full service", "All inclusive: bath, haircut or coat care, and all the essentials. We don't express anal glands or brush teeth, as part of a visit or as an add-on.", full),
+    serviceSection("Bath and tidy", "Everything in a full service except the body haircut.", bath.length ? [serviceRow("Dogs", from(lowest(bath)))] : []),
+    serviceSection("Everything but the bath", "Care for the basic essentials, with no bath and no haircut: nail trim, eye and ear cleaning, brushing and combing, plus eye lube, eye trim, sanitary trim, paw tidy and small area matting removal if needed."
+      + (cat ? "" : " Sometimes a dry shampoo.") + " Pets with higher coat or skin needs may need more than this, but it can support their routine.", monthly),
+    serviceSection("Nails", null, nails),
+    serviceSection("Single services", "Booked on their own. Text or call us to book one.", singles),
+    serviceSection("Add-ons", "Added to a visit. Just ask us.", addOns),
+    serviceSection("Puppy and kitten program", "A gentle, happy introduction to grooming.", young),
+    serviceSection("Consultations", null, consults),
+    serviceSection("Take home", null, takeHome),
+  ].filter(Boolean));
+}
+document.getElementById("services-pets").addEventListener("click", function (event) {
+  const b = event.target.closest("button[data-pet]");
+  if (!b) return;
+  servicesPet = b.dataset.pet;
+  showServices();
+});
+
 // Shows only the parts of the estimate screen that apply.
 async function showEstimate() {
   await loadPriceList();
@@ -658,7 +762,7 @@ async function showEstimate() {
   const kind = isDog ? "dog" : "cat";
   const alc = document.getElementById("est-alacarte-list"); alc.replaceChildren();
   // 107: the regular price for monthly services (à la carte), "starting at" for everything.
-  (priceList || []).filter((s) => (s.category === "add_on" || s.name === "Nail Trim, single" || s.name === "Nail Trim and Then Some (nails, eyes, ears)")
+  (priceList || []).filter((s) => ((s.category === "add_on" && !s.addOn) || s.name === "Nail Trim, single" || s.name === "Nail Trim and Then Some (nails, eyes, ears)")
                                   && (s.species === "any" || s.species === kind))
     .forEach(function (s) { const li = document.createElement("li"); li.textContent = s.name + ": starting at " + money(s.alacarte != null ? s.alacarte : s.price) + " plus HST"; alc.append(li); });
   if (!alc.children.length) { const li = document.createElement("li"); li.textContent = "Ask us for prices"; alc.append(li); }
@@ -1670,14 +1774,14 @@ const VISIT_TYPES = {
   full: { label: "Full service", sub: "Bath, haircut or coat care: the works." },
   monthly: { label: "Monthly maintenance", sub: "Between full grooms. No haircut." },
   nailsmenu: { label: "Nails only", sub: "Nail trims, with or without eyes and ears." },
-  alacarte: { label: "À la carte", sub: "A single add-on. Not a groom: no bath, no haircut." },
+  alacarte: { label: "Single services", sub: "Booked on their own. Not a groom: no bath, no haircut." },
 };
 const VISIT_OPTIONS = {
   monthly: { dog: ["bath", "ebb"], cat: ["ebb"] },
   nailsmenu: { dog: ["nails", "nails_plus"], cat: ["nails", "nails_plus"] },
   alacarte: { dog: ["brush", "spot"], cat: ["brush", "spot"] },
 };
-const VISIT_TITLES = { monthly: "Which monthly visit for {pet}?", nailsmenu: "Which nail visit for {pet}?", alacarte: "Which add-on for {pet}?" };
+const VISIT_TITLES = { monthly: "Which monthly visit for {pet}?", nailsmenu: "Which nail visit for {pet}?", alacarte: "Which single service for {pet}?" };
 const HELPS = {
   coat: "Their coat is long, tangled or out of shape",
   fresh: "They need a freshen-up between grooms",
@@ -2290,7 +2394,12 @@ function pickBookTime(day, t, button) {
   let ack = null, ackLabel = null;
   if (book.flags && book.flags.length) {
     ackLabel = bookEl("label", "tick ack-tick"); ack = document.createElement("input"); ack.type = "checkbox";
-    ackLabel.append(ack, bookEl("span", null, "I understand my pet's price may be higher than this estimate, and that the concerns above may limit what can be safely done on the day. A FREE consultation is available first if I'd prefer."));
+    // Say "request" for a new style, "concerns" for everything else, both when both are ticked (Ellice, Dec 14).
+    const asked = book.flags.indexOf("different") !== -1, worried = book.flags.some(function (f) { return f !== "different"; });
+    const above = asked && worried ? "the concerns and request above may limit or change what can be safely done on the day"
+      : asked ? "my request above may limit or change what can be done on the day"
+      : "the concerns above may limit what can be safely done on the day";
+    ackLabel.append(ack, bookEl("span", null, "I understand my pet's price may be higher than this estimate, and that " + above + ". A FREE consultation is available first if I'd prefer."));
   }
   // Fees owing (paste-in 103): shown and ticked before booking. 2 or more = we look at it first.
   let feeBox = null, feeAck = null;

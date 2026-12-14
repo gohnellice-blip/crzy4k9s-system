@@ -2531,7 +2531,7 @@ details.pricing-notice summary { cursor: pointer; font-weight: 700; }
 .honesty-note { margin: 0.4rem 0 0.8rem; padding: 0.6rem 0.8rem; border: 2px solid var(--black); border-left: 6px solid var(--red); border-radius: 10px; background: var(--white); color: var(--black); font-size: 0.92rem; line-height: 1.45; }
 
 /* ---- Menu + front doors for visitors who aren't signed in (Dec 14) ---- */
-.site-tabs { position: sticky; top: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px;
+.site-tabs { position: sticky; top: 0; z-index: 30; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px;
   max-width: 560px; margin: 8px auto 0; padding: 4px; background: #fff; border: 2px solid var(--black); border-radius: 16px; }
 .site-tabs[hidden], .public-doors[hidden], .new-welcome[hidden] { display: none; }
 .site-tabs button { border: 0; background: none; border-radius: 11px; padding: 10px 2px; cursor: pointer; color: var(--black);
@@ -2544,3 +2544,16 @@ details.pricing-notice summary { cursor: pointer; font-weight: 700; }
 .new-welcome p { margin: 0 0 0.6rem; line-height: 1.45; }
 .about-sign { font-weight: 700; text-align: right; }
 body.embed #site-tabs, body.embed #public-doors { display: none !important; }
+
+/* Services and prices (Dec 14) */
+.svc-pets { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 400px; margin: 0 auto 1rem; }
+.svc-pets button { border: 2px solid var(--black); border-radius: 999px; background: #fff; color: var(--black); padding: 10px; font: inherit; cursor: pointer; }
+.svc-pets button[aria-pressed="true"] { background: var(--red); border-color: var(--red); color: #fff; }
+#services-list { width: 100%; max-width: 480px; margin: 0 auto; text-align: left; }
+.svc-section { margin-bottom: 1.6rem; }
+.svc-section h3 { margin: 0 0 .3rem; border-bottom: 2px solid var(--red); padding-bottom: .2rem; }
+.svc-row { padding: .55rem 0; border-bottom: 1px solid #e5e5e5; }
+.svc-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.svc-name { font-weight: 700; }
+.svc-price { white-space: nowrap; }
+.svc-about { margin: .2rem 0 0; font-size: .92rem; line-height: 1.4; }
