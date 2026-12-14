@@ -563,6 +563,7 @@ async function openClient(id, tab) {
       missing.length ? el('p', { class: 'd-missing' }, 'Ask the owner for: ' + missing.join(', ')) : null,
       el('div', { class: 'c-chips' }, shauntraBox(p), bothBox(p)),
       keptSlot,
+      summariesBox(p),
       el('details', { class: 'c-more-inline' }, el('summary', {}, 'More…'),
         el('div', { class: 'retire-row' },
           retireBox('pet_passed', p.id, '🌈 Passed away', p.name + ' comes off every upcoming visit'),
@@ -648,6 +649,38 @@ async function openClient(id, tab) {
   drawTab();
   box.replaceChildren(el('div', { class: 'detail-card client-page', 'data-id': c.id }, top, tabs, body));
   box.scrollTop = keep && !tab ? keep : 0;
+}
+
+// 📨 Past visit summaries for one pet (Ellice, Dec 14: staff need them for reference). Exactly what the client was sent,
+// newest first, all of them. Loads when opened so the client page stays quick.
+const SUMMARY_LABELS = { coat: 'Coat', skin: 'Skin', ears: 'Ears', eyes: 'Eyes', nails: 'Nails', sanitary: 'Sanitary area', mood: 'How they did' };
+function summariesBox(p) {
+  const list = el('div', { class: 'c-summaries' }, el('p', { class: 'muted' }, 'Loading...'));
+  const box = el('details', { class: 'c-more-inline c-summaries-box' }, el('summary', {}, '📨 Visit summaries sent'), list);
+  let loaded = false;
+  box.addEventListener('toggle', async () => {
+    if (!box.open || loaded) return;
+    loaded = true;
+    const { data, error } = await db.from('client_reports')
+      .select('id, sent_at, created_at, checks, body, recommendations, photo_paths, author:staff ( display_name )')
+      .eq('pet_id', p.id).eq('kind', 'report_card').eq('status', 'sent').order('sent_at', { ascending: false });
+    if (error) { list.replaceChildren(el('p', { class: 'error' }, error.message)); return; }
+    if (!(data || []).length) { list.replaceChildren(el('p', { class: 'muted' }, 'None sent yet for ' + p.name + '.')); return; }
+    const paths = data.flatMap((r) => r.photo_paths || []);
+    const signed = paths.length ? ((await db.storage.from('pet-uploads').createSignedUrls(paths, 3600)).data || []) : [];
+    const url = (path) => (signed.find((x) => x.path === path) || {}).signedUrl;
+    list.replaceChildren(...data.map((r) => {
+      const checks = r.checks || {};
+      const keys = Object.keys(SUMMARY_LABELS).concat(Object.keys(checks).filter((k) => !(k in SUMMARY_LABELS)));
+      return el('details', { class: 'c-summary' },
+        el('summary', {}, shortDate.format(new Date(r.sent_at || r.created_at)) + (r.author?.display_name ? ' · ' + r.author.display_name : '')),
+        ...keys.filter((k) => (checks[k] || []).length).map((k) => el('p', { class: 'line' }, el('strong', {}, (SUMMARY_LABELS[k] || k) + ': '), checks[k].join(', '))),
+        r.recommendations ? el('p', { class: 'line' }, el('strong', {}, 'At home: '), r.recommendations.split('\n').filter(Boolean).join(' · ')) : null,
+        (r.body || '').trim() ? el('p', { class: 'line' }, '“' + r.body.trim() + '”') : null,
+        ...(r.photo_paths || []).map((path) => url(path) ? el('img', { class: 'upload-thumb', src: url(path), alt: p.name + ' after the groom' }) : null));
+    }));
+  });
+  return box;
 }
 
 // ✏️ Edit contact details (paste-in 94): every change is checked and written down.
