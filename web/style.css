@@ -2557,3 +2557,69 @@ body.embed #site-tabs, body.embed #public-doors { display: none !important; }
 .svc-name { font-weight: 700; }
 .svc-price { white-space: nowrap; }
 .svc-about { margin: .2rem 0 0; font-size: .92rem; line-height: 1.4; }
+
+/* =====================================================================
+   Account tabs, build B (Dec 14): Home · Visits · BOOK · Menu · Pets · Skin School
+   Phones: fixed along the bottom (app-like). Laptops: across the top.
+   Line icons (no emojis), Fredoka labels, red = the one you're on. "My details" = person button, top right.
+   ===================================================================== */
+.acct-tabs { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; max-width: 640px !important; gap: 2px;
+  background: #fff; border: 2px solid var(--black); border-bottom-width: 4px; border-radius: 18px; padding: 4px 4px 2px; }
+.acct-tabs[hidden], .acct-me[hidden] { display: none !important; }
+.acct-tabs button { color: var(--black); font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 10.5px; min-width: 0;
+  font-weight: 600; padding: 6px 0 5px; gap: 1px; position: relative; }
+.acct-tabs .tab-icon { width: 1.55rem; height: 1.55rem; }
+.acct-tabs button.on { background: none; box-shadow: none; color: var(--red); }
+.acct-tabs button.on .tab-icon { stroke-width: 2.4; }
+.acct-tabs button.on::after { content: ""; position: absolute; bottom: 0; left: 30%; right: 30%; height: 3px; border-radius: 3px; background: var(--red); }
+.acct-tabs .acct-label { font-size: 10.5px; line-height: 1.1; white-space: nowrap; }
+@media (min-width: 900px) { .acct-tabs .acct-label { font-size: 13px; } }
+/* BOOK: the red sticker button in the middle */
+.acct-tabs .acct-book { color: #fff; }
+.acct-tabs .acct-book .tab-icon { width: 2.3rem; height: 2.3rem; padding: 6px; box-sizing: border-box; background: var(--red); border-radius: 50%;
+  border: 2px solid var(--black); box-shadow: 0 3px 0 var(--black); stroke: #fff; stroke-width: 2.6; margin-top: -14px; }
+.acct-tabs .acct-book .acct-label { color: var(--black); font-weight: 700; }
+.acct-tabs .acct-book.on .acct-label { color: var(--red); }
+.acct-tabs .acct-book.on::after { display: none; }
+/* My details: person button, top right over the logo bar */
+.acct-me { position: absolute; top: 10px; right: 10px; z-index: 40; width: 42px; height: 42px; border-radius: 50%; display: flex;
+  align-items: center; justify-content: center; background: #fff; color: var(--black); border: 2px solid var(--black);
+  box-shadow: 0 2px 0 var(--black); cursor: pointer; padding: 0; }
+.acct-me .tab-icon { width: 1.6rem; height: 1.6rem; }
+.acct-me.on { color: var(--red); border-color: var(--red); }
+@media (max-width: 899px) {
+  .acct-tabs { position: fixed !important; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); top: auto;
+    margin: 0 auto !important; z-index: 50; box-shadow: 0 6px 24px rgba(0,0,0,.12); }
+  body.acct-mode .screen { padding-bottom: 120px; }
+  body.acct-mode .site-footer { padding-bottom: 110px; }
+}
+@media (min-width: 900px) {
+  .acct-tabs { position: sticky !important; top: 8px; z-index: 30; }
+  .acct-tabs .acct-book .tab-icon { margin-top: 0; }
+  .acct-tabs button { font-size: 13px; }
+}
+
+/* ---- VIP card, build B (Dec 14): sticker card + dalmatian strip + black band + paw-print progress ---- */
+.vip-card { width: 100%; box-sizing: border-box; overflow: hidden; margin: 1rem 0; background: var(--white);
+  border: 2px solid var(--black); border-radius: 18px; box-shadow: 0 4px 0 var(--black); text-align: left; }
+.vip-card .find-spots { height: 22px; background-size: 96px 22px; }
+.vip-band { margin: 0; padding: 7px 1rem; background: var(--black); border-bottom: 3px solid var(--red); color: var(--white);
+  display: flex; align-items: center; justify-content: center; gap: 8px; font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; }
+.vip-band-paw { width: 1.4rem; height: 1.4rem; fill: var(--red); stroke: none; }
+.vip-band-name { font-size: 1.35rem; font-weight: 700; letter-spacing: 0.08em; }
+.vip-band-sub { font-size: 0.95rem; font-weight: 500; }
+.vip-body { padding: 12px 1rem 1rem; display: flex; flex-direction: column; gap: 8px; }
+.vip-body p { margin: 0; line-height: 1.45; }
+.vip-paws { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.vip-paw { width: 2.1rem; height: 2.1rem; fill: none; stroke: var(--black); stroke-width: 1.4; }
+.vip-paw.on { fill: var(--red); stroke: var(--black); }
+.vip-count { text-align: center; font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 600; font-size: 0.95rem; }
+.vip-lead { text-align: center; font-size: 0.95rem; }
+.vip-card.member .vip-band { background: var(--red); border-bottom-color: var(--black); }
+.vip-card.member .vip-band-paw { fill: var(--white); }
+.vip-card .rewards-free { align-self: center; }
+.vip-more { display: flex; flex-direction: column; }
+.vip-more > summary { list-style: none; align-self: center; display: inline-flex; align-items: center; }
+.vip-more > summary::-webkit-details-marker { display: none; }
+.vip-more[open] > summary { margin-bottom: 6px; }
+.vip-more .book-reasons { text-align: left; }
