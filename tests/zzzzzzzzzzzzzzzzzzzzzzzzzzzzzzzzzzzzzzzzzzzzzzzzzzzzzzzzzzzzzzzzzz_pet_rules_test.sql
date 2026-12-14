@@ -18,7 +18,7 @@ create temp table s104 as select
   (select id from public.services where name = 'Short Coat, up to 20 lb') groom,
   (select id from public.services where name = 'Nail Trim, single') nails,
   (select id from public.services where category = 'consult' and base_price = 0 order by sort_order limit 1) consult,
-  (select id from public.services where name = 'Puppy or Kitten Program, up to 8 months') program;
+  (select id from public.services where name = 'Puppies & Kittens 2, up to 8 months') program;
 update public.services set online_bookable = true where id = (select groom from s104);
 update public.booking_rules set active = false where key = 'condense_days';
 update public.app_settings set value = to_jsonb('instant_on_plan'::text) where key = 'client_booking';

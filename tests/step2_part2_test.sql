@@ -20,7 +20,7 @@ select pg_temp.check('dog nails: Ellice; cat nails: Shauntra or Ellice',
   = array['Ellice:cat','Ellice:dog','Shauntra:cat']);
 select pg_temp.check('puppies with Ellice, kittens with Shauntra',
   (select array_agg(st.display_name || ':' || ss.pet_species order by st.display_name) from public.service_staff ss
-     join public.staff st on st.id = ss.staff_id join public.services s on s.id = ss.service_id where s.name = 'Puppy or Kitten Program, up to 8 months')
+     join public.staff st on st.id = ss.staff_id join public.services s on s.id = ss.service_id where s.name = 'Puppies & Kittens 2, up to 8 months')
   = array['Ellice:dog','Shauntra:cat']);
 select pg_temp.check('matting removal: Shauntra leads, Ellice assists',
   (select array_agg(st.display_name || ':' || ss.role order by st.display_name) from public.service_staff ss

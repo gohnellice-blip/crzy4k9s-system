@@ -15,7 +15,7 @@ select x.d from generate_series(current_date + 20, current_date + 45, interval '
  order by 1 limit 1;
 select pg_temp.check('87 set-up: found a quiet day', (select count(*) = 1 from d87));
 create temp table nail87 as select id from public.services where name = 'Nail Trim, single';
-create temp table pp87 as select id from public.services where name = 'Puppy or Kitten Program, up to 5 months';
+create temp table pp87 as select id from public.services where name = 'Puppies & Kittens 2, up to 5 months';
 create temp table g87 as select id, planned_minutes m from public.services where name = 'Full Service, up to 20 lb';
 grant select on nail87, d87, g87, pp87 to authenticated, anon;
 
