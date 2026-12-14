@@ -2052,7 +2052,7 @@ body.has-tabs .feed-back {
 .book-time.best { border-color: var(--red); font-weight: 700; }
 .book-help { border-top: 1px solid #e5e5e5; padding-top: 0.7rem; margin-top: 0.4rem; }
 .book-help .hint { margin: 0 0 0.5rem; }
-.book-confirm { border: 3px solid var(--black); border-radius: 16px; padding: 1rem; margin-top: 1rem; background: #fff8f8; }
+.book-confirm { border: 3px solid var(--black); border-radius: 16px; padding: 1rem; margin-top: 1rem; background: #fff; }
 .book-confirm textarea { width: 100%; font: inherit; padding: 0.6rem; border: 1px solid #cfcfcf; border-radius: 10px; }
 .book-confirm-title { font-weight: 800; font-size: 1.1rem; margin: 0 0 0.3rem; }
 .book-fallback { margin-top: 1.5rem; text-align: center; }
@@ -2065,7 +2065,7 @@ body.has-tabs .feed-back {
 .book-choice-sub { font-size: 0.85rem; font-weight: 500; opacity: 0.9; letter-spacing: 0; }
 .book-ticks { display: grid; gap: 0.75rem; margin: 0.75rem 0 1rem; }
 .book-reasons { margin: 0.5rem 0 1.25rem; padding-left: 1.2rem; display: grid; gap: 0.4rem; }
-.book-pick { border: 3px solid var(--black); border-radius: 16px; padding: 0.8rem 1rem; margin-bottom: 1rem; background: #fff8f8; }
+.book-pick { border: 3px solid var(--black); border-radius: 16px; padding: 0.8rem 1rem; margin-bottom: 1rem; background: #fff; }
 
 /* ---------- Check-in: "Does this look right?" ---------- */
 .review-list { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 0.9rem; margin: 0.75rem 0 1.25rem; }
@@ -2102,7 +2102,7 @@ body.has-tabs .feed-back {
 .upload-row { border-top: 1px solid #eee; padding: 0.4rem 0; }
 .upload-row p { margin: 0.2rem 0; }
 .upload-thumb { max-width: 100%; max-height: 220px; border-radius: 10px; display: block; margin-top: 0.3rem; }
-.rc-client { border: 3px solid var(--black); border-radius: 16px; padding: 0.7rem 1rem; margin: 0.8rem 0; background: #fffafa; }
+.rc-client { border: 3px solid var(--black); border-radius: 16px; padding: 0.7rem 1rem; margin: 0.8rem 0; background: #fff; }
 .rc-client summary { font-weight: 800; cursor: pointer; }
 .plan-card { margin: 1rem 0; }
 .notice-box { background: #f1eff6; border: 2px solid #b9b0cc; border-radius: 12px; padding: 0.7rem 0.9rem; }
@@ -2126,7 +2126,7 @@ body.acct-mode .screen h2 { font-size: 1.5rem; }
 body.acct-mode .pet-card { border: 0; border-radius: 22px; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 10px 30px rgba(0,0,0,.07); overflow: hidden; background: #fff; }
 body.acct-mode .pet-banner { height: 70px; }
 body.acct-mode .pet-avatar { width: 84px; height: 84px; }
-body.acct-mode .book-home { box-shadow: 0 8px 20px rgba(214,6,19,.25); border: 0; border-radius: 16px; }
+body.acct-mode .book-home { box-shadow: 0 4px 0 var(--black); border: 0; border-radius: 16px; }
 body.acct-mode .appt-list li, body.acct-mode .appt-list li.day-item { border: 0; border-radius: 18px; background: #fff;
   box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 18px rgba(0,0,0,.06); }
 body.acct-mode .appts-title, body.acct-mode .section-title { font-size: 1.1rem; margin-top: 1.4rem; }
@@ -2144,7 +2144,7 @@ body.acct-mode #profile-fields input, body.acct-mode #profile-fields textarea { 
 body.acct-mode .uploads-box { border: 1px dashed #d6d6de; background: #fafafc; border-radius: 16px; }
 
 /* Visits: balance, report cards and past visits as cards */
-body.acct-mode #visits-balance { border: 0; border-radius: 18px; background: #fff4f4; box-shadow: inset 0 0 0 1px #ffd3d3; }
+body.acct-mode #visits-balance { border: 0; border-radius: 18px; background: #fff; box-shadow: inset 0 0 0 2px var(--black); }
 body.acct-mode .rc-client { border: 0; border-radius: 18px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 18px rgba(0,0,0,.06); }
 body.acct-mode #visits-list .visit-card { background: #fff; border: 0; border-radius: 16px; padding: 12px 14px; margin: 8px 0;
   box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 12px rgba(0,0,0,.05); }
@@ -2288,7 +2288,7 @@ details.pricing-notice summary { cursor: pointer; font-weight: 700; }
 .dash-more { margin-top: 0.6rem; }
 .dash-more summary { cursor: pointer; color: var(--red); font-weight: 700; padding: 0.2rem 0; }
 .dash-pets { display: flex; gap: 0.6rem; overflow-x: auto; padding-bottom: 0.2rem; }
-.dash-pet { flex: 0 0 auto; min-width: 7.5rem; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.6rem 0.7rem; border: 2px solid var(--black); border-radius: 14px; background: #fff7f7; cursor: pointer; font: inherit; }
+.dash-pet { flex: 0 0 auto; min-width: 7.5rem; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.6rem 0.7rem; border: 2px solid var(--black); border-radius: 14px; background: #fff; cursor: pointer; font: inherit; }
 .dash-pet-icon { font-size: 1.6rem; }
 .dash-pet small { color: #555; }
 .dash-learn-title { font-weight: 700; margin: 0 0 0.5rem; }
@@ -2626,7 +2626,7 @@ body.embed #site-tabs, body.embed #public-doors { display: none !important; }
 
 /* =====================================================================
    Home hub, plan 15 (Dec 14). Each kind of card has its own look so it's
-   clear at a glance:  Ready when you are = soft red tint, red edge, numbered;
+   clear at a glance:  Ready when you are = white, thick red edge, numbered (NO pink: Ellice, Dec 14);
    Next visit = "ticket" with a black band; Balance / Last visit = quiet grey tiles.
    ===================================================================== */
 .dash-head { display: flex; align-items: center; gap: 10px; margin: 0.2rem 0 0.9rem; }
@@ -2636,13 +2636,13 @@ body.embed #site-tabs, body.embed #public-doors { display: none !important; }
   box-shadow: inset 0 -2px 0 #3b1d5e; }
 .dash-vip-chip[hidden] { display: none; }
 
-.dash-ready { background: #fff3f3; border: 2px solid var(--red); border-left-width: 8px; border-radius: 16px; padding: 0.8rem 0.9rem; margin: 0 0 1rem; }
+.dash-ready { background: #fff; border: 2px solid var(--black); border-left: 10px solid var(--red); box-shadow: 0 3px 0 var(--black); border-radius: 16px; padding: 0.8rem 0.9rem; margin: 0 0 1rem; }
 .dash-ready[hidden] { display: none; }
 .dash-ready-title { display: flex; align-items: center; justify-content: space-between; margin: 0 0 0.4rem;
   font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 700; font-size: 1.05rem; color: var(--red); }
 .dash-ready-count { min-width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--red); color: #fff; display: inline-flex;
   align-items: center; justify-content: center; font-size: 0.9rem; }
-.ready-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0; border-top: 1px dashed rgba(214, 6, 19, .35); }
+.ready-row { display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0; border-top: 1px dashed #bdbdbd; }
 .ready-row:first-child { border-top: 0; }
 .ready-text { margin: 0; flex: 1; line-height: 1.35; }
 .ready-go { flex: 0 0 auto; border: 2px solid var(--red); background: #fff; color: var(--red); border-radius: 999px; padding: 6px 12px;
@@ -2702,3 +2702,4 @@ body.embed #site-tabs, body.embed #public-doors { display: none !important; }
 .vip-slim-name { font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 700; letter-spacing: 0.08em; color: var(--red); }
 .vip-card.slim .vip-paw { width: 1.5rem; height: 1.5rem; }
 .vip-card.member .vip-more > summary.about-more { background: transparent; color: #fff; border-color: #fff; }
+.vip-card.member .vip-perk-line { text-align: center; font-weight: 600; }

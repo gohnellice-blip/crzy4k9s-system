@@ -51,7 +51,7 @@ select pg_temp.check('a non-member cannot book a free visit',
      'service', svc, 'vip', true, 'start', to_char(starts at time zone 'America/Toronto', 'YYYY-MM-DD"T"HH24:MI'))) r
      from (select * from vip_slot limit 1) s) x));
 select pg_temp.check('a VIP books the free visit online at $0',
-  (select r ->> 'ok' = 'true' and (r ->> 'estimate')::numeric = 0 and r ->> 'service' = 'VIP free visit: nails, eyes & ears'
+  (select r ->> 'ok' = 'true' and (r ->> 'estimate')::numeric = 0 and r ->> 'service' = 'VIP complimentary visit: nails, eyes & ears'
      from (select public.site_book(jsonb_build_object('code', 'VERAVERAV2', 'pet', '20000000-0000-0000-0000-0000000fa001',
      'service', svc, 'vip', true, 'start', to_char(starts at time zone 'America/Toronto', 'YYYY-MM-DD"T"HH24:MI'))) r
      from (select * from vip_slot limit 1) s) x));
