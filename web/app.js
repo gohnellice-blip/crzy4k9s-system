@@ -3362,13 +3362,15 @@ async function showPlans() {
   box.replaceChildren(...r.plans.map(function (pl) {
     const card = bookEl("div", "book-confirm plan-card");
     card.append(bookEl("p", "book-confirm-title", "Your annual schedule for " + pl.pet),
-      bookEl("p", null, pl.service + ", every " + pl.weeks + " weeks" + (pl.groomer ? " with " + pl.groomer : "") + (pl.estimate == null ? ". Shauntra or Ellice will confirm the estimate with you."
+      bookEl("p", null, pl.service + ", every " + pl.weeks + " weeks" + (pl.groomer ? " with " + pl.groomer : "") + (pl.estimate == null ? ". You'll see the estimate here before you approve."
         // 107: monthly services: the program price while visits stay on this schedule; the regular price if a visit moves later.
         : pl.regular != null ? ". Program price: starting at " + dollars(pl.estimate) + " plus HST per visit while visits stay on this schedule. If a visit moves later than the schedule, the regular price applies to that visit (starting at " + dollars(pl.regular) + " plus HST). Estimates are subject to change based on condition."
         : ". Estimate: starting at " + dollars(pl.estimate) + " plus HST per visit. Estimates are subject to change based on condition.")));
     const ul = bookEl("ul", "book-reasons");
     pl.visits.forEach((v) => ul.append(bookEl("li", null, v)));
-    card.append(ul, bookEl("p", "hint", "Routine schedules are the best way to keep " + pl.pet + "'s coat and skin on track, and to keep costs low and predictable. Approving books every visit above" + (pl.regular != null ? " and is your OK to this pricing" : "") + ". Our cancellation policy applies to each visit."));
+    // No estimate yet (staff estimate hold): no Approve button until the estimate shows here, so the line above stays true.
+    const held = pl.estimate == null;
+    card.append(ul, bookEl("p", "hint", "Routine schedules are the best way to keep " + pl.pet + "'s coat and skin on track, and to keep costs low and predictable." + (held ? "" : " Approving books every visit above" + (pl.regular != null ? " and is your OK to this pricing" : "") + ". Our cancellation policy applies to each visit.")));
     const msg = bookEl("p", "status"); msg.hidden = true;
     const yes = bookEl("button", "pill", "APPROVE ALL"); yes.type = "button";
     const no = bookEl("button", "skip", "I NEED CHANGES"); no.type = "button";
@@ -3389,6 +3391,7 @@ async function showPlans() {
     yes.addEventListener("click", () => answer(true));
     no.addEventListener("click", () => { note.hidden = false; sendNote.hidden = false; no.hidden = true; note.focus(); });
     sendNote.addEventListener("click", () => answer(false));
+    yes.hidden = held;
     card.append(yes, no, note, sendNote, msg);
     return card;
   }));
