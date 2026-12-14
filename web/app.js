@@ -708,7 +708,7 @@ async function showServices() {
     serviceSection("Everything but the bath", "Care for the basic essentials, with no bath and no haircut: nail trim, eye and ear cleaning, brushing and combing, plus eye lube, eye trim, sanitary trim, paw tidy and small area matting removal if needed."
       + (cat ? "" : " Sometimes a dry shampoo.") + " Pets with higher coat or skin needs may need more than this, but it can support their routine.", monthly),
     serviceSection("Nails", null, nails),
-    serviceSection("Single services", "Booked on their own. Text or call us to book one.", singles),
+    serviceSection("Single services", "Booked on their own. Sign in to book online, or text us.", singles),
     serviceSection("Add-ons", "Added to a visit. Just ask us.", addOns),
     serviceSection("Puppy and kitten program", "A gentle, happy introduction to grooming.", young),
     serviceSection("Consultations", null, consults),
@@ -1759,6 +1759,8 @@ function addIsoDays(day, n) { const d = new Date(day + "T12:00:00Z"); d.setUTCDa
 function bookEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 
 const isPuppy = (pet) => pet && pet.months != null && pet.months <= 8;
+// Booked on their own (112).
+const SINGLE_WANTS = ["brush", "spot", "ears", "eyeclean", "eyeear", "eyetrim", "paw", "sanitary"];
 const WANTS = {
   full: { label: "Full service", sub: "Bath, haircut or coat care: the works." },
   bath: { label: "Bath & tidy", sub: "A bath and a neaten-up between full grooms" },
@@ -1767,6 +1769,12 @@ const WANTS = {
   ebb: { label: "Everything but the bath", sub: "Nails, brushing, sanitary trim, eye and ear care, and more" },
   brush: { label: "Brushing / Combing", sub: "A brush-out on its own. Not a groom: no bath, no haircut." },
   spot: { label: "Small Area Matting Removal", sub: "One small area only. More than that? Full service is the gentler choice." },
+  ears: { label: "Ear cleaning", sub: null },
+  eyeclean: { label: "Eye cleaning", sub: null },
+  eyeear: { label: "Eye and ear care", sub: "Both together" },
+  eyetrim: { label: "Eye trim", sub: "Only the hair in front of the eyes, not a face trim" },
+  paw: { label: "Impawfect Paw Tidy", sub: "The long hair around and on top of the paws. No nails, no bath." },
+  sanitary: { label: "Sanitary trim", sub: null },
   unsure: { label: "Not sure, help me choose", sub: null },
 };
 // "What kind of visit?" (109, Ellice Dec 12): 4 big buttons, then one short second screen.
@@ -1779,7 +1787,7 @@ const VISIT_TYPES = {
 const VISIT_OPTIONS = {
   monthly: { dog: ["bath", "ebb"], cat: ["ebb"] },
   nailsmenu: { dog: ["nails", "nails_plus"], cat: ["nails", "nails_plus"] },
-  alacarte: { dog: ["brush", "spot"], cat: ["brush", "spot"] },
+  alacarte: { dog: SINGLE_WANTS, cat: SINGLE_WANTS },
 };
 const VISIT_TITLES = { monthly: "Which monthly visit for {pet}?", nailsmenu: "Which nail visit for {pet}?", alacarte: "Which single service for {pet}?" };
 const HELPS = {
@@ -2106,7 +2114,7 @@ function drawStep() {
     box.append(bookEl("p", "honesty-note", HONESTY_NOTE.replaceAll("{pet}", name)));
     const ticks = bookEl("div", "book-ticks");
     const chosen = (book.a.concerns || []).filter((k) => CONCERNS[k]);
-    const alaCarte = ["brush", "spot"].indexOf(effectiveWant()) !== -1 || (book.a.want === "same" && /brushing|combing|matting removal/i.test(book.pet.lastService || ""));
+    const alaCarte = SINGLE_WANTS.indexOf(effectiveWant()) !== -1 || (book.a.want === "same" && /brushing|combing|matting removal|cleaning|eye and ear|eye trim|paw tidy|sanitary/i.test(book.pet.lastService || ""));
     const nailsOnly = ["nails", "nails_plus"].indexOf(effectiveWant()) !== -1 || (book.a.want === "same" && /nail/i.test(book.pet.lastService || "") && !/extraordinaire/i.test(book.pet.lastService || ""));
     Object.keys(CONCERNS).filter((k) => !(nailsOnly && k === "matting")).forEach(function (key) {
       const label = bookEl("label", "tick");

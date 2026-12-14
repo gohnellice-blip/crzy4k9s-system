@@ -21,8 +21,8 @@ insert into public.appointment_items (appointment_id, pet_id, service_id, descri
 select '30000000-0000-0000-0000-000000109b01', '20000000-0000-0000-0000-000000109a03', id, name, 20 from public.services where name = 'Feline Brushing / Combing';
 set session_replication_role = origin;
 
-select pg_temp.check('109a: the 8 Brushing / Combing and Small Area Matting Removal lines are marked À la carte',
-  (select count(*) = 8 from public.services where visit_type = 'alacarte'));
+select pg_temp.check('109a: the single services (8 brushing/matting + 6 from 112) are marked À la carte',
+  (select count(*) = 14 from public.services where visit_type = 'alacarte'));
 set role anon;
 create temp table r109 as select
   public.site_recommend(jsonb_build_object('code', 'MENUYY1091', 'pet', '20000000-0000-0000-0000-000000109a01', 'want', 'brush')) dog_brush,
