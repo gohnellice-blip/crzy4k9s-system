@@ -75,7 +75,7 @@ set session_replication_role = origin;
 -- Approved year plans: OnPlan = Then Some every 4 weeks; NailPlan = nails up to every 8 weeks.
 insert into public.schedule_plans (id, client_id, pet_id, service_id, interval_weeks, status) values
   ('40000000-0000-0000-0000-000000107c01', '10000000-0000-0000-0000-000000107a01', '20000000-0000-0000-0000-000000107a01', (select ts from s107), 4, 'approved'),
-  ('40000000-0000-0000-0000-000000107c03', '10000000-0000-0000-0000-000000107a01', '20000000-0000-0000-0000-000000107a03', (select eight from s107), 8, 'approved');
+  ('40000000-0000-0000-0000-000000107c03', '10000000-0000-0000-0000-000000107a01', '20000000-0000-0000-0000-000000107a03', (select four from s107), 4, 'approved');
 insert into public.schedule_plan_items (plan_id, starts_at)
 select p, ((select d from s107) + 7 * k + time '10:00') at time zone 'America/Toronto'
   from unnest(array['40000000-0000-0000-0000-000000107c01', '40000000-0000-0000-0000-000000107c03']::uuid[]) p, generate_series(0, 8) k;
@@ -89,11 +89,11 @@ select pg_temp.check('107h: no year plan: à la carte $59, single nails $44 (eve
   (select (private.program_pick('20000000-0000-0000-0000-000000107a02', ts, d) ->> 'price')::numeric = 59
       and (private.program_pick('20000000-0000-0000-0000-000000107a02', single, d) ->> 'price')::numeric = 44
       and private.program_pick('20000000-0000-0000-0000-000000107a02', single, d) ->> 'rule' = 'regular' from s107));
-select pg_temp.check('107i: nail year plan: 20 days = 4-week price $25, 50 days = up to 8-week $30, 70 days = single $44',
+select pg_temp.check('107i (113: 4 weeks only): nail year plan: 20 or 31 days = $25; 32 days or more = single $44',
   (select (private.program_pick('20000000-0000-0000-0000-000000107a03', single, d) ->> 'service')::uuid = four
-      and (private.program_pick('20000000-0000-0000-0000-000000107a03', single, d + 30) ->> 'service')::uuid = eight
-      and (private.program_pick('20000000-0000-0000-0000-000000107a03', single, d + 30) ->> 'price')::numeric = 30
-      and (private.program_pick('20000000-0000-0000-0000-000000107a03', four, d + 50) ->> 'service')::uuid = single from s107));
+      and (private.program_pick('20000000-0000-0000-0000-000000107a03', single, d + 11) ->> 'price')::numeric = 25
+      and (private.program_pick('20000000-0000-0000-0000-000000107a03', single, d + 12) ->> 'service')::uuid = single
+      and (private.program_pick('20000000-0000-0000-0000-000000107a03', single, d + 12) ->> 'price')::numeric = 44 from s107));
 select pg_temp.check('107j: other services keep their own rules (the one price function falls back to the menu / kept price)',
   private.program_pick('20000000-0000-0000-0000-000000107a01', (select id from public.services where name = 'Short Coat, up to 20 lb'), current_date) is null
   and private.service_price('20000000-0000-0000-0000-000000107a01', (select id from public.services where name = 'Short Coat, up to 20 lb'), current_date, 0) = 65.99);
@@ -156,13 +156,13 @@ insert into public.clients (id, first_name, phone, link_code) values ('10000000-
 insert into public.pets (id, client_id, name, species, weight_lbs) values ('20000000-0000-0000-0000-000000107a05', '10000000-0000-0000-0000-000000107a05', 'Cardy', 'dog', 20);
 insert into public.schedule_plans (client_id, pet_id, service_id, interval_weeks, status) values
   ('10000000-0000-0000-0000-000000107a05', '20000000-0000-0000-0000-000000107a05', (select ts from s107), 4, 'sent'),
-  ('10000000-0000-0000-0000-000000107a05', '20000000-0000-0000-0000-000000107a05', (select single from s107), 8, 'sent');
+  ('10000000-0000-0000-0000-000000107a05', '20000000-0000-0000-0000-000000107a05', (select single from s107), 4, 'sent');
 set role anon;
 create temp table pc107 as select public.site_plans('CARDYY1075') r;
 reset role;
-select pg_temp.check('107u: the plan card shows the program price and the regular price (Then Some $32 / $59; nails every 8 weeks $30 / $44)',
+select pg_temp.check('107u: the plan card shows the program price and the regular price (Then Some $32 / $59; nails every 4 weeks $25 / $44)',
   (select bool_and(case when e ->> 'service' like 'Nail Trim and Then Some%' then (e ->> 'estimate')::numeric = 32 and (e ->> 'regular')::numeric = 59
-                        else (e ->> 'estimate')::numeric = 30 and (e ->> 'regular')::numeric = 44 end) and count(*) = 2
+                        else (e ->> 'estimate')::numeric = 25 and (e ->> 'regular')::numeric = 44 end) and count(*) = 2
      from pc107, jsonb_array_elements(r -> 'plans') e));
 update public.app_settings set value = '{"visitsBefore": "2026-12-13", "until": null}' where key = 'program_grace';
 

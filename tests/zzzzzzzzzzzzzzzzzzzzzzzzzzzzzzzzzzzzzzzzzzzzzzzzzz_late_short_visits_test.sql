@@ -13,7 +13,7 @@ select x.d from generate_series(current_date + 20, current_date + 45, interval '
  order by 1 limit 1;
 select pg_temp.check('88 set-up: found a quiet day', (select count(*) = 1 from d88));
 create temp table n88 as select id from public.services where name = 'Nail Trim, single';
-create temp table pp88 as select id from public.services where name = 'Puppy or Kitten Program, up to 5 months';
+create temp table pp88 as select id from public.services where name = 'Puppies & Kittens 2, up to 5 months';
 -- Ellice grooms 16:30-18:00 (the day's last pickup is 6 pm).
 insert into public.appointments (id, client_id, starts_at, ends_at, status)
 select '30000000-0000-0000-0000-0000000088a1', '10000000-0000-0000-0000-0000000000c5',

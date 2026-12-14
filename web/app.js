@@ -608,7 +608,7 @@ function catGroom(coatValue, weightValue) {
                                         && (big ? s.maxLbs == null : true))
                           .sort((a, b) => (a.maxLbs == null) - (b.maxLbs == null) || Number(a.maxLbs) - Number(b.maxLbs))[0] || null;
 }
-function programItem() { return menuItem("Puppy or Kitten Program, up to 8 months"); }
+function programItem() { return menuItem("Puppies & Kittens 2, up to 8 months"); }
 function fillMenuPrices() {
   document.querySelectorAll("[data-price-of]").forEach(function (el) {
     const item = menuItem(el.dataset.priceOf);
@@ -682,9 +682,8 @@ async function showServices() {
   const nails = [];
   const single = mine.find(function (s) { return s.name === "Nail Trim, single"; });
   const four = mine.find(function (s) { return s.name === "Nail Trim, 4-week plan"; });
-  const eight = mine.find(function (s) { return s.name === "Nail Trim, up to 8-week plan"; });
   if (single) nails.push(serviceRow("Nail trim", from(single.price),
-    four && eight ? "On a plan: " + from(four.price) + " every 4 weeks, " + from(eight.price) + " up to every 8 weeks." : null));
+    four ? "On a plan, every 4 weeks: " + from(four.price) + "." : null));
   const some = mine.find(function (s) { return s.family === "then_some"; });
   if (some) nails.push(serviceRow("Nail Trim and Then Some", from(some.alacarte != null ? some.alacarte : some.price),
     "Nails, eyes and ears. On a yearly plan: " + from(some.price) + "."));
@@ -703,14 +702,14 @@ async function showServices() {
     return serviceRow(n, n === "Hydration Spray" ? from(s.price) : money(s.price));
   });
   list.replaceChildren.apply(list, [
-    serviceSection("Full service", "All inclusive: bath, haircut or coat care, and all the essentials. We don't express anal glands or brush teeth, as part of a visit or as an add-on.", full),
+    serviceSection("Full service", "All inclusive: bath, haircut or coat care, and all the essentials. We don't express anal glands or brush teeth, as part of a visit or as an add-on. Full service grooming is pre-booked every 6 weeks or less. Not for you? We also offer single services and monthly care.", full),
     serviceSection("Bath and tidy", "Everything in a full service except the body haircut.", bath.length ? [serviceRow("Dogs", from(lowest(bath)))] : []),
     serviceSection("Everything but the bath", "Care for the basic essentials, with no bath and no haircut: nail trim, eye and ear cleaning, brushing and combing, plus eye lube, eye trim, sanitary trim, paw tidy and small area matting removal if needed."
       + (cat ? "" : " Sometimes a dry shampoo.") + " Pets with higher coat or skin needs may need more than this, but it can support their routine.", monthly),
     serviceSection("Nails", null, nails),
     serviceSection("Single services", "Booked on their own. Sign in to book online, or text us.", singles),
     serviceSection("Add-ons", "Added to a visit. Just ask us.", addOns),
-    serviceSection("Puppy and kitten program", "A gentle, happy introduction to grooming.", young),
+    serviceSection("Puppies & Kittens 2", "A gentle, happy introduction to grooming.", young),
     serviceSection("Consultations", null, consults),
     serviceSection("Take home", null, takeHome),
   ].filter(Boolean));
@@ -736,7 +735,7 @@ async function showEstimate() {
 
   show("est-free", result.kind === "free");
   const program = programItem();
-  document.getElementById("est-program").textContent = (answers.petType === "CAT" ? "Kitten" : "Puppy") + " Program (6 to 8 months): "
+  document.getElementById("est-program").textContent = "Puppies & Kittens 2 (6 to 8 months): "
     + (program ? "starting at " + money(program.price) + " plus HST" : "we'll confirm the price with you") + ". A gentle, happy introduction to grooming.";
   show("est-program", result.kind === "program");
   show("est-fearful", answers.temperamentConsult);
@@ -786,8 +785,8 @@ async function showEstimate() {
 function recommendationText() {
   const result = recommend();
   let text;
-  if (result.kind === "free") text = "FREE PUPPY/KITTEN PROGRAM";
-  else if (result.kind === "program") text = "PUPPY/KITTEN PROGRAM (6-8 months)" + (programItem() ? " est. " + money(programItem().price) : "");
+  if (result.kind === "free") text = "FREE PUPPIES & KITTENS 2";
+  else if (result.kind === "program") text = "PUPPIES & KITTENS 2 (6-8 months)" + (programItem() ? " est. " + money(programItem().price) : "");
   else if (result.kind === "consult") text = "CONSULT BEFORE FULL SERVICE (" + result.reasons.join("; ") + ")";
   else text = "FULL SERVICE OK" + (answers.historyWarn ? " (8-12 weeks since groom: cost may vary)" : "");
   const dog = answers.petType === "DOG" ? dogGroom(answers.coat, answers.weight) : null;
@@ -1885,7 +1884,7 @@ function answersText() {
   const species = pet && pet.species === "cat" ? "cat" : "dog";
   return [
     a.want === "same" && "Wants: Same as last time (" + (pet && pet.lastService) + ")",
-    a.want && a.want !== "same" && "Wants: " + (isPuppy(pet) && a.want === "full" ? (species === "cat" ? "Kitten" : "Puppy") + " Program" : WANTS[a.want].label),
+    a.want && a.want !== "same" && "Wants: " + (isPuppy(pet) && a.want === "full" ? "Puppies & Kittens 2" : WANTS[a.want].label),
     a.help && "Help: " + HELPS[a.help],
     a.coat && "Coat: " + ((COATS[species][a.coat] || {}).label || a.coat),
     a.concernsDone && "Anything new: " + ((a.concerns || []).map((c) => CONCERNS[c] || c).join(", ") || "Nothing new"),
@@ -2049,12 +2048,12 @@ function drawStep() {
     let items;
     if (isPuppy(pet)) {
       box.append(bookEl("p", "text-block", (pet.species === "cat" ? "Kittens" : "Puppies") + " up to 8 months start with our "
-        + (pet.species === "cat" ? "Kitten" : "Puppy") + " Program: a gentle, happy introduction to grooming."));
+        + "Puppies & Kittens 2: a gentle, happy introduction to grooming."));
       const ageNote = bookEl("p", "hint", "From the age on file, " + name + " is about " + Math.max(1, Math.round(pet.months)) + " month" + (Math.round(pet.months) === 1 ? "" : "s") + " old. Not right? ");
       const fix = bookEl("button", "acct-link", "Fix " + name + "'s age");
       fix.type = "button"; fix.addEventListener("click", function () { profilePart = "pets"; location.hash = "screen-profile"; });
       ageNote.append(fix); box.append(ageNote);
-      items = { full: { label: (pet.species === "cat" ? "Kitten" : "Puppy") + " Program", sub: null }, nails: WANTS.nails };
+      items = { full: { label: "Puppies & Kittens 2", sub: null }, nails: WANTS.nails };
     } else {
       // 109: same as last time (pinned) · 4 kinds of visit · not sure.
       items = Object.assign({}, VISIT_TYPES, { unsure: WANTS.unsure });

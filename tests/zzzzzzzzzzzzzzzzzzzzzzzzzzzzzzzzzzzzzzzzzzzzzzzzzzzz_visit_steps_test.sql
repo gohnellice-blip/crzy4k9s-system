@@ -52,6 +52,7 @@ select public.staff_help((select id from vs_cat), true);
 select pg_temp.check('Tapping Helped on twice keeps one clock',
   (select count(*) = 1 from public.visit_help where appointment_id = (select id from vs_cat)));
 select pg_temp.check('Test setup: two separate visits', (select id from vs_cat) is not null and (select id from vs_dog) is not null);
+update public.visit_help set started_at = started_at - interval '3 minutes' where appointment_id = (select id from vs_cat);
 select public.staff_help((select id from vs_cat), false);
 select pg_temp.check('Helped off stops the clock',
   (select ended_at is not null from public.visit_help where appointment_id = (select id from vs_cat)));
@@ -105,3 +106,4 @@ do $$ begin
 exception when others then raise notice 'PASS Visitors cannot read help records';
 end $$;
 reset role;
+update public.staff set can_track_others = true;

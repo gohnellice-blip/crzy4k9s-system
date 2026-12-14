@@ -55,7 +55,7 @@ select pg_temp.check('not sure + "freshen up" → bath & tidy',
   (select r -> 'service' ->> 'name' = 'Bath and Tidy, up to 20 lb'
      from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"unsure","help":"fresh","coat":"full","lastGroom":"under2"}') r));
 select pg_temp.check('4-month puppy asking for a groom → Puppy/Kitten Program up to 5 months',
-  (select r -> 'service' ->> 'name' = 'Puppy or Kitten Program, up to 5 months'
+  (select r -> 'service' ->> 'name' = 'Puppies & Kittens 2, up to 5 months'
      from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000eb","want":"full","coat":"curly_dense"}') r));
 
 -- Any doubt → a look first.

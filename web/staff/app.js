@@ -94,7 +94,7 @@ $('sign-out').addEventListener('click', async () => { await db.auth.signOut(); m
 
 async function enter() {
   const { data: { user } } = await db.auth.getUser();
-  const { data: staff, error } = await db.from('staff').select('id, display_name, can_track_others').eq('id', user.id).maybeSingle();
+  const { data: staff, error } = await db.from('staff').select('id, display_name, can_track_others, receives_requests').eq('id', user.id).maybeSingle();
   if (error || !staff) {
     await db.auth.signOut();
     $('login-error').textContent = error
@@ -329,7 +329,7 @@ async function openSheet(id) {
   const { data: a, error } = await db.from('appointments')
     .select(`id, client_id, starts_at, ends_at, status, notes, arrived_at, ready_at, picked_up_at,
              clients ( id, first_name, last_name, phone ),
-             appointment_items ( description, quoted_price, final_price, planned_minutes, pet_id, service_id, pets ( id, name, species, pet_care_notes ( kind ) ) ),
+             appointment_items ( description, notes, quoted_price, final_price, planned_minutes, pet_id, service_id, pets ( id, name, species, pet_care_notes ( kind ) ) ),
              appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) ),
              visit_help ( staff_id, started_at, ended_at )`)
     .eq('id', id).single();
@@ -439,7 +439,7 @@ async function openClient(id, tab) {
   if (!box.querySelector('.client-page[data-id="' + id + '"]'))
     box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading...')));
   const nowIso = new Date().toISOString();
-  const pick = 'id, starts_at, ends_at, status, notes, appointment_items ( description, final_price, quoted_price, pet_id, service_id, pets ( id, name, species ) ), appointment_staff ( staff_id, staff ( display_name ) )';
+  const pick = 'id, starts_at, ends_at, status, notes, appointment_items ( description, notes, final_price, quoted_price, pet_id, service_id, pets ( id, name, species ) ), appointment_staff ( staff_id, staff ( display_name ) )';
   const [cl, up, past, fees, rwRes, vnotes, changes] = await Promise.all([
     db.from('clients').select(`id, first_name, last_name, phone, email, address, alternate_contact, staff_notes, text_consent, text_stopped_at,
         text_alt_name, text_alt_phone, text_alt_on, text_alt_access, status, blocked_at,
@@ -791,21 +791,34 @@ function stepsBox(a, after) {
 // 🤝 Helped: on someone else's visit (Ellice doing nails for Shauntra's dog, Shauntra helping Ellice).
 // One tap starts the helper clock, one tap stops it. Ellice can also record Shauntra's help.
 function helpChips(a, after) {
-  if (!['booked', 'done'].includes(a.status) || dayOf(a.starts_at) !== todayInToronto()) return null;
+  if (!['booked', 'done'].includes(a.status)) return null;
+  const today = dayOf(a.starts_at) === todayInToronto();
   const onVisit = new Set(a.appointment_staff.map((s) => s.staff_id));
   const help = a.visit_help || [];
-  const chips = teamList.filter((m) => !onVisit.has(m.id) && (m.id === me.id || me.can_track_others)).map((m) => {
-    const open = help.find((h) => h.staff_id === m.id && !h.ended_at);
-    const mins = help.filter((h) => h.staff_id === m.id && h.ended_at).reduce((n, h) => n + minutesBetween(h.started_at, h.ended_at), 0);
+  const chips = [];
+  for (const m of teamList.filter((m) => !onVisit.has(m.id) && (m.id === me.id || me.can_track_others))) {
+    const mine = help.filter((h) => h.staff_id === m.id);
+    if (!today && !mine.length) continue;
+    const open = mine.find((h) => !h.ended_at);
+    const mins = mine.filter((h) => h.ended_at).reduce((n, h) => n + minutesBetween(h.started_at, h.ended_at), 0);
     const who = m.id === me.id ? 'I' : m.display_name;
     const label = open ? '🤝 ' + (m.id === me.id ? 'Helping' : who + ' helping') + ' · ' + minutesBetween(open.started_at, new Date()) + ' min · tap when done'
       : '🤝 ' + who + ' helped' + (mins ? ' · ' + mins + ' min' : '');
-    return el('button', { class: 'help-chip ' + (m.display_name === 'Shauntra' ? 'shauntra' : 'ellice') + (open ? ' on' : ''),
+    const chip = el('button', { class: 'help-chip ' + (m.display_name === 'Shauntra' ? 'shauntra' : 'ellice') + (open ? ' on' : ''),
       onclick: async () => {
         const { error } = await db.rpc('staff_help', { p_appointment: a.id, p_on: !open, p_staff: m.id });
-        if (error) toast('Could not save: ' + error.message); else after();
+        if (error) { toast('Could not save: ' + error.message); return; }
+        if (open && Date.now() - new Date(open.started_at) < 60000) toast('Tapped by mistake: nothing saved.');
+        after();
       } }, label);
-  });
+    chip.disabled = !today;   // other days: only removing is possible
+    chips.push(chip);
+    if (mine.length) chips.push(el('button', { class: 'link', onclick: async () => {
+      if (!confirm('Remove ' + (m.id === me.id ? 'your' : m.display_name + '\'s') + ' helped time on this visit?')) return;
+      const { error } = await db.rpc('staff_help_remove', { p_appointment: a.id, p_staff: m.id });
+      if (error) toast('Could not remove: ' + error.message); else after();
+    } }, '✕ remove'));
+  }
   return chips.length ? el('div', { class: 'help-row' }, ...chips) : null;
 }
 
@@ -942,7 +955,7 @@ async function openPlanYear(a, pets, slot) {
   if (slot.childElementCount) { slot.replaceChildren(); return; }
   const item = a.appointment_items.find((i) => i.service_id && i.pet_id) || a.appointment_items[0];
   let pet = pets.find((p) => p.id === item?.pet_id) || pets[0];
-  const { data: svcs } = await db.from('services').select('id, name, species, category').eq('active', true)
+  const { data: svcs } = await db.from('services').select('id, name, species, category, program_family').eq('active', true)
     .in('category', ['groom', 'bath_tidy', 'nails', 'program']).order('sort_order');
   const petSel = el('select', {}, ...pets.map((p) => el('option', { value: p.id }, p.name)));
   const svcSel = el('select');
@@ -953,10 +966,15 @@ async function openPlanYear(a, pets, slot) {
   };
   petSel.value = pet.id; fillSvcs();
   petSel.addEventListener('change', () => { pet = pets.find((p) => p.id === petSel.value); fillSvcs(); });
-  const isNails = () => ((svcs || []).find((x) => x.id === svcSel.value) || {}).category === 'nails';
-  const weeks = el('select', {}, ...[4, 5, 6, 8].map((w) => el('option', { value: w }, 'Every ' + w + ' weeks')));
-  weeks.value = isNails() ? '4' : '6';
-  svcSel.addEventListener('change', () => { weeks.value = isNails() ? '4' : '6'; });
+  const weeks = el('select');
+  const fillWeeks = () => {
+    const k = rebookKind((svcs || []).find((x) => x.id === svcSel.value));
+    weeks.replaceChildren(...(k.max === 4 ? [4] : [4, 5, 6]).map((w) => el('option', { value: w }, 'Every ' + w + ' weeks')));
+    weeks.value = String(k.usual);
+  };
+  fillWeeks();
+  svcSel.addEventListener('change', fillWeeks);
+  petSel.addEventListener('change', fillWeeks);
   const staffId = a.appointment_staff[0]?.staff_id || null;
   const list = el('div', { class: 'plan-list' });
   const msg = el('p', { class: 'error' });
@@ -1164,7 +1182,7 @@ async function openDetail(id) {
              pickup_name, pickup_phone, away_before_min, away_after_min, arrived_at, ready_at, picked_up_at,
              visit_help ( staff_id, started_at, ended_at ),
              clients ( id, first_name, last_name, phone, email, address, alternate_contact, text_consent, staff_notes, text_alt_name, text_alt_phone, text_alt_on, text_alt_access ),
-             appointment_items ( id, description, quoted_price, final_price, planned_minutes, pet_id, service_id,
+             appointment_items ( id, description, notes, quoted_price, final_price, planned_minutes, pet_id, service_id,
                pets ( id, name, species, breed, weight_lbs, birth_date, age_note, coat_type, estimate_hold, needs_both_groomers,
                       pet_health ( vet_clinic, vet_notes, rabies_status, rabies_expires ),
                       pet_care_notes ( kind, body, created_at ) ) ),
@@ -1305,31 +1323,73 @@ async function openDetail(id) {
   box.replaceChildren(card);
   box.scrollTop = 0;
 }
-// ---------- 🔁 Book again (audit plan stage 6): same pet, service and groomer, on their usual gap ----------
-// Opens the normal booking form already filled in, on the day their usual gap lands (or today if that's past),
-// so every booking rule still applies. Change anything before picking a time.
+// ---------- 🔁 Book again: last service and price filled in; pick how many weeks, then the day, then the time ----------
+// Full service is pre-booked 6 weeks out at most; nails, monthly and Puppies & Kittens 2 are 4 (Ellice, Dec 14).
+const rebookKind = (svc) => (svc && (svc.program_family || svc.category === 'nails' || svc.category === 'program') ? { max: 4, usual: 4 } : { max: 6, usual: 6 });
+function drawRebook() {
+  document.getElementById('rebook')?.remove();
+  const again = bk.again;
+  if (!again || !currentPet() || currentPet().id !== again.petId) return;
+  const k = rebookKind(currentService());
+  const usual = Math.min(again.rhythm || k.usual, k.max);
+  const weeksFrom = (d) => Math.round((Date.parse(d) - Date.parse(again.day)) / 86400000) / 7;
+  const goTo = async (d) => { day = d; await load(); };
+  const chips = el('div', { class: 'week-chips' }, ...Array.from({ length: k.max }, (_, i) => i + 1).map((w) =>
+    el('button', { class: (weeksFrom(day) === w ? 'on' : '') + (w === usual ? ' usual' : ''), onclick: () => goTo(addDays(again.day, w * 7)) }, String(w))));
+  const first = day.slice(0, 8) + '01';
+  const lead = new Date(first + 'T12:00:00Z').getUTCDay();
+  const length = Math.round((Date.parse(addMonths(first, 1).slice(0, 8) + '01') - Date.parse(first)) / 86400000);
+  const target = addDays(again.day, usual * 7);
+  const today = todayInToronto();
+  const cells = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => el('span', { class: 'rb-head' }, d));
+  for (let i = 0; i < lead; i++) cells.push(el('span', {}));
+  for (let n = 1; n <= length; n++) {
+    const d = first.slice(0, 8) + String(n).padStart(2, '0');
+    const cell = el('button', { class: (d === day ? 'on' : '') + (d === target ? ' target' : ''), onclick: () => goTo(d) }, String(n));
+    cell.disabled = d < today;
+    cells.push(cell);
+  }
+  $('times').before(el('div', { id: 'rebook' },
+    el('p', { class: 'mini-label' }, 'Weeks after the last visit (usual: ' + usual + ')'), chips,
+    el('div', { class: 'rb-month' },
+      el('button', { class: 'link', onclick: () => goTo(addMonths(day, -1)) }, '‹'),
+      el('strong', {}, monthFmt.format(torontoMidnight(first).getTime() + 12 * 3600000)),
+      el('button', { class: 'link', onclick: () => goTo(addMonths(day, 1)) }, '›')),
+    el('div', { class: 'rb-grid' }, ...cells),
+    weeksFrom(day) > k.max ? el('p', { class: 'again-hint' }, 'This is past ' + k.max + ' weeks: a one-off at the higher price, not a schedule.') : null));
+}
 async function bookAgain(a) {
   const item = a.appointment_items.find((i) => i.pet_id && i.service_id) || a.appointment_items.find((i) => i.pet_id);
-  const { data: pref } = await db.from('client_preferences').select('how_often').eq('client_id', a.client_id).maybeSingle();
-  const weeks = Number(pref?.how_often) || 6;
-  const due = addDays(dayOf(a.starts_at), weeks * 7);
-  const today = todayInToronto();
+  const [{ data: pref }, { data: plans }] = await Promise.all([
+    db.from('client_preferences').select('how_often').eq('client_id', a.client_id).maybeSingle(),
+    db.from('schedule_plans').select('interval_weeks').eq('pet_id', item.pet_id).in('status', ['approved', 'booked']).order('created_at', { ascending: false }).limit(1)]);
+  const rhythm = Number(plans?.[0]?.interval_weeks) || Number(pref?.how_often) || null;
   closeDetail();
-  day = due > today ? due : today; view = 'list'; remember('view', view); await load();
+  view = 'list'; remember('view', view);
   $('new-appt').click();
   await chooseClient({ id: a.client_id, first_name: a.clients?.first_name, last_name: a.clients?.last_name, phone: a.clients?.phone });
   await loadPets(item.pet_id);
   // Visits copied from DaySmart have no service link yet: match the menu by name instead.
   const norm = (t) => (t || '').toLowerCase().replace(/\s+/g, ' ').trim();
-  const svc = item.service_id || bk.services.find((x) => norm(x.name) === norm(item.description))?.id;
-  if (svc && [...$('service').options].some((o) => o.value === svc)) { $('service').value = svc; await refreshBooking('service'); }
+  const byName = (n) => bk.services.find((x) => norm(x.name) === n)?.id;
+  let svc = item.service_id && [...$('service').options].some((o) => o.value === item.service_id) ? item.service_id : null;
+  svc = svc || byName(norm(item.description)) || (/^nail trim( program|, up to 8-week plan)?$/.test(norm(item.description)) ? byName('nail trim, 4-week plan') : null);
+  if (svc && ![...$('service').options].some((o) => o.value === svc)) svc = null;
+  if (svc) $('service').value = svc;
+  const last = dayOf(a.starts_at);
+  bk.again = { day: last, petId: item.pet_id, serviceId: svc, rhythm,
+    price: Number(item.final_price ?? item.quoted_price) || 0, late: /catch-up|reset/i.test(item.notes || '') };
+  const k = rebookKind(currentService());
+  const due = addDays(last, Math.min(rhythm || k.usual, k.max) * 7);
+  day = due > todayInToronto() ? due : todayInToronto();
+  await load();
   const groomer = a.appointment_staff[0]?.staff_id;
   const seg = groomer && $('groomer-seg').querySelector('[data-v="' + groomer + '"]');
   if (seg && !$('groomer-row').hidden) seg.click();
   // A note above the times that the booking form doesn't overwrite.
   document.getElementById('again-hint')?.remove();
-  $('times').before(el('p', { id: 'again-hint', class: 'again-hint' }, '🔁 Book again: this is ' + weeks + ' weeks after the last visit. Use the arrows for other days.'
-    + (svc ? '' : ' Pick the service: last time was "' + (item.description || '').replace(/\s+/g, ' ') + '" (from DaySmart, not on the new menu).')));
+  if (!svc) $('times').before(el('p', { id: 'again-hint', class: 'again-hint' },
+    '🔁 Pick the service: last time was "' + (item.description || '').replace(/\s+/g, ' ') + '" (from DaySmart, not on the new menu).'));
   $('booking').scrollIntoView({ behavior: 'smooth' });
 }
 // ---------- 📜 History of this visit: moves, cancels, no-shows, fees (paste-in 92) ----------
@@ -1425,7 +1485,7 @@ const PRICE_REASONS = ['Goodwill', 'Vet staff', 'Trade', 'Care case', 'Fixing a 
 const HST = 0.13;
 async function ensureServices() {
   if (!bk.services.length) {
-    const { data } = await db.from('services').select('id, name, species, category, base_price, alacarte_price, planned_minutes, active, sort_order').eq('active', true).order('sort_order');
+    const { data } = await db.from('services').select('id, name, species, category, base_price, alacarte_price, program_family, planned_minutes, active, sort_order').eq('active', true).order('sort_order');
     bk.services = data || [];
   }
   return bk.services;
@@ -1453,6 +1513,10 @@ function editControls(a, pets) {
       a.appointment_items.length > 1 ? el('button', { class: 'link', onclick: () => box(el('p', {}, 'Remove "' + i.description + '" from this appointment?'),
         el('button', { class: 'secondary', onclick: () => run('remove_item', { p_item: i.id }) }, 'Yes, remove it')) }, 'Remove') : null)));
 
+  async function autoTiming(select, petId, serviceId) {
+    const { data: e } = await db.rpc('staff_estimate', { p_pet: petId, p_service: serviceId, p_day: dayOf(a.starts_at) });
+    if (e) select.value = String(e.daysLate < 8 ? 0 : e.daysLate <= 28 ? 10 : 40);
+  }
   async function serviceFields(species) {
     const list = (await ensureServices()).filter((s) => s.species === 'any' || s.species === species);
     const sel = el('select', {}, ...list.map((s) => el('option', { value: s.id }, s.name + ' · ' + svcPrice(s))));
@@ -1464,6 +1528,7 @@ function editControls(a, pets) {
   async function changeService(i) {
     const f = await serviceFields(i.pets?.species || 'dog');
     if (i.service_id) f.sel.value = i.service_id;
+    if (i.pet_id) autoTiming(f.timing, i.pet_id, f.sel.value);
     box(el('p', {}, el('strong', {}, 'Change service')), ...f.nodes,
       el('button', { class: 'secondary', onclick: () => run('change_item_service', { p_item: i.id, p_service: f.sel.value, p_needs_level: Number(f.level.value), p_days_late: Number(f.timing.value) }) }, 'Save service'));
   }
@@ -1473,7 +1538,8 @@ function editControls(a, pets) {
     const species = () => all.find((p) => p.id === petSel.value)?.species || 'dog';
     let f = await serviceFields(species());
     const slot = el('div', {}, ...f.nodes);
-    petSel.addEventListener('change', async () => { f = await serviceFields(species()); slot.replaceChildren(...f.nodes); });
+    autoTiming(f.timing, petSel.value, f.sel.value);
+    petSel.addEventListener('change', async () => { f = await serviceFields(species()); slot.replaceChildren(...f.nodes); autoTiming(f.timing, petSel.value, f.sel.value); });
     box(el('p', {}, el('strong', {}, 'Add a service or add-on')), el('label', { class: 'mini-label' }, 'Pet', petSel), slot,
       el('p', { class: 'line' }, 'The appointment gets longer by the service\'s booked time.'),
       el('button', { class: 'secondary', onclick: () => run('add_item', { p_appointment: a.id, p_pet: petSel.value, p_service: f.sel.value, p_needs_level: Number(f.level.value), p_days_late: Number(f.timing.value) }) }, 'Add it'));
@@ -2150,9 +2216,9 @@ async function openSheetFree(id) {
 // Four numbered steps: client, pet, service, time. Tapping a time shows a
 // summary to confirm; after booking, a green "Booked" note stays at the top
 // and the new appointment is highlighted in the day.
-const bk = { client: null, pets: [], services: [], pet: null, level: 0, late: 0, staff: null, species: 'dog', pick: null, estimate: null };
+const bk = { client: null, pets: [], services: [], pet: null, level: 0, late: 0, staff: null, species: 'dog', pick: null, estimate: null, lateManual: false, again: null };
 const CATEGORY_NAMES = { groom: 'Full grooms', bath_tidy: 'Bath & tidy', specialist: 'Specialist', nails: 'Nails', add_on: 'Add-ons', program: 'Programs', consult: 'Consults' };
-const TIMING_HELP = { 0: 'Up to 1 week late.', 10: '8 days to 4 weeks late (+22% of base).', 40: '5 or more weeks late (+55% of base).' };
+const TIMING_HELP = { 0: 'Up to 1 week past 6 weeks.', 10: '8 days to 4 weeks late (+22% of base).', 40: '5 or more weeks late (+55% of base).' };
 const petIcon = (sp) => (sp === 'cat' ? '🐱' : '🐶');
 
 // ---------- what KIND of appointment (the colours used in DaySmart) ----------
@@ -2193,7 +2259,7 @@ function segment(id, onPick) {
   });
 }
 segment('level-seg', (v) => { bk.level = Number(v); refreshBooking('level'); });
-segment('timing-seg', (v) => { bk.late = Number(v); $('timing-help').textContent = TIMING_HELP[v]; refreshBooking('timing'); });
+segment('timing-seg', (v) => { bk.lateManual = true; bk.late = Number(v); $('timing-help').textContent = TIMING_HELP[v]; refreshBooking('timing'); });
 segment('groomer-seg', (v) => { bk.staff = v; refreshBooking('groomer'); });
 segment('np-species-seg', (v) => { bk.species = v; });
 $('ignore-rules').addEventListener('change', (e) => {
@@ -2213,6 +2279,8 @@ $('new-appt').addEventListener('click', async () => {
 $('close-booking').addEventListener('click', resetBooking);
 function resetBooking() {
   document.getElementById('again-hint')?.remove();
+  document.getElementById('rebook')?.remove();
+  bk.again = null; bk.lateManual = false;
   $('booking').hidden = true; $('new-appt').hidden = false;
   bk.client = null; bk.pet = null; bk.pick = null;
   $('pet-area').hidden = true; $('client-search').value = '';
@@ -2305,6 +2373,7 @@ function fillServices() {
 $('service').addEventListener('change', () => refreshBooking('service'));
 
 async function refreshBooking(changed) {
+  const seq = bk.seq = (bk.seq || 0) + 1;
   const pet = currentPet(); const service = $('service').value;
   bk.pick = null; $('confirm-box').hidden = true;
   $('times').replaceChildren(); $('booking-msg').textContent = '';
@@ -2317,11 +2386,34 @@ async function refreshBooking(changed) {
     bk.staff = leads.length > 1 ? leads[0].staff_id : null;
     $('groomer-seg').replaceChildren(...leads.map((w, i) => el('button', { 'data-v': w.staff_id, class: i === 0 ? 'on' : '' }, w.staff?.display_name || 'Groomer')));
   }
-  const est = await db.rpc('quote_price', { p_service: service, p_needs_level: bk.level, p_days_late: bk.late });
-  bk.estimate = est.error ? null : est.data;
-  $('estimate').textContent = est.error ? '–' : money(est.data);
+  // The date decides Catch-up / Reset; a tap on Timing overrides it (to waive).
+  if (!['timing', 'level', 'groomer', 'rules'].includes(changed)) bk.lateManual = false;
+  const { data: e, error: estError } = await db.rpc('staff_estimate', { p_pet: pet.id, p_service: service, p_day: day,
+    p_level: bk.level, p_late: bk.lateManual ? bk.late : null });
+  if (seq !== bk.seq) return;
+  if (!e) { bk.estimate = null; $('estimate').textContent = '–'; if (estError) $('booking-msg').textContent = estError.message; }
+  else {
+    if (!bk.lateManual) {
+      bk.late = e.daysLate < 8 ? 0 : e.daysLate <= 28 ? 10 : 40;
+      for (const x of $('timing-seg').querySelectorAll('button')) x.classList.toggle('on', Number(x.dataset.v) === bk.late);
+      $('timing-help').textContent = (e.daysLate ? e.daysLate + ' days past 6 weeks on this date. ' : 'On schedule for this date. ') + TIMING_HELP[bk.late];
+    }
+    // Last time: the visit being rebooked (same service), else this pet's last visit of this service.
+    const again = bk.again && bk.again.serviceId === service && bk.again.petId === pet.id ? bk.again : null;
+    const last = again ? { price: again.price, day: again.day, late: again.late }
+      : { price: Number(e.lastPrice) || 0, day: e.lastDay, late: e.lastWasLate };
+    let price = Number(e.price);
+    // Keep the client's last price (never a surcharged one); a later date never goes below it.
+    if (!e.rule && !bk.level && last.price > 0 && !last.late) price = bk.late ? Math.max(price, last.price) : last.price;
+    bk.estimate = price;
+    const note = [last.price > 0 ? 'Last time ' + money(last.price) + (last.day ? ' (' + shortDayFmt.format(torontoMidnight(last.day).getTime() + 12 * 3600000) + ')' : '') : '',
+      price !== Number(e.price) ? 'menu today ' + money(e.price) : ''].filter(Boolean).join(' · ');
+    $('estimate').replaceChildren(money(price), ...(note ? [el('small', { class: 'est-last' }, note)] : []));
+  }
+  drawRebook();
   $('times').replaceChildren(el('p', { class: 'line' }, 'Finding open times...'));
   const { data: times, error } = await db.rpc($('ignore-rules').checked ? 'available_starts_any' : 'available_starts', { p_pet: pet.id, p_service: service, p_day: day, p_staff: bk.staff });
+  if (seq !== bk.seq) return;
   $('times').replaceChildren();
   if (error) { $('booking-msg').textContent = error.message; return; }
   drawWhyNot();
@@ -2363,32 +2455,34 @@ function pickTime(t) {
   const end = new Date(new Date(t).getTime() + (s?.planned_minutes || 0) * 60000);
   const groomer = $('groomer-row').hidden ? '' : ' with ' + $('groomer-seg').querySelector('.on')?.textContent;
   const msg = el('p', { class: 'error' });
+  const price = el('input', { type: 'number', step: '0.01', min: '0', inputmode: 'decimal', value: bk.estimate == null ? '' : Number(bk.estimate).toFixed(2) });
   $('confirm-box').replaceChildren(
     el('p', { class: 'confirm-title' }, 'Book this?'),
     el('p', {}, el('strong', {}, petIcon(pet.species) + ' ' + pet.name), ' · ' + s.name),
     el('p', {}, $('date-label').textContent + ', ' + timeFmt.format(new Date(t)) + (s?.planned_minutes ? ' – ' + timeFmt.format(end) : '') + groomer),
-    el('p', {}, 'Estimate: ', el('strong', {}, money(bk.estimate))),
-    el('button', { class: 'primary', onclick: (e) => book(t, e.target, msg) }, 'Book it'),
+    el('label', { class: 'mini-label' }, 'Estimate (plus HST), change it if needed', price),
+    el('button', { class: 'primary', onclick: (e) => book(t, e.target, msg, price.value) }, 'Book it'),
     el('button', { class: 'link', onclick: () => { bk.pick = null; $('confirm-box').hidden = true; for (const b of $('times').querySelectorAll('button')) b.classList.remove('on'); } }, 'Pick a different time'),
     msg);
   $('confirm-box').hidden = false;
   $('confirm-box').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 let justBooked = null;
-async function book(startIso, button, msg) {
+async function book(startIso, button, msg, typed) {
   const pet = currentPet(); const s = currentService();
   button.disabled = true; button.textContent = 'Booking...';
-  const { data: id, error } = await db.rpc($('ignore-rules').checked ? 'book_appointment_anyway' : 'book_appointment', {
+  const price = typed === '' || typed == null ? null : Number(typed);
+  const { data: id, error } = await db.rpc('staff_book', {
     p_pet: pet.id, p_service: $('service').value, p_starts: startIso,
-    p_needs_level: bk.level, p_days_late: bk.late,
-    p_staff: bk.staff, p_notes: $('notes').value || null,
+    p_level: bk.level, p_late: bk.late,
+    p_staff: bk.staff, p_notes: $('notes').value || null, p_price: price, p_anyway: $('ignore-rules').checked,
   });
   if (error) { msg.textContent = error.message; button.disabled = false; button.textContent = 'Book it'; return; }
   justBooked = id;
   const banner = $('booked-banner');
   banner.replaceChildren(
     el('strong', {}, '✓ Booked'),
-    el('span', {}, ' ' + pet.name + ' · ' + s.name + ' · ' + $('date-label').textContent + ' at ' + timeFmt.format(new Date(startIso)) + ' · Estimate ' + money(bk.estimate)),
+    el('span', {}, ' ' + pet.name + ' · ' + s.name + ' · ' + $('date-label').textContent + ' at ' + timeFmt.format(new Date(startIso)) + ' · Estimate ' + money(price ?? bk.estimate)),
     el('button', { class: 'link', onclick: () => { banner.hidden = true; } }, 'OK'));
   banner.hidden = false;
   resetBooking();
@@ -2639,8 +2733,8 @@ const KIND_LABEL = { appointment: 'Appointment request', cancel: 'Cancel request
 async function countRequests() {
   const { count } = await db.from('requests').select('id', { count: 'exact', head: true }).eq('done', false);
   $('req-count').hidden = !count; $('req-count').textContent = count || '';
-  // Requests go to Ellice (she does the booking): the chip shows for her; Shauntra still finds them under More.
-  $('more-count').hidden = !count || me?.can_track_others; $('more-count').textContent = count || '';
+  // Request reminders go to whoever does the booking (receives_requests). Both can open and answer them.
+  $('more-count').hidden = !count || me?.receives_requests; $('more-count').textContent = count || '';
   needs.requests = count || 0;
   drawNeeds();
 }
@@ -2748,10 +2842,10 @@ function requestCard(r) {
   const waited = hours < 1 ? 'just now' : hours < 48 ? hours + ' hr ago' : Math.round(hours / 24) + ' days ago';
   const line = (label, v) => (v ? el('div', { class: 'line' }, el('strong', {}, label + ': '), String(v)) : null);
   const card = el('article', { class: 'card req req-' + r.kind },
-    el('div', { class: 'req-top' }, el('span', { class: 'req-kind' }, d.priceCheck ? '💲 Price check' : d.timeOpened ? '⏰ A time opened' : (KIND_LABEL[r.kind] || r.kind)), el('span', { class: 'muted' }, waited)),
+    el('div', { class: 'req-top' }, el('span', { class: 'req-kind' }, d.lateTwice ? '🕒 Late twice' : d.priceCheck ? '💲 Price check' : d.timeOpened ? '⏰ A time opened' : (KIND_LABEL[r.kind] || r.kind)), el('span', { class: 'muted' }, waited)),
     el('div', { class: 'pet' }, who || 'No name given'),
     line('Phone', r.clients?.phone || d.phone),
-    line('Appointment', d.summary), line('Notice', d.notice),
+    line(d.lateTwice ? 'Visits' : 'Appointment', d.summary), line('Notice', d.notice),
     line('Pet', d.pet), line('Service', d.service), line('Online', d.booked),
     d.estimate != null ? line('Estimate', money(d.estimate)) : null,
     line('Works', d.bookingWorks), line('Does not work', d.bookingNot),
@@ -3289,7 +3383,7 @@ function drawNeeds() {
       '✉ ' + (needs.notes.length > 1 ? needs.notes.length + ' · ' : '') + cut((m.author?.display_name || 'Note') + ': ' + m.body, 60), openNotes);
   }
   // 📥 Requests go to Ellice (she does the booking). Shauntra finds them under More.
-  if (needs.requests && me.can_track_others) small('', '📥', needs.requests, needs.requests === 1 ? 'request' : 'requests', () => $('open-requests').click());
+  if (needs.requests && me.receives_requests) small('', '📥', needs.requests, needs.requests === 1 ? 'request' : 'requests', () => $('open-requests').click());
   // 🧾 Cash out: last 2 weeks (same rule as the old bar). Older backlog: More › To cash out.
   const c = needs.cash;
   if (c && (c.n || c.m || c.r || c.k)) {
