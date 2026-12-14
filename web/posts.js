@@ -735,7 +735,7 @@ const POSTS = [
       {
         "list": [
           "Single application: starting at {price:Triple Oil Application} plus HST",
-          "1oz Take home $29.99"
+          "1oz Take home {price:Triple Oil, 1 oz (take home)}"
         ]
       }
     ],
@@ -833,7 +833,7 @@ const POSTS = [
       },
       {
         "list": [
-          "Starting at $19.99",
+          "Starting at {price:Hydration Spray (take home)}",
           "Discounted refills when you bring back your bottle"
         ]
       }

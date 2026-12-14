@@ -26,6 +26,7 @@
   <nav id="site-tabs" class="site-tabs" hidden aria-label="Main menu">
     <button type="button" data-site="screen-welcome">Home</button>
     <button type="button" data-site="screen-about">About</button>
+    <button type="button" data-site="screen-services">Services</button>
     <button type="button" data-site="screen-feed">School</button>
     <button type="button" data-site="screen-policies">Policies</button>
     <button type="button" data-site="screen-callback">Contact</button>
@@ -105,6 +106,7 @@
 
       <!-- Open to everyone, no sign-in needed -->
       <div class="welcome-links">
+        <button type="button" class="welcome-link-btn welcome-link-wide" data-go="screen-services">SERVICES AND PRICES</button>
         <button type="button" class="welcome-link-btn welcome-link-wide" data-go="screen-about">ABOUT US</button>
         <button type="button" class="welcome-link-btn" data-go="screen-feed">SKIN AND COAT SCHOOL</button>
         <button type="button" class="welcome-link-btn" data-go="screen-policies">OUR POLICIES</button>
@@ -471,7 +473,7 @@
           <div class="chips" data-name="service" data-required>
             <label class="chip"><input type="checkbox" name="service" value="Full service"><span>Full service</span></label>
             <label class="chip"><input type="checkbox" name="service" value="Monthly maintenance"><span>Monthly maintenance</span></label>
-            <label class="chip"><input type="checkbox" name="service" value="A la carte"><span>A la carte</span></label>
+            <label class="chip"><input type="checkbox" name="service" value="A la carte"><span>Single services</span></label>
             <label class="chip"><input type="checkbox" name="service" value="Other" id="service-other"><span>Other</span></label>
           </div>
           <!-- Shown only when "Other" is ticked -->
@@ -527,9 +529,9 @@
           <p class="price">Routine schedules are the best way to keep costs low and predictable. All prices are estimates, plus HST, and may change based on your pet's condition.</p>
         </div>
 
-        <!-- A la carte -->
+        <!-- Single services -->
         <div id="est-alacarte" hidden>
-          <h3>A la carte</h3>
+          <h3>Single services</h3>
           <!-- From the live menu (single services + add-ons for this pet), plus HST. -->
           <ul id="est-alacarte-list"></ul>
         </div>
@@ -800,6 +802,7 @@
         <div id="profile-fields"></div>
         <button type="submit" class="pill">SAVE CHANGES</button>
         <p id="profile-msg" class="status" hidden></p>
+        <button type="button" class="acct-link profile-services" data-go="screen-services">Services and prices</button>
         <button type="button" class="acct-link profile-policies" data-go="screen-policies">📄 Our policies</button>
       </form>
       <button type="button" class="back" data-back>Back</button>
@@ -811,6 +814,19 @@
       <p id="visits-loading" class="status">Loading…</p>
       <div id="visits-balance" class="book-confirm" hidden></div>
       <div id="visits-list"></div>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- SERVICES AND PRICES (Dec 14): filled in by app.js from the live menu, never typed here. -->
+    <section id="screen-services" class="screen" hidden>
+      <h2 tabindex="-1">Services and prices</h2>
+      <div id="services-pets" class="svc-pets">
+        <button type="button" data-pet="dog">Dogs</button>
+        <button type="button" data-pet="cat">Cats</button>
+      </div>
+      <div id="services-list"></div>
+      <p class="hint">Prices are estimates, plus HST. Estimates are subject to change based on condition, and we'll always ask you before any increase.</p>
+      <button type="button" id="services-book" class="pill" data-go="screen-book" hidden>BOOK A VISIT</button>
       <button type="button" class="back" data-back>Back</button>
     </section>
 
@@ -1104,7 +1120,7 @@
           <div class="chips" data-name="reqService" data-required>
             <label class="chip"><input type="checkbox" name="reqService" value="Full service"><span>Full service</span></label>
             <label class="chip"><input type="checkbox" name="reqService" value="Monthly maintenance"><span>Monthly maintenance</span></label>
-            <label class="chip"><input type="checkbox" name="reqService" value="A la carte"><span>A la carte</span></label>
+            <label class="chip"><input type="checkbox" name="reqService" value="A la carte"><span>Single services</span></label>
             <label class="chip"><input type="checkbox" name="reqService" value="Other" data-other-text="req-other-text"><span>Other</span></label>
           </div>
           <input id="req-other-text" name="reqOther" type="text" aria-label="Other" hidden>
