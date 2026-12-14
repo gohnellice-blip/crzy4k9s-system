@@ -153,14 +153,14 @@ h1, h2, .nav .date-label, .pet, .time, .chip, .big { font-family: "Fredoka", sys
 /* ---------- appointment kinds (DaySmart colours) ---------- */
 :root {
   --k-shedding: #f97316; --k-nails: #8b5cf6; --k-feline: #ef4444; --k-strip: #16a34a; --k-personal: #0d9488;
-  --k-newclient: #14b8a6; --k-block: #9ca3af; --k-closed: #111111; --k-dog: #38bdf8;
+  --k-newclient: #eab308; --k-block: #9ca3af; --k-closed: #111111; --k-dog: #38bdf8;
 }
 .k-shedding { --k: var(--k-shedding); --k-soft: #ffedd5; }
 .k-nails    { --k: var(--k-nails);    --k-soft: #ede9fe; }
 .k-feline   { --k: var(--k-feline);   --k-soft: #fee2e2; }
 .k-strip    { --k: var(--k-strip);    --k-soft: #dcfce7; }
 .k-personal { --k: var(--k-personal); --k-soft: #ccfbf1; }
-.k-newclient{ --k: var(--k-newclient);--k-soft: #ccfbf1; }
+.k-newclient{ --k: var(--k-newclient);--k-soft: #fef3c7; }
 .k-block    { --k: var(--k-block);    --k-soft: #f3f4f6; }
 .k-closed   { --k: var(--k-closed);   --k-soft: #e5e5e5; }
 .k-dog      { --k: var(--k-dog);      --k-soft: #e0f2fe; }
@@ -323,7 +323,7 @@ label.check.ignore-rules:has(input:checked) { color: #b45309; font-weight: 700; 
   --k-feline: #ef4444;   --k-feline-fill: #ffe3e3;
   --k-strip: #16a34a;    --k-strip-fill: #ddf5e5;
   --k-personal: #0d9488; --k-personal-fill: #d5f4ef;
-  --k-newclient: #14b8a6;--k-newclient-fill: #ccfbf1;
+  --k-newclient: #eab308; --k-newclient-fill: #fef3c7;
   --k-block: #9ca3af;    --k-block-fill: #eeeff2;
   --k-closed: #3f3f46;   --k-closed-fill: #e4e4e7;
 }
@@ -694,7 +694,7 @@ header { background: var(--bg); padding: 4px 0 10px; }
 
 /* =====================================================================
    Staff HOME (screen 2, Dec 11): slim top, one "Needs you" row, Next up card,
-   now line, bottom tabs + floating + on phones. No yellow anywhere.
+   now line, bottom tabs + floating + on phones. No yellow anywhere EXCEPT new-client visits on the calendar (Ellice, Dec 14).
    ===================================================================== */
 body.signed-in .brand-bar, body.signed-in #test-banner { display: none; }
 main#day { padding-top: 6px; }

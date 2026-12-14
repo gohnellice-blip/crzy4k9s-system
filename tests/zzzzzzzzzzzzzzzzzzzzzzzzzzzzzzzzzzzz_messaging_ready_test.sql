@@ -27,9 +27,9 @@ select pg_temp.check('next opening words: "tomorrow", "later today", "on Wednesd
   private.next_open_words(('2031-05-13 19:00')::timestamp at time zone 'America/Toronto') = 'tomorrow'
   and private.next_open_words(('2031-05-14 07:00')::timestamp at time zone 'America/Toronto') = 'later today'
   and private.next_open_words(('2031-05-11 19:00')::timestamp at time zone 'America/Toronto') = 'on Wednesday');
-select pg_temp.check('hours reply: by appointment only, weekdays + one Saturday a month, no fixed reply hours',
+select pg_temp.check('hours reply: by appointment only, weekdays + one Saturday every 4 weeks, no fixed reply hours',
   (select value ->> 'hours' from public.app_settings where key = 'helper_templates')
-    = 'We''re by appointment only, usually weekdays, plus one Saturday a month for nail trims. Book or change anytime: {link}');
+    = 'We''re by appointment only, usually weekdays, plus one Saturday every 4 weeks for nail trims, puppies and kittens. Book or change anytime: {link}');
 select pg_temp.check('1-hour reminder says "let us know before your appointment time"',
   (select value ->> 'reminder_1hr' from public.app_settings where key = 'text_templates')
     like '%Running late? Text us before {time}. - Crzy4k9s & Cats 2%');

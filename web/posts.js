@@ -30,7 +30,7 @@ const POSTS = [
     ],
     "image": "images/crzyselfie-team.webp",
     "imageKind": "any",
-    "imageAlt": "Ellice and Shauntra in front of the salon",
+    "imageAlt": "Shauntra and Ellice in front of the salon",
     "body": [
       {
         "p": "Everything we do starts with one rule: do no harm."
