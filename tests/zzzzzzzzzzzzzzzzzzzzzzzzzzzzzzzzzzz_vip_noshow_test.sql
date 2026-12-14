@@ -53,8 +53,8 @@ select pg_temp.check('VIP no-show with the pass: streak kept, and the pass is us
   (select (r ->> 'member')::boolean and not (r ->> 'pass_ready')::boolean from (select private.client_rewards('10000000-0000-0000-0000-0000000fe901') r) x));
 select pg_temp.check('everyone else: a no-show is the full fee',
   exists (select 1 from public.balances where appointment_id = (select id from ns where who = 'other') and kind = 'no_show_fee' and status = 'open' and amount = 124.30));
-select pg_temp.check('the perks list the birthday photo + bandana and the new pass wording, no birthday text',
-  (select value -> 'perks' ? 'A birthday photo and birthday bandana at their visit in their birthday month'
+select pg_temp.check('115: the birthday photo + bandana is a quiet surprise (not listed); the pass wording stays; no birthday text',
+  (select not exists (select 1 from jsonb_array_elements_text(value -> 'perks') t where t ilike '%bandana at their visit%')
           and not exists (select 1 from jsonb_array_elements_text(value -> 'perks') t where t like 'A birthday text%')
           and exists (select 1 from jsonb_array_elements_text(value -> 'perks') t where t like 'A "life happens" pass once a year: one late cancellation, or one missed appointment%')
      from public.app_settings where key = 'rewards'));

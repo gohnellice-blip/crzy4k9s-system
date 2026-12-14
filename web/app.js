@@ -677,16 +677,16 @@ async function showServices() {
     return /large cat/i.test(n) ? "Cats over 15 lb" : /^Feline/.test(n) ? "Cats up to 15 lb" : /over 40/i.test(n) ? "Dogs over 40 lb" : "Dogs up to 40 lb";
   };
   const monthly = mine.filter(function (s) { return s.family === "ebb"; }).map(function (s) {
-    return serviceRow(monthlyName(s.name), from(s.alacarte != null ? s.alacarte : s.price), "On a year plan: " + from(s.price));
+    return serviceRow(monthlyName(s.name), from(s.alacarte != null ? s.alacarte : s.price), "On an annual schedule: " + from(s.price));
   });
   const nails = [];
   const single = mine.find(function (s) { return s.name === "Nail Trim, single"; });
   const four = mine.find(function (s) { return s.name === "Nail Trim, 4-week plan"; });
   if (single) nails.push(serviceRow("Nail trim", from(single.price),
-    four ? "On a year plan, every 4 weeks: " + from(four.price) + "." : null));
+    four ? "On an annual schedule, every 4 weeks: " + from(four.price) + "." : null));
   const some = mine.find(function (s) { return s.family === "then_some"; });
   if (some) nails.push(serviceRow("Nail Trim and Then Some", from(some.alacarte != null ? some.alacarte : some.price),
-    "Nails, eyes and ears. On a year plan: " + from(some.price) + "."));
+    "Nails, eyes and ears. On an annual schedule: " + from(some.price) + "."));
   const rowOf = function (s) { return serviceRow(s.name.replace(/^Feline /, "").replace(" (take home)", ""), from(s.price), SERVICE_ABOUT[s.name]); };
   const singles = mine.filter(function (s) { return s.category === "add_on" && !s.addOn; }).map(rowOf);
   const addOns = mine.filter(function (s) { return s.addOn; }).map(rowOf);
@@ -775,10 +775,10 @@ async function showEstimate() {
   const needsConsult = result.kind === "consult";
   document.getElementById("est-consult-note").textContent = needsConsult
     ? "We recommend starting with a FREE meet & greet (up to 15 minutes), so we can give you a more accurate price."
-    : "Schedule a FREE consultation and receive a more accurate price estimate for your pet.";
+    : "Book a FREE meet & greet (up to 15 minutes) for a more accurate price estimate for your pet.";
   document.getElementById("ack-price-text").textContent = needsConsult
     ? "I understand my pet's price may be higher than this estimate, and that a FREE meet & greet is available before booking."
-    : "I understand my pet's price may be higher than this estimate, and that a FREE consultation is available for a more accurate estimate before booking.";
+    : "I understand my pet's price may be higher than this estimate, and that a FREE meet & greet is available for a more accurate estimate before booking.";
 }
 
 // One line for your sheet describing the recommendation.
@@ -2406,7 +2406,7 @@ function pickBookTime(day, t, button) {
     const above = asked && worried ? "the concerns and request above may limit or change what can be safely done on the day"
       : asked ? "my request above may limit or change what can be done on the day"
       : "the concerns above may limit what can be safely done on the day";
-    ackLabel.append(ack, bookEl("span", null, "I understand my pet's price may be higher than this estimate, and that " + above + ". A FREE consultation is available first if I'd prefer."));
+    ackLabel.append(ack, bookEl("span", null, "I understand my pet's price may be higher than this estimate, and that " + above + ". A FREE meet & greet is available first if I'd prefer."));
   }
   // Fees owing (paste-in 103): shown and ticked before booking. 2 or more = we look at it first.
   let feeBox = null, feeAck = null;
@@ -2438,7 +2438,7 @@ function pickBookTime(day, t, button) {
       : bookEl("p", null, "Estimate: starting at " + dollars(day.estimate) + " plus HST" + (day.timing ? " (" + day.timing + " pricing, as it's been a while since the last visit)" : "") + ". Estimates are subject to change based on condition."),
     // 107: monthly services off a year plan show what the program price would be (never blocks booking).
     !book.vip && day.estimate != null && day.priceRule === "regular" && day.programPrice != null && Number(day.programPrice) < Number(day.estimate)
-      ? bookEl("p", "hint", "On a routine year plan, this visit starts at " + dollars(day.programPrice) + " plus HST. Routine schedules are the best way to keep costs low and predictable.")
+      ? bookEl("p", "hint", "On a routine annual schedule, this visit starts at " + dollars(day.programPrice) + " plus HST. Routine schedules are the best way to keep costs low and predictable.")
       : null,
     notes, timingLabel, ackLabel, feeBox, earlier, go, msg].filter(Boolean));   // empty parts left out (a null would show as text)
   box.hidden = false;
@@ -3335,7 +3335,7 @@ async function showPlans() {
   if (!r.ok || !r.plans.length) { box.hidden = true; return; }
   box.replaceChildren(...r.plans.map(function (pl) {
     const card = bookEl("div", "book-confirm plan-card");
-    card.append(bookEl("p", "book-confirm-title", "Your year ahead for " + (pl.species === "cat" ? "🐱 " : "🐶 ") + pl.pet),
+    card.append(bookEl("p", "book-confirm-title", "Your annual schedule for " + (pl.species === "cat" ? "🐱 " : "🐶 ") + pl.pet),
       bookEl("p", null, pl.service + ", every " + pl.weeks + " weeks" + (pl.groomer ? " with " + pl.groomer : "") + (pl.estimate == null ? ". Shauntra or Ellice will confirm the estimate with you."
         // 107: monthly services: the program price while visits stay on this schedule; the regular price if a visit moves later.
         : pl.regular != null ? ". Program price: starting at " + dollars(pl.estimate) + " plus HST per visit while visits stay on this schedule. If a visit moves later than the schedule, the regular price applies to that visit (starting at " + dollars(pl.regular) + " plus HST). Estimates are subject to change based on condition."

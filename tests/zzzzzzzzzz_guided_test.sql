@@ -72,7 +72,7 @@ select pg_temp.check('over 13 years → bookable, flagged senior',
 select pg_temp.check('104: new to us, last groom over 4 months → consult first',
   (select r ->> 'outcome' = 'look' and r -> 'reasons' ? 'long_new' from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"full","coat":"full","lastGroom":"over4"}') r));
 select pg_temp.check('"I''d rather talk to someone" → look first, free meet & greet and the $95 specialist consultation',
-  (select r -> 'reasons' ? 'talk' and r -> 'consult' ->> 'name' = 'Free Consultation' and (r -> 'specialist' ->> 'price')::numeric = 95 and (r -> 'specialist' ->> 'minutes')::int = 45 from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"unsure","help":"talk"}') r));
+  (select r -> 'reasons' ? 'talk' and r -> 'consult' ->> 'name' = 'FREE Meet & Greet' and (r -> 'specialist' ->> 'price')::numeric = 95 and (r -> 'specialist' ->> 'minutes')::int = 45 from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"unsure","help":"talk"}') r));
 select pg_temp.check('another household''s pet gets nothing',
   (select pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000b7","want":"nails"}') ->> 'error') = 'pet');
 

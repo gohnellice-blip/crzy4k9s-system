@@ -56,7 +56,7 @@ const shortDayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, weekday: 's
 const narrow = window.matchMedia('(max-width: 480px)');
 const money = (n) => (n == null ? '' : '$' + Number(n).toFixed(2));
 // 107: monthly services: year-plan price / regular price (the system picks the right one when it's booked).
-const svcPrice = (s) => s.alacarte_price != null ? money(s.base_price) + ' on a plan / ' + money(s.alacarte_price) : money(s.base_price);
+const svcPrice = (s) => s.alacarte_price != null ? money(s.base_price) + ' on schedule / ' + money(s.alacarte_price) : money(s.base_price);
 const minutesBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 60000);
 
 // ---------- small safe DOM helper ----------
@@ -514,7 +514,7 @@ async function openClient(id, tab) {
     const plan = !later.length && lastAppt && pets.length
       ? section('🗓 Pre-booked schedule',
           el('p', { class: 'muted' }, next ? 'Only one visit booked ahead.' : 'Nothing booked ahead.'),
-          el('button', { class: 'd-btn', onclick: () => openPlanYear(lastAppt, pets, planSlot) }, 'Plan the year from ' + shortDate.format(new Date(lastAppt.starts_at))), planSlot)
+          el('button', { class: 'd-btn', onclick: () => openPlanYear(lastAppt, pets, planSlot) }, 'Annual schedule from ' + shortDate.format(new Date(lastAppt.starts_at))), planSlot)
       : null;
     return [
       next ? el('div', { class: 'c-next' },
@@ -1521,7 +1521,7 @@ function editControls(a, pets) {
     const list = (await ensureServices()).filter((s) => s.species === 'any' || s.species === species);
     const sel = el('select', {}, ...list.map((s) => el('option', { value: s.id }, s.name + ' · ' + svcPrice(s))));
     const level = el('select', {}, ...['No handling level', 'Level 1 · +$25', 'Level 2 · +$50', 'Level 3 · +$75'].map((t, n) => el('option', { value: n }, t)));
-    const timing = el('select', {}, el('option', { value: 0 }, 'On plan'), el('option', { value: 10 }, 'Catch-up (+22%)'), el('option', { value: 40 }, 'Reset (+55%)'));
+    const timing = el('select', {}, el('option', { value: 0 }, 'On schedule'), el('option', { value: 10 }, 'Catch-up (+22%)'), el('option', { value: 40 }, 'Reset (+55%)'));
     return { sel, level, timing, nodes: [el('label', { class: 'mini-label' }, 'Service', sel), el('label', { class: 'mini-label' }, 'Handling level', level),
       el('label', { class: 'mini-label' }, 'Timing', timing), el('p', { class: 'line' }, 'The system works out the price.')] };
   }
@@ -2758,14 +2758,14 @@ async function showSettings() {
 async function bookingModeControl() {
   const { data } = await db.from('app_settings').select('value').eq('key', 'client_booking').maybeSingle();
   let mode = data?.value || 'approve';
-  const opts = [['approve', 'I approve each one'], ['instant_on_plan', 'Instant for on-plan pets'], ['instant', 'Instant for everyone']];
+  const opts = [['approve', 'I approve each one'], ['instant_on_plan', 'Instant for pets on schedule'], ['instant', 'Instant for everyone']];
   const seg = el('div', { class: 'seg' }, ...opts.map(([v, t]) => el('button', { class: v === mode ? 'on' : '', onclick: async (e) => {
     const { error } = await db.from('app_settings').upsert({ key: 'client_booking', value: v });
     if (error) { $('status').textContent = error.message; return; }
     mode = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
   } }, t)));
   return el('div', { class: 'booking-mode' }, el('p', { class: 'mini-label' }, 'Online booking by clients'), seg,
-    el('p', { class: 'line' }, 'On-plan = the pet had a completed visit in the last 12 weeks. Clients only ever see times that pass every booking rule.'));
+    el('p', { class: 'line' }, 'On schedule = the pet had a completed visit in the last 12 weeks. Clients only ever see times that pass every booking rule.'));
 }
 
 // The "declined" text, filled in for one online request (same wording the client's Home card uses).
@@ -2978,7 +2978,7 @@ $('close-learn').addEventListener('click', () => closeFullScreens());
 // you can also type one, or tap "Ready for pickup" on an appointment.
 const TEXT_KIND = { approved: 'Booking approved', declined: 'Booking declined', moved: 'Moved', cancelled: 'Cancelled',
   reminder_3day: '3-day reminder', reminder_1hr: '1-hour reminder', ready: 'Ready for pickup', typed: '',
-  request_received: 'Request received', plan_saved: 'Year plan booked', visit_notes: 'Visit notes', earlier: 'Earlier time offered', earlier_taken: 'Earlier time already taken',
+  request_received: 'Request received', plan_saved: 'Annual schedule booked', visit_notes: 'Visit notes', earlier: 'Earlier time offered', earlier_taken: 'Earlier time already taken',
   no_show: 'Missed appointment', closed: 'Closed today', due_visit: 'Due for a visit', after_hours: 'Auto-reply: closed',
   busy: 'Auto-reply: with pets', confirmed: 'Auto-reply: confirmed', change: 'Auto-reply: change or cancel', new_number: 'Auto-reply: new number',
   quo_app: 'Sent from the Quo app', passed: 'Auto-reply: passed along', unclear: 'Auto-reply: not clear', quo_auto: 'Quo auto-text (missed call / voicemail)' };
