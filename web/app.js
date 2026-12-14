@@ -209,7 +209,7 @@ function showScreen(id) {
     tab.classList.toggle("active", tab.dataset.tab === id);
   });
 
-  // My account tabs (build B, Dec 14): Home · Visits · Book · Menu · Pets · Skin School + "My details" (signed-in clients only).
+  // My account tabs (plan 15, Dec 14): Home · Menu · BOOK · Pets · Skin School + "My details" (signed-in clients only).
   const ACCT = ["screen-returning", "screen-book", "screen-profile", "screen-visits", "screen-policies", "screen-services", "screen-feed"];
   const inAcct = Boolean(returning && !returning.staff) && ACCT.indexOf(id) !== -1;
   document.getElementById("acct-tabs").hidden = !inAcct;
@@ -222,7 +222,8 @@ function showScreen(id) {
   if (svcLink) svcLink.hidden = profilePart !== "me";
   document.body.classList.toggle("acct-mode", inAcct);
   document.querySelectorAll("#acct-tabs button, #acct-me").forEach(function (b) {
-    const on = b.dataset.acct === id && (!b.dataset.part || b.dataset.part === profilePart);
+    const at = id === "screen-visits" ? "screen-returning" : id;  // Visit history opens from Home (no Visits tab)
+    const on = b.dataset.acct === at && (!b.dataset.part || b.dataset.part === profilePart);
     b.classList.toggle("on", on);
     b.setAttribute("aria-current", on ? "page" : "false");
   });
@@ -2899,7 +2900,7 @@ async function showVisits() {
   });
 }
 
-// Visit notes from the groomer (newest first).
+// Visit summaries from the groomer (newest first). Every one stays visible (plan 15: no newest-10 limit).
 const RC_LABELS = { coat: "Coat", skin: "Skin", ears: "Ears", eyes: "Eyes", nails: "Nails", sanitary: "Sanitary area", mood: "How they did" };
 async function showReportCards(list) {
   let r;
@@ -2907,13 +2908,13 @@ async function showReportCards(list) {
   if (!r.ok || !r.reports.length) return;
   const token = await accessToken();
   const fmt = new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-  list.append(bookEl("h3", "section-title", "Visit notes"));
-  r.reports.slice(0, 10).forEach(function (rc, i) {
+  list.append(bookEl("h3", "section-title", "Visit summaries"));
+  r.reports.forEach(function (rc, i) {
     const card = document.createElement("details");
     card.className = "rc-client";
     if (i === 0) card.open = true;
     const sum = document.createElement("summary");
-    sum.textContent = (rc.species === "cat" ? "🐱 " : "🐶 ") + rc.pet + " · " + fmt.format(new Date(rc.date + "T12:00:00Z"));
+    sum.append(speciesIcon(rc.species === "cat"), document.createTextNode(rc.pet + "'s visit on " + fmt.format(new Date(rc.date + "T12:00:00Z"))));
     card.append(sum);
     const grid = bookEl("dl", "review-list");
     const keys = Object.keys(RC_LABELS).concat(Object.keys(rc.checks || {}).filter((k) => !(k in RC_LABELS)));
@@ -3190,6 +3191,7 @@ function showAppointments() {
   showNotifications();
   showPlans();
   showRewards();
+  drawHomeTiles();
 }
 
 // ---------------- Home dashboard ----------------
@@ -3203,8 +3205,11 @@ function drawDashboard() {
   row.replaceChildren(...pets.map(function (pet) {
     const b = document.createElement("button");
     b.type = "button"; b.className = "dash-pet";
-    const icon = /cat/i.test(pet.type || "") ? "🐱" : "🐶";
-    b.append(bookEl("span", "dash-pet-icon", icon), bookEl("b", null, pet.name), bookEl("small", null, pet.breed || ""));
+    const cat = /cat/i.test(pet.type || pet.species || "");
+    b.classList.add(cat ? "is-cat" : "is-dog");   // dog = dalmatian spots, cat = tabby stripes (plan 15: pattern, not colour)
+    const face = bookEl("span", "dash-pet-face"); face.append(speciesIcon(cat));
+    b.append(face, bookEl("b", null, pet.name), bookEl("small", null, pet.breed || ""));
+    if (returning.vip) b.append(bookEl("span", "vip-ribbon", "VIP"));
     b.addEventListener("click", function () {
       const go = document.querySelector('[data-acct="screen-profile"][data-part="pets"]');
       if (go) go.click(); else goTo("screen-profile");
@@ -3212,6 +3217,7 @@ function drawDashboard() {
     return b;
   }));
   document.getElementById("dash-pets-card").hidden = !pets.length;
+  document.getElementById("dash-vip-chip").hidden = !returning.vip;
   // Newest Learn post.
   const post = typeof POSTS !== "undefined" ? POSTS.filter((x) => !x.low).sort((a, b) => b.date.localeCompare(a.date))[0] : null;
   document.getElementById("dash-learn").hidden = !post;
@@ -3226,6 +3232,67 @@ function drawDashboard() {
     };
   }
 }
+// Dog / cat line icons (no emojis): round ears for dogs, pointed ears for cats.
+function speciesIcon(cat) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("class", "species-icon");
+  const d = cat
+    ? ["M5 4.5l3.2 4.2h7.6L19 4.5v9.5a7 7 0 0 1-14 0z", "M9.3 13h.01M14.7 13h.01", "M12 15.3l-1 1h2z", "M3.5 15.5h4M16.5 15.5h4"]
+    : ["M7 8.5C4.5 7 3 9.5 3.5 12.5c.4 2.3 2 2.7 3 2.2", "M17 8.5c2.5-1.5 4 1 3.5 4-.4 2.3-2 2.7-3 2.2", "M7 8.5C8.2 6.5 10 6 12 6s3.8.5 5 2.5c1 1.8 1 6.5-1 9-1 1.3-2.4 2-4 2s-3-.7-4-2c-2-2.5-2-7.2-1-9z", "M10 12.5h.01M14 12.5h.01", "M11 16h2l-1 1.2z"];
+  d.forEach(function (x) { const path = document.createElementNS(ns, "path"); path.setAttribute("d", x); svg.append(path); });
+  return svg;
+}
+
+// Balance + Last visit tiles (both open Visit history). Same numbers as the Visit history page (site_history).
+async function drawHomeTiles() {
+  const amt = document.getElementById("dash-balance-amount"), sub = document.getElementById("dash-balance-sub");
+  const when = document.getElementById("dash-last-when"), lastSub = document.getElementById("dash-last-sub");
+  let r;
+  try { r = await callSystem("site_history", { p_code: LINK_CODE }, 20000); } catch (e) { r = { ok: false }; }
+  if (!r.ok) { amt.textContent = "–"; when.textContent = "–"; sub.textContent = lastSub.textContent = "Tap to open"; return; }
+  const owed = Number(r.balance) > 0;
+  document.getElementById("dash-balance").classList.toggle("owed", owed);
+  amt.textContent = owed ? dollars(r.balance) : "$0.00";
+  sub.textContent = owed ? "Added to your next visit" : "Nothing owing. Thank you!";
+  const last = (r.visits || []).slice().sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (!last) { when.textContent = "None yet"; lastSub.textContent = "Your visits will show here"; return; }
+  when.textContent = new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(last.date + "T12:00:00Z"));
+  lastSub.textContent = (last.items || []).map((i) => [i.pet, i.service].filter(Boolean).join(" · ")).slice(0, 2).join(", ");
+}
+
+// "Ready when you are" (plan 15): only what the client can answer. One plain line each + one gentle button.
+// Annual schedules to look over (showPlans) and a new time to pick after we couldn't fit a request (showNotifications).
+const ready = { plans: [], picks: [] };
+function drawReady() {
+  const rows = document.getElementById("dash-ready-rows");
+  const row = function (text, label, fn) {
+    const r = bookEl("div", "ready-row");
+    const b = bookEl("button", "ready-go", label + " ›"); b.type = "button"; b.addEventListener("click", fn);
+    r.append(bookEl("p", "ready-text", text), b);
+    return r;
+  };
+  const plansBox = document.getElementById("plans-box");
+  const list = [];
+  ready.plans.forEach(function (pet) {
+    list.push(row(pet + "'s annual schedule is ready to look over.", plansBox.hidden ? "Have a look" : "Close", function () {
+      plansBox.hidden = !plansBox.hidden; drawReady();
+      if (!plansBox.hidden) plansBox.scrollIntoView({ behavior: "smooth", block: "start" });
+    }));
+  });
+  ready.picks.forEach(function (note) {
+    const pet = petWords(note.pet_names);
+    list.push(row("We couldn't fit " + pet + " in at that time. Let's find another.", "Pick a time", function () {
+      book.move = null; book.vip = null;
+      book.pickPet = (note.pet_ids || []).length === 1 ? note.pet_ids[0] : null;
+      location.hash = "screen-book";
+    }));
+  });
+  rows.replaceChildren(...list);
+  document.getElementById("dash-ready-count").textContent = list.length;
+  document.getElementById("dash-ready").hidden = list.length === 0;
+}
+
 // The very next visit, big and clear, with Move / Cancel right there.
 function drawNextVisit(visible) {
   const box = document.getElementById("dash-next");
@@ -3302,34 +3369,49 @@ async function showRewards() {
   let r;
   try { r = await callSystem("site_rewards", { p_code: LINK_CODE }, 20000); } catch (e) { r = { ok: false }; }
   if (!r.ok) { box.hidden = true; return; }
-  // Build B (Dec 14): Crzy4k9s-branded VIP card: dalmatian strip, black band, paw-print progress. Same words, same facts.
-  const card = bookEl("div", "vip-card" + (r.member ? " member" : ""));
-  const band = bookEl("p", "vip-band");
-  band.append(pawIcon("vip-band-paw"), bookEl("span", "vip-band-name", "VIP"), bookEl("span", "vip-band-sub", "Very Important Pets"));
-  const body = bookEl("div", "vip-body");
-  card.append(bookEl("div", "find-spots"), band, body);
+  // Plan 15 (Dec 14): members get the black "status" card with a red paw seal (stamps in once) + VIP chip and pet ribbons;
+  // non-members get one slim row (paws + how it works). Red, black, white + a thin deep-violet lining only.
+  const wasVip = returning.vip;
+  returning.vip = Boolean(r.member);
+  if (wasVip !== returning.vip) drawDashboard();   // VIP chip + ribbons on the pet cards
   const kept = Math.min(r.kept, r.needed);
   const paws = bookEl("div", "vip-paws");
   paws.setAttribute("role", "img");
-  paws.setAttribute("aria-label", kept + " of " + r.needed + " on-time visits");
+  paws.setAttribute("aria-label", r.member && r.kept > r.needed ? r.kept + " on-time visits in a row" : kept + " of " + r.needed + " on-time visits");
   for (let i = 0; i < r.needed; i++) paws.append(pawIcon("vip-paw" + (i < kept ? " on" : "")));
-  body.append(paws, bookEl("p", "vip-count", kept + " of " + r.needed + " on-time visits"));
+  let card, body;
   if (r.member) {
-    if (r.kept > r.needed) paws.setAttribute("aria-label", r.kept + " on-time visits in a row");
-    body.append(bookEl("p", "vip-lead", "You're a VIP! " + r.kept + " visits in a row, kept on time. Thank you for being such a wonderful part of our salon family."));
-    // Free nails, eyes & ears visit: one between grooms, for each pet.
+    card = bookEl("div", "vip-card member");
+    const seal = bookEl("div", "vip-seal"); seal.append(pawIcon("vip-seal-paw"));
+    let seen = true;
+    try { seen = localStorage.getItem("crzy4k9s-vip-stamped") === LINK_CODE; localStorage.setItem("crzy4k9s-vip-stamped", LINK_CODE); } catch (e) { /* fine */ }
+    if (!seen) seal.classList.add("stamp-in");
+    const top = bookEl("div", "vip-status");
+    const words = bookEl("div", "vip-status-words");
+    words.append(bookEl("p", "vip-kicker", "Very Important Pets"), bookEl("p", "vip-big", "You're a VIP"),
+      bookEl("p", "vip-streak", r.kept + " on-time visits in a row"));
+    top.append(words, seal);
+    body = bookEl("div", "vip-body");
+    card.append(top, body);
+    body.append(paws, bookEl("p", "vip-lead", "Thank you for being such a wonderful part of our salon family."));
+    // The free nails, eyes & ears perk: one between grooms, for each pet (named for what it is, not "free visit").
     (r.pets || []).forEach(function (p) {
       if (p.free_visit === "ok" && r.service) {
-        const b = bookEl("button", "pill rewards-free", "BOOK " + p.name.toUpperCase() + "'S FREE VIP VISIT");
+        const b = bookEl("button", "pill rewards-free", "BOOK " + p.name.toUpperCase() + "'S FREE NAILS, EYES & EARS");
         b.type = "button";
         b.addEventListener("click", function () { book.move = null; book.vip = { pet: p.id, service: r.service }; book.options = null; location.hash = "screen-book"; });
         body.append(b);
       } else if (p.free_visit === "used") {
-        body.append(bookEl("p", "hint", p.name + "'s free visit is booked or used. The next one opens after " + p.name + "'s next groom."));
+        body.append(bookEl("p", "hint", p.name + "'s free nails, eyes & ears is booked or used. The next one opens after " + p.name + "'s next groom."));
       }
     });
   } else {
-    body.append(bookEl("p", "vip-lead", r.to_go + " more on-time " + (r.to_go === 1 ? "visit" : "visits") + " in a row and you're a VIP!"));
+    card = bookEl("div", "vip-card slim");
+    body = bookEl("div", "vip-body");
+    const row = bookEl("div", "vip-slim-row");
+    row.append(bookEl("span", "vip-slim-name", "VIP"), paws);
+    body.append(row, bookEl("p", "vip-lead", r.to_go + " more on-time " + (r.to_go === 1 ? "visit" : "visits") + " in a row and you're a VIP!"));
+    card.append(body);
   }
   const more = document.createElement("details"); more.className = "vip-more";
   more.append(bookEl("summary", "about-more", r.member ? "Your VIP perks and how it works" : "What VIPs get and how it works"));
@@ -3343,7 +3425,7 @@ async function showRewards() {
     "Moving a visit with 48 hours' notice is fine, as long as the new date is within a week of the planned one.",
     "A missed appointment, or a visit more than a week late, starts the count again. You can always earn it back the same way.",
     "Life happens: once a year, a VIP's late cancellation is forgiven automatically, or one missed appointment if you get back to us the same day. No fee, and your rebooked visit gets an extra week so your streak stays safe.",
-    "Your free nails, eyes & ears visit opens again after each groom.",
+    "Your free nails, eyes & ears opens again after each groom.",
     "VIP status is our thank-you for helping us keep your pet's skin and coat on track."
   ].forEach((t) => how.append(bookEl("p", null, t)));
   more.append(how);
@@ -3358,7 +3440,8 @@ async function showPlans() {
   if (!LINK_CODE || (returning && returning.staff)) { box.hidden = true; return; }
   let r;
   try { r = await callSystem("site_plans", { p_code: LINK_CODE }, 20000); } catch (e) { r = { ok: false }; }
-  if (!r.ok || !r.plans.length) { box.hidden = true; return; }
+  if (!r.ok || !r.plans.length) { box.hidden = true; ready.plans = []; drawReady(); return; }
+  ready.plans = r.plans.map((pl) => pl.pet);
   box.replaceChildren(...r.plans.map(function (pl) {
     const card = bookEl("div", "book-confirm plan-card");
     card.append(bookEl("p", "book-confirm-title", "Your annual schedule for " + pl.pet),
@@ -3395,7 +3478,8 @@ async function showPlans() {
     card.append(yes, no, note, sendNote, msg);
     return card;
   }));
-  box.hidden = false;
+  box.hidden = true;   // opens from its "Ready when you are" row
+  drawReady();
 }
 
 // Request cards: one warm card per request (waiting, answered in the last 72 hours).
@@ -3465,7 +3549,10 @@ function requestCard(note) {
   return card;
 }
 function showNotifications() {
-  const notes = returning.notifications || [];
+  const all = returning.notifications || [];
+  ready.picks = all.filter((n) => n.kind !== "cancel" && n.state === "denied");
+  const notes = all.filter((n) => ready.picks.indexOf(n) === -1);
+  drawReady();
   const list = document.getElementById("notes-list");
   list.replaceChildren(...notes.map(requestCard));
   document.getElementById("ret-notes").hidden = notes.length === 0;

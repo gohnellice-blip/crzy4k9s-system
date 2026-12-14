@@ -933,7 +933,7 @@ function vipAlert(a, rw, pets, withStock = true) {
     if (p.gift_due) line.append(...[el('span', {}, p.name + ': yearly gift due (their choice) '),
       rw.bandanas ? give('gift_bandana', '🎀 Bandana given') : null, give('gift_balm', '🐾 Paw balm given')].filter(Boolean));
     if (p.report_due) line.append(el('span', {}, ' ' + p.name + ': yearly skin & coat report due '), give('coat_report', '📋 Report given'));
-    // Birthday month: a birthday photo + birthday bandana at this visit (Ellice, Dec 6). Send the photo with the report card.
+    // Birthday month: a birthday photo + birthday bandana at this visit (Ellice, Dec 6). Send the photo with the visit summary.
     if (p.birth_date && !p.birthday_done && Number(p.birth_date.slice(5, 7)) === new Date(a.starts_at).getMonth() + 1)
       line.append(el('span', {}, ' 🎂 ' + p.name + '\'s birthday month: birthday photo + birthday bandana '), give('birthday', '🎂 Done'));
     if (line.childNodes.length) box.append(line);
@@ -1016,7 +1016,7 @@ async function openPlanYear(a, pets, slot) {
     el('button', { class: 'd-btn', type: 'button', onclick: preview }, 'Show the dates'), list, msg));
 }
 
-// ---------- report cards: quick taps, "All is well", home care, note, photo ----------
+// ---------- visit summaries (were "report cards", renamed Dec 14): quick taps, "All is well", home care, note, photo ----------
 let rcOptions = null;
 async function openReportCard(a, pet, slot) {
   if (slot.childElementCount) { slot.replaceChildren(); return; }  // tap again to close
@@ -1026,7 +1026,7 @@ async function openReportCard(a, pet, slot) {
     rcOptions = data?.value || null;
   }
   const opts = rcOptions && rcOptions[pet.species === 'cat' ? 'cat' : 'dog'];
-  if (!opts) { slot.replaceChildren(el('p', { class: 'error' }, 'Visit notes options are missing (run step 25).')); return; }
+  if (!opts) { slot.replaceChildren(el('p', { class: 'error' }, 'Visit summary options are missing (run step 25).')); return; }
   const { data: existing } = await db.from('client_reports').select('id, checks, body, recommendations, photo_paths, status')
     .eq('pet_id', pet.id).eq('appointment_id', a.id).eq('kind', 'report_card').maybeSingle();
   const checks = JSON.parse(JSON.stringify(existing?.checks || {}));
@@ -1065,7 +1065,7 @@ async function openReportCard(a, pet, slot) {
       if (up.error) { msg.textContent = 'Photo did not upload: ' + up.error.message; return; }
       photos = [...photos, path]; file.value = '';
     }
-    const row = { pet_id: pet.id, appointment_id: a.id, kind: 'report_card', title: 'Visit notes',
+    const row = { pet_id: pet.id, appointment_id: a.id, kind: 'report_card', title: 'Visit summary',
       checks, body: note.value.trim() || ' ', recommendations: care.join('\n'), photo_paths: photos, author_id: me.id,
       status: send ? 'sent' : (existing?.status || 'draft'), sent_at: send ? new Date().toISOString() : null, updated_at: new Date().toISOString() };
     const res = existing?.id ? await db.from('client_reports').update(row).eq('id', existing.id)
@@ -1074,7 +1074,7 @@ async function openReportCard(a, pet, slot) {
     slot.replaceChildren(el('p', { class: 'ok' }, send ? '✓ Sent to the client.' : '✓ Draft saved.'));
   };
   slot.replaceChildren(el('div', { class: 'rc-card' },
-    el('h4', {}, '📨 Report card for ' + pet.name + ' (goes to the client)' + (existing?.status === 'sent' ? ' (already sent: sending again updates it)' : '')),
+    el('h4', {}, '📨 Visit summary for ' + pet.name + ' (goes to the client)' + (existing?.status === 'sent' ? ' (already sent: sending again updates it)' : '')),
     allWell, sectionsBox,
     el('div', { class: 'mini-label' }, 'Home care'), careBox,
     note, el('div', { class: 'mini-label' }, 'After photo (optional)'), file, photoNote, msg,
@@ -1272,12 +1272,12 @@ async function openDetail(id) {
          el('div', { class: 'line-item total' }, el('span', {}, 'Total with tax'), el('strong', {}, money(Math.round(price * 1.13 * 100) / 100)))]
       : [el('div', { class: 'line-item total' }, el('span', {}, 'Estimate (before tax)'), el('strong', {}, money(price)))]));
 
-  // 5. Each pet: the notes you need while grooming + the report card. Facts, prices and chips are on the client page.
+  // 5. Each pet: the notes you need while grooming + the visit summary. Facts, prices and chips are on the client page.
   const petBoxes = pets.map((p) => {
     const notes = p.pet_care_notes || [];
     const rcSlot = el('div', { class: 'rc-slot' });
     const rcBtn = ['booked', 'done'].includes(a.status)
-      ? el('button', { class: 'd-btn rc-open', onclick: () => openReportCard(a, p, rcSlot) }, '📨 Report card for the client') : null;
+      ? el('button', { class: 'd-btn rc-open', onclick: () => openReportCard(a, p, rcSlot) }, '📨 Visit summary for the client') : null;
     return section(petIcon(p.species) + ' ' + p.name + (p.breed ? ' · ' + p.breed : '') + (p.weight_lbs ? ' · ' + p.weight_lbs + ' lb' : ''),
       notes.length ? el('div', { class: 'care-notes' }, ...notes.map((n) =>
         el('div', { class: 'care-note' }, el('span', {}, NOTE_NAMES[n.kind] || 'Note'), n.body.replace(/^(DaySmart checkboxes: |From DaySmart: )/, ''))))
@@ -1315,7 +1315,7 @@ async function openDetail(id) {
   const changeLog = await visitHistory(a, section);
 
   // Visit things only (screen 3, Dec 12): who/when → steps → 5 icons → alerts → change it → today's services →
-  // pet notes + report card → what the client sent for this visit → times → history.
+  // pet notes + visit summary → what the client sent for this visit → times → history.
   // Client, pets' facts, coming up, past visits, plan the year and VIP live on the client page (👤 Client).
   const card = el('div', { class: 'detail-card k-' + kind }, head, stepsBox(a, again), helpChips(a, again), actions,
     alerts.length ? el('div', { class: 'alerts' }, ...alerts) : null, awayBox, changes,
@@ -2978,7 +2978,7 @@ $('close-learn').addEventListener('click', () => closeFullScreens());
 // you can also type one, or tap "Ready for pickup" on an appointment.
 const TEXT_KIND = { approved: 'Booking approved', declined: 'Booking declined', moved: 'Moved', cancelled: 'Cancelled',
   reminder_3day: '3-day reminder', reminder_1hr: '1-hour reminder', ready: 'Ready for pickup', typed: '',
-  request_received: 'Request received', plan_saved: 'Annual schedule booked', visit_notes: 'Visit notes', earlier: 'Earlier time offered', earlier_taken: 'Earlier time already taken',
+  request_received: 'Request received', plan_saved: 'Annual schedule booked', visit_notes: 'Visit summary', earlier: 'Earlier time offered', earlier_taken: 'Earlier time already taken',
   no_show: 'Missed appointment', closed: 'Closed today', due_visit: 'Due for a visit', after_hours: 'Auto-reply: closed',
   busy: 'Auto-reply: with pets', confirmed: 'Auto-reply: confirmed', change: 'Auto-reply: change or cancel', new_number: 'Auto-reply: new number',
   quo_app: 'Sent from the Quo app', passed: 'Auto-reply: passed along', unclear: 'Auto-reply: not clear', quo_auto: 'Quo auto-text (missed call / voicemail)' };
