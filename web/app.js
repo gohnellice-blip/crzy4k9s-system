@@ -1947,13 +1947,13 @@ async function showBooking() {
   if (!book.trail.length) book.trail = ["pet"];
   drawStep();
 }
-// ---------- VIP free visit: nails, eyes & ears, straight to the times ----------
+// ---------- VIP complimentary visit: nails, eyes & ears, straight to the times ----------
 function showVipVisit() {
   const box = document.getElementById("book-step");
   const pet = book.options.pets.find((p) => p.id === book.vip.pet);
   if (!pet) { book.vip = null; location.hash = "screen-returning"; return; }
-  book.pet = pet; book.service = book.vip.service; book.serviceName = "VIP free visit: nails, eyes & ears"; book.flags = []; book.instant = null;
-  box.replaceChildren(stepTitle("⭐ " + pet.name + "'s free VIP visit"),
+  book.pet = pet; book.service = book.vip.service; book.serviceName = "VIP complimentary visit: nails, eyes & ears"; book.flags = []; book.instant = null;
+  box.replaceChildren(stepTitle(pet.name + "'s complimentary VIP visit"),
     bookEl("p", "text-block", "Nails, eyes and ears, on us. It's our thank-you for keeping " + pet.name + "'s visits on schedule. Pick a time that suits you below."));
   showTimes();
 }
@@ -2466,7 +2466,7 @@ function pickBookTime(day, t, button) {
         : r.error === "blocked" ? BLOCKED_NOTE
         : r.error === "noshow_fee" ? "There's a missed-appointment fee to pay before booking. Please text or call us at (905) 960-2142."
         : r.error === "fees" ? "Your fees owing just changed. Please go back and pick the time again."
-        : r.error === "vip" ? "This free visit has already been booked or used. The next one opens after the next groom."
+        : r.error === "vip" ? "This complimentary visit has already been booked or used. The next one opens after the next groom."
         : r.error === "timing" ? "The estimate for this time includes " + (r.timing || "Catch-up") + " pricing (starting at " + dollars(r.estimate) + " plus HST). Please pick the time again to see it and tick the box."
         : "Sorry, that didn't go through. Please try again or call us.";
       msg.hidden = false; go.disabled = false; go.textContent = label;
@@ -3394,15 +3394,16 @@ async function showRewards() {
     body = bookEl("div", "vip-body");
     card.append(top, body);
     body.append(paws, bookEl("p", "vip-lead", "Thank you for being such a wonderful part of our salon family."));
-    // The free nails, eyes & ears perk: one between grooms, for each pet (named for what it is, not "free visit").
+    // The complimentary nails, eyes & ears visit: one between grooms, for each pet (Ellice, Dec 14: "complimentary", not "free").
+    if ((r.pets || []).some((p) => p.free_visit === "ok") && r.service) body.append(bookEl("p", "vip-perk-line", "Your complimentary visit: nails, eyes and ears, on us."));
     (r.pets || []).forEach(function (p) {
       if (p.free_visit === "ok" && r.service) {
-        const b = bookEl("button", "pill rewards-free", "BOOK " + p.name.toUpperCase() + "'S FREE NAILS, EYES & EARS");
+        const b = bookEl("button", "pill rewards-free", "BOOK " + p.name.toUpperCase() + "'S COMPLIMENTARY VISIT");
         b.type = "button";
         b.addEventListener("click", function () { book.move = null; book.vip = { pet: p.id, service: r.service }; book.options = null; location.hash = "screen-book"; });
         body.append(b);
       } else if (p.free_visit === "used") {
-        body.append(bookEl("p", "hint", p.name + "'s free nails, eyes & ears is booked or used. The next one opens after " + p.name + "'s next groom."));
+        body.append(bookEl("p", "hint", p.name + "'s complimentary visit is booked or used. The next one opens after " + p.name + "'s next groom."));
       }
     });
   } else {
@@ -3425,7 +3426,7 @@ async function showRewards() {
     "Moving a visit with 48 hours' notice is fine, as long as the new date is within a week of the planned one.",
     "A missed appointment, or a visit more than a week late, starts the count again. You can always earn it back the same way.",
     "Life happens: once a year, a VIP's late cancellation is forgiven automatically, or one missed appointment if you get back to us the same day. No fee, and your rebooked visit gets an extra week so your streak stays safe.",
-    "Your free nails, eyes & ears opens again after each groom.",
+    "Your complimentary nails, eyes & ears visit opens again after each groom.",
     "VIP status is our thank-you for helping us keep your pet's skin and coat on track."
   ].forEach((t) => how.append(bookEl("p", null, t)));
   more.append(how);
