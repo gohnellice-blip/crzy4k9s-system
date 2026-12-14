@@ -113,8 +113,13 @@ select pg_temp.check('87o: "Never Shauntra" keeps even an easy dog with Ellice',
 -- to now(), so a fixed 4 pm collided with them in the evening and the test failed by time of day).
 create temp table h87 as select make_time(h, 15, 0) t15, make_time(h, 30, 0) t30 from generate_series(7, 20) h
  where not exists (select 1 from public.appointments a join public.appointment_staff s on s.appointment_id = a.id
-                    where s.staff_id = '00000000-0000-0000-0000-00000000000e' and a.status in ('booked', 'done')
+                    where s.staff_id = '00000000-0000-0000-0000-00000000000e' and a.status in ('booked', 'done', 'requested')   -- 110: requests hold their time
                       and extract(hour from a.starts_at at time zone 'America/Toronto') = h)
+   -- 110: and nothing (booked or a held request) overlaps that 15 minutes on day d87 itself
+   and not exists (select 1 from public.appointments a join public.appointment_staff s on s.appointment_id = a.id, d87
+                    where s.staff_id = '00000000-0000-0000-0000-00000000000e' and a.status in ('booked', 'done', 'requested')
+                      and a.starts_at < (d87.d + make_time(h, 30, 0)) at time zone 'America/Toronto'
+                      and a.ends_at > (d87.d + make_time(h, 15, 0)) at time zone 'America/Toronto')
  order by abs(h - 16) limit 1;
 select pg_temp.check('87p set-up: found an hour with no visits', (select count(*) = 1 from h87));
 create temp table base87 as select private.time_score(array['00000000-0000-0000-0000-00000000000e'::uuid],
