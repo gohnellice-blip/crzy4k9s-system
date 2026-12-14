@@ -20,8 +20,16 @@
 
   <!-- Brand bar: the logo across the top of every screen -->
   <header id="brand-bar" class="brand-bar" hidden>
-    <img src="images/logo-web.webp" alt="Crzy4k9s &amp; Cats 2 Dog &amp; Cat Grooming">
+    <a href="#screen-welcome" id="brand-home" class="brand-home" aria-label="Home"><img src="images/logo-web.webp" alt="Crzy4k9s &amp; Cats 2 Dog &amp; Cat Grooming"></a>
   </header>
+  <!-- Menu for anyone not signed in: what's on the welcome screen stays one tap away (Ellice, Dec 14) -->
+  <nav id="site-tabs" class="site-tabs" hidden aria-label="Main menu">
+    <button type="button" data-site="screen-welcome">Home</button>
+    <button type="button" data-site="screen-about">About</button>
+    <button type="button" data-site="screen-feed">School</button>
+    <button type="button" data-site="screen-policies">Policies</button>
+    <button type="button" data-site="screen-callback">Contact</button>
+  </nav>
   <!-- My account tabs (signed-in clients): one place for home, pets, visits and policies -->
   <nav id="acct-tabs" class="acct-tabs" hidden aria-label="My account">
     <button type="button" data-acct="screen-returning"><span aria-hidden="true">🏠</span> Home</button>
@@ -150,10 +158,15 @@
         <div class="find-spots" aria-hidden="true"></div>
         <p class="about-band"><span class="find-paw" aria-hidden="true"></span>HOW WE STARTED</p>
         <div class="about-body about-story">
-          <p>Shauntra's grooming story started with a setback. She was enrolled in grooming school when it told her it couldn't go ahead and sent her money back. Instead of giving up, she reached out to the groomer at Goldenvale Veterinary Hospital, where Ellice had just started as a kennel attendant, and started there around the same time. That groomer had been at Goldenvale for many years, is still a good friend, and still grooms locally. Shauntra learned alongside her, and travelled to other vet clinics to groom with and for her clients.</p>
-          <p>In 2014, Shauntra started Crzy4k9s on her own at the Holland Landing Animal Hospital.</p>
-          <p>Cats almost ended it before it began. Shauntra was so nervous about grooming them that she nearly didn't stay. Ellice had spent time holding and handling cats in the Goldenvale kennels, so she helped with those first ones, and Shauntra found her feet. Today, cat grooming is Shauntra's happy place.</p>
-          <p>Ellice, meanwhile, pitched in on grooming at the clinic and tried a few other salons before she knew for sure that grooming was it. Once Shauntra was established, she joined her full time. In 2019 we moved into the Grist Mill Plaza and became Crzy4k9s &amp; Cats 2.</p>
+          <p>Shauntra wasn't looking to groom cats at all.</p>
+          <p>She started out at Goldenvale Veterinary Hospital, grooming alongside her mentor, Jane, at the same time I (Ellice) was working with Dr. Teasdale, the former vet and owner, and in their kennels. (She started the week after me!) Jane was always close by. She's a wonderful groomer and a good friend to this day, but she just wasn't as comfortable with cats, and her words of caution stuck with Shauntra: cats' thin skin, their stress, their unpredictable reactions, their matting. It all sounded pretty scary!</p>
+          <p>Later, at Holland Landing Animal Hospital, the demand for a cat groomer was so great that they were desperate for one. Shauntra even said to the owner at the time, Dr. Watson, "If you need someone who grooms cats, maybe I'm not the best fit..." This time, she'd be on her own.</p>
+          <p>Shauntra and I both remember that first cat groom on her own like it was yesterday. She was TERRIFIED. I had experience handling cats from my time at Goldenvale, so I snuggled our very first kitty client close, kept them calm and feeling safe, and helped Shauntra stay calm too while she did the haircut.</p>
+          <p>Looking back today, the practices we used then are even scarier. Today, we would never! But it's true: you don't know what you don't know, and we were doing the best we could with the information we had.</p>
+          <p>Fast forward over 15 years, and Shauntra says cat grooming is her happy place. Her cat grooming skills are truly UNREAL. She's not fearful, and she's never forceful. She really is the cat whisperer.</p>
+          <p>Even combing: I comb a cat and get nothing out. Shauntra combs the same cat and gets a whole other cat! That technique has been honed over many years, and it shows in every cat she sees.</p>
+          <p>Crzy4k9s started at Holland Landing Animal Hospital in 2014. Once Shauntra was established, I joined her full time, and in 2019 we moved into the Grist Mill Plaza and became Crzy4k9s &amp; Cats 2.</p>
+          <p class="about-sign">— Ellice</p>
         </div>
       </div>
 
@@ -175,7 +188,7 @@
         <div class="about-body">
           <p class="about-name">Shauntra</p>
           <p class="about-role">Mother · Owner · Cat Specialist</p>
-          <p>I've been grooming for almost 20 years, and I wouldn't trade a day of pampering pets. They call me the "cat whisperer": I work with all breeds of cats and every kind of personality, and since cats are creatures of habit, regular visits are key.</p>
+          <p>I've been grooming for almost 20 years. My passion and love for animals has fueled my grooming journey, and I couldn't imagine a better way to spend my day than pampering pets! I've been given the title "cat whisperer" because I'm fluent in cat speak. I work with all breeds of cats and all kinds of personalities. Frequency is key, since cats are creatures of habit.</p>
           <button type="button" class="about-more" data-post='How it all started for Shauntra: how we became "&amp; Cats 2"'>Read Shauntra's story ›</button>
           <!-- Shows up by itself once Ellice's post with this EXACT title is in posts.js -->
           <button type="button" class="about-more" data-post="Do cats really groom themselves?">Do cats really groom themselves? ›</button>
@@ -231,6 +244,12 @@
 
     <!-- SCREEN 1: Type of pet -->
     <section id="screen-pet-type" class="screen" hidden>
+      <!-- A warm hello before the first pet only (Ellice, Dec 14). Hidden when adding another pet. -->
+      <div id="new-welcome" class="new-welcome">
+        <h2 tabindex="-1">We're so glad you're here</h2>
+        <p>Every pet is different, so we'd love to get to know yours first. We'll ask about them one question at a time, give you an estimate, and then you can request your first visit.</p>
+        <p>Is your pet nervous, getting older, or has it been a while since their last groom? That's okay. Tell us, and we'll go at their pace.</p>
+      </div>
       <h2 tabindex="-1">TYPE OF PET: CAT OR DOG?</h2>
       <!-- Shown only before the first pet, so clients know they can add more pets. -->
       <p id="more-pets-hint" class="text-block more-pets-hint">Have more than one pet? Start with one, and you'll be able to add the next pet once you've finished this pet's questions.</p>
@@ -1284,6 +1303,12 @@
       <button type="button" class="back" data-back>Back</button>
     </section>
 
+    <!-- The two front doors, under About / School / Policies / Contact for anyone not signed in -->
+    <div id="public-doors" class="public-doors" hidden>
+      <button type="button" id="public-new" class="pill">I'M NEW HERE</button>
+      <button type="button" class="welcome-link-btn" data-go="screen-returning">I'M A CLIENT: SIGN IN</button>
+    </div>
+
   </main>
 
   <!-- Returning clients: app-style buttons along the bottom (Home, +, Learn) -->
@@ -1301,7 +1326,7 @@
   <!-- Company information, shown on every screen -->
   <footer class="site-footer" id="site-footer">
     <p>45 Grist Mill Rd, Unit 11, Holland Landing, ON</p>
-    <p><a href="tel:+19059602142">(905) 960-2142</a></p>
+    <p><a href="tel:+19059602142">(905) 960-2142</a> · <a href="sms:+19059602142">Text us</a></p>
     <p><a href="https://www.instagram.com/crzy4k9scats2/" target="_blank" rel="noopener">Instagram: @crzy4k9scats2</a></p>
     <p><button type="button" class="staff-link" data-go="screen-policies">Our policies</button></p>
     <p><button type="button" class="staff-link" data-go="screen-staff-login">Staff</button></p>

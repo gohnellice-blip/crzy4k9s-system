@@ -142,7 +142,12 @@ function showScreen(id) {
   if (id === "screen-pets") showPets();
   showPetTag(id);
   // "Have more than one pet?" only shows before the first pet is added.
-  if (id === "screen-pet-type") document.getElementById("more-pets-hint").hidden = pets.length > 0;
+  if (id === "screen-pet-type") {
+    document.getElementById("more-pets-hint").hidden = pets.length > 0;
+    document.getElementById("new-welcome").hidden = pets.length > 0;
+  }
+  // Where they are in the new-client questions, so the menu can bring them back.
+  if (NEW_CLIENT_SCREENS.indexOf(id) !== -1) newClientAt = id === "screen-pet-type" ? null : id;
   if (id === "screen-consent") { fillSignName(); fillOffersBox(document.getElementById("offers-new")); }
   if (id === "screen-cancel" && !cancelling) id = "screen-returning"; // nothing picked to cancel
   const APP_SCREENS = ["screen-returning", "screen-request", "screen-book", "screen-profile", "screen-visits", "screen-feed", "screen-work", "screen-alerts"];
@@ -218,9 +223,58 @@ function showScreen(id) {
     b.setAttribute("aria-current", on ? "page" : "false");
   });
 
+  updatePublicNav(id);
+
   // Move focus to the screen's heading (helps screen readers).
-  const heading = document.querySelector("#" + id + " h1, #" + id + " h2");
+  const heading = Array.prototype.find.call(document.querySelectorAll("#" + id + " h1, #" + id + " h2"),
+    function (h) { return !h.closest("[hidden]:not(.screen)"); });
   if (heading) heading.focus();
+}
+
+/* ---------------- Menu for visitors who aren't signed in (Dec 14) ---------------- */
+// Signed-in clients and staff have their own tabs, so none of this shows for them.
+const NEW_CLIENT_SCREENS = ["screen-pet-type", "screen-pet-name", "screen-rabies", "screen-rabies-no", "screen-vet", "screen-breed",
+  "screen-age", "screen-puppy", "screen-wants", "screen-weight", "screen-dogcoat", "screen-coat", "screen-history", "screen-temperament",
+  "screen-preferences", "screen-estimate", "screen-pets", "screen-details", "screen-booking", "screen-callback-prefs", "screen-consent"];
+let newClientAt = null;     // last new-client question seen
+let linkNotFound = false;   // their personal link didn't match anyone
+
+function isVisitor() { return !returning && (!LINK_CODE || linkNotFound); }
+function updatePublicNav(id) {
+  const visitor = isVisitor();
+  const tabs = document.getElementById("site-tabs");
+  tabs.hidden = !visitor || id === "screen-welcome";
+  tabs.querySelectorAll("button").forEach(function (b) {
+    const on = b.dataset.site === id;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-current", on ? "page" : "false");
+  });
+  document.getElementById("public-doors").hidden =
+    !visitor || ["screen-about", "screen-feed", "screen-policies", "screen-callback"].indexOf(id) === -1;
+  document.getElementById("public-new").textContent = newClientAt ? "CONTINUE MY PET'S QUESTIONS" : "I'M NEW HERE";
+  document.getElementById("post-back").textContent = visitor ? "‹ All posts" : "‹ Home";
+}
+document.getElementById("public-new").addEventListener("click", function () {
+  goTo(newClientAt || "screen-pet-type");
+});
+document.getElementById("site-tabs").addEventListener("click", function (event) {
+  const b = event.target.closest("button[data-site]");
+  if (!b) return;
+  const to = b.dataset.site;
+  if (to === "screen-welcome") { depth = 0; location.hash = to; return; }
+  if (to === "screen-feed" && currentScreenId() === to) { backToAllPosts(); return; }
+  if (to !== currentScreenId()) goTo(to);
+});
+// The logo goes home: the welcome screen for visitors, their own Home once signed in.
+document.getElementById("brand-home").addEventListener("click", function (event) {
+  event.preventDefault();
+  if (isVisitor()) { depth = 0; location.hash = "screen-welcome"; return; }
+  const home = returning && returning.staff ? "screen-work" : "screen-returning";
+  if (home !== currentScreenId()) goTo(home);
+});
+function backToAllPosts() {
+  if (!reading()) return;
+  if (history.state && history.state.post) history.back(); else closePost();
 }
 
 // Highlight any answer the client already picked.
@@ -2868,6 +2922,8 @@ async function loadReturning() {
     showScreen(currentScreenId()); // now that we know who it is, show the bottom buttons
   } else if (result.error === "notfound") {
     forgetClient();
+    linkNotFound = true;
+    updatePublicNav(currentScreenId());
     showReturningPart("ret-lost");
   } else {
     showReturningPart("ret-error");
@@ -3998,8 +4054,10 @@ window.addEventListener("popstate", function (event) {
   const item = Array.prototype.find.call(document.querySelectorAll("#feed-list .post"), function (d) { return d.dataset.title === want; });
   if (item) openPost(item, false);
 });
-// Back from a post goes Home (Ellice, Dec 6): their page if they're a client, otherwise the welcome page.
+// Back from a post: clients go Home (Ellice, Dec 6). Visitors go back to the list of posts, so they
+// don't lose it (Dec 14); the menu above has Home.
 document.getElementById("post-back").addEventListener("click", function () {
+  if (isVisitor()) { backToAllPosts(); return; }
   closePost();
   goTo(returning ? "screen-returning" : "screen-welcome");
 });
