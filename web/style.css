@@ -2703,3 +2703,36 @@ body.embed #site-tabs, body.embed #public-doors { display: none !important; }
 .vip-card.slim .vip-paw { width: 1.5rem; height: 1.5rem; }
 .vip-card.member .vip-more > summary.about-more { background: transparent; color: #fff; border-color: #fff; }
 .vip-card.member .vip-perk-line { text-align: center; font-weight: 600; }
+
+/* ---- Pets tab: "Meet {pet}" profile (plan 15 step 2). Red, black, white only; species by pattern + frame shape. ---- */
+.meet-card { border: 2px solid var(--black); border-radius: 18px; box-shadow: 0 4px 0 var(--black); background: #fff; margin: 1rem 0 0.4rem; overflow: hidden; }
+.meet-head { display: flex; align-items: center; gap: 14px; padding: 16px 14px 14px; border-bottom: 3px solid var(--red); }
+.meet-card.is-dog .meet-head { background-color: #fff; background-image: radial-gradient(circle at 18% 28%, rgba(0,0,0,.10) 0 7px, transparent 8px),
+  radial-gradient(circle at 72% 64%, rgba(0,0,0,.09) 0 5px, transparent 6px), radial-gradient(circle at 48% 12%, rgba(0,0,0,.07) 0 4px, transparent 5px);
+  background-size: 70px 70px; }
+.meet-card.is-cat .meet-head { background-color: #fff; background-image: repeating-linear-gradient(135deg, rgba(0,0,0,.08) 0 7px, transparent 7px 20px); }
+.meet-frame { position: relative; flex: 0 0 auto; width: 104px; height: 104px; border: 3px solid var(--black); background: #fff; box-shadow: 0 3px 0 var(--black); }
+.meet-card.is-dog .meet-frame { border-radius: 50%; }
+.meet-card.is-cat .meet-frame { border-radius: 14px 14px 50% 50%; }
+.meet-card.is-cat .meet-frame::before, .meet-card.is-cat .meet-frame::after { content: ""; position: absolute; top: -17px; width: 0; height: 0;
+  border-left: 13px solid transparent; border-right: 13px solid transparent; border-bottom: 18px solid var(--black); }
+.meet-card.is-cat .meet-frame::before { left: 6px; transform: rotate(-14deg); }
+.meet-card.is-cat .meet-frame::after { right: 6px; transform: rotate(14deg); }
+.meet-photo, .meet-placeholder { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: flex; align-items: center; justify-content: center; }
+.meet-card.is-dog .meet-photo { border-radius: 50%; }
+.meet-placeholder .species-icon { width: 56px; height: 56px; stroke-width: 1.3; }
+.meet-frame .vip-ribbon { top: auto; bottom: -6px; right: -10px; border-radius: 4px; }
+.meet-words { min-width: 0; background: rgba(255,255,255,.88); border-radius: 12px; padding: 4px 8px; }
+.meet-kicker { margin: 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--red); }
+.meet-name { margin: 0; font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.6rem; line-height: 1.1; text-align: left; }
+.meet-nick { margin: 2px 0 0; font-style: italic; }
+.meet-sub { margin: 2px 0 0; color: #444; font-size: 0.92rem; }
+.meet-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; padding: 12px 14px; }
+.meet-facts dt { font-weight: 700; }
+.meet-facts dd { margin: 0; }
+.meet-remember { margin: 0 14px 14px; padding: 10px 12px; border: 2px solid var(--black); border-left: 8px solid var(--red); border-radius: 12px; }
+.meet-remember p { margin: 0 0 4px; }
+.meet-remember-title { font-weight: 800; color: var(--red); }
+.meet-empty { padding: 10px 14px 14px; margin: 0; }
+.pet-edit { margin: 0 0 1.4rem; }
+.pet-edit-sum { cursor: pointer; color: var(--red); font-weight: 700; padding: 8px 2px; }

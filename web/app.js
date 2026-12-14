@@ -2634,6 +2634,59 @@ function drawAddPet(box) {
 
 // ---------------- Me / My pets (change anything, any time) ----------------
 let profile = null;
+// "Meet {pet}" card (plan 15 step 2): photo in a dog or cat frame, nickname, age, favourites, Please remember.
+// Species by pattern + shape, never colour: dogs = dalmatian spots + round frame, cats = tabby stripes + pointed-ear frame.
+function petAge(dateText) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText || ""); if (!m) return "";
+  const born = new Date(+m[1], +m[2] - 1, +m[3]), now = new Date();
+  let months = (now.getFullYear() - born.getFullYear()) * 12 + now.getMonth() - born.getMonth() - (now.getDate() < born.getDate() ? 1 : 0);
+  if (months < 0) return "";
+  if (months < 12) return months + (months === 1 ? " month" : " months");
+  const y = Math.floor(months / 12); return y + (y === 1 ? " year" : " years");
+}
+function niceDay(dateText) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText || ""); if (!m) return "";
+  return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString("en-CA", { month: "long", day: "numeric" });
+}
+function meetCard(pet) {
+  const cat = pet.species === "cat";
+  const card = bookEl("article", "meet-card " + (cat ? "is-cat" : "is-dog"));
+  const head = bookEl("div", "meet-head");
+  const frame = bookEl("div", "meet-frame");
+  if (pet.photoUrl || pet.photo) {
+    const img = document.createElement("img"); img.alt = pet.name; img.className = "meet-photo";
+    if (pet.photoUrl) img.src = pet.photoUrl;
+    else accessToken().then((t) => t && signedUrl(pet.photo, t)).then((u) => { if (u) img.src = u; });
+    frame.append(img);
+  } else {
+    const ph = bookEl("div", "meet-placeholder"); ph.append(speciesIcon(cat)); frame.append(ph);
+  }
+  if (returning && returning.vip) frame.append(bookEl("span", "vip-ribbon", "VIP"));
+  const words = bookEl("div", "meet-words");
+  words.append(bookEl("p", "meet-kicker", "Meet"), bookEl("h3", "meet-name", pet.name));
+  if (pet.nickname) words.append(bookEl("p", "meet-nick", "aka " + pet.nickname));
+  words.append(bookEl("p", "meet-sub", [pet.breed, petAge(pet.birthDate) || pet.ageNote].filter(Boolean).join(" · ")));
+  head.append(frame, words);
+  card.append(head);
+  const facts = bookEl("dl", "meet-facts");
+  const fact = (label, value) => { if (value) facts.append(bookEl("dt", null, label), bookEl("dd", null, value)); };
+  fact("Birthday", niceDay(pet.birthDate));
+  fact("Gotcha day", niceDay(pet.gotchaDate));
+  fact("Favourite things", pet.likes);
+  fact("Helps them relax", pet.relax);
+  if (facts.children.length) card.append(facts);
+  if (pet.remember) {
+    const rem = bookEl("div", "meet-remember");
+    rem.append(bookEl("p", "meet-remember-title", "Please remember"), bookEl("p", null, pet.remember),
+      bookEl("p", "hint", "Shauntra and Ellice see this at every visit."));
+    card.append(rem);
+  }
+  if (!pet.nickname && !pet.likes && !pet.relax && !pet.remember) {
+    card.append(bookEl("p", "hint meet-empty", "Tell us a little about " + pet.name + " below: favourite things, what helps them relax, and anything we should always remember."));
+  }
+  return card;
+}
+
 let profilePart = "me";  // which tab: "me" (their details) or "pets"
 async function showProfile() {
   const form = document.getElementById("profile-form");
@@ -2668,8 +2721,25 @@ async function showProfile() {
   { const box = petsBox;
   if (!profile.pets.length) box.append(bookEl("p", "text-block", "No pets on file yet. Add one when you book."));
   profile.pets.forEach(function (pet) {
-    const ph3 = document.createElement("h3"); ph3.className = "section-title";
-    ph3.textContent = (pet.species === "cat" ? "🐱 " : "🐶 ") + pet.name; box.append(ph3);
+    // Plan 15 step 2 (Dec 14): "Meet {pet}" profile first; the details form is one tap away underneath.
+    box.append(meetCard(pet));
+    const edit = document.createElement("details"); edit.className = "pet-edit";
+    edit.append(bookEl("summary", "pet-edit-sum", "Edit " + pet.name + "'s profile and details"));
+    box.append(edit);
+    { const box = edit;
+    box.append(bookEl("p", "book-label", "About " + pet.name));
+    const nick = makeInput("pf-nick-" + pet.id, "text", { maxlength: "40" }, false); nick.value = pet.nickname || "";
+    box.append(field("Nickname", nick, "What you call " + pet.name + " at home (optional)."));
+    const gotcha = makeInput("pf-gotcha-" + pet.id, "date", {}, false); gotcha.max = new Date().toISOString().slice(0, 10); gotcha.value = pet.gotchaDate || "";
+    box.append(field("Gotcha day", gotcha, "The day " + pet.name + " came home (optional)."));
+    const likes = makeInput("pf-likes-" + pet.id, "text", { maxlength: "120" }, false); likes.value = pet.likes || "";
+    box.append(field("Favourite things", likes, "Treats, toys, a favourite scratch spot…"));
+    const relax = makeInput("pf-relax-" + pet.id, "text", { maxlength: "120" }, false); relax.value = pet.relax || "";
+    box.append(field("What helps " + pet.name + " relax", relax, "A calm voice, a towel to hide in, breaks…"));
+    const remember = document.createElement("textarea"); remember.id = "pf-remember-" + pet.id; remember.className = "book-textarea"; remember.rows = 3; remember.maxLength = 500;
+    remember.value = pet.remember || "";
+    box.append(field("Please remember", remember, "We'll see this at every visit. For example: \"No beef liver treats, please.\" Health or medication questions are best for your vet."));
+    box.append(bookEl("p", "book-label", pet.name + "'s details"));
     const br = comboInput("pf-breed-" + pet.id, "breeds", pet.species, true); br.value = pet.breed;
     box.append(field("Breed", br, "Not listed? Just type it in."));
     const w = makeInput("pf-weight-" + pet.id, "number", { min: "0.5", max: "250", step: "0.1", inputmode: "decimal" }, true); w.value = pet.weight == null ? "" : pet.weight;
@@ -2685,6 +2755,7 @@ async function showProfile() {
     if (pet.rabies !== "vaccinated") box.append(rabiesProofBox(pet));
     box.append(uploadsBox(pet));
     box.append(petGoneBox(pet));
+    }
   });
   }
   setUpCombos();
@@ -2858,7 +2929,10 @@ document.getElementById("profile-form").addEventListener("submit", async functio
     pets: profile.pets.map((pet) => ({ id: pet.id, breed: changed(v("pf-breed-" + pet.id), pet.breed),
       weight: changed(v("pf-weight-" + pet.id), pet.weight), birthDate: changed(v("pf-birth-" + pet.id), pet.birthDate || ""),
       vet: changed(v("pf-vet-" + pet.id), pet.vet),
-      rabies: changed(radioValue("pf-rabies-" + pet.id), rabiesMap[pet.rabies] || "") })) };
+      rabies: changed(radioValue("pf-rabies-" + pet.id), rabiesMap[pet.rabies] || ""),
+      // Profile (plan 15 step 2; saved once paste-in 118 is run).
+      nickname: v("pf-nick-" + pet.id), gotchaDate: v("pf-gotcha-" + pet.id), likes: v("pf-likes-" + pet.id),
+      relax: v("pf-relax-" + pet.id), remember: v("pf-remember-" + pet.id) })) };
   const button = form.querySelector("button[type=submit]");
   button.disabled = true;
   let r;
