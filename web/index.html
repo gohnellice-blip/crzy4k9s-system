@@ -32,12 +32,12 @@
     <button type="button" data-site="screen-callback">Contact</button>
   </nav>
   <!-- My account tabs (signed-in clients, Dec 14 build B): bottom bar on phones, across the top on laptops.
-       Home · Visits · BOOK (red) · Menu · Pets · Skin School. "My details" = the person button at the top right. Line icons, no emojis. -->
+       Plan 15 (Dec 14): Home · Menu · BOOK (red, centre) · Pets · Skin School. No Visits tab: past visits open from Home's "Last visit" tile.
+       "My details" = the person button at the top right. Line icons, no emojis. -->
   <nav id="acct-tabs" class="acct-tabs" hidden aria-label="My account">
     <button type="button" data-acct="screen-returning"><svg viewBox="0 0 24 24" aria-hidden="true" class="tab-icon"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/><path d="M10 19.5v-5h4v5"/></svg><span class="acct-label">Home</span></button>
-    <button type="button" data-acct="screen-visits"><svg viewBox="0 0 24 24" aria-hidden="true" class="tab-icon"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16"/><path d="M8.5 3.5v4M15.5 3.5v4"/><path d="M9 14.5l2 2 4-4"/></svg><span class="acct-label">Visits</span></button>
-    <button type="button" data-acct="screen-book" class="acct-book"><svg viewBox="0 0 24 24" aria-hidden="true" class="tab-icon"><path d="M12 5.5v13M5.5 12h13"/></svg><span class="acct-label">Book</span></button>
     <button type="button" data-acct="screen-services"><svg viewBox="0 0 24 24" aria-hidden="true" class="tab-icon"><path d="M6 4.5h12a1.5 1.5 0 0 1 1.5 1.5v13.5l-2.5-1.5-2.5 1.5-2.5-1.5-2.5 1.5-2.5-1.5-2.5 1.5V6A1.5 1.5 0 0 1 6 4.5z"/><path d="M8.5 9h7M8.5 12.5h7"/></svg><span class="acct-label">Menu</span></button>
+    <button type="button" data-acct="screen-book" class="acct-book"><svg viewBox="0 0 24 24" aria-hidden="true" class="tab-icon"><path d="M12 5.5v13M5.5 12h13"/></svg><span class="acct-label">Book</span></button>
     <button type="button" data-acct="screen-profile" data-part="pets"><svg viewBox="0 0 24 24" aria-hidden="true" class="tab-icon"><ellipse cx="7.5" cy="8.5" rx="1.6" ry="2.2"/><ellipse cx="12" cy="6.5" rx="1.6" ry="2.2"/><ellipse cx="16.5" cy="8.5" rx="1.6" ry="2.2"/><ellipse cx="4.8" cy="13" rx="1.4" ry="1.9"/><ellipse cx="19.2" cy="13" rx="1.4" ry="1.9"/><path d="M12 12c-3 0-5.5 3.4-5.5 5.3 0 1.7 1.6 2 3 1.6 1-.3 1.6-.4 2.5-.4s1.5.1 2.5.4c1.4.4 3 .1 3-1.6C17.5 15.4 15 12 12 12z"/></svg><span class="acct-label">Pets</span></button>
     <button type="button" data-acct="screen-feed"><svg viewBox="0 0 24 24" aria-hidden="true" class="tab-icon"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z"/><path d="M12 6.5v13"/></svg><span class="acct-label">Skin School</span></button>
   </nav>
@@ -814,7 +814,7 @@
 
     <!-- VISITS & BALANCE (signed-in client): past visits and any open fees. Read only. -->
     <section id="screen-visits" class="screen" hidden>
-      <h2 tabindex="-1">Visits &amp; balance</h2>
+      <h2 tabindex="-1">Visit history</h2>
       <p id="visits-loading" class="status">Loading…</p>
       <div id="visits-balance" class="book-confirm" hidden></div>
       <div id="visits-list"></div>
@@ -854,7 +854,7 @@
         <div class="onboard-card">
           <p class="onboard-kicker">🐾 What's going on here?</p>
           <h2 id="welcome-title" tabindex="-1">Welcome to our new client site!</h2>
-          <p class="text-block">Shauntra and Ellice have moved everything for your pet into one place: booking, reminders, visit notes and records. We're asking every client, new and long-time, to do a quick setup. It takes about 5 minutes.</p>
+          <p class="text-block">Shauntra and Ellice have moved everything for your pet into one place: booking, reminders, visit summaries and records. We're asking every client, new and long-time, to do a quick setup. It takes about 5 minutes.</p>
           <ol class="onboard-steps">
             <li><b>Our policies.</b> Read and agree, so we're all on the same page.</li>
             <li><b>Your details.</b> Anything we're missing about you and your pet.</li>
@@ -864,7 +864,7 @@
           <ul class="onboard-tour">
             <li><span class="onboard-icon" aria-hidden="true">📅</span><div><b>Book</b><br>Answer a few quick questions and pick a time that fits. You'll always see an estimate first.</div></li>
             <li><span class="onboard-icon" aria-hidden="true">🐾</span><div><b>Pets</b><br>Your pet's details, health notes and photos, so we're always up to date.</div></li>
-            <li><span class="onboard-icon" aria-hidden="true">📋</span><div><b>Visits</b><br>Upcoming and past visits, plus visit notes from your groomer.</div></li>
+            <li><span class="onboard-icon" aria-hidden="true">📋</span><div><b>Home</b><br>Your next visit, balance and visit history, plus a visit summary from your groomer after each visit.</div></li>
             <li><span class="onboard-icon" aria-hidden="true">🙂</span><div><b>Me</b><br>Your contact details and text reminders.</div></li>
             <li><span class="onboard-icon" aria-hidden="true">📚</span><div><b>Skin and Coat School</b><br>Skin and coat tips from our salon.</div></li>
           </ul>
@@ -976,14 +976,19 @@
       <!-- Their appointments -->
       <div id="ret-found" class="dash" hidden>
         <!-- Home is a dashboard: short cards, details one tap away (Ellice, Dec 6). Filled in by app.js. -->
-        <h2 id="dash-hello" class="dash-hello" tabindex="-1">Welcome back!</h2>
+        <div class="dash-head"><h2 id="dash-hello" class="dash-hello" tabindex="-1">Welcome back!</h2><span id="dash-vip-chip" class="dash-vip-chip" hidden>VIP</span></div>
 
-        <!-- Needs their answer first: a pre-booked year to approve -->
-        <div id="plans-box" hidden></div>
+        <!-- Ready when you are (plan 15): things only the client can answer (an annual schedule to look over, a new time to pick).
+             Shown only when there's something. Looks different on purpose: soft red tint, numbered rows, never a demand. -->
+        <div id="dash-ready" class="dash-ready" hidden>
+          <p class="dash-ready-title"><span>Ready when you are</span> <b id="dash-ready-count" class="dash-ready-count"></b></p>
+          <div id="dash-ready-rows"></div>
+          <div id="plans-box" hidden></div>
+        </div>
 
-        <!-- Next visit -->
-        <div class="dash-card">
-          <p class="dash-title">📅 Next visit</p>
+        <!-- Next visit: the "ticket" (black band) -->
+        <div class="dash-card dash-next-card">
+          <p class="dash-band">Next visit</p>
           <div id="dash-next"></div>
           <p id="ret-none" class="dash-empty" hidden>Nothing booked yet. Let's find a time that works for you.</p>
           <button type="button" class="pill book-home" data-go="screen-book">BOOK AN APPOINTMENT</button>
@@ -993,9 +998,24 @@
           </details>
         </div>
 
-        <!-- Updates on their requests -->
+        <!-- Balance + Last visit: two quiet tiles side by side; each opens Visit history -->
+        <div class="dash-tiles">
+          <button type="button" id="dash-balance" class="dash-tile" data-go="screen-visits">
+            <span class="dash-tile-label">Balance</span>
+            <b id="dash-balance-amount" class="dash-tile-big">…</b>
+            <small id="dash-balance-sub">&nbsp;</small>
+          </button>
+          <button type="button" id="dash-last" class="dash-tile" data-go="screen-visits">
+            <span class="dash-tile-label">Last visit</span>
+            <b id="dash-last-when" class="dash-tile-big">…</b>
+            <small id="dash-last-sub">&nbsp;</small>
+            <span class="dash-tile-go">Visit history ›</span>
+          </button>
+        </div>
+
+        <!-- Updates on their requests (FYI; moves to the bell in build B step 2) -->
         <div id="ret-notes" class="dash-card" hidden>
-          <p class="dash-title">Updates on your requests</p>
+          <p class="dash-title">Updates</p>
           <ul id="notes-list" class="appt-list"></ul>
         </div>
 
@@ -1004,13 +1024,13 @@
 
         <!-- Their pets -->
         <div id="dash-pets-card" class="dash-card" hidden>
-          <p class="dash-title">🐾 Your pets</p>
+          <p class="dash-title">Your pets</p>
           <div id="dash-pets" class="dash-pets"></div>
         </div>
 
         <!-- Newest Learn post -->
         <div id="dash-learn" class="dash-card" hidden>
-          <p class="dash-title">📚 Latest from Skin and Coat School</p>
+          <p class="dash-title">Latest from Skin and Coat School</p>
           <p id="dash-learn-title" class="dash-learn-title"></p>
           <button type="button" id="dash-learn-go" class="skip">READ IT</button>
         </div>
