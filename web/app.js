@@ -209,10 +209,11 @@ function showScreen(id) {
     tab.classList.toggle("active", tab.dataset.tab === id);
   });
 
-  // My account tabs: Home, My pets, Visits, Policies (signed-in clients only).
+  // My account tabs (build B, Dec 14): Home · Visits · Book · Menu · Pets · Skin School + "My details" (signed-in clients only).
   const ACCT = ["screen-returning", "screen-book", "screen-profile", "screen-visits", "screen-policies", "screen-services", "screen-feed"];
   const inAcct = Boolean(returning && !returning.staff) && ACCT.indexOf(id) !== -1;
   document.getElementById("acct-tabs").hidden = !inAcct;
+  document.getElementById("acct-me").hidden = !inAcct;
   // Signed-in clients use the tabs at the top instead of the old bottom bar.
   if (inAcct) { document.getElementById("tabbar").hidden = true; document.body.classList.remove("has-tabs"); }
   const pol = document.querySelector("#profile-form .profile-policies");
@@ -220,7 +221,7 @@ function showScreen(id) {
   const svcLink = document.querySelector("#profile-form .profile-services");
   if (svcLink) svcLink.hidden = profilePart !== "me";
   document.body.classList.toggle("acct-mode", inAcct);
-  document.querySelectorAll("#acct-tabs button").forEach(function (b) {
+  document.querySelectorAll("#acct-tabs button, #acct-me").forEach(function (b) {
     const on = b.dataset.acct === id && (!b.dataset.part || b.dataset.part === profilePart);
     b.classList.toggle("on", on);
     b.setAttribute("aria-current", on ? "page" : "false");
@@ -289,15 +290,17 @@ function markChosenAnswers() {
 }
 
 // Account tabs switch in place (Back still leaves the account).
-document.getElementById("acct-tabs").addEventListener("click", function (event) {
+function acctTab(event) {
   const b = event.target.closest("button[data-acct]");
   if (!b) return;
   if (b.dataset.part) profilePart = b.dataset.part;
   if (b.dataset.acct === "screen-book") { book.move = null; book.vip = null; }
   if (b.dataset.acct === "screen-feed" && reading()) { history.back(); return; }
-  if (location.hash === "#" + b.dataset.acct) showScreen(b.dataset.acct);  // Me ↔ My pets on the same screen
+  if (location.hash === "#" + b.dataset.acct) showScreen(b.dataset.acct);  // My details ↔ Pets on the same screen
   else location.replace("#" + b.dataset.acct);
-});
+}
+document.getElementById("acct-tabs").addEventListener("click", acctTab);
+document.getElementById("acct-me").addEventListener("click", acctTab);
 
 // One click handler for every button on the page.
 document.addEventListener("click", function (event) {
@@ -2644,8 +2647,7 @@ async function showProfile() {
   box.replaceChildren();
   const pluralPets = profile.pets.length === 1 ? "Your pet" : "Your pets";
   document.getElementById("profile-title").textContent = profilePart === "pets" ? pluralPets : "My details";
-  const petsTab = document.querySelector('#acct-tabs button[data-part="pets"]');
-  if (petsTab) petsTab.lastChild.textContent = " " + pluralPets;
+  // The tab always says "Pets" (one name per thing, Dec 14); the heading says "Your pet" / "Your pets".
   const meBox = document.createElement("div"); meBox.hidden = profilePart !== "me";
   const petsBox = document.createElement("div"); petsBox.hidden = profilePart !== "pets";
   // Only the open tab's boxes are on the page (so the other tab's boxes can't block saving).
@@ -3279,34 +3281,58 @@ function pickupBox(appt) {
 }
 
 // ---------------- Rewards: earned status for keeping visits on time ----------------
+// A paw print (line icon), used by the VIP card.
+function pawIcon(cls) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24"); svg.setAttribute("aria-hidden", "true"); svg.setAttribute("class", cls);
+  [["7.5", "8.5", "1.6", "2.2"], ["12", "6.5", "1.6", "2.2"], ["16.5", "8.5", "1.6", "2.2"], ["4.8", "13", "1.4", "1.9"], ["19.2", "13", "1.4", "1.9"]].forEach(function (e) {
+    const el = document.createElementNS(ns, "ellipse");
+    el.setAttribute("cx", e[0]); el.setAttribute("cy", e[1]); el.setAttribute("rx", e[2]); el.setAttribute("ry", e[3]); svg.append(el);
+  });
+  const pad = document.createElementNS(ns, "path");
+  pad.setAttribute("d", "M12 12c-3 0-5.5 3.4-5.5 5.3 0 1.7 1.6 2 3 1.6 1-.3 1.6-.4 2.5-.4s1.5.1 2.5.4c1.4.4 3 .1 3-1.6C17.5 15.4 15 12 12 12z");
+  svg.append(pad);
+  return svg;
+}
+
 async function showRewards() {
   const box = document.getElementById("rewards-box");
   if (!LINK_CODE || (returning && returning.staff)) { box.hidden = true; return; }
   let r;
   try { r = await callSystem("site_rewards", { p_code: LINK_CODE }, 20000); } catch (e) { r = { ok: false }; }
   if (!r.ok) { box.hidden = true; return; }
-  const card = bookEl("div", "dash-card rewards-card" + (r.member ? " member" : ""));
-  card.append(bookEl("p", "dash-title", "⭐ " + r.name));
-  const dots = bookEl("p", "rewards-dots");
-  for (let i = 0; i < r.needed; i++) dots.append(bookEl("span", i < Math.min(r.kept, r.needed) ? "dot on" : "dot", i < Math.min(r.kept, r.needed) ? "●" : "○"));
+  // Build B (Dec 14): Crzy4k9s-branded VIP card: dalmatian strip, black band, paw-print progress. Same words, same facts.
+  const card = bookEl("div", "vip-card" + (r.member ? " member" : ""));
+  const band = bookEl("p", "vip-band");
+  band.append(pawIcon("vip-band-paw"), bookEl("span", "vip-band-name", "VIP"), bookEl("span", "vip-band-sub", "Very Important Pets"));
+  const body = bookEl("div", "vip-body");
+  card.append(bookEl("div", "find-spots"), band, body);
+  const kept = Math.min(r.kept, r.needed);
+  const paws = bookEl("div", "vip-paws");
+  paws.setAttribute("role", "img");
+  paws.setAttribute("aria-label", kept + " of " + r.needed + " on-time visits");
+  for (let i = 0; i < r.needed; i++) paws.append(pawIcon("vip-paw" + (i < kept ? " on" : "")));
+  body.append(paws, bookEl("p", "vip-count", kept + " of " + r.needed + " on-time visits"));
   if (r.member) {
-    card.append(bookEl("p", null, "You're a VIP! " + r.kept + " visits in a row, kept on time. Thank you for being such a wonderful part of our salon family."), dots);
+    if (r.kept > r.needed) paws.setAttribute("aria-label", r.kept + " on-time visits in a row");
+    body.append(bookEl("p", "vip-lead", "You're a VIP! " + r.kept + " visits in a row, kept on time. Thank you for being such a wonderful part of our salon family."));
     // Free nails, eyes & ears visit: one between grooms, for each pet.
     (r.pets || []).forEach(function (p) {
       if (p.free_visit === "ok" && r.service) {
         const b = bookEl("button", "pill rewards-free", "BOOK " + p.name.toUpperCase() + "'S FREE VIP VISIT");
         b.type = "button";
         b.addEventListener("click", function () { book.move = null; book.vip = { pet: p.id, service: r.service }; book.options = null; location.hash = "screen-book"; });
-        card.append(b);
+        body.append(b);
       } else if (p.free_visit === "used") {
-        card.append(bookEl("p", "hint", "✓ " + p.name + "'s free visit is booked or used. The next one opens after " + p.name + "'s next groom."));
+        body.append(bookEl("p", "hint", p.name + "'s free visit is booked or used. The next one opens after " + p.name + "'s next groom."));
       }
     });
   } else {
-    card.append(dots, bookEl("p", null, r.to_go + " more on-time " + (r.to_go === 1 ? "visit" : "visits") + " in a row and you're a VIP!"));
+    body.append(bookEl("p", "vip-lead", r.to_go + " more on-time " + (r.to_go === 1 ? "visit" : "visits") + " in a row and you're a VIP!"));
   }
-  const more = document.createElement("details"); more.className = "dash-more";
-  more.append(bookEl("summary", null, r.member ? "Your VIP perks and how it works" : "What VIPs get and how it works"));
+  const more = document.createElement("details"); more.className = "vip-more";
+  more.append(bookEl("summary", "about-more", r.member ? "Your VIP perks and how it works" : "What VIPs get and how it works"));
   const perks = bookEl("ul", "book-reasons");
   (r.perks || []).forEach((p) => perks.append(bookEl("li", null, p)));
   more.append(perks);
@@ -3321,7 +3347,7 @@ async function showRewards() {
     "VIP status is our thank-you for helping us keep your pet's skin and coat on track."
   ].forEach((t) => how.append(bookEl("p", null, t)));
   more.append(how);
-  card.append(more);
+  body.append(more);
   box.replaceChildren(card);
   box.hidden = false;
 }
@@ -3335,7 +3361,7 @@ async function showPlans() {
   if (!r.ok || !r.plans.length) { box.hidden = true; return; }
   box.replaceChildren(...r.plans.map(function (pl) {
     const card = bookEl("div", "book-confirm plan-card");
-    card.append(bookEl("p", "book-confirm-title", "Your annual schedule for " + (pl.species === "cat" ? "🐱 " : "🐶 ") + pl.pet),
+    card.append(bookEl("p", "book-confirm-title", "Your annual schedule for " + pl.pet),
       bookEl("p", null, pl.service + ", every " + pl.weeks + " weeks" + (pl.groomer ? " with " + pl.groomer : "") + (pl.estimate == null ? ". Shauntra or Ellice will confirm the estimate with you."
         // 107: monthly services: the program price while visits stay on this schedule; the regular price if a visit moves later.
         : pl.regular != null ? ". Program price: starting at " + dollars(pl.estimate) + " plus HST per visit while visits stay on this schedule. If a visit moves later than the schedule, the regular price applies to that visit (starting at " + dollars(pl.regular) + " plus HST). Estimates are subject to change based on condition."
