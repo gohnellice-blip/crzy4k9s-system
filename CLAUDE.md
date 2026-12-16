@@ -27,6 +27,7 @@ Scheduled jobs in the database: texts every 5 min, a 6 PM closing nudge, VIP bir
 1. Claude makes a change on a branch and opens a pull request with a plain-English description.
 2. Ellice reviews and clicks Merge.
 3. Supabase applies database changes from `main` automatically; Cloudflare publishes `web/`.
+   Ellice's rule (Dec 16): changes must apply on merge. Never ask her to paste SQL by hand. If a change can't apply automatically, say why in the PR.
 
 ## Hard rules for anyone working here
 
@@ -40,7 +41,8 @@ Scheduled jobs in the database: texts every 5 min, a 6 PM closing nudge, VIP bir
 
 ## Current status (Dec 16, 2026)
 
-- All 113 migrations in the repo are applied to the live database (they match).
+- All 110 migrations in the repo are applied to the live database. Versions match one for one (checked Dec 16 with Supabase's migration list).
+  Older PR titles say "paste-in 115", "paste-in 117" and so on: that was a separate numbering for SQL pasted by hand, not a migration count.
 - Loaded from DaySmart on Dec 3: about 1,750 clients, 2,200 pets, 4,180 appointments (3,547 done,
   246 upcoming), rabies/health records for 622 pets.
 - **Test mode is ON** (`app_settings.test_mode` and `web/config.js`). New clients are created as TEST.
