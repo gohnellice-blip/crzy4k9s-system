@@ -184,7 +184,7 @@ async function load() {
   const { data, error } = await db.from('appointments')
     .select(`id, client_id, starts_at, ends_at, status, notes, arrived_at, ready_at, picked_up_at,
              clients ( first_name, last_name, phone ),
-             appointment_items ( description, quoted_price, final_price, planned_minutes, pets ( name, species, birth_date, pet_care_notes ( kind ) ) ),
+             appointment_items ( description, quoted_price, final_price, planned_minutes, pet_id, pets ( name, species, birth_date, pet_care_notes ( kind ) ) ),
              appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) ),
              visit_help ( staff_id, started_at, ended_at )`)
     .gte('starts_at', from).lt('starts_at', to)
@@ -215,7 +215,9 @@ async function load() {
   if (view === 'timeline') { drawTimeline(rows); $('empty').hidden = rows.length + personalToday.length + closedToday.length > 0; }
   else render(rows, showMine ? data.filter((a) => !isMine(a)) : []);
   drawHome(rows);
+  if (view === 'list') markRabies(rows, day);
   countRequests();
+  countRabies();
   countToClose();
 }
 
@@ -431,6 +433,141 @@ $('find-client').addEventListener('input', () => { clearTimeout(findTimer); find
 // Everything about the client and pets lives here; the visit page keeps only visit things.
 const UP_NAMES = { note: '📝 Note', photo: '📷 Photo', vaccine_proof: '💉 Rabies proof', vet_call: '📞 Call their vet to confirm rabies' };
 const RABIES_WORDS = { vaccinated: '✓ Vaccinated', vet_note: '✓ Vet note (can\'t vaccinate)', not_vaccinated: '✖ Not vaccinated', unknown: 'Not on file' };
+// ---------- 💉 Rabies verified by staff (Dec 17) ----------
+// A record counts only once staff verify it (clinic call, certificate photo, or in person) with a valid-until date.
+// The stop is at the groom: 🔔 Here won't start a visit until every pet on it is verified. Booking is unchanged.
+const RABIES_STATE = {
+  verified: ['ok', '💉 Rabies verified'], exemption: ['ok', '💉 Vet exemption'],
+  to_verify: ['warn', '💉 Rabies to verify'], missing: ['warn', '💉 Rabies missing'],
+  expired: ['warn', '💉 Rabies expired'], not_vaccinated: ['stop', '💉 Not vaccinated'],
+};
+const RABIES_HOW = { clinic_call: 'called the clinic', certificate_photo: 'certificate photo', in_person: 'certificate in person' };
+const ymdLabel = (d) => (d ? shortDate.format(new Date(d + 'T12:00:00')) : '');
+async function rabiesStates(petIds, onDay) {
+  const ids = [...new Set(petIds.filter(Boolean))];
+  if (!ids.length) return {};
+  const { data } = await db.rpc('staff_rabies_states', { p_pets: ids, p_on: onDay || null });
+  return data || {};
+}
+function rabiesChip(r, onclick) {
+  const [cls, label] = RABIES_STATE[r?.state] || RABIES_STATE.missing;
+  const until = r?.until && ['verified', 'exemption', 'expired'].includes(r.state) ? ' · ' + (r.state === 'expired' ? 'ran out ' : 'until ') + ymdLabel(r.until) : '';
+  return el(onclick ? 'button' : 'span', { class: 'rabies-chip r-' + cls, ...(onclick ? { onclick: (e) => { e.stopPropagation(); onclick(); } } : {}) }, label + until);
+}
+// Pet file: the rabies line, with Verify one tap away.
+function rabiesFact(p, h, after) {
+  const box = el('div', { class: 'fact wide rabies-fact' }, el('span', {}, 'Rabies'), el('strong', {}, '…'));
+  const pet = { id: p.id, name: p.name, species: p.species, clinic: h.vet_clinic || '' };
+  rabiesStates([p.id]).then((m) => {
+    const r = m[p.id] || { state: 'missing' };
+    box.replaceChildren(el('span', {}, 'Rabies'), rabiesChip(r),
+      r.checked_at ? el('small', { class: 'muted' }, ' ' + (RABIES_HOW[r.how] || '') + ', ' + ymdLabel(r.checked_at.slice(0, 10))) : null,
+      r.state !== 'not_vaccinated' ? el('button', { class: 'chip', onclick: () => verifyRabies(pet, after) }, r.state === 'verified' || r.state === 'exemption' ? 'Update' : 'Verify') : null);
+  });
+  return box;
+}
+// Day list: a chip under each pet that isn't verified for that day.
+async function markRabies(rows, day) {
+  const m = await rabiesStates(rows.flatMap((a) => a.appointment_items.map((i) => i.pet_id)), day);
+  for (const a of rows) {
+    const card = document.getElementById('appt-' + a.id);
+    if (!card || a.arrived_at) continue;
+    const chips = a.appointment_items.filter((i) => i.pet_id && m[i.pet_id] && !['verified', 'exemption'].includes(m[i.pet_id].state))
+      .filter((i, n, all) => all.findIndex((x) => x.pet_id === i.pet_id) === n)
+      .map((i) => rabiesChip(m[i.pet_id], () => verifyRabies({ id: i.pet_id, name: i.pets?.name || 'Pet', species: i.pets?.species, clinic: m[i.pet_id].clinic }, load)));
+    card.querySelector('.rabies-row')?.remove();
+    if (chips.length) card.querySelector('.meta')?.after(el('div', { class: 'rabies-row' }, ...chips));
+  }
+}
+// 🔔 Here was stopped: verify each pet on the visit, then tap Here again.
+async function rabiesStop(a) {
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(a.starts_at));
+  const items = (a.appointment_items || []).filter((i) => i.pet_id);
+  const m = await rabiesStates(items.map((i) => i.pet_id), day);
+  const todo = items.filter((i, n) => items.findIndex((x) => x.pet_id === i.pet_id) === n && m[i.pet_id] && !['verified', 'exemption'].includes(m[i.pet_id].state));
+  let close;
+  close = sheet('💉 Rabies first',
+    el('p', { class: 'line' }, 'This visit can\'t start until rabies is verified, valid through ' + ymdLabel(day) + '.'),
+    ...todo.map((i) => el('div', { class: 'rabies-q' },
+      el('strong', {}, petIcon(i.pets?.species) + ' ' + (i.pets?.name || 'Pet')), rabiesChip(m[i.pet_id]),
+      el('button', { class: 'chip', onclick: () => { close(); verifyRabies({ id: i.pet_id, name: i.pets?.name || 'Pet', species: i.pets?.species, clinic: m[i.pet_id].clinic }, load); } }, 'Verify'))));
+}
+// The verify card.
+async function verifyRabies(pet, after) {
+  const { data: ups } = await db.from('pet_uploads').select('path, kind, created_at').eq('pet_id', pet.id).eq('kind', 'vaccine_proof')
+    .order('created_at', { ascending: false }).limit(1);
+  const photo = ups?.[0]?.path;
+  const signed = photo ? (await db.storage.from('pet-uploads').createSignedUrl(photo, 3600)).data?.signedUrl : null;
+  let how = photo ? 'certificate_photo' : 'clinic_call';
+  const hows = el('div', { class: 'note-choices' }, ...Object.entries({ clinic_call: '📞 Called the clinic', certificate_photo: '📷 Certificate photo', in_person: '👀 Saw it in person' })
+    .map(([k, label]) => el('button', { class: 'chip' + (k === how ? ' on' : ''), onclick: (e) => {
+      how = k; for (const b of hows.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
+    } }, label)));
+  const until = el('input', { type: 'date', min: todayInToronto() });
+  const note = el('input', { type: 'text', placeholder: 'What the clinic said', maxlength: '500' });
+  const msg = el('p', { class: 'error' });
+  const save = async (outcome, btn) => {
+    msg.textContent = ''; btn.disabled = true;
+    const { data, error } = await db.rpc('staff_rabies_verify', { p_pet: pet.id, p_outcome: outcome, p_how: outcome === 'no_record' ? null : how,
+      p_valid_until: outcome === 'no_record' ? null : (until.value || null), p_note: note.value.trim() || null });
+    btn.disabled = false;
+    if (error || !data?.ok) { msg.textContent = error ? 'Could not save: ' + error.message : data.message; return; }
+    close(); toast(outcome === 'no_record' ? 'Kept: still to verify' : 'Rabies verified ✓'); countRabies(); after?.();
+  };
+  const more = el('details', { class: 'c-more-inline' }, el('summary', {}, 'Something else?'),
+    el('label', { class: 'mini-label' }, 'Note', note),
+    el('button', { class: 'secondary', onclick: (e) => save('exemption', e.currentTarget) }, 'Vet exemption note seen (date above = review date)'),
+    el('button', { class: 'secondary', onclick: (e) => save('no_record', e.currentTarget) }, 'Clinic has no record (needs a note)'));
+  const close = sheet('💉 ' + petIcon(pet.species) + ' ' + pet.name + ': rabies',
+    el('p', { class: 'line' }, 'Clinic: ' + (pet.clinic || 'not on file')),
+    signed ? el('a', { href: signed, target: '_blank', rel: 'noopener' }, photo.toLowerCase().endsWith('.pdf') ? 'Open the certificate (PDF)' : el('img', { src: signed, alt: 'Certificate', class: 'upload-thumb' })) : null,
+    el('div', { class: 'mini-label' }, 'How did you confirm it?'), hows,
+    el('label', { class: 'mini-label' }, 'Valid until (required)', until),
+    el('button', { class: 'primary', onclick: (e) => save('verified', e.currentTarget) }, 'Verified'),
+    more, msg);
+}
+// The list: photos and call requests first, then visits coming up grouped by clinic, then records running out.
+async function openRabiesList() {
+  const { data, error } = await db.rpc('staff_rabies_queue');
+  if (error) { toast('Could not load: ' + error.message); return; }
+  const rows = data || [];
+  let close;
+  const line = (r) => el('button', { class: 'rabies-line', onclick: () => { close(); verifyRabies({ id: r.pet, name: r.name, species: r.species, clinic: r.clinic }, () => openRabiesList()); } },
+    el('span', {}, petIcon(r.species) + ' ' + r.name + ' · ' + r.client_name),
+    el('span', { class: 'muted' }, r.section === 'expiring' ? 'runs out ' + ymdLabel(r.until) : r.next_visit ? 'visit ' + ymdLabel(r.next_visit) : r.photo ? 'photo sent' : 'asked us to call'),
+    el('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
+  const head = (t) => el('h4', { class: 'rabies-head' }, t);
+  const kids = [];
+  const sent = rows.filter((r) => r.section === 'photos');
+  if (sent.length) kids.push(head('Sent by the client'), ...sent.map(line));
+  const visits = rows.filter((r) => r.section === 'visits');
+  const clinics = [...new Set(visits.map((r) => r.clinic))];
+  if (visits.length) kids.push(head('Visits coming up (' + visits.length + ')'));
+  for (const c of clinics) {
+    kids.push(el('div', { class: 'rabies-clinic' }, el('strong', {}, c || 'No clinic on file')), ...visits.filter((r) => r.clinic === c).map(line));
+  }
+  const out = rows.filter((r) => r.section === 'expiring');
+  if (out.length) kids.push(head('Running out in 30 days'), ...out.map(line));
+  close = sheet('💉 Rabies to verify', ...(kids.length ? kids : [el('p', { class: 'line' }, '✓ Nothing to verify.')]));
+}
+async function countRabies() {
+  const { data } = await db.rpc('staff_rabies_queue');
+  needs.rabies = (data || []).filter((r) => r.soon).length;
+  drawNeeds();
+}
+// Staff booking: show the chosen pet's rabies status (booking is never stopped by it, except "not vaccinated").
+async function bookingRabies() {
+  let slot = $('pet-rabies');
+  if (!slot) { slot = el('div', { id: 'pet-rabies', class: 'rabies-row' }); $('pet-tiles').after(slot); }
+  slot.replaceChildren();
+  const p = bk.pet;
+  if (!p) return;
+  const m = await rabiesStates([p.id]);
+  if (bk.pet !== p || !m[p.id]) return;
+  slot.replaceChildren(rabiesChip(m[p.id], m[p.id].state === 'not_vaccinated' ? null : () => verifyRabies({ id: p.id, name: p.name, species: p.species, clinic: m[p.id].clinic }, bookingRabies)),
+    !['verified', 'exemption'].includes(m[p.id].state) ? el('span', { class: 'muted' }, m[p.id].state === 'not_vaccinated' ? ' Can\'t be groomed.' : ' Can book; verify before the visit starts.') : null);
+}
+
 let clientTab = 'visits';
 async function openClient(id, tab) {
   if (tab) clientTab = tab;
@@ -550,7 +687,7 @@ async function openClient(id, tab) {
     if (!p) return section(null, el('p', { class: 'muted' }, 'No pets on file.'));
     const h = health(p);
     const missing = [!p.weight_lbs && 'weight', !p.breed && 'breed', !(p.birth_date || p.age_note) && 'age', !h.vet_clinic && 'vet',
-      (!h.rabies_status || h.rabies_status === 'unknown') && 'rabies'].filter(Boolean);
+      ].filter(Boolean);
     const keptSlot = el('div');
     db.from('pet_kept_prices').select('pet_id, kind, price, source').eq('pet_id', p.id).then(({ data }) => keptSlot.replaceChildren(keptPriceBox(p, data || [])));
     return el('section', { class: 'd-box c-pet' },
@@ -559,8 +696,7 @@ async function openClient(id, tab) {
       el('div', { class: 'facts' },
         fact('Breed', p.breed, p.breed ? '' : 'missing'), fact('Weight', p.weight_lbs ? p.weight_lbs + ' lb' : '', p.weight_lbs ? '' : 'missing'),
         fact('Age', ageText(p)), fact('Vet', h.vet_clinic, h.vet_clinic ? '' : 'missing'),
-        fact('Rabies', (RABIES_WORDS[h.rabies_status || 'unknown']) + (h.rabies_expires ? ' · until ' + shortDate.format(new Date(h.rabies_expires + 'T12:00:00')) : ''),
-          'wide' + (!h.rabies_status || ['unknown', 'not_vaccinated'].includes(h.rabies_status) ? ' missing' : ''))),
+        rabiesFact(p, h, () => again('pets'))),
       h.vet_notes ? el('div', { class: 'alert health' }, '⚕ ' + h.vet_notes) : null,
       missing.length ? el('p', { class: 'd-missing' }, 'Ask the owner for: ' + missing.join(', ')) : null,
       el('div', { class: 'c-chips' }, shauntraBox(p), bothBox(p)),
@@ -716,18 +852,13 @@ function editClient(c, after) {
 // ✏️ Edit a pet's facts (paste-in 94).
 function editPet(p, after) {
   const h = (Array.isArray(p.pet_health) ? p.pet_health[0] : p.pet_health) || {};
-  const val = { name: p.name, breed: p.breed, weight_lbs: p.weight_lbs ?? '', birth_date: p.birth_date || '', vet_clinic: h.vet_clinic,
-    rabies_status: h.rabies_status || 'unknown', rabies_expires: h.rabies_expires || '' };
+  const val = { name: p.name, breed: p.breed, weight_lbs: p.weight_lbs ?? '', birth_date: p.birth_date || '', vet_clinic: h.vet_clinic };
   const field = (label, key, attrs = {}) => { const i = el('input', attrs); i.value = val[key] ?? ''; return { key, i, node: el('label', { class: 'mini-label' }, label, i) }; };
-  const rabies = el('select', {}, ...Object.entries(RABIES_WORDS).map(([k, w]) => el('option', { value: k }, w)));
-  rabies.value = val.rabies_status;
   const f = [field('Name', 'name'), field('Breed', 'breed'), field('Weight (lb)', 'weight_lbs', { type: 'number', step: '0.1', min: '0.5', inputmode: 'decimal' }),
-    field('Birthday', 'birth_date', { type: 'date', max: todayInToronto() }), field('Vet clinic', 'vet_clinic'),
-    { key: 'rabies_status', i: rabies, node: el('label', { class: 'mini-label' }, 'Rabies', rabies) },
-    field('Rabies expires', 'rabies_expires', { type: 'date' })];
+    field('Birthday', 'birth_date', { type: 'date', max: todayInToronto() }), field('Vet clinic', 'vet_clinic')];
   const msg = el('p', { class: 'error' });
   const close = sheet('✏️ ' + petIcon(p.species) + ' ' + p.name, ...f.map((x) => x.node),
-    el('p', { class: 'muted' }, 'Each change is written down with your name.'),
+    el('p', { class: 'muted' }, 'Each change is written down with your name. Rabies is verified on the pet\'s 💉 Rabies card.'),
     el('button', { class: 'primary', onclick: async (ev) => {
       const out = {};
       for (const x of f) if (String(x.i.value).trim() !== String(val[x.key] ?? '')) out[x.key] = String(x.i.value).trim();
@@ -779,6 +910,7 @@ const dayOf = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format
 const canTrack = (a) => a.appointment_staff.some((s) => s.staff_id === me.id || me.can_track_others);
 async function visitStep(a, step) {
   const { error } = await db.rpc('staff_visit_step', { p_appointment: a.id, p_step: step });
+  if (error && /RABIES:/.test(error.message)) { rabiesStop(a); return false; }
   if (error) { toast('Could not save: ' + error.message); return false; }
   return true;
 }
@@ -2371,6 +2503,7 @@ async function loadPets(selectId) {
   fillServices();
 }
 function drawPets() {
+  bookingRabies();
   if (!bk.pets.length) { $('pet-tiles').replaceChildren(el('p', { class: 'line' }, 'No pets yet. Tap "+ New pet".')); return; }
   $('pet-tiles').replaceChildren(...bk.pets.map((p) =>
     el('button', { class: 'tile' + (bk.pet && p.id === bk.pet.id ? ' on' : ''), onclick: () => { bk.pet = p; drawPets(); fillServices(); } },
@@ -2555,9 +2688,10 @@ $('open-more').addEventListener('click', (e) => {
   $('open-more').classList.toggle('on', !m.hidden); document.body.classList.toggle('more-open', !m.hidden);
 });
 document.addEventListener('click', (e) => { if (!$('more-menu').hidden && !e.target.closest('#more-menu, #open-more')) closeMore(); });
-for (const id of ['open-requests', 'open-learn', 'open-settings', 'open-cashout', 'open-blocked', 'close-day'])
+for (const id of ['open-requests', 'open-rabies', 'open-learn', 'open-settings', 'open-cashout', 'open-blocked', 'close-day'])
   $(id).addEventListener('click', closeMore);
 $('open-settings').addEventListener('click', () => showSettings());
+$('open-rabies').addEventListener('click', () => openRabiesList());
 $('open-cashout').addEventListener('click', () => showToClose());
 $('open-blocked').addEventListener('click', () => showBlocked());
 // Swipe left/right on the day to change day (like flipping a page). The arrows still work.
@@ -3393,7 +3527,7 @@ $('close-day').addEventListener('click', closeThisDay);
 // a small shared to-do list · the floating + (new appointment, personal time, message, to-do).
 // Nothing here saves, moves or cancels anything by itself: every button opens the screens that already exist.
 // =====================================================================
-const needs = { texts: [], textUnread: 0, textFailed: 0, requests: 0, cash: null, notes: [], todos: [] };
+const needs = { texts: [], textUnread: 0, textFailed: 0, requests: 0, rabies: 0, cash: null, notes: [], todos: [] };
 const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 function drawNeeds() {
   const box = $('needs');
@@ -3427,6 +3561,8 @@ function drawNeeds() {
       c.r ? c.r + ' auto-match' + (c.r === 1 ? '' : 'es') + ' to review' : '', c.k ? c.k + ' e-Transfer' + (c.k === 1 ? '' : 's') + ' not received' : ''].filter(Boolean).join(' · ');
     small('cash', '🧾', total, c.m || c.r || c.k ? 'to cash out / check' : 'to cash out', () => showToClose(), { id: 'to-close', title: full, 'aria-label': full });
   }
+  // 💉 Rabies to verify: photos sent, and visits in the next 2 weeks without a verified record.
+  if (needs.rabies) small('rabies', '💉', needs.rabies, 'rabies to verify', () => openRabiesList());
   // ☑ To-dos (things the system can't know, e.g. "order Soos cream").
   if (needs.todos?.length) small('todo', '☑', needs.todos.length, needs.todos.length === 1 ? 'to-do' : 'to-dos', () => openTodos());
   box.replaceChildren(...(chips.length ? chips : [el('span', { class: 'need-none' }, '✓ All caught up')]));

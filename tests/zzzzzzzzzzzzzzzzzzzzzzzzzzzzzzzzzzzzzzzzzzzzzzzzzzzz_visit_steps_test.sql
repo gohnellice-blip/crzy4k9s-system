@@ -18,6 +18,12 @@ create temp table vs_dog as
      and not exists (select 1 from public.appointment_staff x where x.appointment_id = a.id and x.staff_id <> ast.staff_id)
      and (a.starts_at at time zone 'America/Toronto')::date = '2031-05-12' order by a.starts_at limit 1;
 grant select on vs_cat, vs_dog to authenticated, anon;
+-- Rabies is verified for these pets (the stop at 🔔 Here is tested in zzz..._rabies_verified_test.sql).
+insert into public.pet_health (pet_id, rabies_status, rabies_expires, rabies_verified_at, rabies_verified_how)
+select i.pet_id, 'vaccinated', date '2032-01-01', now(), 'in_person' from public.appointment_items i
+ where i.appointment_id in (select id from vs_cat union select id from vs_dog) and i.pet_id is not null
+on conflict (pet_id) do update set rabies_status = 'vaccinated', rabies_expires = date '2032-01-01',
+  rabies_verified_at = now(), rabies_verified_how = 'in_person';
 
 -- Shauntra: Here on her own visit.
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
