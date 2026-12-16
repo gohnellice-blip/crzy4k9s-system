@@ -94,7 +94,7 @@ $('sign-out').addEventListener('click', async () => { await db.auth.signOut(); m
 
 async function enter() {
   const { data: { user } } = await db.auth.getUser();
-  const { data: staff, error } = await db.from('staff').select('id, display_name, can_track_others, receives_requests').eq('id', user.id).maybeSingle();
+  const { data: staff, error } = await db.from('staff').select('id, display_name, role, can_track_others, receives_requests').eq('id', user.id).maybeSingle();
   if (error || !staff) {
     await db.auth.signOut();
     $('login-error').textContent = error
@@ -110,6 +110,8 @@ async function enter() {
   countTexts();
   await Promise.all([loadWorkDays(), loadSignup()]);
   $('who').textContent = 'Signed in as ' + me.display_name;
+  // TEST reviewer login (Dec 16): look-only, pretend TEST clients only. Buttons that change things will refuse.
+  if (me.role === 'reviewer') $('who').textContent = 'Signed in as ' + me.display_name + ' · LOOK ONLY, pretend TEST clients only';
   $('open-settings').hidden = !me.can_track_others;
   show('day');
   await load();
