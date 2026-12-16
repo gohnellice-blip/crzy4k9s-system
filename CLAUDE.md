@@ -48,6 +48,8 @@ Scheduled jobs in the database: texts every 5 min, a 6 PM closing nudge, VIP bir
 - 363 past appointments are still "booked" (not closed), oldest Jan 5, 2026. Most are DaySmart history
   waiting for the backlog close-out.
 - Payments recorded so far are e-Transfers only (203).
+- Rabies counts only once staff verify it (clinic call, certificate photo or in person) with a valid-until date.
+  The stop is at 🔔 Here, not at booking. Staff work the 💉 Rabies to verify list (Dec 17).
 
 ## Known gaps (see `docs/daysmart-trial-checklist.md` for the full list)
 
