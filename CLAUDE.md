@@ -40,4 +40,5 @@ anything about business rules, wording, prices or status. Never restate a busine
 
 - `docs/backup-plan.md`: backups, test restore, and the list of secrets (names only).
 - `docs/test-reviewer-login.md`: the look-only TEST reviewer role.
+- `docs/accountant-login.md`: the look-only accountant role (Reports only, names hidden unless switched on).
 - `docs/archive/`: old docs kept for history; don't rely on them.
