@@ -20,8 +20,8 @@
 //   imageCat / imageDog: { src, alt } a different banner photo for that side
 
 const POSTS = [
-  // SH-24 (Dec 18). Bruiser photo still to come: add images/d-bruiser.webp, remove "placeholder" on the photo below,
-  // and add an imageDog banner. Until then DOGS shows the paw banner.
+  // SH-24 (Dec 18). DOGS banner = Bruiser at the window. A second Bruiser photo for inside the post is still to come:
+  // add images/d-bruiser.webp and remove "placeholder" on the photo below (hidden until then).
   {
     "title": "\"But they seem fine\": how {pets} hide pain",
     "date": "2026-12-18",
@@ -32,8 +32,12 @@ const POSTS = [
     ],
     "keywords": "pain hiding hide pain signs dental teeth mouth arthritis joints senior limping vet",
     "imageCat": {
-      "src": "images/c-grasscat.webp",
-      "alt": "A white cat lying calmly on the grass mat at the salon"
+      "src": "images/c-grammy-holiday-banner.webp",
+      "alt": "Grammy, a grey long-haired cat, sitting calmly in a holiday bow"
+    },
+    "imageDog": {
+      "src": "images/d-bruiser-window.webp",
+      "alt": "Bruiser, one of our Boston Terriers, in a striped hoodie looking out the window"
     },
     "body": [
       {
@@ -2638,6 +2642,46 @@ const POSTS = [
           {
             "src": "images/catonpurpledresser.webp",
             "alt": "A long-haired cat relaxing in the salon",
+            "only": [
+              "cat",
+              "all"
+            ]
+          },
+          {
+            "src": "images/d-purple-bow.webp",
+            "alt": "A dark curly dog in a sparkly purple bow after a groom",
+            "only": [
+              "dog",
+              "all"
+            ]
+          },
+          {
+            "src": "images/d-red-bow.webp",
+            "alt": "A cream curly dog in a red bow after a groom",
+            "only": [
+              "dog",
+              "all"
+            ]
+          },
+          {
+            "src": "images/d-holiday-bowtie.webp",
+            "alt": "A long-coated sable dog in a Merry Christmas bow tie, with Ellice's hand resting on the coat",
+            "only": [
+              "dog",
+              "all"
+            ]
+          },
+          {
+            "src": "images/c-grammy-santa.webp",
+            "alt": "Grammy, a grey long-haired cat, posing in a striped bow beside Santa",
+            "only": [
+              "cat",
+              "all"
+            ]
+          },
+          {
+            "src": "images/c-shauntra-grammy-photoshoot.webp",
+            "alt": "Shauntra settling Grammy in for her holiday photos",
             "only": [
               "cat",
               "all"
