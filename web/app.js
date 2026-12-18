@@ -3690,7 +3690,7 @@ async function caRefresh() {
   note.hidden = !r.visits.length;
   note.textContent = why === "passed_away" ? "There's no fee."
     : fee > 0 ? "Visits 48 hours or more away are free to cancel. A visit less than 48 hours away has a late-cancellation fee of " + dollars(fee)
-      + " (HST included). It stays on file, and we'll sort it out together if you ever come back."
+      + " (HST included). It stays on file. We won't reach out asking for payment, but if you ever want to come back, it will need to be paid before booking again."
     : "Your visits are 48 hours or more away, so there's no fee.";
   document.getElementById("ca-ack-text").textContent = fee > 0 ? "I understand the " + dollars(fee) + " fee stays on file." : "I'd like to cancel these visits.";
   document.getElementById("ca-ack-row").hidden = !r.visits.length;
@@ -3718,11 +3718,12 @@ document.getElementById("cancel-all-form").addEventListener("submit", async func
   event.target.hidden = true;
   const pet = r.pet || "";
   const names = pet || caPets.map(function (p) { return p.name; }).join(" & ") || "your pet";
-  document.getElementById("ca-done-text").textContent =
+  document.getElementById("ca-done-text").textContent = (
     why === "passed_away" ? "We're so sorry about " + pet + ". " + pet + "'s upcoming visits are cancelled. It was a privilege to care for " + pet + ", and we're thinking of you."
     : why === "taking_a_break" ? "Your upcoming visits are cancelled. Whenever you're ready, sign in and tap \"Yes, I want to book again\", or text us, and we'll find a time."
     : (pet ? pet + "'s upcoming visits are cancelled. " : "Your upcoming visits are cancelled. ")
-      + "We're sorry to see you go, and it's been a privilege caring for " + names + ". If you ever want to come back, our door is always open: just sign in and tap \"Yes, I want to book again\", or text us.";
+      + "We're sorry to see you go, and it's been a privilege caring for " + names + ". If you ever want to come back, our door is always open: just sign in and tap \"Yes, I want to book again\", or text us.")
+      + (Number(r.fees_total) > 0 && why !== "passed_away" ? " The " + dollars(r.fees_total) + " late-cancellation fee stays on file. We won't reach out asking for payment, but it will need to be paid before booking again." : "");
   const home = document.getElementById("ca-home");
   home.textContent = r.inactive ? "SIGN OUT" : "BACK TO HOME";
   home.onclick = r.inactive ? function () { document.getElementById("client-signout").click(); } : function () { location.reload(); };
