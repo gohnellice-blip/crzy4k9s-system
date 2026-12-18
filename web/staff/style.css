@@ -1386,3 +1386,44 @@ html, body { overscroll-behavior-x: none; }
 .edit-line .small-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .edit-box .never-mind { display: block; margin-top: 10px; }
 .edit-line .small-actions .chip { flex: 1 1 0; padding: 8px 6px; font-size: 14px; text-align: center; }
+/* ---------- App-style kit (SH-29 stage A, Ellice OK'd Dec 18): pickers, button rows, chips, fields ---------- */
+.kit-hidden { display: none !important; }
+.kit-select { margin-top: 6px; }
+.kit-pick { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 48px; padding: 10px 14px;
+  background: #fff; border: 1.5px solid var(--black); border-radius: 14px; font: inherit; font-size: 16px; color: var(--black); text-align: left; cursor: pointer; }
+.kit-pick.empty span:first-child { color: var(--muted); }
+.kit-pick:disabled { opacity: .5; cursor: default; }
+.kit-chev { font-size: 22px; line-height: 1; color: var(--muted); }
+.kit-seg { display: flex; border: 1.5px solid var(--black); border-radius: 12px; overflow: hidden; background: #fff; }
+.kit-seg button { flex: 1; min-height: 44px; padding: 8px 4px; border: 0; border-right: 1px solid var(--line); background: #fff; color: var(--black);
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.kit-seg button:last-child { border-right: 0; }
+.kit-seg button.on { background: var(--black); color: #fff; }
+.kit-seg button:disabled { opacity: .5; cursor: default; }
+.kit-search { margin: 0 0 10px; }
+.kit-list { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.kit-group { padding: 10px 14px 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); background: var(--bg); border-top: 1px solid var(--line); }
+.kit-group:first-child { border-top: 0; }
+.kit-opt { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; min-height: 50px; padding: 12px 14px;
+  border: 0; border-top: 1px solid var(--line); background: #fff; font: inherit; font-size: 15px; color: var(--black); text-align: left; cursor: pointer; }
+.kit-group + .kit-opt, .kit-opt:first-child { border-top: 0; }
+.kit-opt.on { background: var(--bg); font-weight: 600; }
+.kit-opt:disabled { color: var(--muted); cursor: default; }
+.kit-check { color: var(--red); font-weight: 800; }
+.kit-none { padding: 14px; margin: 0; }
+/* Text links that were buttons: outlined chips. Red only for remove / undo. "›" links stay quiet links. */
+button.link.kit-chip { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; padding: 6px 13px;
+  border: 1.5px solid var(--black); border-radius: 999px; background: #fff; color: var(--black); text-decoration: none;
+  font-family: "Fredoka", system-ui, sans-serif; font-weight: 600; font-size: 14px; line-height: 1.2; cursor: pointer; }
+button.link.kit-chip.kit-danger { border-color: var(--red); color: var(--red); }
+button.link.kit-chip:disabled { opacity: .5; }
+button.link.kit-nav { color: var(--black); text-decoration: none; font-weight: 600; min-height: 36px; }
+/* Fields: taller, rounded, black edge when in use. (Edit visit waits for its own stage.) */
+:is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), textarea):not(.edit-box *):not(.d-edit *) {
+  min-height: 48px; border: 1.5px solid #c9c9cf; border-radius: 12px; background: #fff; box-sizing: border-box; }
+:is(input, textarea):not(.edit-box *):not(.d-edit *):focus { outline: none; border-color: var(--black); box-shadow: 0 0 0 3px rgba(17,17,17,.08); }
+.mini, .chip { min-height: 36px; }
+/* Sheets: grab bar on phones, title stays put while the sheet scrolls. */
+.sheet::before { content: ""; display: block; width: 40px; height: 5px; border-radius: 3px; background: #d4d4d8; margin: -4px auto 8px; }
+@media (min-width: 700px) { .sheet::before { display: none; } }
+.sheet-head { position: sticky; top: -14px; z-index: 2; background: #fff; padding-top: 6px; }

@@ -4939,6 +4939,106 @@ function sheet(title, ...kids) {
   document.body.append(back);
   return close;
 }
+// ---------- App-style kit (SH-29 stage A, Ellice OK'd Dec 18): look only, every screen keeps its steps ----------
+// Drop-downs become a tap row that opens a searchable picker (long lists) or a row of buttons (4 or fewer short
+// choices). The real <select> stays underneath as the source of truth, so every screen works exactly as before.
+// Text links used as buttons become outlined chips. Edit visit is skipped until its own stage (D).
+const KIT_SKIP = '.edit-box, .edit-line, .d-edit, .edit-controls';
+const SELECT_VALUE = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+const SELECT_INDEX = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'selectedIndex');
+function kitLabel(sel) {
+  if (sel.getAttribute('aria-label')) return sel.getAttribute('aria-label');
+  const lab = sel.closest('label');
+  const own = lab ? [...lab.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join(' ').trim() : '';
+  if (own) return own;
+  // A small heading just above the list ("2. For", "Groomer") names the picker.
+  let prev = sel.previousElementSibling;
+  while (prev && prev.classList.contains('kit-hidden')) prev = prev.previousElementSibling;
+  const near = prev && /^(P|H3|H4|LABEL|SPAN|STRONG)$/.test(prev.tagName) ? prev.textContent.replace(/^\d+\.\s*/, '').trim() : '';
+  return near && near.length <= 40 ? near : 'Pick one';
+}
+function kitSelect(sel) {
+  sel.dataset.kit = '1';
+  if (sel.multiple || sel.size > 1) return;
+  const wrap = el('div', { class: 'kit-select' });
+  sel.after(wrap);
+  sel.classList.add('kit-hidden');
+  const pickChange = (v) => {
+    if (sel.value === v) return;
+    SELECT_VALUE.set.call(sel, v);
+    sel.dispatchEvent(new Event('input', { bubbles: true }));
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    draw();
+  };
+  function draw() {
+    const opts = [...sel.options];
+    const cur = sel.options[sel.selectedIndex];
+    const short = opts.length > 1 && opts.length <= 4 && opts.every((o) => o.value !== '' && o.text.length <= 22);
+    if (short) {
+      wrap.replaceChildren(el('div', { class: 'kit-seg', role: 'group', 'aria-label': kitLabel(sel) }, ...opts.map((o) => {
+        const b = el('button', { type: 'button', class: o === cur ? 'on' : '', onclick: () => pickChange(o.value) }, o.text);
+        b.disabled = o.disabled || sel.disabled;
+        return b;
+      })));
+    } else {
+      const b = el('button', { type: 'button', class: 'kit-pick' + (cur && cur.value === '' ? ' empty' : ''), onclick: () => kitPicker(sel, pickChange) },
+        el('span', {}, cur ? cur.text : 'Pick one'), el('span', { class: 'kit-chev', 'aria-hidden': 'true' }, '›'));
+      b.disabled = sel.disabled || !opts.length;
+      wrap.replaceChildren(b);
+    }
+  }
+  // Keep the look in step when a screen sets the value, swaps the options or disables the list.
+  Object.defineProperty(sel, 'value', { configurable: true, get() { return SELECT_VALUE.get.call(this); }, set(v) { SELECT_VALUE.set.call(this, v); draw(); } });
+  Object.defineProperty(sel, 'selectedIndex', { configurable: true, get() { return SELECT_INDEX.get.call(this); }, set(v) { SELECT_INDEX.set.call(this, v); draw(); } });
+  new MutationObserver(draw).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'hidden'] });
+  sel.addEventListener('change', draw);
+  draw();
+}
+function kitPicker(sel, pick) {
+  const opts = [...sel.options].filter((o) => !(o.value === '' && o.disabled));
+  const list = el('div', { class: 'kit-list' });
+  const find = opts.length > 7 ? el('input', { type: 'search', class: 'kit-search', placeholder: 'Type to search', autocomplete: 'off' }) : null;
+  let close;
+  const show = () => {
+    const q = (find?.value || '').trim().toLowerCase();
+    const rows = [];
+    let lastGroup = null;
+    for (const o of opts.filter((x) => !q || x.text.toLowerCase().includes(q))) {
+      const g = o.parentElement?.tagName === 'OPTGROUP' ? o.parentElement.label : null;   // keep the list's groups (e.g. Full grooms, Nails)
+      if (g && g !== lastGroup) rows.push(el('div', { class: 'kit-group' }, g));
+      lastGroup = g;
+      rows.push(row(o));
+    }
+    function row(o) {
+      const r = el('button', { type: 'button', class: 'kit-opt' + (o.value === sel.value ? ' on' : ''), onclick: () => { close(); pick(o.value); } },
+        el('span', {}, o.text), o.value === sel.value ? el('span', { class: 'kit-check', 'aria-hidden': 'true' }, '✓') : null);
+      r.disabled = o.disabled;
+      return r;
+    }
+    list.replaceChildren(...(rows.length ? rows : [el('p', { class: 'muted kit-none' }, 'Nothing matches.')]));
+  };
+  if (find) find.addEventListener('input', show);
+  show();
+  close = sheet(kitLabel(sel), find, list);
+  if (find && !matchMedia('(pointer: coarse)').matches) find.focus();
+}
+function kitUpgrade(root) {
+  for (const s of root.querySelectorAll('select:not([data-kit])')) if (!s.closest(KIT_SKIP)) kitSelect(s);
+  for (const b of root.querySelectorAll('button.link:not([data-kit])')) {
+    if (b.closest(KIT_SKIP)) continue;
+    b.dataset.kit = '1';
+    const t = b.textContent.trim();
+    if (/[›‹]/.test(t)) b.classList.add('kit-nav');           // "go somewhere" links stay links, just quieter
+    else b.classList.add('kit-chip', ...(/^(✕ ?)?(remove|undo|delete)/i.test(t) ? ['kit-danger'] : []));
+  }
+}
+let kitQueued = false;
+new MutationObserver(() => {
+  if (kitQueued) return;
+  kitQueued = true;
+  requestAnimationFrame(() => { kitQueued = false; kitUpgrade(document.body); });
+}).observe(document.body, { childList: true, subtree: true });
+kitUpgrade(document.body);
 // Offer an earlier time: pick a real open time, see the exact text, send. Their YES moves them automatically.
 async function textEarlier(a) {
   const item = a.appointment_items[0];
