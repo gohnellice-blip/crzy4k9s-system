@@ -28,7 +28,8 @@ anything about business rules, wording, prices or status. Never restate a busine
 
 ## Hard rules for this repository
 
-- **It is public.** Never commit client or pet names, DaySmart exports, backups, passwords, keys or anything from
+- **It is public.** Never commit client (owner) names, or pet names from client records. Exception: a pet's first name on a
+  photo or story Ellice has approved (project-docs `RULES.md` §0). Never commit DaySmart exports, backups, passwords, keys or anything from
   the private project docs. `.gitignore` blocks spreadsheets and CSVs; the import tool refuses to write inside the repo.
 - Don't change the live database by hand. Every change is a new migration in a pull request. Migrations are safe to run twice.
 - Run `node --check` on a copy of every changed web JS file before a PR (`web/staff/app.js` is a module: one duplicate
