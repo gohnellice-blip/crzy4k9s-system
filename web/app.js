@@ -295,7 +295,7 @@ function acctTab(event) {
   const b = event.target.closest("button[data-acct]");
   if (!b) return;
   if (b.dataset.part) profilePart = b.dataset.part;
-  if (b.dataset.acct === "screen-book") { book.move = null; book.vip = null; }
+  if (b.dataset.acct === "screen-book") { book.move = null; book.vip = null; book.touchUp = null; }
   if (b.dataset.acct === "screen-feed" && reading()) { history.back(); return; }
   if (location.hash === "#" + b.dataset.acct) showScreen(b.dataset.acct);  // My details ↔ Pets on the same screen
   else location.replace("#" + b.dataset.acct);
@@ -1771,7 +1771,7 @@ document.getElementById("agree-form").addEventListener("submit", async function 
 // Clients never see the service menu. They answer a few questions; the system
 // (site_recommend) picks the service, or suggests a free consultation / a call
 // whenever there's any doubt.
-const book = { options: null, pet: null, a: {}, trail: [], service: null, serviceName: "", from: null, move: null, vip: null, pickPet: null };
+const book = { options: null, pet: null, a: {}, trail: [], service: null, serviceName: "", from: null, move: null, vip: null, touchUp: null, touchUpInfo: null, pickPet: null };
 const dayLabel = new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const timeLabel = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return (h % 12 || 12) + ":" + String(m).padStart(2, "0") + (h < 12 ? " a.m." : " p.m."); };
 const dollars = (n) => "$" + Number(n).toFixed(2);
@@ -1937,6 +1937,8 @@ async function showBooking() {
     document.getElementById("book-step").replaceChildren();
     document.getElementById("book-times-area").hidden = true;
     try { book.options = await callSystem("site_booking_options", { p_code: LINK_CODE }, 20000); } catch (e) { book.options = { ok: false }; }
+    // SH-25: which pets can have a Touch-Up Visit now (best effort: no Touch-Up option if this fails).
+    try { book.touchUpInfo = await callSystem("site_touch_up", { p_code: LINK_CODE }, 20000); } catch (e) { book.touchUpInfo = null; }
     document.getElementById("book-loading").hidden = true;
     // Pick up where they left off.
     const draft = loadDraft("book");
@@ -1975,6 +1977,21 @@ function showVipVisit() {
     bookEl("p", "text-block", "Nails, eyes and ears, on us. It's our thank-you for keeping " + pet.name + "'s visits on schedule. Pick a time that suits you below."));
   showTimes();
 }
+// ---------- SH-25 Touch-Up Visit: nails, eyes and ears between grooms, straight to the times ----------
+function touchUpReady(pet) {
+  const t = book.touchUpInfo;
+  if (!t || !t.ok || !t.service) return false;
+  return (t.pets || []).some(function (p) { return p.id === pet.id && p.status === "ok"; });
+}
+function showTouchUpVisit() {
+  const box = document.getElementById("book-step");
+  const pet = book.options.pets.find((p) => p.id === book.touchUp.pet);
+  if (!pet) { book.touchUp = null; drawStep(); return; }
+  book.pet = pet; book.service = book.touchUp.service; book.serviceName = "Touch-Up Visit (nails, eyes, ears)"; book.flags = []; book.instant = null;
+  box.replaceChildren(stepTitle(pet.name + "'s Touch-Up Visit"),
+    bookEl("p", "text-block", "Nails, eyes and ears between grooms, one per grooming cycle. Pick a time that suits you below."));
+  showTimes();
+}
 // ---------- Move an appointment: same pet and service, new time ----------
 async function showMove() {
   const box = document.getElementById("book-step");
@@ -2010,6 +2027,7 @@ function moveFeeText(m) {
 }
 function goStep(step) { book.trail.push(step); rememberBooking(); drawStep(); window.scrollTo(0, 0); }
 document.getElementById("book-back").addEventListener("click", function () {
+  if (book.touchUp) { book.touchUp = null; document.getElementById("book-times-area").hidden = true; drawStep(); window.scrollTo(0, 0); return; }
   if (book.move || book.vip) { book.move = null; book.vip = null; location.hash = "screen-returning"; return; }
   if (book.trail.length > 1) { book.trail.pop(); rememberBooking(); drawStep(); window.scrollTo(0, 0); }
   else location.hash = "screen-returning";
@@ -2080,6 +2098,7 @@ function drawStep() {
       // 109: same as last time (pinned) · 4 kinds of visit · not sure.
       items = Object.assign({}, VISIT_TYPES, { unsure: WANTS.unsure });
       if (pet.lastService) items = Object.assign({ same: { label: "Same as last time", sub: "Last time: " + pet.lastService + " (re-checked for today's weight and price)" } }, items);
+      if (touchUpReady(pet)) items = Object.assign({ touchup: { label: "Touch-Up Visit", sub: "Nails, eyes and ears between grooms: " + dollars(book.touchUpInfo.price) + " plus HST." } }, items);
     }
     box.append(choiceButtons(items, function (key) {
       if (VISIT_OPTIONS[key]) {
@@ -2088,6 +2107,7 @@ function drawStep() {
         book.a = { visit: key };
         return goStep("pick");
       }
+      if (key === "touchup") { book.touchUp = { pet: pet.id, service: book.touchUpInfo.service, price: book.touchUpInfo.price }; return showTouchUpVisit(); }
       book.a = { want: key, visit: key === "full" ? "full" : undefined };
       if (key === "unsure") return goStep("help");
       if (key === "same") return goStep("concerns");
@@ -2309,7 +2329,7 @@ function callMeButton() {
 function finishBooking(parts) {
   saveDraft("book", null); saveDraft("addpet", null);
   refreshHomeLater = true;
-  book.trail = ["pet"]; book.a = {}; book.options = null; book.vip = null;
+  book.trail = ["pet"]; book.a = {}; book.options = null; book.vip = null; book.touchUp = null;
   const box = document.getElementById("book-step");
   const done = bookEl("div", "book-confirm");
   done.append(...parts);
@@ -2455,6 +2475,7 @@ function pickBookTime(day, t, button) {
     bookEl("p", "book-confirm-title", (book.pet.species === "cat" ? "🐱 " : "🐶 ") + book.pet.name + " · " + book.serviceName),
     bookEl("p", null, dayLabel.format(new Date(day.date + "T12:00:00Z")) + " at " + timeLabel(t.slice(11))),
     book.vip ? bookEl("p", null, "Free: a VIP thank-you 💜")
+    : book.touchUp ? bookEl("p", null, "Touch-Up Visit: " + dollars(book.touchUp.price) + " plus HST.")
     : day.estimate == null
       ? bookEl("p", null, "Estimate: Shauntra or Ellice will confirm " + book.pet.name + "'s estimate with you before the visit.")
       : bookEl("p", null, "Estimate: starting at " + dollars(day.estimate) + " plus HST" + (day.timing ? " (" + day.timing + " pricing, as it's been a while since the last visit)" : "") + ". Estimates are subject to change based on condition."),
@@ -2485,6 +2506,8 @@ function pickBookTime(day, t, button) {
         : r.error === "noshow_fee" ? "There's a missed-appointment fee to pay before booking. Please text or call us at (905) 960-2142."
         : r.error === "fees" ? "Your fees owing just changed. Please go back and pick the time again."
         : r.error === "vip" ? "This complimentary visit has already been booked or used. The next one opens after the next groom."
+        : r.error === "touch_up" ? (r.status === "used" ? "A Touch-Up Visit is already booked or done for this grooming cycle. The next one opens after the next groom."
+            : "Touch-Up Visits are for pets on a full-service annual schedule. Please text us if you have questions: (905) 960-2142.")
         : r.error === "timing" ? "The estimate for this time includes " + (r.timing || "Catch-up") + " pricing (starting at " + dollars(r.estimate) + " plus HST). Please pick the time again to see it and tick the box."
         : "Sorry, that didn't go through. Please try again or call us.";
       msg.hidden = false; go.disabled = false; go.textContent = label;
@@ -3333,7 +3356,7 @@ function drawReady() {
   ready.picks.forEach(function (note) {
     const pet = petWords(note.pet_names);
     list.push(row("We couldn't fit " + pet + " in at that time. Let's find another.", "Pick a time", function () {
-      book.move = null; book.vip = null;
+      book.move = null; book.vip = null; book.touchUp = null;
       book.pickPet = (note.pet_ids || []).length === 1 ? note.pet_ids[0] : null;
       location.hash = "screen-book";
     }));
@@ -3584,7 +3607,7 @@ function requestCard(note) {
     const again = bookEl("button", "pill req-btn req-again", "PICK ANOTHER TIME");
     again.type = "button";
     again.addEventListener("click", function () {
-      book.move = null; book.vip = null;
+      book.move = null; book.vip = null; book.touchUp = null;
       book.pickPet = (note.pet_ids || []).length === 1 ? note.pet_ids[0] : null;
       location.hash = "screen-book";
     });
@@ -3684,7 +3707,7 @@ document.getElementById("cancel-form").addEventListener("submit", async function
   refreshHomeLater = true;
 });
 document.getElementById("cancel-rebook").addEventListener("click", function () {
-  book.move = null; book.vip = null;
+  book.move = null; book.vip = null; book.touchUp = null;
   book.pickPet = cancelPetIds.length === 1 ? cancelPetIds[0] : null;
   location.hash = "screen-book";
 });
