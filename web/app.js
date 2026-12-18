@@ -640,7 +640,7 @@ const SERVICE_ABOUT = {
   "Sanitary Trim": "A hygiene trim of the hair around the rear and underside, to keep the area comfortable and easier to keep clean.",
   "Nail Grinding": "Dogs only. Our nail trims are often praised for not leaving rough edges, but if perfectly smooth is your goal, grinding finishes them off.",
   "Triple Oil Application": "Iv San Bernard triple oil, applied to the affected area(s) of the skin to help restore its balance.",
-  "Spa Upgrade": "Premium shampoo and conditioner, leave-in extras, a nose and paw balm application, a matching scent and breath spray.",
+  "Spa Upgrade": "Premium shampoo and conditioner, leave-in extras, finishing sprays and other extra products chosen for your pet's coat and its individual needs, a nose and paw balm application, a matching scent and breath spray.",
   "Breath Spray": "A spritz of breath spray, by request.",
 };
 function serviceRow(name, price, about) {
