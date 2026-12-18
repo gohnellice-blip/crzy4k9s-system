@@ -1,69 +1,42 @@
-# Read this first: Crzy4k9s & Cats 2 system, source of truth
+# Crzy4k9s & Cats 2 system: technical notes
 
-Last checked: December 16, 2026 (repo, live database and Supabase settings, read-only).
-Keep this file short. Update the "Current status" and "Known gaps" sections whenever something changes.
+Last checked: December 18, 2026 (repo at main `a5c53c4`, 113 migrations).
 
-## What this is
+**This file is not the source of truth for rules, status or plans.** Those live in one place only:
+Ellice's private project docs (`project-docs\` on her laptop: start with `NEXT_CHAT_BRIEF.md`, rules in `RULES.md`).
+This repository is public, so those docs are never copied here. If you can't reach them, ask before deciding
+anything about business rules, wording, prices or status. Never restate a business rule in this repo.
 
-The system that replaces DaySmart Pet, WaiverMaster and the Google Sheet for Crzy4k9s & Cats 2
-(Holland Landing, Ontario). Ellice grooms dogs and owns the system; Shauntra grooms cats.
-One home for clients, pets, bookings, prices, payments, notes, report cards and texts.
-
-## How it's built (plain language)
+## How it's built
 
 | Piece | What it is | Where it lives |
 | --- | --- | --- |
-| Database and rules | Supabase (Postgres), project `crzy4k9s`, Canada region, Pro plan. Every business rule (no double bookings, fees, who sees what) is enforced here, so a screen can't break it. | `supabase/migrations/` (one file per change, applied in order, never edited after merging) |
-| Client site and staff screens | Plain HTML/CSS/JavaScript, no build step, hosted on Cloudflare Pages at app.crzy4k9s.ca. Client site at `/`, staff screens at `/staff/`. | `web/` |
-| Texting | Supabase Edge Function `quo` sends texts through Quo (OpenPhone) every 5 minutes and receives replies. | `supabase/functions/quo/` |
-| e-Transfer matching | Read-only Google Apps Script in the business Gmail reads Interac notices every 15 minutes; the database matches them to visits, and staff confirm each one. | `tools/etransfer_script/` |
-| DaySmart import | Python script that loads DaySmart's full XML backup. Safe to re-run: it only fills blanks, never overwrites. | `tools/daysmart_import/from_backup.py` |
-| Automatic checks | 80 test files build a throwaway database and check the rules. | `tests/run_tests.sh` |
-
-Scheduled jobs in the database: texts every 5 min, a 6 PM closing nudge, VIP birthdays daily.
+| Database and rules | Supabase (Postgres), Canada region. Business rules are enforced in the database so a screen can't break them. | `supabase/migrations/` (one file per change, applied in order, never edited after merging) |
+| Client site and staff screens | Plain HTML/CSS/JavaScript, no build step, Cloudflare Pages at app.crzy4k9s.ca. Client site at `/`, staff screens at `/staff/`. | `web/` |
+| Texting | Supabase Edge Function `quo` sends texts through Quo and receives replies. | `supabase/functions/quo/` |
+| e-Transfer matching | Read-only Google Apps Script reads Interac notices; the database matches them to visits; staff confirm each one. | `tools/etransfer_script/` |
+| DaySmart import | Python script that loads DaySmart's full XML backup. Only fills blanks, never overwrites. | `tools/daysmart_import/from_backup.py` |
+| Automatic checks | Test files build a throwaway database and check the rules. | `tests/run_tests.sh` |
 
 ## How changes happen
 
 1. Claude makes a change on a branch and opens a pull request with a plain-English description.
-2. Ellice reviews and clicks Merge.
-3. Supabase applies database changes from `main` automatically; Cloudflare publishes `web/`.
+2. Ellice reviews it and clicks Merge. Claude never merges.
+3. **Merging applies any new migration to the live database automatically** (Supabase GitHub integration on `main`),
+   and Cloudflare publishes `web/`. So a PR with a migration is a live database change the moment it merges:
+   say so plainly in the PR, and get Ellice's OK for that exact change first.
 
-## Hard rules for anyone working here
+## Hard rules for this repository
 
-- **This repository is public.** Never commit client information, DaySmart exports, backups, passwords or keys.
-  `.gitignore` blocks spreadsheets and CSVs; the import tool refuses to write inside the repo.
-- Don't change the live database by hand. Every change is a new migration in a pull request.
-- Before any delete or schema change, ask Ellice.
-- Business voice: clinical and factual for science; warm only for pet moments. Never "force free",
-  "fear free", "natural" or "clean" as marketing claims. "Certified" only for Ellice's ISB Pet Skin
-  Academy Introductory Science certificate and pet CPR. Never diagnose; defer to vets.
+- **It is public.** Never commit client or pet names, DaySmart exports, backups, passwords, keys or anything from
+  the private project docs. `.gitignore` blocks spreadsheets and CSVs; the import tool refuses to write inside the repo.
+- Don't change the live database by hand. Every change is a new migration in a pull request. Migrations are safe to run twice.
+- Run `node --check` on a copy of every changed web JS file before a PR (`web/staff/app.js` is a module: one duplicate
+  `const` blanks the whole staff screen).
+- No scratch files in the repo. Archive, don't delete: superseded docs go to `docs/archive/` with a line in its README.
 
-## Current status (Dec 16, 2026)
+## Other docs here (technical only)
 
-- All 113 migrations in the repo are applied to the live database (they match).
-- Loaded from DaySmart on Dec 3: about 1,750 clients, 2,200 pets, 4,180 appointments (3,547 done,
-  246 upcoming), rabies/health records for 622 pets.
-- **Test mode is ON** (`app_settings.test_mode` and `web/config.js`). New clients are created as TEST.
-- **Texting is ON but test-only**: texts go only to 2 test numbers; everything else is marked "skipped".
-- 363 past appointments are still "booked" (not closed), oldest Jan 5, 2026. Most are DaySmart history
-  waiting for the backlog close-out.
-- Payments recorded so far are e-Transfers only (203).
-- Rabies counts only once staff verify it (clinic call, certificate photo or in person) with a valid-until date.
-  The stop is at 🔔 Here, not at booking. Staff work the 💉 Rabies to verify list (Dec 17).
-
-## Known gaps (see `docs/daysmart-trial-checklist.md` for the full list)
-
-- No receipts (print or email).
-- No money reports (daily/weekly totals by payment method, HST collected, by groomer).
-- No deposits.
-- No export button inside the app (Supabase backups cover data safety; see `docs/backup-plan.md`).
-- Card payments are recorded by hand; the TD terminal is not connected.
-
-## Other docs
-
-- `docs/daysmart-trial-checklist.md`: what's ready for the 2–4 week side-by-side trial, and the must-haves.
 - `docs/backup-plan.md`: backups, test restore, and the list of secrets (names only).
-- `docs/archive-cleanup-plan.md`: what's outdated and where it should go (nothing deleted yet).
-- `docs/rules-scheduling-cancellations-checkout.md`: the booking, cancellation and checkout rules.
-- `docs/plans-ready-when-asked.md`: e-Transfer close-out, TD terminal, telling clients, 2027 schedule.
-- `docs/working-with-claude.md`: how to get the most out of Claude for this project.
+- `docs/test-reviewer-login.md`: the look-only TEST reviewer role.
+- `docs/archive/`: old docs kept for history; don't rely on them.
