@@ -2742,3 +2742,13 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
   body.gc-print .gc-card, body.gc-print .gc-card * { visibility: visible; }
   body.gc-print .gc-card { position: absolute; top: 0.5in; left: 0.5in; width: 4.5in; box-shadow: none; }
 }
+
+/* ---------- Add to this visit (SH-27 step 2, Dec 18) ---------- */
+.ao-row { padding: 10px 0; border-top: 2px solid var(--black); }
+.ao-row .hint { margin: 4px 0 0; text-align: left; }
+.ao-name { font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 700; font-size: 1.02rem; }
+.ao-act { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ao-act .welcome-link-btn { min-height: 44px; padding: 6px 18px; }
+.ao-state { margin: 0; font-weight: 700; }
+.ao-sure { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.ao-sure p { margin: 0; }

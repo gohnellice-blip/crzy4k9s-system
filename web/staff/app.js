@@ -3250,6 +3250,7 @@ $('open-blocked').addEventListener('click', () => showBlocked());
 $('open-reports').addEventListener('click', () => showMore('reports'));
 $('open-sell').addEventListener('click', () => openSell(null));
 $('open-giftcards').addEventListener('click', () => openGiftCards());
+$('open-addons').addEventListener('click', () => openAddOnAsks());
 // ---------- 📊 Reports (SH-5, Dec 18): money in, sales, HST, tips, by groomer, downloads ----------
 // All the adding up happens in the database (staff_money_report), so every screen and download shows the same numbers.
 const METHOD_WORD = { debit: 'Debit', visa: 'Visa', mastercard: 'Mastercard', cash: 'Cash', etransfer: 'e-Transfer', gift_card: 'Gift card', credit: 'Credit (before Visa/Mastercard)', other: 'Other' };
@@ -3548,6 +3549,58 @@ async function openGiftCards(focusCode) {
     el('section', { class: 'd-box' }, el('h3', {}, 'Look up a card'), q, list)));
   if (focusCode) q.value = focusCode;
   load();
+}
+// ➕ Add-ons clients choose (SH-27 step 2, Dec 18). "Add now" items go straight onto the visit (they show as lines
+// on it). "Ask first" items wait here: Yes puts the line on the visit at the menu price; "Not this visit" changes
+// nothing. Neither changes the visit's length: lengthen or move it the usual way if it needs it.
+async function loadAddOnAsks() {
+  if (!me) return;
+  const { data, error } = await db.rpc('staff_add_on_asks');
+  needs.addOns = error ? 0 : (data.asks || []).length;
+  const badge = $('addon-count');
+  if (badge) { badge.hidden = !needs.addOns; badge.textContent = needs.addOns || ''; }
+  drawNeeds();
+}
+async function openAddOnAsks() {
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  const { data, error } = await db.rpc('staff_add_on_asks');
+  if (error) { box.replaceChildren(el('div', { class: 'detail-card' }, el('div', { class: 'c-title' }, el('h2', {}, 'Add-ons clients choose'), closeBtn()),
+    el('p', { class: 'error' }, 'Could not load: ' + (error.hint || error.message)))); return; }
+  let on = data.on === true;
+  const seg = el('div', { class: 'seg' }, ...[[false, 'Off'], [true, 'On']].map(([v, t]) => el('button', { class: v === on ? 'on' : '', onclick: async (e) => {
+    if (v === on) return;
+    if (v && !confirm('Let clients add to their own visits?\n\nAn ADD TO THIS VISIT button will show on every upcoming visit on the client site, straight away.')) return;
+    const { error: err } = await db.from('app_settings').upsert({ key: 'client_add_ons', value: v });
+    if (err) { toast('Not changed: ' + err.message); return; }
+    on = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
+    toast(v ? 'Clients can now add to their visits.' : 'Add-ons are hidden from the client site.');
+  } }, t)));
+  const asks = (data.asks || []).map((r) => {
+    const msg = el('p', { class: 'error' });
+    const answer = async (yes, note) => {
+      const res = await db.rpc('staff_add_on_answer', { p_row: r.id, p_yes: yes, p_note: note || null });
+      if (res.error) { msg.textContent = 'Not saved: ' + (res.error.hint || res.error.message); return; }
+      toast(yes ? r.service + ' added to the visit.' : 'Answered: not this visit.');
+      loadAddOnAsks(); openAddOnAsks();
+    };
+    return el('div', { class: 'd-box' },
+      el('div', { class: 'd-row total' }, el('span', {}, r.service), el('strong', {}, money(r.price))),
+      el('p', { class: 'line' }, [r.pet, r.client, shortDayFmt.format(new Date(r.starts_at)) + ' ' + timeFmt.format(new Date(r.starts_at)),
+        (r.groomers || []).join(' + ') || null, r.minutes ? 'usually about ' + r.minutes + ' min' : null].filter(Boolean).join(' · ')),
+      msg,
+      el('button', { class: 'primary', onclick: () => { if (confirm('Add ' + r.service + ' (' + money(r.price) + ' plus HST) to this visit?\n\nThe visit keeps its length: lengthen or move it yourself if it needs it.')) answer(true); } }, 'Yes, add it'),
+      el('button', { class: 'secondary', onclick: () => {
+        const why = prompt('Not this visit. The client sees this reason (optional, keep it short):', '');
+        if (why !== null) answer(false, why);
+      } }, 'Not this visit'));
+  });
+  box.replaceChildren(el('div', { class: 'detail-card' },
+    el('div', { class: 'c-title' }, el('h2', {}, 'Add-ons clients choose'), closeBtn()),
+    el('section', { class: 'd-box' }, el('p', { class: 'mini-label' }, 'Clients adding to their own booked visits'), seg,
+      el('p', { class: 'line' }, 'Off = clients see nothing. Add now: Spa Upgrade, Triple Oil Application, Breath Spray, Nail Grinding, balm application, accessory, photos. Ask first: anything that takes time or labour.')),
+    el('section', { class: 'd-box' }, el('h3', {}, 'Waiting for your answer'),
+      asks.length ? null : el('p', { class: 'line' }, 'Nothing waiting.'), ...asks)));
 }
 // 🎁 Gift cards asked for on the client site (SH-27 step 1, Dec 18). A request is not a card: nothing is owed
 // until the money is in and staff tap Confirm, which makes the real card (same as "Record gift card" above).
@@ -4674,7 +4727,7 @@ const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return 
 const cashTotal = () => { const c = needs.cash; return c ? c.n + c.m + c.r + c.k : 0; };
 function notifCount() {
   return (needs.health || []).length + (isLead() && needs.textFailed ? 1 : 0) + (needs.notes || []).length + (needs.requests || 0)
-    + (needs.rabies ? 1 : 0) + (needs.rabiesMissing ? 1 : 0) + (needs.rabiesFour ? 1 : 0) + (cashTotal() ? 1 : 0) + (needs.todos || []).length;
+    + (needs.rabies ? 1 : 0) + (needs.rabiesMissing ? 1 : 0) + (needs.rabiesFour ? 1 : 0) + (cashTotal() ? 1 : 0) + (needs.addOns ? 1 : 0) + (needs.todos || []).length;
 }
 function drawNeeds() {
   if (!me) return;
@@ -4709,6 +4762,7 @@ function drawNotifs() {
       c.r ? c.r + ' auto-match' + (c.r === 1 ? '' : 'es') + ' to review' : '', c.k ? c.k + ' e-Transfer' + (c.k === 1 ? '' : 's') + ' not received' : ''].filter(Boolean);
     row('CASH OUT', 'cash', parts.join(' · ') + ' (last 2 weeks).', 'Open', () => showToClose());
   }
+  if (needs.addOns) row('ADD-ON REQUESTS', 'ellice', needs.addOns + (needs.addOns === 1 ? ' client asked to add something to a visit.' : ' clients asked to add something to a visit.'), 'Open', () => openAddOnAsks());
   for (const t of needs.todos || []) row('TO-DO', 'todo', t.title, 'Open', () => openTodos());
   box.replaceChildren(...(rows.length ? rows : [el('p', { class: 'need-none' }, 'All caught up.')]),
     el('div', { class: 'notif-tools' },
@@ -4734,6 +4788,7 @@ async function drawHome(rows) {
   const token = ++homeToken;
   const isToday = day === todayInToronto();
   loadTodos();
+  loadAddOnAsks();
   // Tomorrow peek, under the day (the day summary and Next up card were dropped, Ellice Dec 17): "Tomorrow: 5 visits · first 8:30 a.m. · 1 first visit".
   const peek = $('next-day-peek');
   const nd = addDays(day, 1);
