@@ -141,6 +141,9 @@ function showScreen(id) {
   if (id === "screen-breed") document.getElementById("breed").dataset.combo = "breeds"; // cat or dog list chosen when opened
   if (id === "screen-estimate") showEstimate();
   if (id === "screen-pets") showPets();
+  if (id === "screen-giftcards" && !giftCards.on) id = "screen-welcome";   // switched off (or not checked yet)
+  if (id === "screen-giftcards") showGiftCards();
+  if (id === "screen-giftcard") showGiftCard();
   showPetTag(id);
   // "Have more than one pet?" only shows before the first pet is added.
   if (id === "screen-pet-type") {
@@ -4702,9 +4705,168 @@ watchAboutPhotos();
 buildChips();
 document.querySelectorAll("form").forEach(checkRequiredGroups);
 
+/* ---------------- Gift cards online (SH-27 step 1, Dec 18) ---------------- */
+// Everything here is hidden until the "gift_cards_online" setting is on (site_gift_cards_on).
+// Asking makes a REQUEST. Staff confirm the payment; only then is there a card, shown on the private link (?g=...).
+// A link already given out keeps working even if buying online is switched off again.
+const GIFT_TOKEN = (new URLSearchParams(location.search).get("g") || "").trim().toLowerCase();
+const GIFT_KEY = "crzy4k9s-gift-link";
+const GIFT_EMAIL = "crzy4k9s@gmail.com";
+const GIFT_COVERS = ["Nail Trim, single", "Full Service, up to 20 lb", "Short Haired Feline Full Service", "Spa Upgrade"];
+const giftCards = { on: false, token: GIFT_TOKEN };
+function giftRemembered() { try { return localStorage.getItem(GIFT_KEY) || ""; } catch (e) { return ""; } }
+function giftLink(token) { return location.origin + location.pathname + "?g=" + token + "#screen-giftcard"; }
+function giftDollars(n) { return "$" + Number(n).toFixed(2); }
+
+async function checkGiftCardsOn() {
+  let on = false;
+  try { on = (await callSystem("site_gift_cards_on", {}, 15000)) === true; } catch (e) { on = false; }
+  giftCards.on = on;
+  document.querySelectorAll("[data-gift-door]").forEach(function (b) { b.hidden = !on; });
+  if (on && location.hash === "#screen-giftcards") showScreen("screen-giftcards");
+}
+
+function showGiftCards() {
+  const mine = document.getElementById("gc-mine"), saved = giftCards.token || giftRemembered();
+  mine.hidden = !saved;
+  if (saved) mine.href = giftLink(saved);
+  const box = document.getElementById("gc-covers");
+  loadPriceList().then(function () {
+    const rows = GIFT_COVERS.map(menuItem).filter(Boolean);
+    if (!rows.length) { box.hidden = true; return; }
+    box.replaceChildren(bookEl("p", "gc-covers-title", "What a gift card can go toward"));
+    rows.forEach(function (s) {
+      const r = bookEl("div", "gc-row");
+      r.append(bookEl("span", null, s.name), bookEl("strong", null, "starting at " + money(s.price)));
+      box.append(r);
+    });
+    box.append(bookEl("p", "hint", "Plus HST. Estimates are subject to change based on condition. A gift card is a dollar amount and works on any service or take-home item."));
+    box.hidden = false;
+  });
+}
+
+(function () {
+  const form = document.getElementById("gc-form");
+  if (!form) return;
+  const other = document.getElementById("gc-other"), otherBox = document.getElementById("gc-other-box");
+  const status = document.getElementById("gc-status");
+  const say = function (text) { status.textContent = text || ""; status.hidden = !text; };
+  form.addEventListener("change", function () {
+    const amount = (form.querySelector("input[name=gcAmount]:checked") || {}).value;
+    otherBox.hidden = amount !== "other"; other.required = amount === "other";
+    const physical = (form.querySelector("input[name=gcDelivery]:checked") || {}).value === "physical";
+    const salon = (form.querySelector("input[name=gcPay]:checked") || {}).value === "salon";
+    document.getElementById("gc-delivery-hint").textContent = physical ? "Pick it up at the salon, ready to give." : "A private link to a card you can print or send on.";
+    document.getElementById("gc-pay-hint").textContent = salon ? "Debit, Visa, Mastercard or cash at the salon." : "Your card is ready once we see the payment.";
+  });
+  form.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    if (document.getElementById("gc-website").value) return;   // spam trap
+    const picked = form.querySelector("input[name=gcAmount]:checked").value;
+    const amount = Math.round(Number(picked === "other" ? other.value : picked) * 100) / 100;
+    if (!(amount >= 1 && amount <= 5000)) { say("Please choose an amount between $1 and $5,000."); return; }
+    const button = form.querySelector("button[type=submit]");
+    button.disabled = true; say("Sending…");
+    let r;
+    try {
+      r = await callSystem("site_gift_card_request", { p: { amount: amount, from: document.getElementById("gc-from").value,
+        for: document.getElementById("gc-for").value, note: document.getElementById("gc-note").value,
+        phone: document.getElementById("gc-phone").value, delivery: form.querySelector("input[name=gcDelivery]:checked").value,
+        pay: form.querySelector("input[name=gcPay]:checked").value, code: LINK_CODE || "" } }, 20000);
+    } catch (e) { r = { ok: false }; }
+    button.disabled = false;
+    if (!r || !r.ok) {
+      const why = { off: "Gift cards aren't available online right now. Please text or call us at (905) 960-2142.",
+        amount: "Please choose an amount between $1 and $5,000.", from: "Please tell us who the card is from.",
+        phone: PHONE_MESSAGE, busy: "We couldn't take that just now. Please text or call us at (905) 960-2142." };
+      say(why[r && r.why] || "Sorry, that didn't send. Please try again, or call us at (905) 960-2142.");
+      return;
+    }
+    try { localStorage.setItem(GIFT_KEY, r.token); } catch (e) { /* the link on the next screen still works */ }
+    form.reset(); otherBox.hidden = true; say("");
+    location.assign(location.pathname + "?g=" + r.token + (LINK_CODE ? "&c=" + encodeURIComponent(LINK_CODE) : "") + "#screen-giftcard");
+  });
+})();
+
+async function showGiftCard() {
+  const body = document.getElementById("gcv-body"), title = document.getElementById("gcv-title");
+  const token = giftCards.token || giftRemembered();
+  const line = function (text, cls) { return bookEl("p", cls || null, text); };
+  const row = function (label, value) { const r = bookEl("div", "gc-row"); r.append(bookEl("span", null, label), bookEl("strong", null, value)); return r; };
+  const copyButton = function () {
+    const b = bookEl("button", "welcome-link-btn", "COPY LINK"); b.type = "button";
+    b.addEventListener("click", async function () {
+      try { await navigator.clipboard.writeText(giftLink(token)); b.textContent = "COPIED"; } catch (e) { b.textContent = "PRESS AND HOLD THE ADDRESS BAR TO COPY"; }
+    });
+    return b;
+  };
+  title.textContent = "Your gift card";
+  if (!/^[0-9a-f]{64}$/.test(token)) { body.replaceChildren(line("Open the link we gave you when you asked for your gift card. Can't find it? Text or call us at (905) 960-2142.")); return; }
+  body.replaceChildren(line("One moment…", "status"));
+  let g;
+  try { g = await callSystem("site_gift_card", { p_token: token }, 20000); } catch (e) { g = null; }
+  if (!g) { body.replaceChildren(line("We couldn't load that just now. Please try again in a moment.")); return; }
+  if (!g.ok) { body.replaceChildren(line("We couldn't find that gift card. Check the link, or text or call us at (905) 960-2142.")); return; }
+
+  if (g.status === "cancelled") {
+    title.textContent = "Gift card request";
+    body.replaceChildren(line("This request was cancelled, and no payment is needed. If that's a surprise, text or call us at (905) 960-2142."));
+    return;
+  }
+  if (g.status === "waiting") {
+    title.textContent = giftDollars(g.amount) + " gift card";
+    const pay = bookEl("div", "about-card gc-box");
+    if (g.pay === "etransfer") {
+      pay.append(bookEl("h3", "gc-box-title", "Send your e-Transfer"), row("Amount", giftDollars(g.amount)), row("To", GIFT_EMAIL), row("Message", g.ref),
+        line("Please put " + g.ref + " in the message so we can match your payment. There is no HST on a gift card.", "hint"));
+    } else {
+      pay.append(bookEl("h3", "gc-box-title", "Pay at the salon"), row("Amount", giftDollars(g.amount)), row("Your reference", g.ref),
+        line("Debit, Visa, Mastercard or cash. Tell us your reference when you come in. There is no HST on a gift card.", "hint"),
+        line("45 Grist Mill Rd, Unit 11 (Grist Mill Plaza), Holland Landing, ON. We're open by appointment, so please text or call (905) 960-2142 before you come.", "hint"));
+    }
+    const again = bookEl("button", "pill", "CHECK AGAIN"); again.type = "button"; again.addEventListener("click", showGiftCard);
+    body.replaceChildren(pay,
+      line("This page is your gift card's private link. Keep it: your card appears here once we've confirmed your payment. We check each payment ourselves, so it can take a little while."),
+      again, copyButton());
+    return;
+  }
+
+  // Paid: the card itself.
+  title.textContent = "Your gift card is ready";
+  const card = bookEl("div", "gc-card");
+  const top = bookEl("div", "gc-card-top"), names = bookEl("div", "gc-card-biz");
+  names.append(bookEl("strong", null, "CRZY4K9S & CATS 2"), bookEl("span", null, "GIFT CARD"));
+  top.append(names, bookEl("span", "gc-card-amount", money(g.amount)));
+  const who = bookEl("div", "gc-card-who");
+  if (g.for) who.append(line("For: " + g.for));
+  who.append(line("From: " + g.from));
+  if (g.note) who.append(line(g.note, "gc-card-note"));
+  const code = bookEl("div", "gc-card-code");
+  code.append(bookEl("span", null, "CARD CODE"), bookEl("strong", null, g.code));
+  card.append(top, bookEl("div", "gc-card-rule"), who, code,
+    line("Dog and cat grooming with Shauntra and Ellice. 45 Grist Mill Rd, Unit 11 (Grist Mill Plaza), Holland Landing, ON. Call or text (905) 960-2142.", "gc-card-small"),
+    line("For any service or take-home item. No expiry date, no fees. Not exchangeable for cash.", "gc-card-small"));
+  const print = bookEl("button", "pill", "PRINT"); print.type = "button";
+  print.addEventListener("click", function () {
+    document.body.classList.add("gc-print");
+    window.print();
+    setTimeout(function () { document.body.classList.remove("gc-print"); }, 500);
+  });
+  const know = bookEl("div", "about-card gc-box");
+  know.append(bookEl("h3", "gc-box-title", "Good to know"),
+    line("Use it on any service or take-home item. Give us the code when you pay."),
+    line("It can be used over several visits until it's used up. HST is added to services and items when the card is used."),
+    line("No expiry date and no fees. Not exchangeable for cash. If the card is lost, we can replace it when we can find its code."));
+  const parts = [];
+  if (Number(g.balance) !== Number(g.amount)) parts.push(line(giftDollars(g.balance) + " left on this card.", "status"));
+  if (g.delivery === "physical") parts.push(line("Your physical card is waiting at the salon. Please text or call (905) 960-2142 before you come to pick it up."));
+  body.replaceChildren(...parts, card, print, copyButton(), know);
+}
+checkGiftCardsOn();
+
 // Answers are lost on refresh, so a refresh in the middle of the
 // questions starts again at the welcome screen.
-const START_SCREENS = ["screen-policies", "screen-profile", "screen-visits", "screen-book", "screen-checkin", "screen-welcome", "screen-pet-type", "screen-callback", "screen-feedback", "screen-returning", "screen-work", "screen-alerts", "screen-staff-login", "screen-feed", "screen-code-login"];
+const START_SCREENS = ["screen-giftcards", "screen-giftcard", "screen-policies", "screen-profile", "screen-visits", "screen-book", "screen-checkin", "screen-welcome", "screen-pet-type", "screen-callback", "screen-feedback", "screen-returning", "screen-work", "screen-alerts", "screen-staff-login", "screen-feed", "screen-code-login"];
 if (!LINK_CODE && !location.hash && (rememberedStaff() || rememberedClient())) {
   // Opened plainly (or from the home-screen icon) on a device that remembers them.
   location.replace(location.pathname + "?c=" + encodeURIComponent(rememberedStaff() || rememberedClient()) +

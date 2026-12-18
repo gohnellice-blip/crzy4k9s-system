@@ -3536,8 +3536,11 @@ async function openGiftCards(focusCode) {
           + (Number(u.refunded) ? ' · ' + money(u.refunded) + ' put back' : ''))),
         el('button', { class: 'secondary', onclick: () => printGiftCard(g) }, '🖨️ Print card'))));
   }
+  const online = el('section', { class: 'd-box' }, el('h3', {}, 'Asked for online'), el('p', { class: 'line' }, 'Loading…'));
+  giftCardRequests(online);
   box.replaceChildren(el('div', { class: 'detail-card' },
     el('div', { class: 'c-title' }, el('h2', {}, '🎁 Gift cards'), closeBtn()),
+    online,
     el('section', { class: 'd-box' }, el('h3', {}, 'Sell a gift card'),
       el('p', { class: 'line' }, 'Any amount. No HST now: HST is charged when the card is used. No expiry and no fees.'),
       el('label', { class: 'mini-label' }, 'Amount', amount), forName, buyer,
@@ -3545,6 +3548,74 @@ async function openGiftCards(focusCode) {
     el('section', { class: 'd-box' }, el('h3', {}, 'Look up a card'), q, list)));
   if (focusCode) q.value = focusCode;
   load();
+}
+// 🎁 Gift cards asked for on the client site (SH-27 step 1, Dec 18). A request is not a card: nothing is owed
+// until the money is in and staff tap Confirm, which makes the real card (same as "Record gift card" above).
+// The On/Off switch is here too: Off (the default) hides gift cards from the client site completely.
+async function giftCardRequests(box) {
+  const { data, error } = await db.rpc('staff_gift_card_requests');
+  if (error) { box.replaceChildren(el('h3', {}, 'Asked for online'), el('p', { class: 'error' }, 'Could not load: ' + (error.hint || error.message))); return; }
+  let on = data.on === true;
+  const seg = el('div', { class: 'seg' }, ...[[false, 'Off'], [true, 'On']].map(([v, t]) => el('button', { class: v === on ? 'on' : '', onclick: async (e) => {
+    if (v === on) return;
+    if (v && !confirm('Turn on buying gift cards online?\n\nA GIFT CARDS button will show on the client site for everyone, straight away.')) return;
+    const { error: err } = await db.from('app_settings').upsert({ key: 'gift_cards_online', value: v });
+    if (err) { toast('Not changed: ' + err.message); return; }
+    on = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
+    toast(v ? 'Gift cards are now on the client site.' : 'Gift cards are hidden from the client site.');
+  } }, t)));
+  const link = (r) => location.origin + '/?g=' + r.token + '#screen-giftcard';
+  const phone = (p) => '(' + p.slice(0, 3) + ') ' + p.slice(3, 6) + '-' + p.slice(6);
+  const copyLink = (r) => el('button', { class: 'secondary', onclick: async (e) => {
+    try { await navigator.clipboard.writeText(link(r)); e.currentTarget.textContent = 'Link copied'; } catch (x) { prompt('Copy this link:', link(r)); }
+  } }, 'Copy their private link');
+  const waiting = (data.waiting || []).map((r) => {
+    let method = r.pay === 'etransfer' ? 'etransfer' : 'debit', et = null;
+    const msg = el('p', { class: 'error' });
+    const mseg = el('div', { class: 'seg' }, ...PAY_METHODS.map(([v, t]) =>
+      el('button', { class: v === method ? 'on' : '', onclick: (e) => { method = v; if (v !== 'etransfer') { et = null; for (const c of ets.querySelectorAll('input')) c.checked = false; }
+        for (const b of mseg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget); } }, t)));
+    const ets = el('div', {}, ...(r.etransfers || []).map((x) => {
+      const c = el('input', { type: 'checkbox' });
+      c.addEventListener('change', () => { for (const o of ets.querySelectorAll('input')) if (o !== c) o.checked = false; et = c.checked ? x.id : null;
+        if (c.checked) { method = 'etransfer'; for (const b of mseg.querySelectorAll('button')) b.classList.toggle('on', b.textContent === 'e-Transfer'); } });
+      return el('label', { class: 'check' }, c, ' e-Transfer of ' + money(r.amount) + ' from ' + x.sender + ', ' + shortDayFmt.format(new Date(x.received_at)) + ' (to check)');
+    }));
+    const yes = el('button', { class: 'primary', onclick: async () => {
+      msg.textContent = '';
+      if (!confirm('Has the ' + money(r.amount) + ' come in by ' + (METHOD_WORD[method] || method) + '?\n\nThis makes the gift card. ' + r.from + ' will see its code on their private link.')) return;
+      yes.disabled = true;
+      const res = await db.rpc('staff_gift_card_request_confirm', { p_request: r.id, p_method: method, p_etransfer: et });
+      yes.disabled = false;
+      if (res.error) { msg.textContent = 'Not confirmed: ' + (res.error.hint || res.error.message); return; }
+      toast('Gift card ' + res.data.code + ' made.');
+      openGiftCards(res.data.code);
+    } }, 'Paid: make the card');
+    const no = el('button', { class: 'secondary', onclick: async () => {
+      const why = prompt('Cancel this request? No card is made.\n\nReason (optional):', '');
+      if (why === null) return;
+      const res = await db.rpc('staff_gift_card_request_cancel', { p_request: r.id, p_reason: why });
+      if (res.error) { msg.textContent = 'Not cancelled: ' + (res.error.hint || res.error.message); return; }
+      giftCardRequests(box);
+    } }, 'Cancel request');
+    return el('div', { class: 'd-box' },
+      el('div', { class: 'd-row total' }, el('span', {}, r.ref + ' · ' + money(r.amount)), el('strong', {}, r.pay === 'etransfer' ? 'e-Transfer' : 'Pays at the salon')),
+      el('p', { class: 'line' }, ['from ' + r.from, r.for ? 'for ' + r.for : null, phone(r.phone), r.delivery === 'physical' ? 'wants a PHYSICAL card' : 'printable card',
+        'asked ' + shortDayFmt.format(new Date(r.asked_at))].filter(Boolean).join(' · ')),
+      r.note ? el('p', { class: 'line' }, 'Note for the card: ' + r.note) : null,
+      (r.etransfers || []).length ? el('p', { class: 'mini-label' }, 'Could be this e-Transfer (tick it if so)') : null, ets,
+      el('p', { class: 'mini-label' }, 'How they paid'), mseg, msg, yes, no, copyLink(r));
+  });
+  const done = (data.done || []).map((r) => el('p', { class: 'line' },
+    [r.ref, money(r.amount), r.status === 'paid' ? 'card ' + r.code : 'cancelled' + (r.decided_note ? ' (' + r.decided_note + ')' : ''), 'from ' + r.from,
+     r.delivery === 'physical' && r.status === 'paid' ? 'PHYSICAL card to hand over' : null,
+     r.decided_at ? shortDayFmt.format(new Date(r.decided_at)) : null, r.by ? 'by ' + r.by : null].filter(Boolean).join(' · ')));
+  box.replaceChildren(el('h3', {}, 'Asked for online'),
+    el('p', { class: 'mini-label' }, 'Buying gift cards on the client site'), seg,
+    el('p', { class: 'line' }, 'Off = clients see nothing about gift cards. A request is not a card: confirm only once the money is in.'),
+    waiting.length ? el('p', { class: 'line' }, waiting.length + (waiting.length === 1 ? ' request waiting for payment.' : ' requests waiting for payment.')) : el('p', { class: 'line' }, 'No requests waiting.'),
+    ...waiting,
+    done.length ? el('p', { class: 'mini-label' }, 'Lately') : null, ...done);
 }
 // A printable card (fits a half page; print on card stock and cut, or save as PDF to email).
 function printGiftCard(g) {
