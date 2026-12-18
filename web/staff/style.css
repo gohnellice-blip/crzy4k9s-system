@@ -1364,3 +1364,25 @@ html, body { overscroll-behavior-x: none; }
 .edit-saved { color: var(--black); font-weight: 600; margin: 6px 0; }
 .edit-total { margin-top: 10px; }
 .anyway-btn { display: block; margin-top: 8px; }
+
+/* Edit visit: type-to-search lists, pet tiles and button rows instead of dropdowns and links. */
+.pick-search { width: 100%; font: inherit; font-size: 16px; padding: 12px 14px; border: 1.5px solid var(--black); border-radius: 12px; background: #fff; }
+.pick-list { max-height: 264px; overflow-y: auto; margin-top: 6px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.pick-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left; background: #fff; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 13px 14px; font-size: 16px; color: var(--black); }
+.pick-row:last-child { border-bottom: 0; }
+.pick-row.on { background: var(--black); color: #fff; }
+.pick-name { font-weight: 600; }
+.pick-sub { flex: none; opacity: .8; }
+.pick-list .muted { padding: 12px 14px; margin: 0; }
+.pick-pets { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick-pets .tile { flex: 0 1 auto; padding: 11px 16px; border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--black); font-weight: 600; }
+.pick-pets .tile.on { border-color: var(--black); background: var(--black); color: #fff; }
+.pick-pets .new-tile { border-style: dashed; border-color: var(--black); }
+.new-pet-inline { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.new-pet-inline input { width: 100%; font: inherit; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; }
+.seg-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.seg-pick button { flex: 1 1 auto; border: 1.5px solid var(--line); background: #fff; color: var(--black); border-radius: 12px; padding: 10px 10px; font-weight: 600; font-size: 14px; }
+.seg-pick button.on { border-color: var(--black); background: var(--black); color: #fff; }
+.edit-line .small-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.edit-box .never-mind { display: block; margin-top: 10px; }
+.edit-line .small-actions .chip { flex: 1 1 0; padding: 8px 6px; font-size: 14px; text-align: center; }
