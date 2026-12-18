@@ -2763,3 +2763,11 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .ao-more summary::-webkit-details-marker { display: none; }
 .ao-sure { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
 .ao-sure p { margin: 0; }
+
+/* Take-home shop: order for pickup (SH-27 step 3) */
+.shop-step { display: flex; align-items: center; gap: 6px; flex: none; }
+.shop-btn { width: 40px; height: 40px; border: 2px solid var(--black); border-radius: 50%; background: #fff; color: var(--black); font-size: 1.3rem; font-weight: 700; line-height: 1; cursor: pointer; padding: 0; }
+.shop-count { min-width: 22px; text-align: center; font-weight: 700; }
+.gc-box p.shop-total { margin: 12px 0 0; font-weight: 700; text-align: right; min-height: 1.2em; }
+.shop-pay { margin: 10px 0; justify-content: center; }
+.ao-box .pill { width: 100%; }

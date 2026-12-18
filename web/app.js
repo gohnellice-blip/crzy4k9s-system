@@ -146,6 +146,8 @@ function showScreen(id) {
   if (id === "screen-giftcard") showGiftCard();
   if (id === "screen-addons" && !(addOns.on && addOns.ticket && returning && !returning.staff)) id = "screen-returning";
   if (id === "screen-addons") showAddOns();
+  if (id === "screen-shop" && !(shop.on && returning && !returning.staff)) id = "screen-returning";
+  if (id === "screen-shop") showShop();
   showPetTag(id);
   // "Have more than one pet?" only shows before the first pet is added.
   if (id === "screen-pet-type") {
@@ -4816,6 +4818,101 @@ async function showAddOns() {
   body.replaceChildren(...parts);
 }
 checkAddOnsOn();
+
+/* ---------------- Take-home shop: order for pickup (SH-27 step 3, Dec 18) ---------------- */
+// Hidden until the "product_orders" setting is on (site_shop_on). An order is an ask: no money is taken here.
+// Staff get it ready and ring it up at pickup with the usual Sell a product step.
+const shop = { on: false, qty: {} };
+async function checkShopOn() {
+  let on = false;
+  try { on = (await callSystem("site_shop_on", {}, 15000)) === true; } catch (e) { on = false; }
+  shop.on = on;
+  document.querySelectorAll("[data-shop-door]").forEach(function (b) { b.hidden = !on; });
+}
+async function showShop() {
+  const body = document.getElementById("shop-body");
+  const line = function (text, cls) { return bookEl("p", cls || null, text); };
+  const plain = function (name) { return name.replace(" (take home)", ""); };
+  const withHst = function (n) { return money(Math.round(Number(n) * 113) / 100); };
+  body.replaceChildren(line("One moment…", "status"));
+  let r;
+  try { r = await callSystem("site_shop", { p_code: LINK_CODE }, 20000); } catch (e) { r = null; }
+  if (!r || !r.ok) { body.replaceChildren(line("We couldn't load that just now. Please try again, or text or call us at (905) 960-2142.")); return; }
+  const parts = [];
+  const open = (r.orders || []).filter(function (o) { return o.status === "asked" || o.status === "ready"; });
+  open.forEach(function (o) {
+    const box = bookEl("div", "about-card gc-box ao-box");
+    box.append(bookEl("h4", "ao-group", o.status === "ready" ? "Ready for pickup" : "Your order"));
+    box.append(line(o.items.map(function (i) { return i.qty + " × " + plain(i.name); }).join(", ")));
+    box.append(line(withHst(o.subtotal) + " with HST. " + (o.status === "ready"
+      ? (o.pay === "etransfer" ? "e-Transfer to crzy4k9s@gmail.com, or pay when you pick up." : "Pay when you pick up.")
+      : "We're getting it ready. We'll show it here when it is."), "ao-note"));
+    if (o.staff_note) box.append(line(o.staff_note, "ao-note"));
+    if (o.status === "asked") {
+      const x = bookEl("button", "ao-link", "Cancel this order"); x.type = "button";
+      x.addEventListener("click", async function () {
+        x.disabled = true;
+        let c; try { c = await callSystem("site_shop_cancel", { p: { code: LINK_CODE, order: o.id } }, 20000); } catch (e) { c = null; }
+        if (c && c.ok) { showShop(); return; }
+        x.disabled = false; x.after(line("Sorry, that didn't go through. Text or call us at (905) 960-2142.", "ao-note"));
+      });
+      box.append(x);
+    }
+    parts.push(box);
+  });
+  const box = bookEl("div", "about-card gc-box ao-box");
+  box.append(bookEl("h4", "ao-group", "Take-home products"));
+  const total = line("", "shop-total"), go = bookEl("button", "pill", "ORDER FOR PICKUP"); go.type = "button";
+  const refresh = function () {
+    let sum = 0, n = 0;
+    (r.items || []).forEach(function (it) { const q = shop.qty[it.service] || 0; sum += q * Number(it.price); n += q; });
+    total.textContent = n ? money(sum) + " plus HST" : "";
+    go.disabled = !n;
+  };
+  if (!(r.items || []).length) box.append(line("Nothing to order right now."));
+  (r.items || []).forEach(function (it) {
+    const row = bookEl("div", "ao-row"), top = bookEl("div", "ao-top"), left = bookEl("div", "ao-left"), step = bookEl("div", "shop-step");
+    left.append(bookEl("span", "ao-name", plain(it.name)), bookEl("span", "ao-price", money(it.price)));
+    const minus = bookEl("button", "shop-btn", "−"), count = bookEl("span", "shop-count", String(shop.qty[it.service] || 0)), plus = bookEl("button", "shop-btn", "+");
+    minus.type = "button"; plus.type = "button";
+    minus.setAttribute("aria-label", "One fewer " + plain(it.name)); plus.setAttribute("aria-label", "One more " + plain(it.name));
+    const set = function (d) { const q = Math.max(0, Math.min(20, (shop.qty[it.service] || 0) + d)); shop.qty[it.service] = q; count.textContent = String(q); refresh(); };
+    minus.addEventListener("click", function () { set(-1); }); plus.addEventListener("click", function () { set(1); });
+    step.append(minus, count, plus);
+    top.append(left, step); row.append(top);
+    if (SERVICE_ABOUT[it.name]) {
+      const more = bookEl("details", "ao-more");
+      more.append(bookEl("summary", null, "What is it?"), line(SERVICE_ABOUT[it.name], "ao-note"));
+      row.append(more);
+    }
+    box.append(row);
+  });
+  if ((r.items || []).length) {
+    const pay = bookEl("div", "chips shop-pay");
+    [["pickup", "PAY AT PICKUP"], ["etransfer", "E-TRANSFER"]].forEach(function (o, i) {
+      const lab = bookEl("label", "chip"), inp = document.createElement("input");
+      inp.type = "radio"; inp.name = "shopPay"; inp.value = o[0]; inp.checked = i === 0;
+      lab.append(inp, bookEl("span", null, o[1])); pay.append(lab);
+    });
+    const msg = line("", "status");
+    go.addEventListener("click", async function () {
+      const items = (r.items || []).filter(function (it) { return shop.qty[it.service] > 0; }).map(function (it) { return { service: it.service, qty: shop.qty[it.service] }; });
+      if (!items.length) return;
+      go.disabled = true; msg.textContent = "";
+      let x; try { x = await callSystem("site_shop_order", { p: { code: LINK_CODE, items: items, pay: pay.querySelector("input:checked").value } }, 20000); } catch (e) { x = null; }
+      if (x && x.ok) { shop.qty = {}; showShop(); return; }
+      go.disabled = false;
+      msg.textContent = x && x.error === "too_many" ? "You already have three orders open. Text or call us at (905) 960-2142 to change one."
+        : "Sorry, that didn't go through. Please try again, or text or call us at (905) 960-2142.";
+    });
+    box.append(total, pay, go, msg);
+    refresh();
+  }
+  parts.push(box);
+  parts.push(line("Looking for something else? Text or call us at (905) 960-2142 and we'll tell you what suits your pet's coat.", "hint"));
+  body.replaceChildren(...parts);
+}
+checkShopOn();
 
 /* ---------------- Gift cards online (SH-27 step 1, Dec 18) ---------------- */
 // Everything here is hidden until the "gift_cards_online" setting is on (site_gift_cards_on).

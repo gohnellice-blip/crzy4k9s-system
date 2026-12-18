@@ -3301,6 +3301,7 @@ $('open-reports').addEventListener('click', () => showMore('reports'));
 $('open-sell').addEventListener('click', () => openSell(null));
 $('open-giftcards').addEventListener('click', () => openGiftCards());
 $('open-addons').addEventListener('click', () => openAddOnAsks());
+$('open-orders').addEventListener('click', () => openProductOrders());
 // ---------- 📊 Reports (SH-5, Dec 18): money in, sales, HST, tips, by groomer, downloads ----------
 // All the adding up happens in the database (staff_money_report), so every screen and download shows the same numbers.
 const METHOD_WORD = { debit: 'Debit', visa: 'Visa', mastercard: 'Mastercard', cash: 'Cash', etransfer: 'e-Transfer', gift_card: 'Gift card', credit: 'Credit (before Visa/Mastercard)', other: 'Other' };
@@ -3652,6 +3653,57 @@ async function openAddOnAsks() {
       el('p', { class: 'line' }, 'Off = clients see nothing. Add now: Spa Upgrade, Triple Oil Application, Breath Spray, Nail Grinding, balm application, accessory, photos. Ask first: anything that takes time or labour.')),
     el('section', { class: 'd-box' }, el('h3', {}, 'Waiting for your answer'),
       asks.length ? null : el('p', { class: 'line' }, 'Nothing waiting.'), ...asks)));
+}
+// Take-home orders for pickup (SH-27 step 3, Dec 18). An order is an ask: no money is recorded here. Get it ready,
+// then at pickup ring it up with Sell a product and mark it picked up. To do counts the ones still to get ready.
+async function loadProductOrders() {
+  if (!me) return;
+  const { data, error } = await db.rpc('staff_product_orders');
+  needs.orders = error ? 0 : (data.orders || []).filter((o) => o.status === 'asked').length;
+  const badge = $('order-count');
+  if (badge) { badge.hidden = !needs.orders; badge.textContent = needs.orders || ''; }
+  drawNeeds();
+}
+async function openProductOrders() {
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  const { data, error } = await db.rpc('staff_product_orders');
+  if (error) { box.replaceChildren(el('div', { class: 'detail-card' }, el('div', { class: 'c-title' }, el('h2', {}, 'Product orders'), closeBtn()),
+    el('p', { class: 'error' }, 'Could not load: ' + (error.hint || error.message)))); return; }
+  let on = data.on === true;
+  const seg = el('div', { class: 'seg' }, ...[[false, 'Off'], [true, 'On']].map(([v, t]) => el('button', { class: v === on ? 'on' : '', onclick: async (e) => {
+    if (v === on) return;
+    if (v && !confirm('Let clients order take-home products for pickup?\n\nAn ORDER FOR PICKUP button will show on every signed-in client\'s Home page, straight away.')) return;
+    const { error: err } = await db.from('app_settings').upsert({ key: 'product_orders', value: v });
+    if (err) { toast('Not changed: ' + err.message); return; }
+    on = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
+    toast(v ? 'Clients can now order for pickup.' : 'The shop is hidden from the client site.');
+  } }, t)));
+  const orders = (data.orders || []).map((o) => {
+    const msg = el('p', { class: 'error' });
+    const set = async (status, note) => {
+      const res = await db.rpc('staff_product_order_set', { p_order: o.id, p_status: status, p_note: note || null });
+      if (res.error) { msg.textContent = 'Not saved: ' + (res.error.hint || res.error.message); return; }
+      toast(status === 'ready' ? 'Marked ready. It shows on their page.' : status === 'picked_up' ? 'Marked picked up.' : 'Order cancelled.');
+      loadProductOrders(); openProductOrders();
+    };
+    const total = Math.round(Number(o.subtotal) * 113) / 100;
+    return el('div', { class: 'd-box' },
+      el('div', { class: 'd-row total' }, el('span', {}, o.client || 'Client'), el('strong', {}, o.status === 'ready' ? 'Ready' : 'To get ready')),
+      ...o.items.map((i) => el('div', { class: 'd-row' }, el('span', {}, i.qty + ' × ' + i.name.replace(' (take home)', '')), el('span', {}, money(i.price * i.qty)))),
+      el('p', { class: 'line' }, [money(total) + ' with HST', o.pay === 'etransfer' ? 'wants to e-Transfer' : 'pays at pickup', o.phone || null,
+        'asked ' + shortDayFmt.format(new Date(o.asked_at))].filter(Boolean).join(' · ')),
+      msg,
+      o.status === 'asked' ? el('button', { class: 'primary', onclick: () => set('ready') }, 'Ready for pickup')
+        : el('button', { class: 'primary', onclick: () => { if (confirm('Mark this order picked up?\n\nThis records no money. Ring it up with Sell a product first.')) set('picked_up'); } }, 'Picked up'),
+      el('button', { class: 'secondary', onclick: () => { if (confirm('Cancel this order? The client sees it as cancelled.')) set('cancelled'); } }, 'Cancel order'));
+  });
+  box.replaceChildren(el('div', { class: 'detail-card' },
+    el('div', { class: 'c-title' }, el('h2', {}, 'Product orders'), closeBtn()),
+    el('section', { class: 'd-box' }, el('p', { class: 'mini-label' }, 'Clients ordering take-home products for pickup'), seg,
+      el('p', { class: 'line' }, 'Off = clients see nothing. No money is taken online: ring the order up with Sell a product when they pick up.')),
+    el('section', { class: 'd-box' }, el('h3', {}, 'Open orders'),
+      orders.length ? null : el('p', { class: 'line' }, 'No open orders.'), ...orders)));
 }
 // 🎁 Gift cards asked for on the client site (SH-27 step 1, Dec 18). A request is not a card: nothing is owed
 // until the money is in and staff tap Confirm, which makes the real card (same as "Record gift card" above).
@@ -4840,7 +4892,7 @@ const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return 
 const cashTotal = () => { const c = needs.cash; return c ? c.n + c.m + c.r + c.k : 0; };
 function notifCount() {
   return (needs.health || []).length + (isLead() && needs.textFailed ? 1 : 0) + (needs.notes || []).length + (needs.requests || 0)
-    + (needs.rabies ? 1 : 0) + (needs.rabiesMissing ? 1 : 0) + (needs.rabiesFour ? 1 : 0) + (cashTotal() ? 1 : 0) + (needs.addOns ? 1 : 0) + (needs.todos || []).length;
+    + (needs.rabies ? 1 : 0) + (needs.rabiesMissing ? 1 : 0) + (needs.rabiesFour ? 1 : 0) + (cashTotal() ? 1 : 0) + (needs.addOns ? 1 : 0) + (needs.orders ? 1 : 0) + (needs.todos || []).length;
 }
 function drawNeeds() {
   if (!me) return;
@@ -4876,6 +4928,7 @@ function drawNotifs() {
     row('CASH OUT', 'cash', parts.join(' · ') + ' (last 2 weeks).', 'Open', () => showToClose());
   }
   if (needs.addOns) row('ADD-ON REQUESTS', 'ellice', needs.addOns + (needs.addOns === 1 ? ' client asked to add something to a visit.' : ' clients asked to add something to a visit.'), 'Open', () => openAddOnAsks());
+  if (needs.orders) row('PRODUCT ORDERS', 'ellice', needs.orders + (needs.orders === 1 ? ' take-home order to get ready.' : ' take-home orders to get ready.'), 'Open', () => openProductOrders());
   for (const t of needs.todos || []) row('TO-DO', 'todo', t.title, 'Open', () => openTodos());
   box.replaceChildren(...(rows.length ? rows : [el('p', { class: 'need-none' }, 'All caught up.')]),
     el('div', { class: 'notif-tools' },
@@ -4902,6 +4955,7 @@ async function drawHome(rows) {
   const isToday = day === todayInToronto();
   loadTodos();
   loadAddOnAsks();
+  loadProductOrders();
   // Tomorrow peek, under the day (the day summary and Next up card were dropped, Ellice Dec 17): "Tomorrow: 5 visits · first 8:30 a.m. · 1 first visit".
   const peek = $('next-day-peek');
   const nd = addDays(day, 1);
