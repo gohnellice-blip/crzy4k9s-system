@@ -13,6 +13,9 @@ const TZ = 'America/Toronto';
 const $ = (id) => document.getElementById(id);
 
 let me = null;          // { id, display_name }
+// Ellice runs the admin (Dec 17): she sees everyone's notifications (and clears Shauntra's for her), client requests
+// and the red "something is broken" line. Shauntra sees only what's hers. Ellice = the login that can track others / gets requests.
+const isLead = () => !!(me && (me.can_track_others || me.receives_requests));
 let teamList = [];      // active staff [{ id, display_name }] (for 🤝 helped)
 let day = todayInToronto();
 // Remembered on this phone/computer between visits (falls back quietly if storage is blocked).
@@ -112,7 +115,6 @@ async function enter() {
   $('who').textContent = 'Signed in as ' + me.display_name;
   // TEST reviewer login (Dec 16): look-only, pretend TEST clients only. Buttons that change things will refuse.
   if (me.role === 'reviewer') $('who').textContent = 'Signed in as ' + me.display_name + ' · LOOK ONLY, pretend TEST clients only';
-  $('open-settings').hidden = !me.can_track_others;
   show('day');
   await load();
 }
@@ -141,8 +143,8 @@ function signupBadge(clientId) {
 }
 
 // ---------- the day ----------
-$('prev').addEventListener('click', () => { day = view === 'month' ? addMonths(day, -1) : addDays(day, -1); $('booked-banner').hidden = true; load(); });
-$('next').addEventListener('click', () => { day = view === 'month' ? addMonths(day, 1) : addDays(day, 1); $('booked-banner').hidden = true; load(); });
+$('prev').addEventListener('click', () => { day = view === 'month' ? addMonths(day, -1) : addDays(day, view === 'week' ? -7 : -1); $('booked-banner').hidden = true; load(); });
+$('next').addEventListener('click', () => { day = view === 'month' ? addMonths(day, 1) : addDays(day, view === 'week' ? 7 : 1); $('booked-banner').hidden = true; load(); });
 $('today').addEventListener('click', () => { day = todayInToronto(); load(); });
 $('show-mine').addEventListener('click', () => { showMine = true; remember('showMine', true); load(); });
 $('show-all').addEventListener('click', () => { showMine = false; remember('showMine', false); load(); });
@@ -168,15 +170,16 @@ async function load() {
   $('show-all').classList.toggle('on', !showMine);
   $('view-list').classList.toggle('on', view === 'list');
   $('view-timeline').classList.toggle('on', view === 'timeline');
+  $('view-week').classList.toggle('on', view === 'week');
   $('view-month').classList.toggle('on', view === 'month');
-  $('tab-today').classList.toggle('on', !document.body.classList.contains('tabs-over'));
   $('month').hidden = view !== 'month';
-  if (view === 'month') {
-    $('timeline').hidden = true; $('list').hidden = true; $('empty').hidden = true;
-    $('day-summary').hidden = true; $('next-up').hidden = true; $('next-day-peek').hidden = true;
-    $('date-label').textContent = monthFmt.format(torontoMidnight(day.slice(0, 8) + '01').getTime() + 12 * 3600000);
-    await drawMonth();
-    countRequests();
+  $('week').hidden = view !== 'week';
+  if (view === 'month' || view === 'week') {
+    $('timeline').hidden = true; $('list').hidden = true; $('empty').hidden = true; $('closed-day').hidden = true;
+    $('next-day-peek').hidden = true;
+    if (view === 'month') { $('date-label').textContent = monthFmt.format(torontoMidnight(day.slice(0, 8) + '01').getTime() + 12 * 3600000); await drawMonth(); }
+    else await drawWeekView();
+    countRequests(); countRabies(); countToClose();
     return;
   }
   const from = torontoMidnight(day).toISOString();
@@ -395,11 +398,12 @@ function visitRows(rows, empty) {
       .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n)))));
 }
 let findTimer = null;
-let findArchived = false;   // "Show archived": off by default, so old clients don't crowd the list (Dec 11)
+// Search finds EVERY client, however long ago they came (Ellice, Dec 17): an old client may call to rebook.
+const findArchived = true;
 async function findClients() {
   const box = $('find-results');
   const q = $('find-client').value.trim().replace(/[%,()]/g, '');
-  if (q.length < 2) { box.replaceChildren(); findArchived = false; return; }
+  if (q.length < 2) { box.replaceChildren(); return; }
   const digits = q.replace(/\D/g, '');
   let people = db.from('clients').select('id, first_name, last_name, phone, status, pets ( name, species, status )').limit(8)
     .or(digits.length >= 3 ? `phone.ilike.%${digits.slice(-4)}%` : `first_name.ilike.%${q}%,last_name.ilike.%${q}%`);
@@ -419,12 +423,10 @@ async function findClients() {
       .order('starts_at', { ascending: false }).limit(200);
     for (const v of last || []) { const r = seen.get(v.client_id); if (r && !r.lastVisit) r.lastVisit = v.starts_at; }
   }
-  const more = el('button', { class: 'link find-archived', onclick: () => { findArchived = !findArchived; findClients(); } },
-    findArchived ? 'Hide archived clients' : 'Show archived clients too');
-  if (!seen.size) { box.replaceChildren(el('p', { class: 'line' }, (findArchived ? 'Nobody matches "' : 'No active client matches "') + q + '".'), more); return; }
-  box.replaceChildren(...[...seen.values()].map((r) => el('button', { class: 'tile' + (r.status === 'active' ? '' : ' archived'), onclick: () => { closeFind(); openClient(r.id); } },
-    el('span', { class: 'tile-main' }, [r.first_name, r.last_name].filter(Boolean).join(' ') + (r.status === 'active' ? '' : ' (archived)')),
-    el('span', { class: 'tile-sub' }, [r.petNames, r.phone, r.lastVisit ? 'last visit ' + shortDate.format(new Date(r.lastVisit)) : 'no visits yet'].filter(Boolean).join(' · ')))), more);
+  if (!seen.size) { box.replaceChildren(el('p', { class: 'line' }, 'Nobody matches "' + q + '".')); return; }
+  box.replaceChildren(...[...seen.values()].map((r) => el('button', { class: 'tile', onclick: () => openClient(r.id) },
+    el('span', { class: 'tile-main' }, [r.first_name, r.last_name].filter(Boolean).join(' ')),
+    el('span', { class: 'tile-sub' }, [r.petNames, r.phone, r.lastVisit ? 'last visit ' + shortDate.format(new Date(r.lastVisit)) : 'no visits yet'].filter(Boolean).join(' · ')))));
 }
 $('find-client').addEventListener('input', () => { clearTimeout(findTimer); findTimer = setTimeout(findClients, 250); });
 
@@ -530,7 +532,8 @@ async function verifyRabies(pet, after) {
 async function openRabiesList() {
   const { data, error } = await db.rpc('staff_rabies_queue');
   if (error) { toast('Could not load: ' + error.message); return; }
-  const rows = data || [];
+  if (!isLead()) await loadMyPetsSoon();
+  const rows = (data || []).filter((r) => isLead() || myPetsSoon.has(r.pet));
   let close;
   const line = (r) => el('button', { class: 'rabies-line', onclick: () => { close(); verifyRabies({ id: r.pet, name: r.name, species: r.species, clinic: r.clinic }, () => openRabiesList()); } },
     el('span', {}, petIcon(r.species) + ' ' + r.name + ' · ' + r.client_name),
@@ -551,9 +554,23 @@ async function openRabiesList() {
   close = sheet('💉 Rabies to verify', ...(kids.length ? kids : [el('p', { class: 'line' }, '✓ Nothing to verify.')]));
 }
 async function countRabies() {
+  if (!isLead()) await loadMyPetsSoon();
   const { data } = await db.rpc('staff_rabies_queue');
-  needs.rabies = (data || []).filter((r) => r.soon).length;
+  let soon = (data || []).filter((r) => r.soon);
+  // Shauntra: only pets on HER visits in the next 2 weeks (Ellice sees everyone's and can verify them for her).
+  if (!isLead()) soon = soon.filter((r) => myPetsSoon.has(r.pet));
+  needs.rabies = soon.length;
   drawNeeds();
+}
+// Pets on my own visits in the next 2 weeks (for Shauntra's rabies count and list).
+let myPetsSoon = new Set();
+async function loadMyPetsSoon() {
+  if (!me || isLead()) return;
+  const now = new Date();
+  const { data } = await db.from('appointments').select('appointment_items ( pet_id ), appointment_staff!inner ( staff_id )')
+    .eq('appointment_staff.staff_id', me.id).eq('status', 'booked')
+    .gte('starts_at', now.toISOString()).lt('starts_at', new Date(now.getTime() + 15 * 86400000).toISOString());
+  myPetsSoon = new Set((data || []).flatMap((a) => a.appointment_items.map((i) => i.pet_id)).filter(Boolean));
 }
 // Staff booking: show the chosen pet's rabies status (booking is never stopped by it, except "not vaccinated").
 async function bookingRabies() {
@@ -1818,13 +1835,16 @@ const RECENT_DAYS = 14;
 async function countToClose() {
   const since = new Date(Date.now() - RECENT_DAYS * 86400000).toISOString();
   const [open, etr, auto, old] = await Promise.all([
-    db.from('appointments').select('id, client_id').eq('status', 'booked').lt('ends_at', new Date().toISOString()).gte('starts_at', since).limit(2000),
+    db.from('appointments').select('id, client_id, appointment_staff ( staff_id )').eq('status', 'booked').lt('ends_at', new Date().toISOString()).gte('starts_at', since).limit(2000),
     db.from('etransfers').select('id', { count: 'exact', head: true }).eq('status', 'check').gte('received_at', since),
     db.from('etransfers').select('id', { count: 'exact', head: true }).eq('status', 'matched').is('reviewed_at', null).gte('received_at', since),
     db.from('appointments').select('id', { count: 'exact', head: true }).eq('status', 'booked').lt('starts_at', since)]);
   const nr = await db.from('etransfers_not_received').select('payment_id', { count: 'exact', head: true });
-  // Goes on the "Needs you" row (same rule as before: last 2 weeks only; the old backlog is under More › To cash out).
-  needs.cash = { n: notPersonal(open.data || []).length, m: etr.count || 0, r: auto.count || 0, k: nr.count || 0 };
+  // Goes in Notifications (last 2 weeks only; the old backlog is still on the full To cash out list).
+  // Shauntra: only her own visits; the e-Transfer checks are Ellice's job (Dec 17).
+  const mine = (a) => (a.appointment_staff || []).some((s) => s.staff_id === me.id);
+  needs.cash = isLead() ? { n: notPersonal(open.data || []).length, m: etr.count || 0, r: auto.count || 0, k: nr.count || 0 }
+    : { n: notPersonal(open.data || []).filter(mine).length, m: 0, r: 0, k: 0 };
   drawNeeds();
 }
 
@@ -1836,14 +1856,16 @@ async function showToClose() {
   const who = (a) => [a.clients?.first_name, a.clients?.last_name].filter(Boolean).join(' ');
   const pets = (a) => [...new Set(a.appointment_items.map((i) => i.pets?.name).filter(Boolean))].join(', ');
   const [open, etr, auto] = await Promise.all([
-    db.from('appointments').select('id, client_id, starts_at, source, clients ( first_name, last_name ), appointment_items ( quoted_price, final_price, pets ( name ) )')
+    db.from('appointments').select('id, client_id, starts_at, source, clients ( first_name, last_name ), appointment_items ( quoted_price, final_price, pets ( name ) ), appointment_staff ( staff_id )')
       .eq('status', 'booked').lt('ends_at', new Date().toISOString()).order('starts_at', { ascending: false }).limit(2000),
     db.from('etransfers').select('id, received_at, amount, sender, note').eq('status', 'check').order('received_at', { ascending: false }),
     db.from('etransfers').select('id, received_at, amount, sender, tip, appointments ( id, starts_at, clients ( first_name, last_name ), appointment_items ( quoted_price, final_price, pets ( name ) ) )')
       .eq('status', 'matched').is('reviewed_at', null).order('received_at', { ascending: false })]);
-  const visits = notPersonal(open.data || []);
+  const lead = isLead();
+  const visits = notPersonal(open.data || []).filter((a) => lead || (a.appointment_staff || []).some((s) => s.staff_id === me.id));
+  if (!lead) { etr.data = []; auto.data = []; }
   const [nrRes, scoreRes] = await Promise.all([
-    db.from('etransfers_not_received').select('payment_id, amount, taken_at, starts_at, first_name, last_name').order('starts_at'),
+    lead ? db.from('etransfers_not_received').select('payment_id, amount, taken_at, starts_at, first_name, last_name').order('starts_at') : Promise.resolve({ data: [] }),
     db.rpc('staff_etransfer_scorecard')]);
   const again = async (fn, args) => {
     const { error } = await db.rpc(fn, args);
@@ -1896,22 +1918,22 @@ async function showToClose() {
   const oldDs = visits.filter((a) => a.source === 'daysmart');
   const before = el('input', { type: 'date' });
   box.replaceChildren(el('div', { class: 'detail-card' },
-    el('div', { class: 'd-head' }, el('h2', {}, 'To cash out'), closeBtn()), msg, score,
+    el('div', { class: 'd-head' }, el('h2', {}, 'To cash out'), closeBtn()), msg, lead ? score : null,
     nrRows.length ? el('h3', {}, '🔔 E-Transfers not received (' + nrRows.length + ')') : null,
     nrRows.length ? el('p', { class: 'line' }, 'Cashed out as e-Transfer at pickup, but no Interac email after 7 days.') : null, ...nrRows,
-    el('h3', {}, '✅ Auto-matched e-Transfers: please check (' + autoRows.length + ')'),
-    autoRows.length ? el('p', { class: 'line' }, 'These cashed out visits by themselves. Check each is the right client and visit. Undo puts everything back.') : el('p', { class: 'muted' }, 'Nothing waiting.'),
+    lead ? el('h3', {}, '✅ Auto-matched e-Transfers: please check (' + autoRows.length + ')') : null,
+    !lead ? null : autoRows.length ? el('p', { class: 'line' }, 'These cashed out visits by themselves. Check each is the right client and visit. Undo puts everything back.') : el('p', { class: 'muted' }, 'Nothing waiting.'),
     ...autoRows, allOk,
-    el('h3', {}, '💸 E-Transfers to check (' + etrBoxes.length + ')'),
+    lead ? el('h3', {}, '💸 E-Transfers to check (' + etrBoxes.length + ')') : null,
     etrBoxes.length ? el('button', { class: 'link', onclick: async () => {
       const { data, error } = await db.rpc('staff_etransfer_retry');
       if (error) { msg.textContent = error.message; return; }
       msg.textContent = data + ' more matched (they are now in the list above to check).'; showToClose(); load();
     } }, '↻ Try matching these again') : null,
-    etrBoxes.length ? null : el('p', { class: 'muted' }, 'None. E-Transfers that match a visit cash it out by themselves.'), ...etrBoxes,
+    etrBoxes.length || !lead ? null : el('p', { class: 'muted' }, 'None. E-Transfers that match a visit cash it out by themselves.'), ...etrBoxes,
     el('h3', {}, '🧾 Visits to cash out (' + visitRows.length + ')'),
     visitRows.length ? null : el('p', { class: 'muted' }, 'All caught up!'), ...visitRows,
-    oldDs.length ? el('details', { class: 'd-box' }, el('summary', {}, 'Old DaySmart visits (' + oldDs.length + '): cash out in one go'),
+    oldDs.length && lead ? el('details', { class: 'd-box' }, el('summary', {}, 'Old DaySmart visits (' + oldDs.length + '): cash out in one go'),
       el('p', { class: 'line' }, 'For tickets DaySmart never closed, paid by card or cash before the new system. Matching e-Transfers cash out first by themselves. Everything still open before this date is cashed out as "paid, method not recorded":'),
       before, el('button', { class: 'secondary', onclick: async () => {
         if (!before.value) { msg.textContent = 'Pick a date.'; return; }
@@ -2665,42 +2687,105 @@ const OPEN_HOUR = 9, CLOSE_HOUR = 20, PX_PER_HOUR = 56;
 // Once per device: switch to the grid; after that whatever they pick last is remembered.
 if (saved('gridDefault', '') !== '1') { remember('view', 'timeline'); remember('dayView', 'timeline'); remember('gridDefault', '1'); }
 let view = saved('view', 'timeline');
-if (!['list', 'timeline', 'month'].includes(view)) view = 'timeline';
+if (!['list', 'timeline', 'month', 'week'].includes(view)) view = 'timeline';
 $('view-list').addEventListener('click', () => { view = 'list'; remember('view', view); remember('dayView', view); load(); });
-// 📅 Calendar tab: back to the calendar, on today. By the hour · List · Month is the switch under the date.
-$('tab-today').addEventListener('click', () => { day = todayInToronto(); load(); });
-// 🔍 Find a client: one search box that drops down under the header (🔍 at the top, or the Clients tab).
-function openFind() {
-  closeMore();
-  $('find-panel').hidden = false;
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  $('find-client').focus();
+// HOME tab: back to the calendar, on today.
+$('tab-today').addEventListener('click', () => { closePages(); day = todayInToronto(); load(); });
+
+// ---------- CLIENTS and MORE: each is its own page (Ellice, Dec 17) ----------
+// They sit UNDER the client/visit cards and the pop-up sheets, so whatever opens from them shows on top,
+// and the bottom tabs stay visible. HOME closes them.
+function setTabOn(which) {
+  for (const [id, k] of [['tab-today', 'home'], ['open-clients', 'clients'], ['open-texts', 'texts'], ['open-more', 'more']]) $(id).classList.toggle('on', which === k);
 }
-function closeFind() { $('find-panel').hidden = true; $('find-client').value = ''; $('find-results').replaceChildren(); findArchived = false; }
-$('open-find').addEventListener('click', () => ($('find-panel').hidden ? openFind() : closeFind()));
-$('close-find').addEventListener('click', closeFind);
-$('open-clients').addEventListener('click', openFind);
-// ☰ More: everything that used to sit on Home (sign out, colour key, salon closed, list/hour) lives here now.
-function closeMore() { $('more-menu').hidden = true; $('open-more').classList.remove('on'); document.body.classList.remove('more-open'); }
-$('open-more').addEventListener('click', (e) => {
-  e.stopPropagation();
-  const m = $('more-menu'); m.hidden = !m.hidden;
-  $('open-more').classList.toggle('on', !m.hidden); document.body.classList.toggle('more-open', !m.hidden);
-});
-document.addEventListener('click', (e) => { if (!$('more-menu').hidden && !e.target.closest('#more-menu, #open-more')) closeMore(); });
-for (const id of ['open-requests', 'open-rabies', 'open-learn', 'open-settings', 'open-cashout', 'open-blocked', 'close-day'])
-  $(id).addEventListener('click', closeMore);
-$('open-settings').addEventListener('click', () => showSettings());
-$('open-rabies').addEventListener('click', () => openRabiesList());
-$('open-cashout').addEventListener('click', () => showToClose());
+const openPageName = () => (!$('clients-page').hidden ? 'clients' : !$('more-page').hidden ? 'more' : 'home');
+function openPage(which) {
+  closeFullScreens();
+  $('clients-page').hidden = which !== 'clients';
+  $('more-page').hidden = which !== 'more';
+  document.body.classList.add('page-open');
+  setTabOn(which);
+}
+function closePages() {
+  $('clients-page').hidden = true; $('more-page').hidden = true;
+  document.body.classList.remove('page-open');
+  setTabOn(document.body.classList.contains('tabs-over') ? 'texts' : 'home');
+}
+// 👤 CLIENTS: search (finds everyone) + Active / Archived lists by last visit.
+$('open-clients').addEventListener('click', () => { openPage('clients'); loadClientList(); });
+function closeFind() { $('find-client').value = ''; $('find-results').replaceChildren(); }
+let clientListMode = 'active';
+$('cl-active').addEventListener('click', () => { clientListMode = 'active'; loadClientList(); });
+$('cl-archived').addEventListener('click', () => { clientListMode = 'archived'; loadClientList(); });
+let clientListToken = 0;
+async function loadClientList() {
+  const token = ++clientListToken;
+  const box = $('client-list');
+  $('cl-active').classList.toggle('on', clientListMode === 'active');
+  $('cl-archived').classList.toggle('on', clientListMode === 'archived');
+  box.replaceChildren(el('p', { class: 'muted' }, 'Loading...'));
+  const now = Date.now();
+  const yearAgo = new Date(now - 365 * 86400000), twoAgo = new Date(now - 730 * 86400000);
+  // Last completed visit per client, last 2 years (read 1,000 rows at a time: the most the database hands back at once).
+  const last = new Map();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db.from('appointments').select('client_id, starts_at').eq('status', 'done')
+      .gte('starts_at', twoAgo.toISOString()).order('starts_at', { ascending: false }).range(from, from + 999);
+    if (token !== clientListToken) return;
+    if (error) { box.replaceChildren(el('p', { class: 'error' }, 'Could not load the clients: ' + error.message)); return; }
+    for (const r of data) if (!last.has(r.client_id)) last.set(r.client_id, r.starts_at);
+    if (data.length < 1000) break;
+  }
+  // A brand-new client with a visit booked but none done yet also counts as active.
+  const { data: upcoming } = await db.from('appointments').select('client_id, starts_at').eq('status', 'booked')
+    .gte('starts_at', new Date(now).toISOString()).order('starts_at').limit(1000);
+  if (token !== clientListToken) return;
+  const next = new Map();
+  for (const r of upcoming || []) if (!next.has(r.client_id)) next.set(r.client_id, r.starts_at);
+  const active = (id) => (last.has(id) && new Date(last.get(id)) >= yearAgo) || (!last.has(id) && next.has(id));
+  const pool = new Set([...last.keys(), ...next.keys()]);
+  const ids = [...pool].filter((id) => !personalClientIds.has(id) && (clientListMode === 'active' ? active(id) : last.has(id) && !active(id)));
+  const people = [];
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data, error } = await db.from('clients').select('id, first_name, last_name, phone, pets ( name, species, status )').in('id', ids.slice(i, i + 150));
+    if (token !== clientListToken) return;
+    if (error) { box.replaceChildren(el('p', { class: 'error' }, 'Could not load the clients: ' + error.message)); return; }
+    people.push(...data);
+  }
+  const name = (c) => [c.first_name, c.last_name].filter(Boolean).join(' ');
+  people.sort((x, y) => (x.last_name || '').localeCompare(y.last_name || '') || (x.first_name || '').localeCompare(y.first_name || ''));
+  box.replaceChildren(
+    el('p', { class: 'mini-label' }, people.length + (clientListMode === 'active' ? ' active clients (a visit in the past 12 months, or a first visit booked)' : ' archived clients (last visit 12 to 24 months ago)')),
+    ...people.map((c) => el('button', { class: 'tile', onclick: () => openClient(c.id) },
+      el('span', { class: 'tile-main' }, name(c) || '(no name)'),
+      el('span', { class: 'tile-sub' }, [(c.pets || []).filter((p) => p.status === 'active').map((p) => petIcon(p.species) + ' ' + p.name).join('  '),
+        last.has(c.id) ? 'last visit ' + shortDate.format(new Date(last.get(c.id))) : next.has(c.id) ? 'first visit ' + shortDate.format(new Date(next.get(c.id))) : ''].filter(Boolean).join(' · ')))));
+}
+// ☰ MORE: Notifications first, then Skin & Coat School, Reports, Blocked clients, Settings.
+function showMore(which) {
+  $('more-home').hidden = which !== 'home'; $('notifs').hidden = which !== 'notifs'; $('settings').hidden = which !== 'settings';
+  $('more-back').hidden = which === 'home';
+  $('more-title').textContent = { home: 'More', notifs: 'Notifications', settings: 'Settings' }[which];
+  if (which === 'notifs') { $('requests').hidden = true; drawNotifs(); }
+  if (which === 'settings') {
+    $('close-day').textContent = 'Mark salon closed on ' + shortDayFmt.format(torontoMidnight(day).getTime() + 12 * 3600000) + ' (weather or emergency)';
+    showSettings();
+  }
+  $('more-page').querySelector('.page-body').scrollTop = 0;
+}
+$('open-more').addEventListener('click', () => { openPage('more'); showMore('home'); });
+$('more-back').addEventListener('click', () => showMore('home'));
+$('open-notifs').addEventListener('click', () => showMore('notifs'));
+$('open-settings').addEventListener('click', () => showMore('settings'));
 $('open-blocked').addEventListener('click', () => showBlocked());
+$('open-reports').addEventListener('click', () => toast('Reports are coming soon: money totals by payment method, HST collected, and by groomer.'));
 // Swipe left/right on the day to change day (like flipping a page). The arrows still work.
 {
   let sx = 0, sy = 0, st = 0;
   const area = $('day');
   area.addEventListener('touchstart', (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); }, { passive: true });
   area.addEventListener('touchend', (e) => {
-    if (view === 'month' || !$('booking').hidden || !e.target.closest('#timeline, #list, #next-up, #day-summary, #empty, #closed-day')) return;
+    if (view === 'month' || view === 'week' || !$('booking').hidden || !e.target.closest('#timeline, #list, #empty, #closed-day')) return;
     if (dragging || Date.now() - dragEnded < 600) return;   // a drag on the grid is not a swipe
     const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
     if (Date.now() - st < 600 && Math.abs(dx) > 70 && Math.abs(dy) < 45) $(dx < 0 ? 'next' : 'prev').click();
@@ -2708,6 +2793,7 @@ $('open-blocked').addEventListener('click', () => showBlocked());
 }
 $('view-timeline').addEventListener('click', () => { view = 'timeline'; remember('view', view); remember('dayView', view); load(); });
 $('view-month').addEventListener('click', () => { view = 'month'; remember('view', view); load(); });
+$('view-week').addEventListener('click', () => { view = 'week'; remember('view', view); load(); });
 
 // ---------- month ----------
 // One square per day: how many appointments and booked hours each groomer has,
@@ -2842,7 +2928,11 @@ function drawTimeline(rows) {
         style: 'top:' + top + 'px;height:' + h + 'px' + (across(a) > 1
           ? ';left:calc(' + (100 * side.get(a.id) / across(a)) + '% + 2px);right:auto;width:calc(' + (100 / across(a)) + '% - 4px)' : ''),
         onclick: () => { if (Date.now() - dragEnded > 500) openSheet(a.id); },
-      }, el('strong', {}, timeFmt.format(new Date(a.starts_at)).replace(/\s?[ap]\.m\./i, '') + ' ' + pets),
+      }, firstVisitClients.has(a.client_id) && a.status !== 'done'
+          ? el('span', { class: 'first-tag' }, 'FIRST VISIT') : null,
+         firstVisitClients.has(a.client_id) && a.status !== 'done'
+          ? el('span', { class: 'first-who' }, [a.clients?.first_name, a.clients?.last_name].filter(Boolean).join(' ')) : null,
+         el('strong', {}, timeFmt.format(new Date(a.starts_at)).replace(/\s?[ap]\.m\./i, '') + ' ' + pets),
          el('span', {}, a.appointment_items.map((i) => i.description).join(' + ')));
       col.append(blockEl); dragBlocks.push([blockEl, a]);
     }
@@ -2875,6 +2965,39 @@ function drawTimeline(rows) {
 }
 let gridScrolledFor = null;
 
+// ---------- week (Dec 17): one slim row per day, Monday to Sunday; tap a day to open it ----------
+async function drawWeekView() {
+  const mon = mondayOf(day);
+  const end = addDays(mon, 7);
+  $('date-label').textContent = 'Week of ' + shortDayFmt.format(torontoMidnight(mon).getTime() + 12 * 3600000).replace(/^\w+,\s*/, '');
+  const box = $('week');
+  box.replaceChildren(el('p', { class: 'muted' }, 'Loading the week...'));
+  const from = torontoMidnight(mon).toISOString(), to = torontoMidnight(end).toISOString();
+  const { data, error } = await db.from('appointments').select('client_id, starts_at, ends_at, status, appointment_staff ( staff_id, staff ( display_name ) )')
+    .gte('starts_at', from).lt('starts_at', to).in('status', ['booked', 'done']).order('starts_at');
+  if (error) { box.replaceChildren(el('p', { class: 'error' }, 'Could not load the week: ' + error.message)); return; }
+  const rows = notPersonal(data || []);
+  const dayKey = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(iso));
+  const names = (showMine ? [me.display_name] : teamList.map((m) => m.display_name)).slice().sort((x, y) => (x === 'Shauntra' ? -1 : y === 'Shauntra' ? 1 : x.localeCompare(y)));
+  const today = todayInToronto();
+  const days = [];
+  for (let d = mon; d < end; d = addDays(d, 1)) {
+    const here = rows.filter((a) => dayKey(a.starts_at) === d);
+    const per = names.map((n) => {
+      const mine = here.filter((a) => a.appointment_staff.some((s) => (s.staff?.display_name || '') === n));
+      const off = workDays && workDays[n] && !workDays[n].has(new Date(d + 'T12:00:00Z').getUTCDay()) && !mine.length;
+      return el('span', { class: 'wk-who ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') },
+        el('b', {}, showMine ? '' : n),
+        off ? ' off' : mine.length ? ' ' + mine.length + (mine.length === 1 ? ' visit' : ' visits') + ' · from ' + timeFmt.format(new Date(mine[0].starts_at)) : ' free');
+    });
+    days.push(el('button', { class: 'wk-day' + (d === today ? ' today' : '') + (d < today ? ' past' : ''),
+      onclick: () => { day = d; view = saved('dayView', 'timeline'); remember('view', view); load(); } },
+      el('span', { class: 'wk-date' }, shortDayFmt.format(torontoMidnight(d).getTime() + 12 * 3600000)),
+      el('span', { class: 'wk-people' }, ...per)));
+  }
+  box.replaceChildren(...days, el('p', { class: 'line' }, 'Tap a day to open it.'));
+}
+
 
 // ---------- personal time ----------
 let personalWho = null;
@@ -2901,27 +3024,26 @@ $('personal-save').addEventListener('click', async () => {
 const KIND_LABEL = { appointment: 'Appointment request', cancel: 'Cancelled online', intake: 'New client', callback: 'Call back', lost_link: 'Lost link', feedback: 'Feedback', other: 'Other' };
 async function countRequests() {
   const { count } = await db.from('requests').select('id', { count: 'exact', head: true }).eq('done', false);
-  $('req-count').hidden = !count; $('req-count').textContent = count || '';
-  // Request reminders go to whoever does the booking (receives_requests). Both can open and answer them.
-  $('more-count').hidden = !count || me?.receives_requests; $('more-count').textContent = count || '';
-  needs.requests = count || 0;
+  // Client requests are Ellice's (she does the booking). They show in More › Notifications.
+  needs.requests = isLead() ? count || 0 : 0;
   drawNeeds();
 }
-$('open-requests').addEventListener('click', () => { const open = $('requests').hidden; $('requests').hidden = !open; $('open-requests').classList.toggle('on', open); if (open) { loadRequests(); $('requests').scrollIntoView({ behavior: 'smooth' }); } });
-$('close-requests').addEventListener('click', () => { $('requests').hidden = true; $('open-requests').classList.remove('on'); });
+function openRequests() {
+  openPage('more'); showMore('notifs');
+  $('requests').hidden = false; loadRequests(); $('requests').scrollIntoView({ behavior: 'smooth' });
+}
+$('close-requests').addEventListener('click', () => { $('requests').hidden = true; });
 
 // ⚙ Settings (Ellice only, Dec 11): the shop-wide switches that used to hide inside Requests.
 async function showSettings() {
-  const box = $('detail');
-  box.hidden = false; document.body.classList.add('detail-open');
-  box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading...')));
+  const box = $('lead-settings');
+  if (!me?.can_track_others) { box.replaceChildren(); return; }
+  box.replaceChildren(el('p', { class: 'muted' }, 'Loading...'));
   const [modeBox, satBox] = await Promise.all([bookingModeControl(), openSaturdaysControl()]);
-  box.replaceChildren(el('div', { class: 'detail-card' },
-    el('div', { class: 'd-head' }, el('h2', {}, '⚙ Settings'), closeBtn()),
+  box.replaceChildren(
     el('section', { class: 'd-box' }, modeBox),
     el('section', { class: 'd-box' }, satBox),
-    el('p', { class: 'line' }, 'Texting on/off and test mode are at the top of Texts.')));
-  box.scrollTop = 0;
+    el('p', { class: 'line' }, 'Texting on/off and test mode are at the top of Texts.'));
 }
 // Online booking setting: approve each one, instant for pets seen in the last 12 weeks, or instant for all.
 async function bookingModeControl() {
@@ -3100,7 +3222,7 @@ function requestCard(r) {
         el('button', { class: 'big finish', onclick: () => answer('approved') }, 'Approve'),
         el('button', { class: 'big deny', onclick: () => answer('denied') }, 'Deny'));
       if (r.clients) buttons.append(el('button', { class: 'link', onclick: () => {
-        $('requests').hidden = true; $('new-appt').click(); setTimeout(() => chooseClient(r.clients), 300);
+        $('requests').hidden = true; closePages(); $('new-appt').click(); setTimeout(() => chooseClient(r.clients), 300);
       } }, 'Open booking for this client'));
     } else {
       buttons.append(
@@ -3159,19 +3281,22 @@ let textThread = null; // { client_id, phone, name }
 // ---------- Needs attention: anything that could quietly go wrong (checked every minute) ----------
 async function checkHealth() {
   if (!me) return;
-  const { data, error } = await db.rpc('staff_system_health');
   const box = $('health-banner');
+  // Only something that's actually broken, and only for Ellice (Dec 17). It's also listed in More › Notifications.
+  if (!isLead()) { box.hidden = true; needs.health = []; return; }
+  const { data, error } = await db.rpc('staff_system_health');
   const items = error ? [{ text: 'The staff screen couldn\'t check the system (' + error.message + '). If this stays, tell Claude.' }] : (data || []);
+  needs.health = items; drawNeeds();
   box.hidden = !items.length;
   if (!items.length) { box.replaceChildren(); return; }
-  // One slim red line; tap it for the details (never hidden behind the "Needs you" row).
+  // One slim red line; tap it for the details.
   const open = box.classList.contains('open');
   box.replaceChildren(
     el('button', { class: 'health-line', onclick: () => { box.classList.toggle('open'); checkHealth(); } },
       el('strong', {}, '⚠ Needs attention'), el('span', { class: 'health-first' }, items.length > 1 ? items.length + ' things' : items[0].text), el('span', { 'aria-hidden': 'true' }, open ? '▴' : '▾')),
     ...(open ? items.map((i) => el('div', { class: 'health-item' }, i.text,
       i.go === 'texts' ? el('button', { class: 'link', onclick: () => openTexts() }, 'Open Texts')
-        : i.go === 'requests' ? el('button', { class: 'link', onclick: () => $('open-requests').click() }, 'Open Requests') : null)) : []));
+        : i.go === 'requests' ? el('button', { class: 'link', onclick: () => openRequests() }, 'Open Requests') : null)) : []));
 }
 async function countTexts() {
   if (!me) return;
@@ -3210,15 +3335,15 @@ async function drawTextSwitch() {
 // Texts and Learn are full screens, but the tabs stay at the bottom so you can jump straight to Day, Month, Clients or More.
 function tabsOver(which) {
   document.body.classList.toggle('tabs-over', !!which);
-  $('open-texts').classList.toggle('on', which === 'texts');
-  $('tab-today').classList.toggle('on', !which);
+  setTabOn(which === 'texts' ? 'texts' : which === 'learn' ? 'more' : openPageName());
 }
 function closeFullScreens() {
   $('texts').hidden = true; $('learn').hidden = true;
   document.body.classList.remove('detail-open'); tabsOver(null);
+  if (!$('more-page').hidden) $('open-more').classList.add('on');
 }
 async function openTexts(client = null) {
-  closeMore(); $('learn').hidden = true;
+  closePages(); $('learn').hidden = true;
   $('texts').hidden = false; document.body.classList.add('detail-open'); tabsOver('texts');
   drawTextSwitch();
   if (client) return openTextThread(client);
@@ -3527,45 +3652,53 @@ $('close-day').addEventListener('click', closeThisDay);
 // a small shared to-do list · the floating + (new appointment, personal time, message, to-do).
 // Nothing here saves, moves or cancels anything by itself: every button opens the screens that already exist.
 // =====================================================================
-const needs = { texts: [], textUnread: 0, textFailed: 0, requests: 0, rabies: 0, cash: null, notes: [], todos: [] };
+// What's waiting for me (Dec 17): counts feed the red badge on MORE; the list is More › Notifications.
+// Ellice sees everything (Shauntra's too, so she can clear them for her); Shauntra sees only her own.
+// Unread texts are the count on the TEXT tab. Nothing here saves anything by itself: each row opens the screen that does.
+const needs = { texts: [], textUnread: 0, textFailed: 0, requests: 0, rabies: 0, cash: null, notes: [], todos: [], health: [] };
 const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+const cashTotal = () => { const c = needs.cash; return c ? c.n + c.m + c.r + c.k : 0; };
+function notifCount() {
+  return (needs.health || []).length + (isLead() && needs.textFailed ? 1 : 0) + (needs.notes || []).length + (needs.requests || 0)
+    + (needs.rabies ? 1 : 0) + (cashTotal() ? 1 : 0) + (needs.todos || []).length;
+}
 function drawNeeds() {
-  const box = $('needs');
+  if (!me) return;
+  const n = notifCount();
+  for (const id of ['more-count', 'notif-count']) { $(id).hidden = !n; $(id).textContent = n || ''; }
+  if (!$('notifs').hidden && !$('more-page').hidden) drawNotifs();
+}
+function drawNotifs() {
+  const box = $('notif-list');
   if (!box || !me) return;
-  const chips = [];
-  const chip = (cls, label, onclick, extra = {}) => chips.push(el('button', { class: 'need ' + cls, onclick, ...extra }, label));
-  // Small chips: icon + number, with the word after it (the word hides on narrow phones to keep one row).
-  const small = (cls, icon, n, word, onclick, extra = {}) => chips.push(el('button', { class: 'need ' + cls, onclick, 'aria-label': n + ' ' + word, title: n + ' ' + word, ...extra },
-    icon + ' ' + n, el('span', { class: 'need-word' }, ' ' + word)));
-  // 💬 Texts: who + the first words of the newest one (Ellice, Dec 11: "show name and preview").
-  if (needs.textUnread) {
-    const t = needs.texts[0];
-    const preview = t ? (t.name || t.phone) + ': ' + (t.last_dir === 'incoming' ? '' : 'You: ') + (t.last_body || '📷 Photo') : 'new texts';
-    chip('wide texts', '💬 ' + (needs.textUnread > 1 ? needs.textUnread + ' · ' : '') + cut(preview, 60),
-      () => (needs.texts.length === 1 ? openTexts({ client_id: t.client_id, phone: t.phone, name: t.name }) : openTexts()),
-      { title: 'Open Texts' });
-  } else if (needs.textFailed) chip('alert', '⚠ ' + needs.textFailed + ' text' + (needs.textFailed === 1 ? '' : 's') + ' not sent', () => openTexts());
-  // ✉ Notes from the other groomer: who + first words. Urgent ones still take over the whole screen.
-  if (needs.notes?.length) {
-    const m = needs.notes[0];
-    chip('wide notes' + (m.author?.display_name === 'Shauntra' ? ' from-shauntra' : ' from-ellice'),
-      '✉ ' + (needs.notes.length > 1 ? needs.notes.length + ' · ' : '') + cut((m.author?.display_name || 'Note') + ': ' + m.body, 60), openNotes);
+  const rows = [];
+  const row = (kind, cls, text, label, go) => rows.push(el('div', { class: 'notif ' + cls },
+    el('div', { class: 'notif-text' }, el('span', { class: 'notif-kind' }, kind), el('span', {}, text)),
+    el('button', { class: 'notif-go', onclick: go }, label)));
+  if (isLead()) {
+    for (const h of needs.health || []) row('SOMETHING IS BROKEN', 'alert', h.text, h.go ? 'Open' : 'Details',
+      () => (h.go === 'texts' ? openTexts() : h.go === 'requests' ? openRequests() : ($('health-banner').classList.add('open'), checkHealth(), window.scrollTo({ top: 0 }))));
+    if (needs.textFailed) row('TEXTS NOT SENT', 'alert', needs.textFailed + (needs.textFailed === 1 ? ' text did not send.' : ' texts did not send.'), 'Open', () => openTexts());
   }
-  // 📥 Requests go to Ellice (she does the booking). Shauntra finds them under More.
-  if (needs.requests && me.receives_requests) small('', '📥', needs.requests, needs.requests === 1 ? 'request' : 'requests', () => $('open-requests').click());
-  // 🧾 Cash out: last 2 weeks (same rule as the old bar). Older backlog: More › To cash out.
+  for (const m of needs.notes || []) {
+    const from = m.author?.display_name || 'Staff';
+    row((m.urgent ? 'URGENT NOTE FROM ' : 'NOTE FROM ') + from.toUpperCase(), from === 'Shauntra' ? 'from-shauntra' : 'from-ellice', m.body, 'Got it',
+      async () => { await db.rpc('ack_staff_message', { p_id: m.id }); loadMessages(); });
+  }
+  if (needs.requests) row('CLIENT REQUESTS', 'ellice', needs.requests + (needs.requests === 1 ? ' request is waiting for an answer.' : ' requests are waiting for an answer.'), 'Open', () => openRequests());
+  if (needs.rabies) row('RABIES TO VERIFY', 'rabies', needs.rabies + (needs.rabies === 1 ? ' pet' : ' pets') + (isLead() ? '' : ' on your visits') + ' in the next 2 weeks.', 'Open', () => openRabiesList());
   const c = needs.cash;
-  if (c && (c.n || c.m || c.r || c.k)) {
-    const total = c.n + c.m + c.r + c.k;
-    const full = [c.n ? c.n + ' visit' + (c.n === 1 ? '' : 's') + ' to cash out' : '', c.m ? c.m + ' e-Transfer' + (c.m === 1 ? '' : 's') + ' to check' : '',
-      c.r ? c.r + ' auto-match' + (c.r === 1 ? '' : 'es') + ' to review' : '', c.k ? c.k + ' e-Transfer' + (c.k === 1 ? '' : 's') + ' not received' : ''].filter(Boolean).join(' · ');
-    small('cash', '🧾', total, c.m || c.r || c.k ? 'to cash out / check' : 'to cash out', () => showToClose(), { id: 'to-close', title: full, 'aria-label': full });
+  if (cashTotal()) {
+    const parts = [c.n ? c.n + ' visit' + (c.n === 1 ? '' : 's') + ' to cash out' : '', c.m ? c.m + ' e-Transfer' + (c.m === 1 ? '' : 's') + ' to check' : '',
+      c.r ? c.r + ' auto-match' + (c.r === 1 ? '' : 'es') + ' to review' : '', c.k ? c.k + ' e-Transfer' + (c.k === 1 ? '' : 's') + ' not received' : ''].filter(Boolean);
+    row('CASH OUT', 'cash', parts.join(' · ') + ' (last 2 weeks).', 'Open', () => showToClose());
   }
-  // 💉 Rabies to verify: photos sent, and visits in the next 2 weeks without a verified record.
-  if (needs.rabies) small('rabies', '💉', needs.rabies, 'rabies to verify', () => openRabiesList());
-  // ☑ To-dos (things the system can't know, e.g. "order Soos cream").
-  if (needs.todos?.length) small('todo', '☑', needs.todos.length, needs.todos.length === 1 ? 'to-do' : 'to-dos', () => openTodos());
-  box.replaceChildren(...(chips.length ? chips : [el('span', { class: 'need-none' }, '✓ All caught up')]));
+  for (const t of needs.todos || []) row('TO-DO', 'todo', t.title, 'Open', () => openTodos());
+  box.replaceChildren(...(rows.length ? rows : [el('p', { class: 'need-none' }, 'All caught up.')]),
+    el('div', { class: 'notif-tools' },
+      el('button', { class: 'link', onclick: () => showToClose() }, isLead() ? 'Full cash out list (older too)' : 'Your cash out list'),
+      el('button', { class: 'link', onclick: () => openRabiesList() }, 'Rabies list'),
+      el('button', { class: 'link', onclick: () => openTodos() }, '+ Add a to-do')));
 }
 
 // 🎂 A pet's birthday within 3 days of the day showing (birth dates on file only).
@@ -3583,94 +3716,9 @@ const petLabel = (p) => (p ? petIcon(p.species) + ' ' + p.name + (birthdayNear(p
 let homeToken = 0;
 async function drawHome(rows) {
   const token = ++homeToken;
-  const today = todayInToronto();
-  const isToday = day === today;
-  const visits = notPersonal(rows).filter((a) => ['booked', 'done'].includes(a.status));
-  const ids = [...new Set(visits.map((a) => a.client_id))];
-  const [bal] = await Promise.all([
-    ids.length ? db.from('balances').select('client_id, amount').in('client_id', ids).eq('status', 'open') : Promise.resolve({ data: [] }),
-    loadTodos()]);
-  if (token !== homeToken) return;
-  const owes = new Map();
-  for (const b of bal.data || []) owes.set(b.client_id, (owes.get(b.client_id) || 0) + Number(b.amount));
-  const owing = (a) => (owes.get(a.client_id) || 0) > 0;
-
-  // 1. One line: "6 visits · first 9:00 a.m. · last pickup about 3:30 p.m." + a quiet heads-up line.
-  const sum = $('day-summary');
-  if (!visits.length) sum.hidden = true;
-  else {
-    const last = visits.reduce((x, a) => (new Date(a.ends_at) > new Date(x.ends_at) ? a : x));
-    const left = isToday ? visits.filter((a) => a.status === 'booked' && !a.ready_at).length : 0;
-    const bdays = [];
-    for (const a of visits) for (const i of a.appointment_items) {
-      const when = birthdayNear(i.pets, day);
-      if (when && !bdays.some((b) => b.name === i.pets.name)) bdays.push({ name: i.pets.name, when });
-    }
-    const nOwe = new Set(visits.filter(owing).map((a) => a.client_id)).size;
-    const nNew = new Set(visits.filter((a) => firstVisitClients.has(a.client_id)).map((a) => a.client_id)).size;
-    const heads = [
-      nOwe ? el('span', { class: 'badge-chip money' }, '💲 ' + nOwe + (nOwe === 1 ? ' client owes a fee' : ' clients owe a fee')) : null,
-      nNew ? el('span', { class: 'badge-chip new' }, '🆕 ' + nNew + (nNew === 1 ? ' first visit' : ' first visits')) : null,
-      ...bdays.map((b) => el('span', { class: 'badge-chip bday' }, '🎂 ' + b.name + "'s birthday " + (b.when === 'today' ? 'today' : b.when))),
-    ].filter(Boolean);
-    sum.hidden = false;
-    sum.replaceChildren(
-      el('p', { class: 'sum-line' }, [visits.length + (visits.length === 1 ? ' visit' : ' visits'), 'first ' + timeFmt.format(new Date(visits[0].starts_at)),
-        'last pickup about ' + timeFmt.format(new Date(last.ends_at)), isToday && left < visits.length ? (left ? left + ' to go' : 'all done') : ''].filter(Boolean).join(' · ')),
-      heads.length ? el('div', { class: 'sum-heads' }, ...heads) : null);
-  }
-
-  // 2. Next up (today only): the visit in progress, or the next one coming in. One tap = the visit sheet.
-  const nu = $('next-up');
-  nu.hidden = true;
-  if (isToday && visits.length) {
-    const now = new Date();
-    const booked = visits.filter((a) => a.status === 'booked');
-    const running = booked.filter((a) => a.arrived_at && !a.ready_at);
-    const coming = booked.filter((a) => !a.arrived_at && !a.ready_at && new Date(a.ends_at) > now);
-    const a = running[0] || coming[0];
-    const after = a ? [...running, ...coming].find((b) => b.id !== a.id && new Date(b.starts_at) >= new Date(a.starts_at)) : null;
-    if (!a) {
-      const waiting = booked.filter((b) => b.ready_at && !b.picked_up_at).length;
-      nu.className = 'next-up done-line'; nu.hidden = false;
-      nu.replaceChildren(el('span', {}, "✓ That's everyone in for today" + (waiting ? ' · ' + waiting + ' ready for pickup' : '')));
-    } else {
-      const mins = minutesBetween(now, a.starts_at);
-      const label = a.arrived_at ? '🔔 In now · ' + minutesBetween(a.arrived_at, now) + ' min so far'
-        : mins > 0 ? 'Next up · in ' + (mins >= 60 ? Math.floor(mins / 60) + ' h ' + (mins % 60 ? (mins % 60) + ' min' : '') : mins + ' min')
-          : 'Next up · was due ' + timeFmt.format(new Date(a.starts_at));
-      const pets = [...new Map(a.appointment_items.filter((i) => i.pets).map((i) => [i.pets.name, i.pets])).values()];
-      const noteCount = pets.reduce((t, p) => t + (p.pet_care_notes || []).length, 0) + (a.notes ? 1 : 0);
-      const badges = el('div', { class: 'sheet-badges' },
-        owing(a) ? el('span', { class: 'badge-chip money' }, '💲 Owes ' + money(owes.get(a.client_id))) : null,
-        firstVisitClients.has(a.client_id) ? el('span', { class: 'badge-chip new' }, '🆕 First visit') : null,
-        noteCount ? el('span', { class: 'badge-chip notes' }, '📌 ' + noteCount + (noteCount === 1 ? ' note' : ' notes')) : null,
-        signupBadge(a.client_id));
-      const steps = stepsBox(a, load);
-      nu.className = 'next-up card k-' + kindOf(a) + (a.arrived_at ? ' running' : '');
-      nu.hidden = false;
-      nu.onclick = (e) => { if (!e.target.closest('button, a')) openSheet(a.id); };
-      nu.replaceChildren(...[
-        el('div', { class: 'nu-label' }, el('span', {}, label), el('span', { class: 'chev', 'aria-hidden': 'true' }, '›')),
-        el('div', { class: 'card-top' },
-          el('span', { class: 'time' }, timeFmt.format(new Date(a.starts_at)) + ' – ' + timeFmt.format(new Date(a.ends_at))),
-          el('span', { class: 'who-tags' }, ...a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean)
-            .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n)))),
-        el('div', { class: 'pet' }, pets.map(petLabel).join('  ') || 'Visit'),
-        el('div', { class: 'svc' }, a.appointment_items.map((i) => i.description).join(' + ') + ' · ' + [a.clients?.first_name, a.clients?.last_name].filter(Boolean).join(' ')),
-        badges.childElementCount ? badges : null,
-        steps,
-        after ? el('div', { class: 'nu-then' }, 'Then ' + timeFmt.format(new Date(after.starts_at)) + ' · ' + after.appointment_items.filter((i) => i.pets).map((i) => petLabel(i.pets)).filter((v, i, l) => l.indexOf(v) === i).join(', ')) : null].filter(Boolean));
-      // ⭐ VIP shows once it's checked (one quick look-up for this one client).
-      db.rpc('staff_rewards', { p_client: a.client_id }).then(({ data }) => {
-        if (token !== homeToken || !data?.member) return;
-        badges.prepend(el('span', { class: 'badge-chip vip' }, '⭐ VIP' + (data.pass_ready ? ' · pass unused' : '')));
-        if (!badges.isConnected) nu.insertBefore(badges, steps || nu.querySelector('.nu-then'));
-      }).catch(() => {});
-    }
-  }
-
-  // 3. Tomorrow peek, under the day: "Tomorrow: 5 visits · first 8:30 a.m. · 1 first visit".
+  const isToday = day === todayInToronto();
+  loadTodos();
+  // Tomorrow peek, under the day (the day summary and Next up card were dropped, Ellice Dec 17): "Tomorrow: 5 visits · first 8:30 a.m. · 1 first visit".
   const peek = $('next-day-peek');
   const nd = addDays(day, 1);
   const { data: nx } = await db.from('appointments').select('client_id, starts_at, appointment_staff ( staff_id )')

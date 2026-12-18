@@ -27,64 +27,37 @@
   </main>
 
   <main id="day" hidden>
-    <!-- Staff Home (screen 2, Dec 11): slim top, one "Needs you" row, next visit on screen without scrolling -->
+    <!-- Staff Home (Dec 17, Ellice): the calendar IS home. Top = brand band + date arrows only;
+         a slim red line only when something is broken (Ellice only). Everything else lives in the 4 bottom tabs. -->
     <header class="home-top">
-      <div class="slim-head">
-        <img src="../images/logo-web.webp" alt="Crzy4k9s &amp; Cats 2" class="slim-logo">
-        <span class="slim-note">Staff only · real client info</span>
-        <button id="open-find" class="icon-btn" aria-label="Find a client or pet">🔍</button>
-      </div>
-      <div id="find-panel" class="find" hidden>
-        <div class="find-row">
-          <input id="find-client" type="search" placeholder="Find a client or pet (name or phone)" autocomplete="off" aria-label="Find a client or pet">
-          <button id="close-find" class="icon-btn" aria-label="Close search">✕</button>
+      <div class="brand-band">
+        <img src="../images/logo-web.webp" alt="Crzy4k9s &amp; Cats 2" class="band-logo">
+        <div class="nav">
+          <button id="prev" aria-label="Previous day">&lsaquo;</button>
+          <button id="today" class="date-label" title="Back to today"><span id="date-label"></span></button>
+          <button id="next" aria-label="Next day">&rsaquo;</button>
         </div>
-        <div id="find-results" class="find-results"></div>
       </div>
       <div id="health-banner" class="health-banner" role="alert" hidden></div>
-      <div class="nav">
-        <button id="prev" aria-label="Previous day">&lsaquo;</button>
-        <button id="today" class="date-label" title="Back to today"><span id="date-label"></span></button>
-        <button id="next" aria-label="Next day">&rsaquo;</button>
-        <span class="mine-seg">
-          <button id="show-mine" class="chip on">Mine</button>
-          <button id="show-all" class="chip">Everyone</button>
-        </span>
+      <div class="cal-bar">
+        <div id="cal-switch" class="cal-seg" role="group" aria-label="Calendar shows">
+          <button id="view-timeline">Day</button>
+          <button id="view-week">Week</button>
+          <button id="view-month">Month</button>
+          <button id="view-list">List</button>
+        </div>
+        <div class="cal-seg" role="group" aria-label="Whose visits">
+          <button id="show-mine">Mine</button>
+          <button id="show-all">All</button>
+        </div>
       </div>
-      <div id="cal-switch" class="cal-switch" role="group" aria-label="Calendar shows">
-        <button id="view-timeline">🕒 By the hour</button>
-        <button id="view-list">☰ List</button>
-        <button id="view-month">📅 Month</button>
-      </div>
-      <div id="needs" class="needs-strip" aria-label="Needs you"></div>
     </header>
     <nav class="staff-tabs four" aria-label="Staff sections">
-      <button id="tab-today" class="on"><span aria-hidden="true">📅</span> Calendar</button>
-      <button id="open-clients"><span aria-hidden="true">👤</span> Clients</button>
-      <button id="open-texts"><span aria-hidden="true">💬</span> Texts <span id="text-count" class="badge" hidden></span></button>
-      <button id="open-more"><span aria-hidden="true">☰</span> More <span id="more-count" class="badge" hidden></span></button>
+      <button id="tab-today" class="on"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/></svg>HOME</button>
+      <button id="open-clients"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg>CLIENTS</button>
+      <button id="open-texts"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>TEXT <span id="text-count" class="badge" hidden></span></button>
+      <button id="open-more"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>MORE <span id="more-count" class="badge" hidden></span></button>
     </nav>
-    <div id="more-menu" class="more-menu" hidden>
-      <button id="open-requests"><span aria-hidden="true">📥</span> Requests from clients <span id="req-count" class="badge" hidden></span></button>
-      <button id="open-rabies"><span aria-hidden="true">💉</span> Rabies to verify</button>
-      <button id="open-cashout"><span aria-hidden="true">🧾</span> To cash out (all)</button>
-      <button id="open-blocked"><span aria-hidden="true">⛔</span> Blocked clients</button>
-      <button id="open-learn"><span aria-hidden="true">📚</span> Skin and Coat School</button>
-      <button type="button" data-install hidden><span aria-hidden="true">📲</span> Add to home screen</button>
-      <button id="open-settings" hidden><span aria-hidden="true">⚙</span> Settings</button>
-      <button id="close-day" class="close-day-btn">🌨 Mark salon closed (weather or emergency)</button>
-      <details id="test-tools" class="test-tools" hidden><summary>🧪 Testing tools</summary>
-        <button id="make-test" class="secondary">Add test appointments to this day</button>
-      </details>
-      <div class="who"><span id="who"></span><button id="sign-out" class="ghost small">Sign out</button></div>
-    </div>
-    <div id="day-summary" class="day-summary" hidden></div>
-    <div id="next-up" hidden></div>
-    <section id="requests" class="card" hidden>
-      <div class="booking-head"><h2>Requests</h2><button id="close-requests" class="link">‹ Back</button></div>
-      <p class="line">Answer appointment requests here. Your reply shows on the client's page and goes to them by text.</p>
-      <div id="request-list"></div>
-    </section>
     <!-- Kept (hidden) so other screens can still open them; the floating + is how you start them. -->
     <div class="two-buttons" hidden>
       <button id="new-appt" class="primary">+ New appointment</button>
@@ -172,6 +145,7 @@
     <div id="month" class="month" hidden></div>
     <section id="list" aria-live="polite"></section>
     <p id="empty" class="muted" hidden>Nothing booked this day.</p>
+    <div id="week" class="week" hidden></div>
     <div id="next-day-peek" class="next-day-peek" hidden></div>
     <button id="fab" class="fab" aria-label="Add: appointment, personal time, message or to-do">+</button>
     <p id="status" class="muted"></p>
@@ -193,6 +167,54 @@
   <div id="learn" class="learn" hidden>
     <div class="learn-bar"><button id="close-learn" class="ghost small">‹ Back to the schedule</button><strong>Skin and Coat School</strong></div>
     <iframe id="learn-frame" title="Skin and Coat School"></iframe>
+  </div>
+  <!-- CLIENTS tab (Dec 17): search finds everyone; the lists go by the last visit
+       (Active = a visit in the past 12 months, Archived = 12 to 24 months ago). -->
+  <div id="clients-page" class="page" hidden>
+    <div class="page-bar"><h2>Clients</h2></div>
+    <div class="page-body">
+      <div id="find-panel" class="find">
+        <label class="mini-label" for="find-client">Find a client or pet</label>
+        <input id="find-client" type="search" placeholder="Name, pet or phone" autocomplete="off">
+        <div id="find-results" class="find-results"></div>
+      </div>
+      <div class="cal-seg wide" role="group" aria-label="Which clients">
+        <button id="cl-active" class="on">Active · 12 months</button>
+        <button id="cl-archived">Archived · 12–24 months</button>
+      </div>
+      <div id="client-list" class="client-list"></div>
+    </div>
+  </div>
+  <!-- MORE tab (Dec 17): its own page. Notifications first, then the rest. -->
+  <div id="more-page" class="page" hidden>
+    <div class="page-bar"><button id="more-back" class="link" hidden>&lsaquo; More</button><h2 id="more-title">More</h2></div>
+    <div class="page-body">
+      <div id="more-home" class="more-list">
+        <button id="open-notifs"><span><strong>Notifications</strong><small>Rabies to verify, requests, cash out, notes, to-dos</small></span><span id="notif-count" class="badge" hidden></span></button>
+        <button id="open-learn"><span><strong>Skin &amp; Coat School</strong><small>The posts clients read</small></span></button>
+        <button id="open-reports"><span><strong>Reports</strong><small>Coming soon: money totals, HST, by groomer</small></span></button>
+        <button id="open-blocked"><span><strong>Blocked clients</strong><small>Who can't book online</small></span></button>
+        <button id="open-settings"><span><strong>Settings</strong><small>Mark salon closed · Add to home screen · Sign out</small></span></button>
+      </div>
+      <div id="notifs" hidden>
+        <div id="notif-list" class="notif-list"></div>
+        <section id="requests" class="card" hidden>
+          <div class="booking-head"><h2>Requests</h2><button id="close-requests" class="link">&lsaquo; Back</button></div>
+          <p class="line">Answer appointment requests here. Your reply shows on the client's page and goes to them by text.</p>
+          <div id="request-list"></div>
+        </section>
+      </div>
+      <div id="settings" hidden>
+        <div class="who"><span id="who"></span></div>
+        <button id="close-day" class="close-day-btn">Mark salon closed (weather or emergency)</button>
+        <button type="button" class="secondary" data-install hidden>Add to home screen</button>
+        <div id="lead-settings"></div>
+        <details id="test-tools" class="test-tools" hidden><summary>Testing tools</summary>
+          <button id="make-test" class="secondary">Add test appointments to this day</button>
+        </details>
+        <button id="sign-out" class="secondary">Sign out</button>
+      </div>
+    </div>
   </div>
   <div id="urgent-overlay" class="urgent-overlay" hidden></div>
   <script type="module" src="app.js"></script>
