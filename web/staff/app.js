@@ -381,12 +381,14 @@ async function openSheet(id) {
   const contact = el('div', { class: 'sheet-contact', hidden: true },
     digits ? el('a', { class: 'd-btn', href: 'tel:' + digits }, '📞 Call ' + (c.phone || '')) : el('p', { class: 'muted' }, 'No phone number on file.'),
     digits ? el('button', { class: 'd-btn', onclick: () => { close(); openTexts({ client_id: a.client_id, phone: c.phone, name }); } }, '💬 Text') : null);
-  const icons = el('div', { class: 'sheet-icons' },
-    booked ? icon('↪', 'Move', () => { close(); openReschedule(a.id); }) : null,
-    booked ? icon('✖', 'Cancel', () => full('cancel')) : null,
-    icon('📝', 'Notes', () => { close(); openNoteSheet({ client: { id: a.client_id, ...c }, pets, appt: a }, () => openSheet(a.id)); }),
+  // The four things you open a visit for (Ellice, Dec 18): Edit, Contact, Cash out, Notes. The rest sits one row down.
+  const canAgain = a.appointment_items.some((i) => i.pet_id);
+  const icons = el('div', { class: 'sheet-icons sheet-main' },
+    booked ? icon('✏️', 'Edit', () => { close(); openEditSheet(a.id); }) : null,
     icon('📞', 'Contact', () => { contact.hidden = !contact.hidden; }),
-    a.appointment_items.some((i) => i.pet_id) ? icon('🔁', 'Book again', () => { close(); bookAgain(a); }) : null);
+    booked ? icon('💳', 'Cash out', () => { close(); openCloseFor = a.id; openDetail(a.id); }) : null,
+    icon('📝', 'Notes', () => { close(); openNoteSheet({ client: { id: a.client_id, ...c }, pets, appt: a }, () => openSheet(a.id)); }),
+    !booked && canAgain ? icon('🔁', 'Book again', () => { close(); bookAgain(a); }) : null);
   const steps = stepsBox(a, () => { close(); load(); openSheet(a.id); });
   close = sheet(pets.map((p) => petIcon(p.species) + ' ' + p.name).join('  ·  ') || 'Visit',
     el('p', { class: 'sheet-when' }, dateFmt.format(new Date(a.starts_at)) + ' · ' + timeFmt.format(new Date(a.starts_at)) + ' – ' + timeFmt.format(new Date(a.ends_at))),
@@ -398,12 +400,37 @@ async function openSheet(id) {
     sheetRabies(a, () => { close(); load(); openSheet(a.id); }),
     steps, icons, contact,
     booked ? el('div', { class: 'small-actions sheet-more-actions' },
+      el('button', { class: 'mini', onclick: () => { close(); openReschedule(a.id); } }, 'Move'),
+      el('button', { class: 'mini', onclick: () => full('cancel') }, 'Cancel'),
+      canAgain ? el('button', { class: 'mini', onclick: () => { close(); bookAgain(a); } }, 'Book again') : null,
       el('button', { class: 'mini', onclick: () => full('noshow') }, 'No-show'),
       el('button', { class: 'mini', onclick: () => full('late') }, 'Late'),
       el('button', { class: 'mini', onclick: () => { close(); openCancelAll({ client: { id: a.client_id, ...c }, pets, pet: pets.length === 1 ? pets[0] : null }); } }, 'Cancel all…')) : null,
     el('button', { class: 'd-btn sheet-full', onclick: () => full() }, 'More about this visit ›'));
 }
 
+// Edit a visit without leaving the calendar: add a pet, add or change a service, add a product,
+// price, length, groomer, note. Same controls and rules as the full visit page.
+async function openEditSheet(id, said) {
+  const { data: a, error } = await db.from('appointments')
+    .select(`id, client_id, starts_at, ends_at, status, notes,
+             clients ( id, first_name, last_name, phone ),
+             appointment_items ( id, description, notes, quoted_price, final_price, planned_minutes, pet_id, service_id, pets ( id, name, species ) ),
+             appointment_staff ( staff_id, staff ( display_name ) )`)
+    .eq('id', id).single();
+  if (error || a.status !== 'booked') { openDetail(id); return; }
+  const pets = [...new Map(a.appointment_items.filter((i) => i.pets).map((i) => [i.pets.id, i.pets])).values()];
+  const total = a.appointment_items.reduce((t, i) => t + Number(i.quoted_price || 0), 0);
+  let close = () => {};
+  const again = (msg) => { close(); load(); openEditSheet(a.id, msg || 'Saved.'); };
+  close = sheet('Edit visit',
+    el('p', { class: 'sheet-when' }, dateFmt.format(new Date(a.starts_at)) + ' · ' + timeFmt.format(new Date(a.starts_at)) + ' – ' + timeFmt.format(new Date(a.ends_at))
+      + ' · ' + a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean).join(' + ')),
+    said ? el('p', { class: 'edit-saved', role: 'status' }, '✓ ' + said) : null,
+    editControls(a, pets, { after: again, sheet: true, move: () => { close(); openReschedule(a.id); } }),
+    el('p', { class: 'd-row total edit-total' }, el('span', {}, 'Total before HST'), el('strong', {}, money(total))),
+    el('button', { class: 'd-btn sheet-full', onclick: () => { close(); openSheet(a.id); } }, 'Done'));
+}
 
 // ---------- Find a client: contact, pets, notes, coming up + past visits ----------
 const visitWhen = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -1889,7 +1916,7 @@ async function openDetail(id) {
   const changes = a.status === 'booked'
     ? el('section', { class: 'd-box d-change' }, el('h3', {}, 'Change this visit'), manageControls(a),
         el('details', { class: 'd-edit', ...(openCloseFor === a.id ? { open: '' } : {}) },
-          el('summary', {}, 'More: ', el('b', {}, 'Cash out · Add service · Length · Groomer · Note')), editControls(a, pets)))
+          el('summary', {}, 'More: ', el('b', {}, 'Cash out · Add pet, service or product · Length · Groomer · Note')), editControls(a, pets)))
     : null;
 
   const awayBox = kind === 'personal' && a.status === 'booked' ? await awaySection(a, section) : null;
@@ -2124,17 +2151,19 @@ async function ensureServices() {
   }
   return bk.services;
 }
-function editControls(a, pets) {
+function editControls(a, pets, opts = {}) {
   const panel = el('div');
   const msg = el('p', { class: 'error' });
   const run = async (fn, args) => {
     msg.textContent = '';
     const { error } = await db.rpc(fn, args);
     if (error) { msg.textContent = error.message; return false; }
-    panel.replaceChildren(); await openDetail(a.id); load(); return true;
+    panel.replaceChildren();
+    if (opts.after) { opts.after(); return true; }
+    await openDetail(a.id); load(); return true;
   };
-  const box = (...kids) => panel.replaceChildren(el('div', { class: 'confirm edit-box' }, ...kids, msg,
-    el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind')));
+  const box = (...kids) => { panel.replaceChildren(el('div', { class: 'confirm edit-box' }, ...kids, msg,
+    el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'))); panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
   const price = (i) => Number(i.quoted_price || 0);
   const clientPets = async () => (await db.from('pets').select('id, name, species').eq('client_id', a.client_id).eq('status', 'active').order('name')).data || pets;
 
@@ -2166,15 +2195,38 @@ function editControls(a, pets) {
     box(el('p', {}, el('strong', {}, 'Change service')), ...f.nodes,
       el('button', { class: 'secondary', onclick: () => run('change_item_service', { p_item: i.id, p_service: f.sel.value, p_needs_level: Number(f.level.value), p_days_late: Number(f.timing.value) }) }, 'Save service'));
   }
-  async function addService() {
-    const all = await clientPets();
+  // Add a pet: one of this client's other pets joins the visit with its own service.
+  async function addPet() {
+    const on = new Set(a.appointment_items.map((i) => i.pet_id).filter(Boolean));
+    const others = (await clientPets()).filter((p) => !on.has(p.id));
+    if (!others.length) {
+      box(el('p', {}, el('strong', {}, 'Add a pet')),
+        el('p', { class: 'line' }, 'Every pet on this client\'s file is already on this visit. A brand new pet is added on the client\'s page first.'),
+        el('button', { class: 'secondary', onclick: () => { document.querySelectorAll('.sheet-back').forEach((b) => b.remove()); openClient(a.client_id); } }, 'Open the client\'s page'));
+      return;
+    }
+    return addService(others, 'Add a pet to this visit');
+  }
+  // Add a take-home product to the visit's bill (same step Cash out uses).
+  async function addProductBox() {
+    const products = (await ensureServices()).filter((x) => x.category === 'retail');
+    if (!products.length) { box(el('p', {}, 'No take-home products are on the menu yet.')); return; }
+    const sel = el('select', {}, ...products.map((x) => el('option', { value: x.id }, x.name.replace(/ \(take home\)$/, '') + ' · ' + money(x.base_price))));
+    const qty = el('input', { type: 'number', min: '1', max: '20', step: '1', value: '1', class: 'qty' });
+    box(el('p', {}, el('strong', {}, 'Add a product')),
+      el('div', { class: 'add-product-row' }, sel, qty,
+        el('button', { class: 'secondary', onclick: () => run('staff_add_product', { p_appointment: a.id, p_service: sel.value, p_qty: Number(qty.value) }) }, 'Add')),
+      el('p', { class: 'line' }, 'It goes on this visit\'s bill. The visit does not get longer.'));
+  }
+  async function addService(only, title) {
+    const all = Array.isArray(only) ? only : await clientPets();
     const petSel = el('select', {}, ...all.map((p) => el('option', { value: p.id }, petIcon(p.species) + ' ' + p.name)));
     const species = () => all.find((p) => p.id === petSel.value)?.species || 'dog';
     let f = await serviceFields(species());
     const slot = el('div', {}, ...f.nodes);
     autoTiming(f.timing, petSel.value, f.sel.value);
     petSel.addEventListener('change', async () => { f = await serviceFields(species()); slot.replaceChildren(...f.nodes); autoTiming(f.timing, petSel.value, f.sel.value); });
-    box(el('p', {}, el('strong', {}, 'Add a service or add-on')), el('label', { class: 'mini-label' }, 'Pet', petSel), slot,
+    box(el('p', {}, el('strong', {}, title || 'Add a service or add-on')), el('label', { class: 'mini-label' }, 'Pet', petSel), slot,
       el('p', { class: 'line' }, 'The appointment gets longer by the service\'s booked time.'),
       el('button', { class: 'secondary', onclick: () => run('add_item', { p_appointment: a.id, p_pet: petSel.value, p_service: f.sel.value, p_needs_level: Number(f.level.value), p_days_late: Number(f.timing.value) }) }, 'Add it'));
   }
@@ -2343,12 +2395,15 @@ function editControls(a, pets) {
   return el('div', {},
     ...lineRows,
     el('div', { class: 'edit-buttons' },
-      el('button', { class: 'chip', onclick: addService }, '+ Add service'),
+      el('button', { class: 'chip', onclick: addPet }, '+ Add pet'),
+      el('button', { class: 'chip', onclick: () => addService() }, '+ Add service'),
+      el('button', { class: 'chip', onclick: addProductBox }, '+ Add product'),
       el('button', { class: 'chip', onclick: changeLength }, 'Length'),
       el('button', { class: 'chip', onclick: changeGroomer }, 'Groomer'),
       el('button', { class: 'chip', onclick: changeNote }, 'Note'),
-      el('button', { class: 'chip', onclick: bookNext }, 'Book next visit (6 wks)'),
-      el('button', { class: 'chip close-chip', onclick: closeOut }, '💳 Cash out')),
+      opts.move ? el('button', { class: 'chip', onclick: opts.move }, 'Move') : null,
+      opts.sheet ? null : el('button', { class: 'chip', onclick: bookNext }, 'Book next visit (6 wks)'),
+      opts.sheet ? null : el('button', { class: 'chip close-chip', onclick: closeOut }, '💳 Cash out')),
     panel);
 }
 
@@ -2949,6 +3004,7 @@ const ICONS = {
   book: '<path d="M12 5v14M5 12h14"/>',
   here: '<path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 003.4 0"/>',
   ready: '<path d="M20 6L9 17l-5-5"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>',
   cashout: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
   helped: '<path d="M12 5v14M5 12h14"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
@@ -2965,7 +3021,7 @@ function ico(name, cls = '') {
   return s;
 }
 // Buttons that used an emoji now get the matching line icon (same button, same action).
-const EMOJI_ICON = { '📝': 'notes', '📞': 'call', '💬': 'text', '🔁': 'again', '👤': 'client', '↪': 'move', '✖': 'cancelall', '🛍️': 'sell', '＋': 'book' };
+const EMOJI_ICON = { '📝': 'notes', '📞': 'call', '💬': 'text', '🔁': 'again', '👤': 'client', '↪': 'move', '✖': 'cancelall', '🛍️': 'sell', '＋': 'book', '✏️': 'edit', '💳': 'cashout' };
 const iconFor = (emoji) => (EMOJI_ICON[emoji] ? ico(EMOJI_ICON[emoji]) : el('span', { 'aria-hidden': 'true' }, emoji));
 // Headings and pop-up titles: no emojis (RULES §8). Pets keep their icon on the visit page header only.
 const calmTitle = (t) => (typeof t !== 'string' ? t
