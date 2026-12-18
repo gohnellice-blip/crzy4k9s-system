@@ -3487,7 +3487,7 @@ $('open-orders').addEventListener('click', () => openProductOrders());
 const METHOD_WORD = { debit: 'Debit', visa: 'Visa', mastercard: 'Mastercard', cash: 'Cash', etransfer: 'e-Transfer', gift_card: 'Gift card', credit: 'Credit (before Visa/Mastercard)', other: 'Other' };
 const KIND_WORD = { groom: 'Grooms', bath_tidy: 'Baths and tidies', nails: 'Nails', program: 'Monthly program', add_on: 'Add-ons', consult: 'Consults', retail: 'Products', other: 'DaySmart or other' };
 const fill = (node, ...kids) => node.replaceChildren(...kids.filter((k) => k != null));
-const rep = { range: 'month', tab: 'summary', from: null, to: null, data: null };
+const rep = { range: 'month', tab: 'summary', from: null, to: null, data: null, names: false };  // names: client names in the Accountant pack (off = references)
 const isoDay = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
 function reportRange(range) {
   const today = isoDay(new Date()), [y, m] = today.split('-').map(Number);
@@ -3498,6 +3498,8 @@ function reportRange(range) {
   if (range === 'week') return [addDays(today, -((dow + 6) % 7)), today]; // weeks start Monday
   if (range === 'month') return [y + '-' + pad(m) + '-01', today];
   if (range === 'lastmonth') { const ly = m === 1 ? y - 1 : y, lm = m === 1 ? 12 : m - 1; return [ly + '-' + pad(lm) + '-01', lastOfMonth(ly, lm)]; }
+  if (range === 'lastquarter') { const q = Math.floor((m - 1) / 3), qy = q === 0 ? y - 1 : y, qs = q === 0 ? 10 : (q - 1) * 3 + 1;
+    return [qy + '-' + pad(qs) + '-01', lastOfMonth(qy, qs + 2)]; }
   if (range === 'year') return [y + '-01-01', today];
   if (range === 'lastyear') return [(y - 1) + '-01-01', (y - 1) + '-12-31'];
   return [rep.from || today, rep.to || today];
@@ -3511,7 +3513,7 @@ async function drawReports() {
   const box = $('reports');
   const [f, t] = reportRange(rep.range);
   rep.from = f; rep.to = t;
-  const chips = el('div', { class: 'rep-chips' }, ...[['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['lastmonth', 'Last month'],
+  const chips = el('div', { class: 'rep-chips' }, ...[['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['lastmonth', 'Last month'], ['lastquarter', 'Last quarter'],
     ['year', 'This year'], ['lastyear', 'Last year'], ['custom', 'Pick dates']].map(([k, label]) =>
     el('button', { class: 'rep-chip' + (rep.range === k ? ' on' : ''), onclick: () => { rep.range = k; drawReports(); } }, label)));
   const custom = rep.range === 'custom' ? (() => {
@@ -3603,7 +3605,15 @@ function drawReportBody() {
           n(p.fees) && p.what === 'visit' ? 'fees ' + money(p.fees) : null, 'HST ' + smoney(p.hst), n(p.tip) ? 'tip ' + smoney(p.tip) : null,
           n(p.refunded) ? 'refunded ' + money(p.refunded) : null].filter(Boolean).join(' · '))), refundAction(p))));
   } else {
+    const namesSeg = isAcct() ? null : el('div', { class: 'seg' }, ...[[false, 'Reference numbers'], [true, 'Client names']].map(([v, t]) =>
+      el('button', { class: v === rep.names ? 'on' : '', onclick: () => { rep.names = v; drawReportBody(); } }, t)));
     fill(body, el('p', { class: 'line' }, 'Each file covers ' + rangeLabel(rep.from, rep.to) + '. CSV files open in Excel, Google Sheets or QuickBooks.'),
+      el('section', { class: 'rep-card' }, el('h3', {}, '📦 Accountant pack'),
+        el('p', { class: 'line' }, 'One file with everything for these dates: summary, every payment, month by month, refunds, gift cards still owed, '
+          + 'what clients still owed at the end, goodwill visits, and a read-me that explains each one. Pick Last month, Last quarter or Last year above.'),
+        namesSeg ? el('p', { class: 'mini-label' }, 'Clients show as') : null, namesSeg,
+        el('p', { class: 'line' }, 'Never in the pack: phone numbers, emails, addresses, pets or notes.'),
+        el('button', { class: 'primary', onclick: repPack }, 'Download the Accountant pack (.zip)')),
       el('button', { class: 'rep-dl', onclick: () => repDownload('summary') }, el('strong', {}, 'Summary for the accountant'), el('small', {}, 'Sales, HST, tips, payment types, by groomer, fees (CSV)')),
       el('button', { class: 'rep-dl', onclick: () => repDownload('payments') }, el('strong', {}, 'Every payment'), el('small', {}, 'Date, client, groomer, services, products, fees, HST, tip, type (CSV)')),
       el('button', { class: 'rep-dl', onclick: () => repDownload('months') }, el('strong', {}, 'Month by month'), el('small', {}, 'One line per month, for year-end (CSV)')),
@@ -3695,21 +3705,103 @@ function repSummaryRows() {
     ['Goodwill by month', 'Visits', 'Full value', 'Paid', 'Value given'],
     ...(d.goodwill.by_month || []).map((x) => [x.month, x.count, csvAmt(x.full_value), csvAmt(x.charged), csvAmt(x.given)])];
 }
+// names: true = client names (staff downloads, or when switched on); false = references only (C-xxxxxx).
+function repPaymentRows(names) {
+  return [['Date', 'Time', 'Visit date', 'Client ref', ...(names ? ['Client'] : []), 'Groomer', 'What', 'Payment type', 'Services', 'Products', 'Fees (HST incl.)', 'HST', 'Tip', 'Tip typed', 'Amount paid', 'Gift card'],
+    ...rep.data.payments.map((p) => { const at = new Date(p.at); return [isoDay(at), at.toLocaleTimeString('en-CA', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }),
+      p.visit_at ? isoDay(new Date(p.visit_at)) : '', p.client_ref || '', ...(names ? [p.client || ''] : []), p.groomer || '', payWhat(p),
+      METHOD_WORD[p.method] || p.method, csvAmt(p.services), csvAmt(p.products), csvAmt(p.fees), csvAmt(p.hst), csvAmt(p.tip), p.tip_typed ? 'yes' : 'no', csvAmt(p.amount), p.gift_card || '']; })];
+}
+const toCsv = (rows) => '\ufeff' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
 function repDownload(which) {
   const d = rep.data; if (!d) return;
   let rows;
   if (which === 'summary') rows = repSummaryRows();
-  else if (which === 'payments') rows = [['Date', 'Time', 'Visit date', 'Client', 'Groomer', 'What', 'Payment type', 'Services', 'Products', 'Fees (HST incl.)', 'HST', 'Tip', 'Tip typed', 'Amount paid', 'Gift card'],
-    ...d.payments.map((p) => { const at = new Date(p.at); return [isoDay(at), at.toLocaleTimeString('en-CA', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }),
-      p.visit_at ? isoDay(new Date(p.visit_at)) : '', p.client || '', p.groomer || '', payWhat(p),
-      METHOD_WORD[p.method] || p.method, csvAmt(p.services), csvAmt(p.products), csvAmt(p.fees), csvAmt(p.hst), csvAmt(p.tip), p.tip_typed ? 'yes' : 'no', csvAmt(p.amount), p.gift_card || '']; })];
-  else rows = [['Month', 'Services', 'Products', 'Fees (HST incl.)', 'HST', 'Tips', 'Money in (payments)', 'Refunds given', 'Gift cards sold', 'Paid with gift cards'],
-    ...d.by_month.map((m) => [m.month, csvAmt(m.services), csvAmt(m.products), csvAmt(m.fees), csvAmt(m.hst), csvAmt(m.tips), csvAmt(m.received), csvAmt(m.refunds), csvAmt(m.gift_cards_sold), csvAmt(m.paid_with_gift_cards)])];
-  const csv = '\ufeff' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  const a = el('a', { href: url, download: 'crzy4k9s-' + which + '-' + rep.from + '-to-' + rep.to + '.csv' });
+  else if (which === 'payments') rows = repPaymentRows(!isAcct() || !d.names_hidden);
+  else rows = repMonthRows();
+  saveBlob(new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' }), 'crzy4k9s-' + which + '-' + rep.from + '-to-' + rep.to + '.csv');
+}
+function saveBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = el('a', { href: url, download: name });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+function repMonthRows() {
+  return [['Month', 'Services', 'Products', 'Fees (HST incl.)', 'HST', 'Tips', 'Money in (payments)', 'Refunds given', 'Gift cards sold', 'Paid with gift cards'],
+    ...rep.data.by_month.map((m) => [m.month, csvAmt(m.services), csvAmt(m.products), csvAmt(m.fees), csvAmt(m.hst), csvAmt(m.tips), csvAmt(m.received), csvAmt(m.refunds), csvAmt(m.gift_cards_sold), csvAmt(m.paid_with_gift_cards)])];
+}
+// 📦 Accountant pack (SH-30): every file for the dates picked, in one .zip, with a read-me.
+function repPack() {
+  const d = rep.data; if (!d) return;
+  const names = isAcct() ? !d.names_hidden : rep.names;
+  const pe = d.period_end || {};
+  // Gift card codes work like cash, so the pack shows only their last 4 characters.
+  const pays = repPaymentRows(names).map((r) => r.map((c) => typeof c === 'string' ? c.replace(/CZ-[A-Z0-9]{2}([A-Z0-9]{4})/g, '…$1') : c));
+  const refundRows = [pays[0], ...pays.slice(1).filter((_, i) => d.payments[i].what === 'refund')];
+  const files = [
+    ['README.txt', packReadme(names)],
+    ['1-summary.csv', toCsv(repSummaryRows())],
+    ['2-every-payment.csv', toCsv(pays)],
+    ['3-month-by-month.csv', toCsv(repMonthRows())],
+    ['4-refunds.csv', toCsv(refundRows)],
+    ['5-gift-cards-owed-' + rep.to + '.csv', toCsv([['Card (last 4)', 'Sold on', 'Card amount', 'Still on the card at ' + rep.to],
+      ...(pe.gift_cards || []).map((g) => [g.card, g.sold_on, csvAmt(g.amount), csvAmt(g.balance)])])],
+    ['6-clients-owed-us-' + rep.to + '.csv', toCsv([['Client ref', 'What', 'Amount (HST included)', 'Owed since'],
+      ...(pe.owing || []).map((o) => [o.client_ref, o.kind === 'other' ? 'Unpaid part of a visit, or other' : FEE_WORD[o.kind] || o.kind, csvAmt(o.amount), o.since])])],
+    ['7-goodwill-visits.csv', toCsv([['Visit date', 'Reason', 'Full value (before HST)', 'Client paid (before HST)', 'Value given', 'Minutes'],
+      ...((d.goodwill && d.goodwill.visits) || []).map((g) => [g.day, GOODWILL_WORD[g.reason] || g.reason, csvAmt(g.full_value), csvAmt(g.charged), csvAmt(g.given), g.minutes])])]];
+  saveBlob(zipFiles(files), 'crzy4k9s-accountant-pack-' + rep.from + '-to-' + rep.to + '.zip');
+}
+function packReadme(names) {
+  return ['Crzy4k9s & Cats 2: accountant pack',
+    'Dates: ' + rep.from + ' to ' + rep.to + ' (Toronto time). Made ' + isoDay(new Date()) + '.', '',
+    'How the numbers work',
+    '- Money counts on the day it was paid, not the visit day. Refunds count on the day given.',
+    '- HST: 13% on services and products. Fees (cancellation, no-show, late) are collected with HST inside them: HST = amount x 13/113.',
+    '- A visit paid only in part: its full HST is recorded on the cash-out day; when the rest is paid later, no HST is counted again.',
+    '- Tips: typed at cash out, or worked out as paid minus the bill. Shown apart from sales.',
+    '- Gift cards: selling one is money in, not a sale, no HST. The visit or product paid with it is the sale (with HST) on the day it is used.',
+    '- Goodwill: visits given free or reduced. Full value is the regular price; value given = full value minus what the client paid, before HST. Counted by visit date.',
+    '- ' + (names ? 'Clients are shown by name and reference.' : 'Clients are shown by reference only (C- and 6 characters). The salon can look any reference up.'),
+    '- Never in this pack: phone numbers, emails, addresses, pets or notes.', '',
+    'Files',
+    '1-summary.csv: totals for the dates: sales, HST, tips, refunds, gift cards, payment types, by groomer, fees, goodwill.',
+    '2-every-payment.csv: one line per payment or refund (refunds are negative).',
+    '3-month-by-month.csv: one line per month.',
+    '4-refunds.csv: refunds only.',
+    '5-gift-cards-owed: gift cards with money still on them at the end of the last day (money owed to clients).',
+    '6-clients-owed-us: fees and unpaid parts of visits still owed to the salon at the end of the last day.',
+    '7-goodwill-visits.csv: each goodwill visit (no names).', '',
+    'Card payments are recorded by type (Debit, Visa, Mastercard) but are not yet matched to TD batch reports.',
+    'Expenses, product purchases and bank records are not in this system.'].join('\r\n');
+}
+// A .zip with no compression (the files are small), so no library is needed.
+const crcTable = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = crcTable[(c ^ b[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+function zipFiles(files) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  const now = new Date();
+  const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  let offset = 0;
+  for (const [name, text] of files) {
+    const nameB = enc.encode(name), data = enc.encode(text), crc = crc32(data);
+    const head = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, dosTime, 2], [12, dosDate, 2], [14, crc, 4], [18, data.length, 4], [22, data.length, 4], [26, nameB.length, 2], [28, 0, 2]]
+      .forEach(([o, v, n]) => n === 4 ? head.setUint32(o, v, true) : head.setUint16(o, v, true));
+    const cd = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, dosTime, 2], [14, dosDate, 2], [16, crc, 4], [20, data.length, 4], [24, data.length, 4],
+     [28, nameB.length, 2], [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, offset, 4]]
+      .forEach(([o, v, n]) => n === 4 ? cd.setUint32(o, v, true) : cd.setUint16(o, v, true));
+    parts.push(head, nameB, data); central.push(cd, nameB);
+    offset += 30 + nameB.length + data.length;
+  }
+  const cdSize = central.reduce((n, x) => n + x.byteLength, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  [[0, 0x06054b50, 4], [4, 0, 2], [6, 0, 2], [8, files.length, 2], [10, files.length, 2], [12, cdSize, 4], [16, offset, 4], [20, 0, 2]]
+    .forEach(([o, v, n]) => n === 4 ? end.setUint32(o, v, true) : end.setUint16(o, v, true));
+  return new Blob([...parts, ...central, end], { type: 'application/zip' });
 }
 function repPrint() {
   if (!rep.data) return;
