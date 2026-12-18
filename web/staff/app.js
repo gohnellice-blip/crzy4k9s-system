@@ -3285,7 +3285,10 @@ async function checkHealth() {
   // Only something that's actually broken, and only for Ellice (Dec 17). It's also listed in More › Notifications.
   if (!isLead()) { box.hidden = true; needs.health = []; return; }
   const { data, error } = await db.rpc('staff_system_health');
-  const items = error ? [{ text: 'The staff screen couldn\'t check the system (' + error.message + '). If this stays, tell Claude.' }] : (data || []);
+  // Red bar = emergencies only (Dec 18): texting down, texts not sending, the timer stopped, or the check itself failing.
+  // Everyday reminders (client requests or texts waiting more than a day) live in Notifications and on the TEXT tab instead.
+  const items = error ? [{ text: 'The staff screen couldn\'t check the system (' + error.message + '). If this stays, tell Claude.' }]
+    : (data || []).filter((i) => i.go !== 'requests' && !/for you to read/.test(i.text || ''));
   needs.health = items; drawNeeds();
   box.hidden = !items.length;
   if (!items.length) { box.replaceChildren(); return; }
