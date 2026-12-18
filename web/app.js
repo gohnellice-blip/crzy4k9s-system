@@ -3282,7 +3282,10 @@ function showAppointments() {
   });
   document.getElementById("ret-none").hidden = visible.length > 0;
   document.getElementById("dash-all").hidden = visible.length < 2;
-  document.getElementById("cancel-all-link").hidden = !returning.appointments.length;
+  // Always there: with no visits booked they can still tell us about a change (a pet who has passed away, a move…).
+  const caLink = document.getElementById("cancel-all-link");
+  caLink.hidden = false;
+  caLink.textContent = returning.appointments.length ? "Cancel all my visits" : "Tell us about a change";
   drawNextVisit(visible);
   showNotifications();
   showPlans();
@@ -3668,8 +3671,12 @@ async function showCancelAll() {
   document.getElementById("ca-pet-box").hidden = true;
   document.getElementById("ca-notice").hidden = true;
   document.getElementById("ca-ack-row").hidden = true;
-  document.getElementById("ca-visits").replaceChildren(bookEl("p", "text-block", "Pick a reason above to see your visits."));
+  const caHas = !!(returning.appointments || []).length;
+  document.querySelector("#screen-cancel-all > h2").textContent = caHas ? "Cancel all your visits" : "Tell us about a change";
+  document.querySelector("#cancel-all-form legend").textContent = caHas ? "Why are you cancelling?" : "What has changed?";
+  document.getElementById("ca-visits").replaceChildren(bookEl("p", "text-block", caHas ? "Pick a reason above to see your visits." : "Pick one above."));
   form.querySelector('button[type="submit"]').disabled = true;
+  form.querySelector('button[type="submit"]').textContent = caHas ? "CANCEL ALL MY VISITS" : "LET US KNOW";
   caPreview = null;
   // Their pets (with ids) for "Which pet?".
   let r; try { r = await callSystem("site_cancel_all_preview", { p: { code: LINK_CODE } }, 15000); } catch (e) { r = null; }
@@ -3697,7 +3704,9 @@ async function caRefresh() {
     ul.append(bookEl("li", null, v.when + (v.pets ? " · " + v.pets : "") + (v.shared ? " (the rest of this visit stays booked)" : "")
       + (Number(v.fee) > 0 ? " · late-cancellation fee " + dollars(v.fee) : "")));
   });
-  list.replaceChildren(r.visits.length ? ul : bookEl("p", "text-block", "There are no upcoming visits to cancel."));
+  // No visits booked: they can still tell us (a pet who has passed away, moving away…). Nothing is cancelled and there is no fee.
+  list.replaceChildren(r.visits.length ? ul : bookEl("p", "text-block", "There are no upcoming visits to cancel. You can still let us know below."));
+  send.textContent = r.visits.length ? "CANCEL ALL MY VISITS" : "LET US KNOW";
   const fee = Number(r.fees_total);
   const note = document.getElementById("ca-notice");
   note.hidden = !r.visits.length;
@@ -3705,9 +3714,10 @@ async function caRefresh() {
     : fee > 0 ? "Visits 48 hours or more away are free to cancel. A visit less than 48 hours away has a late-cancellation fee of " + dollars(fee)
       + " (HST included). It stays on file. We won't reach out asking for payment, but if you ever want to come back, it will need to be paid before booking again."
     : "Your visits are 48 hours or more away, so there's no fee.";
-  document.getElementById("ca-ack-text").textContent = fee > 0 ? "I understand the " + dollars(fee) + " fee stays on file." : "I'd like to cancel these visits.";
-  document.getElementById("ca-ack-row").hidden = !r.visits.length;
-  send.disabled = !r.visits.length;
+  document.getElementById("ca-ack-text").textContent = fee > 0 ? "I understand the " + dollars(fee) + " fee stays on file."
+    : r.visits.length ? "I'd like to cancel these visits." : "Yes, please let the team know.";
+  document.getElementById("ca-ack-row").hidden = false;
+  send.disabled = false;
 }
 document.getElementById("ca-reasons").addEventListener("change", caRefresh);
 document.getElementById("ca-pet").addEventListener("change", caRefresh);
@@ -3717,7 +3727,7 @@ document.getElementById("cancel-all-form").addEventListener("submit", async func
   const status = document.getElementById("ca-status");
   if (!document.getElementById("ca-ack").checked) { status.hidden = false; status.textContent = "Please tick the box above first."; return; }
   const send = event.target.querySelector('button[type="submit"]');
-  send.disabled = true; status.hidden = false; status.textContent = "Cancelling…";
+  send.disabled = true; status.hidden = false; status.textContent = caPreview.visits.length ? "Cancelling…" : "Sending…";
   const why = caReason();
   const petId = CA_PET_REASONS.indexOf(why) !== -1 ? document.getElementById("ca-pet").value : null;
   let r;
@@ -3732,9 +3742,9 @@ document.getElementById("cancel-all-form").addEventListener("submit", async func
   const pet = r.pet || "";
   const names = pet || caPets.map(function (p) { return p.name; }).join(" & ") || "your pet";
   document.getElementById("ca-done-text").textContent = (
-    why === "passed_away" ? "We're so sorry about " + pet + ". " + pet + "'s upcoming visits are cancelled. It was a privilege to care for " + pet + ", and we're thinking of you."
-    : why === "taking_a_break" ? "Your upcoming visits are cancelled. Whenever you're ready, sign in and tap \"Yes, I want to book again\", or text us, and we'll find a time."
-    : (pet ? pet + "'s upcoming visits are cancelled. " : "Your upcoming visits are cancelled. ")
+    why === "passed_away" ? "We're so sorry about " + pet + ". " + (Number(r.cancelled) > 0 ? pet + "'s upcoming visits are cancelled. " : "Thank you for letting us know. ") + "It was a privilege to care for " + pet + ", and we're thinking of you."
+    : why === "taking_a_break" ? (Number(r.cancelled) > 0 ? "Your upcoming visits are cancelled. " : "Thank you for letting us know. ") + "Whenever you're ready, sign in and tap \"Yes, I want to book again\", or text us, and we'll find a time."
+    : (Number(r.cancelled) > 0 ? (pet ? pet + "'s upcoming visits are cancelled. " : "Your upcoming visits are cancelled. ") : "Thank you for letting us know. ")
       + "We're sorry to see you go, and it's been a privilege caring for " + names + ". If you ever want to come back, our door is always open: just sign in and tap \"Yes, I want to book again\", or text us.")
       + (Number(r.fees_total) > 0 && why !== "passed_away" ? " The " + dollars(r.fees_total) + " late-cancellation fee stays on file. We won't reach out asking for payment, but it will need to be paid before booking again." : "");
   const home = document.getElementById("ca-home");
