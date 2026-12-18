@@ -39,52 +39,38 @@
 
   // Who signed it. "Certified" is used only for Ellice's ISB certificate (and pet CPR).
   function signature(by) {
-    if (/^ellice/i.test(by || '')) return ['Ellice, Skin and Coat Specialist', 'Iv San Bernard Pet Skin Academy: Introductory Science certificate'];
+    if (/^ellice/i.test(by || '')) return ['Ellice, Skin and Coat Specialist', 'Certified in Skin and Coat Science through Iv San Bernard\'s Pet Skin Academy · Case Study Mentorship completed'];
     if (/^shauntra/i.test(by || '')) return ['Shauntra, Cat Specialist'];
     return by ? [by] : [];
   }
 
   // ---------- pet outlines (side view, facing right; viewBox 0 0 400 240) ----------
-  // Each shape is drawn twice: a black layer a little bigger, then a white layer, so the pieces join into one outline.
+  // One clean body line per pet, with the far legs in grey behind it (Ellice, Dec 18: redrawn, slimmer).
   const SHAPES = {
     dog: {
-      parts: [
-        ['t', 'M118 106 Q84 92 72 56', 14],
-        ['e', 200, 118, 92, 42],
-        ['p', 'M258 98 L298 54 L326 90 L284 140 Z'],
-        ['c', 305, 68, 28],
-        ['e', 338, 84, 26, 14],
-        ['r', 124, 132, 24, 74, 10], ['r', 158, 136, 22, 70, 10], ['r', 242, 132, 24, 74, 10], ['r', 272, 134, 22, 72, 10],
-        ['e', 138, 206, 17, 7], ['e', 170, 206, 15, 7], ['e', 256, 206, 17, 7], ['e', 285, 206, 15, 7],
-      ],
-      details: '<ellipse cx="290" cy="76" rx="11" ry="24" fill="#fff" stroke="#111" stroke-width="3"/>' +
-        '<circle cx="314" cy="62" r="4" fill="#111"/><ellipse cx="362" cy="80" rx="6" ry="5" fill="#111"/>',
+      back: 'M242 146 L244 200 Q244 207 254 207 L264 207 Q268 203 260 199 L258 148 Z' +
+        'M192 146 Q202 172 196 199 Q196 207 206 207 L214 207 Q218 203 210 199 Q212 174 208 144 Z',
+      body: 'M116 104 Q100 96 92 80 Q86 66 92 62 Q99 62 99 72 Q104 90 118 108 ' +
+        'Q106 136 124 158 Q140 172 147 186 L150 200 Q150 208 161 208 L176 208 Q182 204 174 199 L168 196 Q164 184 170 172 Q180 156 198 146 ' +
+        'Q222 151 246 147 Q262 147 264 158 L265 200 Q265 208 277 208 L292 208 Q297 204 288 199 L283 197 L283 158 ' +
+        'Q285 138 294 122 Q298 106 304 99 Q318 92 332 89 Q352 87 362 81 Q370 75 366 66 Q350 60 334 58 ' +
+        'Q326 50 318 44 Q300 35 286 46 Q264 64 256 90 Q190 92 116 104 Z',
+      details: '<path d="M298 50 Q281 55 283 81 Q290 92 300 80 Q305 64 298 50 Z" fill="#fff" stroke="#111" stroke-width="3" stroke-linejoin="round"/>' +
+        '<circle cx="321" cy="62" r="3.5" fill="#111"/><ellipse cx="364" cy="68" rx="5" ry="4" fill="#111"/>',
     },
     cat: {
-      parts: [
-        ['t', 'M124 126 Q62 128 68 72 Q72 42 96 44', 12],
-        ['e', 200, 132, 80, 36],
-        ['p', 'M248 114 L282 76 L308 100 L274 142 Z'],
-        ['c', 296, 86, 26],
-        ['p', 'M274 72 L278 38 L298 62 Z'], ['p', 'M298 62 L318 40 L318 76 Z'],
-        ['r', 138, 146, 18, 62, 8], ['r', 166, 148, 16, 60, 8], ['r', 238, 146, 18, 62, 8], ['r', 264, 148, 16, 60, 8],
-        ['e', 148, 208, 13, 6], ['e', 175, 208, 12, 6], ['e', 248, 208, 13, 6], ['e', 273, 208, 12, 6],
-      ],
-      details: '<ellipse cx="306" cy="82" rx="4" ry="5" fill="#111"/><path d="M318 94 l5 4 l-6 2 Z" fill="#111"/>' +
-        '<path d="M322 100 l26 -6 M322 103 l27 2 M322 106 l24 9" stroke="#111" stroke-width="1.5" fill="none"/>',
+      tail: 'M130 124 Q84 128 74 100 Q66 72 86 58 Q95 53 97 62 Q83 74 87 98 Q94 116 132 136 Z',
+      back: 'M164 160 L168 200 Q168 207 178 207 L186 207 Q189 203 181 199 L178 160 Z' +
+        'M226 158 L228 200 Q228 207 238 207 L246 207 Q249 203 241 199 L238 158 Z',
+      body: 'M124 126 Q112 142 126 160 Q132 168 134 176 L138 200 Q138 208 148 208 ' +
+        'L158 208 Q163 204 155 200 L152 196 Q150 180 156 166 Q192 162 236 158 L242 162 L244 200 Q244 208 254 208 L264 208 Q269 204 261 200 ' +
+        'L258 196 L258 150 Q266 132 276 120 Q290 112 304 110 Q316 106 318 98 Q318 90 312 86 Q314 76 306 66 L312 44 L292 58 Q284 56 276 58 ' +
+        'L266 40 L264 66 Q256 84 250 104 Q190 110 120 128 Z',
+      details: '<path d="M297 77 Q301 73 305 77 Q301 81 297 77 Z" fill="#111"/><path d="M312 93 l5 3 l-5 2 Z" fill="#111"/>' +
+        '<path d="M316 99 l26 -6 M316 101 l27 2 M316 103 l24 9" stroke="#111" stroke-width="1.5" fill="none"/>' +
+        '<path d="M268 50 L269 62 M306 52 L298 60" stroke="#111" stroke-width="2" fill="none"/>',
     },
   };
-  function layer(parts, under) {
-    const fill = under ? '#111' : '#fff', grow = under ? 6 : 0;
-    return parts.map(function (s) {
-      if (s[0] === 't') return '<path d="' + s[1] + '" fill="none" stroke="' + fill + '" stroke-width="' + (s[2] + grow) + '" stroke-linecap="round"/>';
-      const st = under ? ' stroke="#111" stroke-width="6" stroke-linejoin="round"' : '';
-      if (s[0] === 'e') return '<ellipse cx="' + s[1] + '" cy="' + s[2] + '" rx="' + s[3] + '" ry="' + s[4] + '" fill="' + fill + '"' + st + '/>';
-      if (s[0] === 'c') return '<circle cx="' + s[1] + '" cy="' + s[2] + '" r="' + s[3] + '" fill="' + fill + '"' + st + '/>';
-      if (s[0] === 'r') return '<rect x="' + s[1] + '" y="' + s[2] + '" width="' + s[3] + '" height="' + s[4] + '" rx="' + s[5] + '" fill="' + fill + '"' + st + '/>';
-      return '<path d="' + s[1] + '" fill="' + fill + '"' + st + '/>';
-    }).join('');
-  }
   // marks: [{ x, y, label }] in viewBox units. Numbered red dots.
   function outlineSvg(species, marks) {
     const sh = SHAPES[species === 'cat' ? 'cat' : 'dog'];
@@ -93,7 +79,9 @@
         '<text x="' + m.x + '" y="' + (m.y + 4.5) + '" text-anchor="middle" font-size="13" font-weight="700" fill="#fff" font-family="system-ui, sans-serif">' + (i + 1) + '</text></g>';
     }).join('');
     return '<svg class="as-outline" viewBox="0 0 400 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + (species === 'cat' ? 'Cat' : 'Dog') + ' outline, left side">' +
-      layer(sh.parts, true) + layer(sh.parts, false) + sh.details + dots + '</svg>';
+      '<path d="' + sh.back + '" fill="#ececec" stroke="#111" stroke-width="3" stroke-linejoin="round"/>' +
+      (sh.tail ? '<path d="' + sh.tail + '" fill="#fff" stroke="#111" stroke-width="3.5" stroke-linejoin="round"/>' : '') +
+      '<path d="' + sh.body + '" fill="#fff" stroke="#111" stroke-width="3.5" stroke-linejoin="round"/>' + sh.details + dots + '</svg>';
   }
   function parseMarks(list) {
     return (list || []).map(function (s) {
