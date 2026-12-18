@@ -105,7 +105,12 @@ select pg_temp.check('SH8: first visit after it runs out = grace', private.rabie
 select pg_temp.check('SH8: grace can be groomed', private.rabies_can_groom('expired_grace'));
 select pg_temp.check('SH8: grace is still flagged', private.rabies_flagged('expired_grace'));
 update public.appointments set status = 'done' where id = (select id from rs_visit);
-select pg_temp.check('SH8: the visit after the grace visit = expired', private.rabies_state((select id from rs_pet), current_date + 20) = 'expired');
+select pg_temp.check('SH8: grace visits default to 2', private.rabies_grace_visits() = 2);
+select pg_temp.check('SH8: one visit used, the second is still grace', private.rabies_state((select id from rs_pet), current_date + 20) = 'expired_grace');
+update public.app_settings set value = '1' where key = 'rabies_grace_visits';
+select pg_temp.check('SH8: with 1 grace visit, the visit after it = expired', private.rabies_state((select id from rs_pet), current_date + 20) = 'expired');
+select pg_temp.check('SH8: expired after the grace visits is still only a notice (can groom, flagged)', private.rabies_can_groom('expired') and private.rabies_flagged('expired'));
+update public.app_settings set value = '2' where key = 'rabies_grace_visits';
 update public.appointments set status = 'booked' where id = (select id from rs_visit);
 reset request.jwt.claim.sub;
 
