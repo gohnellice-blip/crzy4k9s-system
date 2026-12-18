@@ -443,13 +443,13 @@ const RABIES_WORDS = { vaccinated: '✓ Vaccinated', vet_note: '✓ Vet note (ca
 const RABIES_STATE = {
   verified: ['ok', '💉 Rabies verified'], exemption: ['ok', '💉 Vet exemption'],
   to_verify: ['warn', '💉 Rabies to verify'], missing: ['warn', '💉 Rabies missing'],
-  expired: ['warn', '💉 Rabies expired'], not_vaccinated: ['stop', '💉 Not vaccinated'],
+  expired: ['warn', '💉 Rabies expired: update needed'], not_vaccinated: ['stop', '💉 Not vaccinated'],
   // SH-8 (Dec 18): young pets and the grace visit after a record runs out.
   young_ok: ['ok', '💉 Young: first vaccines ✓'], young_to_verify: ['warn', '💉 Young: first vaccines to confirm'],
   expired_grace: ['warn', '💉 Rabies expired (grace visit)'],
 };
 // Can this visit start? (Flagged states still show a chip: see RABIES_OK.)
-const RABIES_GROOM = ['verified', 'exemption', 'young_ok', 'expired_grace'];
+const RABIES_GROOM = ['verified', 'exemption', 'young_ok', 'expired_grace', 'expired'];
 const RABIES_HOW = { clinic_call: 'called the clinic', certificate_photo: 'certificate photo', in_person: 'certificate in person' };
 const ymdLabel = (d) => (d ? shortDate.format(new Date(d + 'T12:00:00')) : '');
 async function rabiesStates(petIds, onDay) {
@@ -3497,7 +3497,16 @@ async function rabiesStopControl() {
     if (error) { $('status').textContent = error.message; return; }
     on = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
   } }, t)));
+  // Grace visits after a verified record runs out (her rule, Dec 18): 0 to 6.
+  const g = await db.from('app_settings').select('value').eq('key', 'rabies_grace_visits').maybeSingle();
+  let grace = Number(g.data?.value ?? 2);
+  const graceSeg = el('div', { class: 'seg' }, ...[1, 2, 3].map((v) => el('button', { class: v === grace ? 'on' : '', onclick: async (e) => {
+    const { error } = await db.from('app_settings').upsert({ key: 'rabies_grace_visits', value: v });
+    if (error) { $('status').textContent = error.message; return; }
+    grace = v; for (const b of graceSeg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
+  } }, String(v))));
   return el('div', {}, el('p', { class: 'mini-label' }, 'Rabies booking stop'), seg,
+    el('p', { class: 'mini-label' }, 'Gentle reminder for this many visits after a rabies record runs out (it never stops a visit)'), graceSeg,
     el('p', { class: 'line' }, 'On = staff can\'t book a pet with no rabies info (or not vaccinated) without typing a reason. Already-booked visits are never cancelled.'));
 }
 
