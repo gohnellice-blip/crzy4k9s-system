@@ -2771,3 +2771,17 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .gc-box p.shop-total { margin: 12px 0 0; font-weight: 700; text-align: right; min-height: 1.2em; }
 .shop-pay { margin: 10px 0; justify-content: center; }
 .ao-box .pill { width: 100%; }
+
+/* ---------- App-style kit, stage E (SH-29, Ellice OK'd Dec 18): client site touch-ups ---------- */
+/* "More" toggles are tap rows with a turning arrow instead of small underlined text. Look only. */
+:is(.policy-full, .dash-more, .signin-help, .rewards-how, .ao-more, details.pricing-notice) > summary {
+  list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 0.35rem 0;
+  text-decoration: none; font-family: "Fredoka", system-ui, sans-serif; font-weight: 700; color: var(--black); cursor: pointer; }
+:is(.policy-full, .dash-more, .signin-help, .rewards-how, .ao-more, details.pricing-notice) > summary::-webkit-details-marker { display: none; }
+:is(.policy-full, .dash-more, .signin-help, .rewards-how, .ao-more, details.pricing-notice) > summary::after {
+  content: ""; flex: none; width: 9px; height: 9px; border-right: 2.5px solid var(--red); border-bottom: 2.5px solid var(--red);
+  transform: rotate(45deg); margin: 0 6px 4px 0; transition: transform .15s; }
+:is(.policy-full, .dash-more, .signin-help, .rewards-how, .ao-more, details.pricing-notice)[open] > summary::after { transform: rotate(-135deg); margin-bottom: -4px; }
+.policies-read .policy-full summary { display: none; }
+.as-print-msg { color: var(--red); font-weight: 600; margin: 0.4rem 0 0; }
+.as-print-msg:empty { display: none; }
