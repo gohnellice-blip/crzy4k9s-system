@@ -45,7 +45,7 @@ select private.queue_reminders();
 select pg_temp.check('3-day reminder queued for the visit 72 hours out, naming the pet, groomer and 48-hour cutoff',
   exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-00000000f7d1' and template = 'reminder_3day'
           and status = 'queued' and phone = '+19055550161'
-          and body like 'Hi Texty! Biscuit is booked %with Ellice. Reply C to confirm. Need a change? Please tell us by %: https://crzy4k9s-system.pages.dev/?c=TEXTY23456%'));
+          and body like 'Hi Texty! Biscuit is booked %with Ellice. Reply C to confirm. Need a change? Please tell us by %: https://app.crzy4k9s.ca/?c=TEXTY23456%'));
 select pg_temp.check('1-hour reminder queued for the visit an hour away (unless quiet hours would push it past the visit)',
   exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-00000000f7d2' and template = 'reminder_1hr'
           and status in ('queued', 'skipped')));
