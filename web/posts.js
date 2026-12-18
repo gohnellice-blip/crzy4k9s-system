@@ -2166,7 +2166,7 @@ const POSTS = [
           "We're pet CPR certified",
           "We never force your {pet}, and we'll always tell you about any changes, concerns or signs of stress we notice",
           "We keep a clean, comfortable space with well-maintained, up-to-date tools",
-          "We're always learning and growing our knowledge. Ellice is certified in Introductory Science through Iv San Bernard's Pet Skin Academy, has studied their Case Study Mentorship module, and keeps building on it every day",
+          "We're always learning and growing our knowledge. Ellice holds a Skin and Coat Science certification from Iv San Bernard's Pet Skin Academy, has studied their Case Study Mentorship module, and keeps building on it every day",
           "Shauntra has been grooming cats for over 15 years. She's our resident cat whisperer: calm, patient, and never forceful. She does our full cat grooms. Shauntra and Ellice both offer cat nail trims, and Ellice also offers eye and ear cleaning",
           "We have a combined 35 years of experience as animal professionals",
           "We're long-time Holland Landing locals. We worked at Holland Landing Animal Hospital from 2014 to 2019, and we still partner with them for sedated grooms",
