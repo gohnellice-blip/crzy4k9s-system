@@ -351,7 +351,7 @@ async function openSheet(id) {
   const owing = (fees.data || []).reduce((t, f) => t + Number(f.amount), 0);
   const noteCount = pets.reduce((t, p) => t + (p.pet_care_notes || []).length, 0) + (a.notes ? 1 : 0);
   const badges = [
-    rw.data?.member ? el('span', { class: 'badge-chip vip' }, '⭐ VIP' + (rw.data.pass_ready ? ' · pass unused' : '')) : null,
+    rw.data?.member ? el('span', { class: 'badge-chip vip' }, ico('star'), 'VIP' + (rw.data.pass_ready ? ' · pass unused' : '')) : null,
     owing > 0 ? el('span', { class: 'badge-chip money' }, '💲 Owes ' + money(owing)) : null,
     firstVisitClients.has(a.client_id) ? el('span', { class: 'badge-chip new' }, '🆕 First visit') : null,
     noteCount ? el('span', { class: 'badge-chip notes' }, '📌 ' + noteCount + (noteCount === 1 ? ' note' : ' notes')) : null,
@@ -360,7 +360,7 @@ async function openSheet(id) {
   const digits = (c.phone || '').replace(/\D/g, '');
   let close = () => {};
   const full = (which) => { close(); if (which) openPanelFor = { id: a.id, which }; openDetail(a.id); };
-  const icon = (emoji, label, onclick, extra = {}) => el('button', { class: 'sheet-icon', onclick, ...extra }, el('span', { 'aria-hidden': 'true' }, emoji), label);
+  const icon = (emoji, label, onclick, extra = {}) => el('button', { class: 'sheet-icon', onclick, ...extra }, iconFor(emoji), label);
   const booked = a.status === 'booked';
   const contact = el('div', { class: 'sheet-contact', hidden: true },
     digits ? el('a', { class: 'd-btn', href: 'tel:' + digits }, '📞 Call ' + (c.phone || '')) : el('p', { class: 'muted' }, 'No phone number on file.'),
@@ -700,13 +700,13 @@ async function openClient(id, tab) {
   const noShowOwed = (fees.data || []).some((f) => f.kind === 'no_show_fee');   // can't book online until paid (103)
   const rw = rwRes.data;
   const again = (t) => openClient(id, t);
-  const section = (title, ...kids) => el('section', { class: 'd-box' }, title ? el('h3', {}, title) : null, ...kids);
+  const section = (title, ...kids) => el('section', { class: 'd-box' }, title ? el('h3', {}, calmTitle(title)) : null, ...kids);
   const health = (p) => (Array.isArray(p.pet_health) ? p.pet_health[0] : p.pet_health) || {};
 
   // ---- top card ----
   const badges = [
     c.blocked_at ? el('button', { class: 'badge-chip blocked', onclick: () => { clientTab = 'details'; drawTab(); } }, '⛔ Blocked from booking online ›') : null,
-    rw?.member ? el('span', { class: 'badge-chip vip' }, '⭐ VIP' + (rw.pass_ready ? ' · pass unused' : '')) : null,
+    rw?.member ? el('span', { class: 'badge-chip vip' }, ico('star'), 'VIP' + (rw.pass_ready ? ' · pass unused' : '')) : null,
     owing > 0 ? el('button', { class: 'badge-chip money', onclick: () => openFees(c.id, name, again) }, '💲 Owes ' + money(owing) + (noShowOwed ? ' · can\'t book online until the no-show fee is paid' : '') + ' ›') : null,
     signupBadge(c.id),
     !c.text_consent ? el('span', { class: 'badge-chip quiet' }, '🔕 Texts off') : null,
@@ -714,9 +714,9 @@ async function openClient(id, tab) {
       'Inactive' + (c.inactive_reason ? ' · ' + c.inactive_reason : '') + ' · Make active again ›') : null,
   ].filter(Boolean);
   const cancelAll = (pet) => openCancelAll({ client: c, pets, pet }, again);
-  const round = (emoji, label, attrs) => el(attrs.href ? 'a' : 'button', { class: 'c-round', ...attrs }, el('span', { 'aria-hidden': 'true' }, emoji), label);
+  const round = (emoji, label, attrs) => el(attrs.href ? 'a' : 'button', { class: 'c-round', ...attrs }, iconFor(emoji), label);
   const top = el('div', { class: 'c-top' },
-    el('div', { class: 'c-title' }, el('h2', {}, '👤 ' + name), el('div', { class: 'c-top-right' }, closeBtn())),
+    el('div', { class: 'c-title' }, el('h2', {}, name), el('div', { class: 'c-top-right' }, closeBtn())),
     el('div', { class: 'c-pets' }, ...pets.map((p) => el('button', { class: 'c-pet-chip', onclick: () => { clientTab = 'pets'; drawTab(); } },
       petIcon(p.species) + ' ' + p.name + (birthdayNear(p, todayInToronto()) ? ' 🎂' : '')))),
     badges.length ? el('div', { class: 'sheet-badges' }, ...badges) : null,
@@ -768,7 +768,7 @@ async function openClient(id, tab) {
           el('button', { class: 'chip', onclick: () => openReschedule(next.id, () => again('visits')) }, '↪ Move'),
           el('button', { class: 'chip', onclick: () => cancelAll(null) }, '✖ Cancel all…'),
           el('button', { class: 'chip', onclick: () => openSheet(next.id) }, 'Open ›')))
-        : section(null, el('p', { class: 'line' }, '📅 Nothing booked ahead.')),
+        : section(null, el('p', { class: 'line' }, 'Nothing booked ahead.')),
       later.length ? section('📅 Upcoming (' + later.length + ')', ...later.map(visitLine)) : null,
       section('🕘 Past visits', pastBox, showAll),
       plan,
@@ -779,7 +779,7 @@ async function openClient(id, tab) {
             const { error } = await db.rpc('staff_vip_bandanas', { p_on: !rw.bandanas });
             ev.target.textContent = error ? 'Didn\'t save' : (rw.bandanas ? '✓ Bandanas now off for clients' : '✓ Bandanas back on for clients');
           } }, rw.bandanas ? 'Out of bandanas?' : 'Bandanas back in stock?'))
-        : rw && rw.kept > 0 ? section(null, el('p', { class: 'line' }, '⭐ ' + rw.name + ': ' + rw.kept + ' of ' + rw.needed + ' visits kept on time.')) : null,
+        : rw && rw.kept > 0 ? section(null, el('p', { class: 'line' }, rw.name + ': ' + rw.kept + ' of ' + rw.needed + ' visits kept on time.')) : null,
     ];
   };
 
@@ -1043,7 +1043,7 @@ function stepsBox(a, after) {
   const box = el('div', { class: 'actions steps' });
   if (!a.arrived_at && !a.ready_at) {
     if (d > today) return null;
-    if (d === today) box.append(el('button', { class: 'big here', onclick: async () => { if (await visitStep(a, 'here')) after(); } }, '🔔 Here'));
+    if (d === today) box.append(el('button', { class: 'big here', onclick: async () => { if (await visitStep(a, 'here')) after(); } }, ico('here'), 'Here'));
     if (d < today || new Date(a.ends_at) < new Date()) {
       box.append(
         el('button', { class: 'secondary times-ok', onclick: async () => {
@@ -1055,14 +1055,14 @@ function stepsBox(a, after) {
   } else if (!a.ready_at) {
     box.append(
       el('span', { class: 'clock' }, '🔔 Here ' + t(a.arrived_at) + lateText(a) + ' · ' + minutesBetween(a.arrived_at, new Date()) + ' min so far'),
-      el('button', { class: 'big finish', onclick: async () => { await readyNow(a); after(); } }, '🐾 Ready'),
+      el('button', { class: 'big finish', onclick: async () => { await readyNow(a); after(); } }, ico('ready'), 'Ready'),
       el('button', { class: 'link', onclick: async () => { if (confirm('Undo 🔔 Here?')) { if (await visitStep(a, 'undo_here')) after(); } } }, 'Undo'));
   } else {
     box.append(
       el('span', { class: 'clock' }, '🐾 Ready ' + t(a.ready_at)
         + (a.arrived_at ? ' · ' + minutesBetween(a.arrived_at, a.ready_at) + ' min (booked ' + booked + ')' : '')
         + (a.picked_up_at ? ' · 👋 picked up ' + t(a.picked_up_at) : '')),
-      a.status === 'booked' ? el('button', { class: 'big cashout', onclick: () => { openCloseFor = a.id; openDetail(a.id); } }, '💳 Cash out') : null,
+      a.status === 'booked' ? el('button', { class: 'big cashout', onclick: () => { openCloseFor = a.id; openDetail(a.id); } }, ico('cashout'), 'Cash out') : null,
       el('button', { class: 'link', onclick: async () => { if (confirm('Undo 🐾 Ready?')) { if (await visitStep(a, 'undo_ready')) after(); } } }, 'Undo'));
   }
   return box;
@@ -1081,15 +1081,15 @@ function helpChips(a, after) {
     const open = mine.find((h) => !h.ended_at);
     const mins = mine.filter((h) => h.ended_at).reduce((n, h) => n + minutesBetween(h.started_at, h.ended_at), 0);
     const who = m.id === me.id ? 'I' : m.display_name;
-    const label = open ? '🤝 ' + (m.id === me.id ? 'Helping' : who + ' helping') + ' · ' + minutesBetween(open.started_at, new Date()) + ' min · tap when done'
-      : '🤝 ' + who + ' helped' + (mins ? ' · ' + mins + ' min' : '');
+    const label = open ? (m.id === me.id ? 'Helping' : who + ' helping') + ' · ' + minutesBetween(open.started_at, new Date()) + ' min · tap when done'
+      : who + ' helped' + (mins ? ' · ' + mins + ' min' : '');
     const chip = el('button', { class: 'help-chip ' + (m.display_name === 'Shauntra' ? 'shauntra' : 'ellice') + (open ? ' on' : ''),
       onclick: async () => {
         const { error } = await db.rpc('staff_help', { p_appointment: a.id, p_on: !open, p_staff: m.id });
         if (error) { toast('Could not save: ' + error.message); return; }
         if (open && Date.now() - new Date(open.started_at) < 60000) toast('Tapped by mistake: nothing saved.');
         after();
-      } }, label);
+      } }, open ? null : ico('helped'), label);
     chip.disabled = !today;   // other days: only removing is possible
     chips.push(chip);
     if (mine.length) chips.push(el('button', { class: 'link', onclick: async () => {
@@ -1329,22 +1329,24 @@ async function makeActive(client, pet, after) {
 
 // ---------- VIP: what's due for each pet today ----------
 function vipAlert(a, rw, pets, withStock = true) {
-  const box = el('div', { class: 'alert reward' }, el('strong', {}, '⭐ ' + rw.name + ' (' + rw.kept + ' kept in a row)'));
+  // One line per perk due today, its button(s) on the right (calm screens, Dec 18).
+  const box = el('section', { class: 'd-box d-vip' },
+    el('h3', {}, 'VIP to do today', el('small', {}, rw.kept + ' kept in a row')));
   const here = new Set(pets.map((p) => p.id));
+  const many = pets.length > 1;
+  const give = (p, kind, label) => el('button', { class: 'mini', onclick: async (ev) => {
+    ev.target.disabled = true;
+    const { error } = await db.rpc('staff_vip_given', { p_pet: p.id, p_kind: kind, p_appt: a.id });
+    ev.target.textContent = error ? 'Didn\'t save' : '✓ ' + label;
+  } }, label);
+  const row = (p, text, ...btns) => el('div', { class: 'vip-line' }, el('span', {}, (many ? p.name + ': ' : '') + text), el('span', { class: 'vip-btns' }, ...btns));
   for (const p of (rw.pets || []).filter((x) => here.has(x.id))) {
-    const line = el('div', { class: 'vip-line' });
-    const give = (kind, label) => el('button', { class: 'mini', onclick: async (ev) => {
-      ev.target.disabled = true;
-      const { error } = await db.rpc('staff_vip_given', { p_pet: p.id, p_kind: kind, p_appt: a.id });
-      ev.target.textContent = error ? 'Didn\'t save' : '✓ ' + label;
-    } }, label);
-    if (p.gift_due) line.append(...[el('span', {}, p.name + ': yearly gift due (their choice) '),
-      rw.bandanas ? give('gift_bandana', '🎀 Bandana given') : null, give('gift_balm', '🐾 Paw balm given')].filter(Boolean));
-    if (p.report_due) line.append(el('span', {}, ' ' + p.name + ': yearly skin & coat report due '), give('coat_report', '📋 Report given'));
+    if (p.gift_due) box.append(row(p, 'Yearly gift (their choice)',
+      rw.bandanas ? give(p, 'gift_bandana', 'Bandana given') : null, give(p, 'gift_balm', 'Paw balm given')));
+    if (p.report_due) box.append(row(p, 'Yearly skin & coat report', give(p, 'coat_report', 'Report given')));
     // Birthday month: a birthday photo + birthday bandana at this visit (Ellice, Dec 6). Send the photo with the visit summary.
     if (p.birth_date && !p.birthday_done && Number(p.birth_date.slice(5, 7)) === new Date(a.starts_at).getMonth() + 1)
-      line.append(el('span', {}, ' 🎂 ' + p.name + '\'s birthday month: birthday photo + birthday bandana '), give('birthday', '🎂 Done'));
-    if (line.childNodes.length) box.append(line);
+      box.append(row(p, 'Birthday month: birthday photo + birthday bandana', give(p, 'birthday', 'Done')));
   }
   if (withStock) box.append(el('button', { class: 'mini', onclick: async (ev) => {
     ev.target.disabled = true;
@@ -1764,7 +1766,7 @@ async function openDetail(id) {
   const kind = kindOf(a);
   const digits = (c.phone || '').replace(/\D/g, '');
   const price = a.appointment_items.reduce((t, i) => t + Number(i.final_price ?? i.quoted_price ?? 0), 0);
-  const section = (title, ...kids) => el('section', { class: 'd-box' }, el('h3', {}, title), ...kids);
+  const section = (title, ...kids) => el('section', { class: 'd-box' }, el('h3', {}, calmTitle(title)), ...kids);
   const fact = (label, value, cls = '') => el('div', { class: 'fact ' + cls }, el('span', {}, label), el('strong', {}, value || '—'));
   const owing = (fees.data || []).reduce((t, f) => t + Number(f.amount), 0);
   const again = () => { openDetail(a.id); load(); };
@@ -1772,7 +1774,7 @@ async function openDetail(id) {
   // 1. Header: who, when, what kind, who's grooming.
   const head = el('div', { class: 'd-top' },
     el('div', { class: 'd-top-text' },
-      el('h2', {}, pets.map((p) => petIcon(p.species) + ' ' + p.name).join('  ·  ') || 'No pet listed'),
+      el('h2', {}, ...(pets.length ? pets.flatMap((p, n) => [n ? ' · ' : null, ico(p.species === 'cat' ? 'cat' : 'dog', 'pet-ic'), p.name]) : ['No pet listed'])),
       el('div', { class: 'd-when' }, dateFmt.format(new Date(a.starts_at)) + '  ·  ' + timeFmt.format(new Date(a.starts_at)) + ' – ' + timeFmt.format(new Date(a.ends_at))),
       el('div', { class: 'd-tags' }, kindTag(kind), ...a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean)
         .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n)))),
@@ -1790,7 +1792,7 @@ async function openDetail(id) {
         a.status === 'booked' ? opt('⏰ Offer an earlier time', () => textEarlier(a)) : null,
         dueVisitOpt(a.status === 'done' ? opt('📅 Due for a visit', () => textDueVisit(a)) : null, a.client_id)));
   };
-  const dIcon = (emoji, label, attrs) => el(attrs.href ? 'a' : 'button', { class: 'sheet-icon', ...attrs }, el('span', { 'aria-hidden': 'true' }, emoji), label);
+  const dIcon = (emoji, label, attrs) => el(attrs.href ? 'a' : 'button', { class: 'sheet-icon', ...attrs }, iconFor(emoji), label);
   const actions = el('div', { class: 'sheet-icons d-icons' },
     dIcon('📝', 'Notes', { onclick: () => openNoteSheet({ client: { id: a.client_id, ...c }, pets, appt: a }, () => openDetail(a.id)) }),
     digits ? dIcon('📞', 'Call', { href: 'tel:' + digits }) : null,
@@ -1810,9 +1812,10 @@ async function openDetail(id) {
   // Rewards: members get their perks; others see how close they are.
   const rw = (await db.rpc('staff_rewards', { p_client: a.client_id })).data;
   // ⭐ VIP right in the header, no scrolling (audit plan stage 8).
-  if (rw?.member) head.querySelector('.d-tags')?.append(el('span', { class: 'badge-chip vip' }, '⭐ VIP' + (rw.pass_ready ? ' · pass unused' : '')));
+  if (rw?.member) head.querySelector('.d-tags')?.append(el('span', { class: 'badge-chip vip' }, ico('star'), 'VIP' + (rw.pass_ready ? ' · pass unused' : '')));
   // VIP perks due at THIS visit only; the VIP card (status, bandanas) is on the client page.
-  if (rw?.member) { const v = vipAlert(a, rw, pets, false); if (v.querySelector('.vip-line')) alerts.push(v); }
+  let vipBox = null;
+  if (rw?.member) { const v = vipAlert(a, rw, pets, false); if (v.querySelector('.vip-line')) vipBox = v; }
 
   // New estimate: any price above what the client agreed to needs their OK first.
   if (a.status === 'booked') {
@@ -1836,13 +1839,14 @@ async function openDetail(id) {
     const notes = p.pet_care_notes || [];
     const rcSlot = el('div', { class: 'rc-slot' });
     const rcBtn = ['booked', 'done'].includes(a.status)
-      ? el('button', { class: 'd-btn rc-open', onclick: () => openReportCard(a, p, rcSlot) }, '📨 Visit summary for the client') : null;
+      ? el('button', { class: 'd-btn rc-open', onclick: () => openReportCard(a, p, rcSlot) }, 'Visit summary for the client') : null;
     // A paid Specialist consultation gets the written skin and coat assessment instead (SH-16).
-    if (rcBtn) isPaidConsult(a, p).then((yes) => { if (yes) rcBtn.replaceWith(el('button', { class: 'd-btn rc-open as-open', onclick: () => openAssessment(a, p, rcSlot) }, '🔬 Skin and coat assessment for the client')); });
-    return section(petIcon(p.species) + ' ' + p.name + (p.breed ? ' · ' + p.breed : '') + (p.weight_lbs ? ' · ' + p.weight_lbs + ' lb' : ''),
+    if (rcBtn) isPaidConsult(a, p).then((yes) => { if (yes) rcBtn.replaceWith(el('button', { class: 'd-btn rc-open as-open', onclick: () => openAssessment(a, p, rcSlot) }, 'Skin and coat assessment for the client')); });
+    const sub = [p.breed, p.weight_lbs ? p.weight_lbs + ' lb' : null].filter(Boolean).join(' · ');
+    return section(el('span', {}, p.name, sub ? el('small', {}, sub) : null),
       notes.length ? el('div', { class: 'care-notes' }, ...notes.map((n) =>
         el('div', { class: 'care-note' }, el('span', {}, NOTE_NAMES[n.kind] || 'Note'), n.body.replace(/^(DaySmart checkboxes: |From DaySmart: )/, ''))))
-        : el('p', { class: 'muted' }, 'No 📌 notes for ' + p.name + '.'),
+        : el('p', { class: 'muted' }, 'No notes for ' + p.name + '.'),
       rcBtn, rcSlot,
       el('button', { class: 'link', onclick: () => openClient(a.client_id, 'pets') }, 'Facts, prices, edit › client page'));
   });
@@ -1867,20 +1871,23 @@ async function openDetail(id) {
   // 8. Changes: closed until you ask for them.
   // ✏️ Change this visit: Move / Cancel / No-show / Late in plain sight; edit + cash out one tap away.
   const changes = a.status === 'booked'
-    ? el('section', { class: 'd-box d-change' }, el('h3', {}, '✏️ Change this visit'), manageControls(a),
+    ? el('section', { class: 'd-box d-change' }, el('h3', {}, 'Change this visit'), manageControls(a),
         el('details', { class: 'd-edit', ...(openCloseFor === a.id ? { open: '' } : {}) },
-          el('summary', {}, '💳 Cash out · + Add service · Length · Groomer · Note'), editControls(a, pets)))
+          el('summary', {}, 'More: ', el('b', {}, 'Cash out · Add service · Length · Groomer · Note')), editControls(a, pets)))
     : null;
 
   const awayBox = kind === 'personal' && a.status === 'booked' ? await awaySection(a, section) : null;
   const changeLog = await visitHistory(a, section);
 
-  // Visit things only (screen 3, Dec 12): who/when → steps → 5 icons → alerts → change it → today's services →
-  // pet notes + visit summary → what the client sent for this visit → times → history.
-  // Client, pets' facts, coming up, past visits, plan the year and VIP live on the client page (👤 Client).
-  const card = el('div', { class: 'detail-card k-' + kind }, head, stepsBox(a, again), helpChips(a, again), actions,
-    alerts.length ? el('div', { class: 'alerts' }, ...alerts) : null, awayBox, changes,
-    services, ...petBoxes, fromClient, timesBox, changeLog);
+  // Visit things only (screen 3, Dec 12). Calm layout (Ellice OK'd Dec 18): who/when → Here (+ I helped) → 5 icons →
+  // alerts → VIP to do → today's services → pet notes + visit summary → what the client sent → change it → times, history (folded).
+  // Client, pets' facts, coming up, past visits, plan the year and VIP status live on the client page (Client).
+  const steps = stepsBox(a, again), helped = helpChips(a, again);
+  const timesMissing = !a.arrived_at && !a.ready_at && new Date(a.ends_at) < new Date();
+  const card = el('div', { class: 'detail-card k-' + kind }, head,
+    steps || helped ? el('div', { class: 'd-main' + (steps ? '' : ' only-help') }, steps, helped) : null, actions,
+    alerts.length ? el('div', { class: 'alerts' }, ...alerts) : null, awayBox, vipBox,
+    services, ...petBoxes, fromClient, changes, foldBox(timesBox, timesMissing), foldBox(changeLog, false));
   box.replaceChildren(card);
   box.scrollTop = 0;
 }
@@ -2888,6 +2895,49 @@ const bk = { client: null, pets: [], services: [], pet: null, level: 0, late: 0,
 const CATEGORY_NAMES = { groom: 'Full grooms', bath_tidy: 'Bath & tidy', specialist: 'Specialist', nails: 'Nails', add_on: 'Add-ons', program: 'Programs', consult: 'Consults' };
 const TIMING_HELP = { 0: 'Up to 1 week past 6 weeks.', 10: '8 days to 4 weeks late (+22% of base).', 40: '5 or more weeks late (+55% of base).' };
 const petIcon = (sp) => (sp === 'cat' ? '🐱' : '🐶');
+
+// ---------- Calm staff screens (Dec 18): line icons instead of emojis on buttons and headings ----------
+const ICONS = {
+  notes: '<path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+  call: '<path d="M22 16.9v3a2 2 0 01-2.2 2 19.8 19.8 0 01-8.6-3.1 19.5 19.5 0 01-6-6A19.8 19.8 0 012.1 4.2 2 2 0 014.1 2h3a2 2 0 012 1.7c.1.9.4 1.8.7 2.7a2 2 0 01-.5 2.1L8 9.8a16 16 0 006 6l1.3-1.3a2 2 0 012.1-.4c.9.3 1.8.6 2.7.7a2 2 0 011.7 2z"/>',
+  text: '<path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>',
+  again: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/>',
+  client: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/>',
+  move: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h2"/>',
+  cancel: '<path d="M18 6L6 18M6 6l12 12"/>',
+  cancelall: '<circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/>',
+  sell: '<path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z"/><path d="M3 6h18M16 10a4 4 0 01-8 0"/>',
+  book: '<path d="M12 5v14M5 12h14"/>',
+  here: '<path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 003.4 0"/>',
+  ready: '<path d="M20 6L9 17l-5-5"/>',
+  cashout: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
+  helped: '<path d="M12 5v14M5 12h14"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  cat: '<circle cx="12" cy="13" r="7"/><path d="M9 12h.01M15 12h.01M10.5 15.5c1 .7 2 .7 3 0"/>',
+  dog: '<path d="M5 8c0-2 1-4 3-4l1 3h6l1-3c2 0 3 2 3 4v5a7 7 0 01-14 0z"/><path d="M10 12h.01M14 12h.01M11 15.5h2"/>',
+};
+function ico(name, cls = '') {
+  const s = document.createElement('span');
+  s.className = 'ico' + (cls ? ' ' + cls : '');
+  s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[name] || '') + '</svg>';
+  return s;
+}
+// Buttons that used an emoji now get the matching line icon (same button, same action).
+const EMOJI_ICON = { '📝': 'notes', '📞': 'call', '💬': 'text', '🔁': 'again', '👤': 'client', '↪': 'move', '✖': 'cancelall', '🛍️': 'sell', '＋': 'book' };
+const iconFor = (emoji) => (EMOJI_ICON[emoji] ? ico(EMOJI_ICON[emoji]) : el('span', { 'aria-hidden': 'true' }, emoji));
+// Headings and pop-up titles: no emojis (RULES §8). Pets keep their icon on the visit page header only.
+const calmTitle = (t) => (typeof t !== 'string' ? t
+  : t.replace(/[\p{Extended_Pictographic}\u2190-\u21FF\u2713\u2714\uFE0F\u200D]/gu, '').replace(/\s{2,}/g, ' ').replace(/^[\s·:]+|[\s·]+$/g, '').trim());
+// Fold a section away under its own heading (Times, History).
+function foldBox(box, open) {
+  if (!box) return null;
+  const h = box.querySelector(':scope > h3');
+  const d = el('details', { class: 'd-box d-fold', ...(open ? { open: '' } : {}) }, el('summary', {}, h ? h.textContent : 'More'));
+  if (h) h.remove();
+  d.append(...box.childNodes);
+  return d;
+}
 
 // ---------- what KIND of appointment (the colours used in DaySmart) ----------
 // Groomers keep their own colours on name tags and column headings
@@ -4576,7 +4626,7 @@ function sheet(title, ...kids) {
   const back = el('div', { class: 'sheet-back', onclick: (e) => { if (e.target === back) back.remove(); } });
   const close = () => back.remove();
   back.append(el('div', { class: 'sheet' },
-    el('div', { class: 'sheet-head' }, el('h3', {}, title), el('button', { class: 'sheet-x', 'aria-label': 'Close', onclick: close }, '✕')),
+    el('div', { class: 'sheet-head' }, el('h3', {}, calmTitle(title)), el('button', { class: 'sheet-x', 'aria-label': 'Close', onclick: close }, '✕')),
     ...kids));
   document.body.append(back);
   return close;
