@@ -444,7 +444,12 @@ const RABIES_STATE = {
   verified: ['ok', '💉 Rabies verified'], exemption: ['ok', '💉 Vet exemption'],
   to_verify: ['warn', '💉 Rabies to verify'], missing: ['warn', '💉 Rabies missing'],
   expired: ['warn', '💉 Rabies expired'], not_vaccinated: ['stop', '💉 Not vaccinated'],
+  // SH-8 (Dec 18): young pets and the grace visit after a record runs out.
+  young_ok: ['ok', '💉 Young: first vaccines ✓'], young_to_verify: ['warn', '💉 Young: first vaccines to confirm'],
+  expired_grace: ['warn', '💉 Rabies expired (grace visit)'],
 };
+// Can this visit start? (Flagged states still show a chip: see RABIES_OK.)
+const RABIES_GROOM = ['verified', 'exemption', 'young_ok', 'expired_grace'];
 const RABIES_HOW = { clinic_call: 'called the clinic', certificate_photo: 'certificate photo', in_person: 'certificate in person' };
 const ymdLabel = (d) => (d ? shortDate.format(new Date(d + 'T12:00:00')) : '');
 async function rabiesStates(petIds, onDay) {
@@ -466,7 +471,7 @@ function rabiesFact(p, h, after) {
     const r = m[p.id] || { state: 'missing' };
     box.replaceChildren(el('span', {}, 'Rabies'), rabiesChip(r),
       r.checked_at ? el('small', { class: 'muted' }, ' ' + (RABIES_HOW[r.how] || '') + ', ' + ymdLabel(r.checked_at.slice(0, 10))) : null,
-      r.state !== 'not_vaccinated' ? el('button', { class: 'chip', onclick: () => verifyRabies(pet, after) }, r.state === 'verified' || r.state === 'exemption' ? 'Update' : 'Verify') : null);
+      r.state !== 'not_vaccinated' || (r.four_months && r.four_months > todayInToronto()) ? el('button', { class: 'chip', onclick: () => verifyRabies({ ...pet, four: r.four_months }, after) }, r.state === 'verified' || r.state === 'exemption' ? 'Update' : 'Verify') : null);
   });
   return box;
 }
@@ -476,16 +481,16 @@ async function markRabies(rows, day) {
   for (const a of rows) {
     const card = document.getElementById('appt-' + a.id);
     if (!card || a.arrived_at) continue;
-    const chips = a.appointment_items.filter((i) => i.pet_id && m[i.pet_id] && !['verified', 'exemption'].includes(m[i.pet_id].state))
+    const chips = a.appointment_items.filter((i) => i.pet_id && m[i.pet_id] && !RABIES_OK.includes(m[i.pet_id].state))
       .filter((i, n, all) => all.findIndex((x) => x.pet_id === i.pet_id) === n)
-      .map((i) => rabiesChip(m[i.pet_id], () => verifyRabies({ id: i.pet_id, name: i.pets?.name || 'Pet', species: i.pets?.species, clinic: m[i.pet_id].clinic }, load)));
+      .map((i) => rabiesChip(m[i.pet_id], () => verifyRabies({ id: i.pet_id, name: i.pets?.name || 'Pet', species: i.pets?.species, clinic: m[i.pet_id].clinic, four: m[i.pet_id].four_months }, load)));
     card.querySelector('.rabies-row')?.remove();
     if (chips.length) card.querySelector('.meta')?.after(el('div', { class: 'rabies-row' }, ...chips));
   }
 }
 // Day grid (Dec 18, SH-8): a small 💉 on every visit not yet started whose pet's rabies isn't confirmed.
 // Amber = to verify / no info; red = not vaccinated. Tapping the visit opens it; the sheet shows the chips.
-const RABIES_OK = ['verified', 'exemption'];
+const RABIES_OK = ['verified', 'exemption', 'young_ok'];
 async function markRabiesGrid(rows, onDay) {
   const m = await rabiesStates(rows.flatMap((a) => a.appointment_items.map((i) => i.pet_id)), onDay);
   for (const a of rows) {
@@ -509,10 +514,13 @@ function sheetRabies(a, after) {
     const todo = items.filter((i) => m[i.pet_id] && !RABIES_OK.includes(m[i.pet_id].state));
     const chips = todo.map((i) => {
       const chip = rabiesChip(m[i.pet_id], m[i.pet_id].state === 'not_vaccinated' ? null
-        : () => verifyRabies({ id: i.pet_id, name: i.pets?.name || 'Pet', species: i.pets?.species, clinic: m[i.pet_id].clinic }, after));
+        : () => verifyRabies({ id: i.pet_id, name: i.pets?.name || 'Pet', species: i.pets?.species, clinic: m[i.pet_id].clinic, four: m[i.pet_id].four_months }, after));
       return items.length > 1 ? el('span', {}, petIcon(i.pets?.species) + ' ' + (i.pets?.name || '') + ' ', chip) : chip;
     });
     if (chips.length) box.replaceChildren(...chips);
+    if (chips.length) db.rpc('staff_rabies_overrides', { p_appointment: a.id }).then(({ data }) => {
+      for (const o of data || []) box.append(el('small', { class: 'muted' }, '💉 Override (' + (o.stage === 'here' ? 'Here' : 'booking') + '): ' + o.reason + ' · ' + (o.by || 'staff')));
+    });
   });
   return box;
 }
@@ -521,13 +529,25 @@ async function rabiesStop(a) {
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(a.starts_at));
   const items = (a.appointment_items || []).filter((i) => i.pet_id);
   const m = await rabiesStates(items.map((i) => i.pet_id), day);
-  const todo = items.filter((i, n) => items.findIndex((x) => x.pet_id === i.pet_id) === n && m[i.pet_id] && !['verified', 'exemption'].includes(m[i.pet_id].state));
+  const todo = items.filter((i, n) => items.findIndex((x) => x.pet_id === i.pet_id) === n && m[i.pet_id] && !RABIES_GROOM.includes(m[i.pet_id].state));
   let close;
+  // Staff can override any stop (SH-8): one line on why, kept with their name. The visit stays flagged.
+  const why = el('input', { type: 'text', maxlength: '300', placeholder: 'Why, e.g. vet confirmed by phone, paperwork to follow' });
+  const msg = el('p', { class: 'error' });
   close = sheet('💉 Rabies first',
     el('p', { class: 'line' }, 'This visit can\'t start until rabies is verified, valid through ' + ymdLabel(day) + '.'),
     ...todo.map((i) => el('div', { class: 'rabies-q' },
       el('strong', {}, petIcon(i.pets?.species) + ' ' + (i.pets?.name || 'Pet')), rabiesChip(m[i.pet_id]),
-      el('button', { class: 'chip', onclick: () => { close(); verifyRabies({ id: i.pet_id, name: i.pets?.name || 'Pet', species: i.pets?.species, clinic: m[i.pet_id].clinic }, load); } }, 'Verify'))));
+      el('button', { class: 'chip', onclick: () => { close(); verifyRabies({ id: i.pet_id, name: i.pets?.name || 'Pet', species: i.pets?.species, clinic: m[i.pet_id].clinic, four: m[i.pet_id].four_months }, load); } }, 'Verify'))),
+    el('details', { class: 'c-more-inline' }, el('summary', {}, 'Override for this visit'),
+      el('label', { class: 'mini-label' }, 'Reason (required)', why),
+      el('button', { class: 'secondary', onclick: async (e) => {
+        msg.textContent = ''; e.currentTarget.disabled = true;
+        const { data, error } = await db.rpc('staff_rabies_override', { p_appointment: a.id, p_reason: why.value });
+        e.currentTarget.disabled = false;
+        if (error || !data?.ok) { msg.textContent = error ? 'Could not save: ' + error.message : data.message; return; }
+        close(); toast('Override kept'); if (await visitStep(a, 'here')) load();
+      } }, 'Override and start the visit'), msg));
 }
 // The verify card.
 async function verifyRabies(pet, after) {
@@ -555,8 +575,23 @@ async function verifyRabies(pet, after) {
     el('label', { class: 'mini-label' }, 'Note', note),
     el('button', { class: 'secondary', onclick: (e) => save('exemption', e.currentTarget) }, 'Vet exemption note seen (date above = review date)'),
     el('button', { class: 'secondary', onclick: (e) => save('no_record', e.currentTarget) }, 'Clinic has no record (needs a note)'));
+  // Young pets (under 4 months): clinic + first set of vaccines is enough (SH-8).
+  const young = pet.four && pet.four > todayInToronto();
+  const clinicIn = el('input', { type: 'text', maxlength: '120', placeholder: 'Vet clinic', value: pet.clinic || '' });
+  const firstVax = async (outcome, btn) => {
+    msg.textContent = ''; btn.disabled = true;
+    const { data, error } = await db.rpc('staff_first_vaccines', { p_pet: pet.id, p_outcome: outcome, p_how: outcome === 'verified' ? how : null, p_clinic: clinicIn.value.trim() || null });
+    btn.disabled = false;
+    if (error || !data?.ok) { msg.textContent = error ? 'Could not save: ' + error.message : data.message; return; }
+    close(); toast(outcome === 'verified' ? 'First vaccines confirmed ✓' : 'Kept: first vaccines to confirm'); countRabies(); after?.();
+  };
+  const youngBox = young ? el('div', { class: 'd-box' },
+    el('p', { class: 'line' }, 'Young: turns 4 months on ' + ymdLabel(pet.four) + '. Until then the clinic + first set of vaccines is enough.'),
+    el('label', { class: 'mini-label' }, 'Vet clinic', clinicIn),
+    el('button', { class: 'primary', onclick: (e) => firstVax('verified', e.currentTarget) }, 'First vaccines confirmed (how below)'),
+    el('button', { class: 'secondary', onclick: (e) => firstVax('said', e.currentTarget) }, 'Owner says first vaccines are done')) : null;
   const close = sheet('💉 ' + petIcon(pet.species) + ' ' + pet.name + ': rabies',
-    el('p', { class: 'line' }, 'Clinic: ' + (pet.clinic || 'not on file')),
+    el('p', { class: 'line' }, 'Clinic: ' + (pet.clinic || 'not on file')), youngBox,
     signed ? el('a', { href: signed, target: '_blank', rel: 'noopener' }, photo.toLowerCase().endsWith('.pdf') ? 'Open the certificate (PDF)' : el('img', { src: signed, alt: 'Certificate', class: 'upload-thumb' })) : null,
     el('div', { class: 'mini-label' }, 'How did you confirm it?'), hows,
     el('label', { class: 'mini-label' }, 'Valid until (required)', until),
@@ -570,9 +605,9 @@ async function openRabiesList() {
   if (!isLead()) await loadMyPetsSoon();
   const rows = (data || []).filter((r) => isLead() || myPetsSoon.has(r.pet));
   let close;
-  const line = (r) => el('button', { class: 'rabies-line', onclick: () => { close(); verifyRabies({ id: r.pet, name: r.name, species: r.species, clinic: r.clinic }, () => openRabiesList()); } },
+  const line = (r) => el('button', { class: 'rabies-line', onclick: () => { close(); verifyRabies({ id: r.pet, name: r.name, species: r.species, clinic: r.clinic, four: r.four_months }, () => openRabiesList()); } },
     el('span', {}, petIcon(r.species) + ' ' + r.name + ' · ' + r.client_name),
-    el('span', { class: 'muted' }, r.section === 'expiring' ? 'runs out ' + ymdLabel(r.until) : r.next_visit ? 'visit ' + ymdLabel(r.next_visit) : r.photo ? 'photo sent' : 'asked us to call'),
+    el('span', { class: 'muted' }, r.section === 'turning4' ? '4 months on ' + ymdLabel(r.four_months) : r.section === 'expiring' ? 'runs out ' + ymdLabel(r.until) : r.next_visit ? 'visit ' + ymdLabel(r.next_visit) : r.photo ? 'photo sent' : 'asked us to call'),
     el('span', { class: 'chev', 'aria-hidden': 'true' }, '›'));
   const head = (t) => el('h4', { class: 'rabies-head' }, t);
   const kids = [];
@@ -586,6 +621,8 @@ async function openRabiesList() {
   for (const c of clinics) {
     kids.push(el('div', { class: 'rabies-clinic' }, el('strong', {}, c || 'No clinic on file')), ...visits.filter((r) => r.clinic === c).map(line));
   }
+  const four = rows.filter((r) => r.section === 'turning4');
+  if (four.length) kids.push(head('Turning 4 months: ask for rabies (' + four.length + ')'), ...four.map(line));
   const out = rows.filter((r) => r.section === 'expiring');
   if (out.length) kids.push(head('Running out in 30 days'), ...out.map(line));
   close = sheet('💉 Rabies to verify', ...(kids.length ? kids : [el('p', { class: 'line' }, '✓ Nothing to verify.')]));
@@ -597,8 +634,9 @@ async function countRabies() {
   // Shauntra: only pets on HER visits in the next 2 weeks (Ellice sees everyone's and can verify them for her).
   if (!isLead()) soon = soon.filter((r) => myPetsSoon.has(r.pet));
   // No rabies info at all (Dec 18, SH-8) is its own row, ahead of "to verify".
-  needs.rabiesMissing = soon.filter((r) => r.state === 'missing').length;
-  needs.rabies = soon.length - needs.rabiesMissing;
+  needs.rabiesMissing = soon.filter((r) => r.section !== 'turning4' && r.state === 'missing').length;
+  needs.rabiesFour = soon.filter((r) => r.section === 'turning4').length;
+  needs.rabies = soon.length - needs.rabiesMissing - needs.rabiesFour;
   drawNeeds();
 }
 // Pets on my own visits in the next 2 weeks (for Shauntra's rabies count and list).
@@ -620,8 +658,10 @@ async function bookingRabies() {
   if (!p) return;
   const m = await rabiesStates([p.id]);
   if (bk.pet !== p || !m[p.id]) return;
-  slot.replaceChildren(rabiesChip(m[p.id], m[p.id].state === 'not_vaccinated' ? null : () => verifyRabies({ id: p.id, name: p.name, species: p.species, clinic: m[p.id].clinic }, bookingRabies)),
-    !['verified', 'exemption'].includes(m[p.id].state) ? el('span', { class: 'muted' }, m[p.id].state === 'not_vaccinated' ? ' Can\'t be groomed.' : ' Can book; verify before the visit starts.') : null);
+  slot.replaceChildren(rabiesChip(m[p.id], m[p.id].state === 'not_vaccinated' ? null : () => verifyRabies({ id: p.id, name: p.name, species: p.species, clinic: m[p.id].clinic, four: m[p.id].four_months }, bookingRabies)),
+    !RABIES_OK.includes(m[p.id].state) ? el('span', { class: 'muted' },
+      m[p.id].stop_on && ['missing', 'not_vaccinated'].includes(m[p.id].state) ? ' Booking needs rabies info, a vet exemption, or an override reason.'
+      : m[p.id].state === 'not_vaccinated' ? ' Can\'t be groomed.' : ' Can book; verify before the visit starts.') : null);
 }
 
 let clientTab = 'visits';
@@ -2714,7 +2754,7 @@ function pickTime(t) {
   $('confirm-box').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 let justBooked = null;
-async function book(startIso, button, msg, typed) {
+async function book(startIso, button, msg, typed, rabiesReason) {
   const pet = currentPet(); const s = currentService();
   button.disabled = true; button.textContent = 'Booking...';
   const price = typed === '' || typed == null ? null : Number(typed);
@@ -2722,7 +2762,16 @@ async function book(startIso, button, msg, typed) {
     p_pet: pet.id, p_service: $('service').value, p_starts: startIso,
     p_level: bk.level, p_late: bk.late,
     p_staff: bk.staff, p_notes: $('notes').value || null, p_price: price, p_anyway: $('ignore-rules').checked,
+    p_rabies_reason: rabiesReason || null,
   });
+  if (error && /RABIES_BOOK:/.test(error.message)) {
+    // Rabies stop (SH-8): verify, or override with a one-line reason that is kept.
+    button.disabled = false; button.textContent = 'Book it';
+    const why = el('input', { type: 'text', maxlength: '300', placeholder: 'Why, e.g. vet confirmed by phone' });
+    msg.replaceChildren(el('span', {}, '💉 ' + error.message.replace(/^.*RABIES_BOOK:\s*/, '') + ' Verify it first, or override: '), why,
+      el('button', { class: 'secondary', onclick: () => { if (why.value.trim()) book(startIso, button, msg, typed, why.value.trim()); } }, 'Override and book'));
+    return;
+  }
   if (error) { msg.textContent = error.message; button.disabled = false; button.textContent = 'Book it'; return; }
   justBooked = id;
   const banner = $('booked-banner');
@@ -3258,10 +3307,11 @@ async function showSettings() {
   const box = $('lead-settings');
   if (!me?.can_track_others) { box.replaceChildren(); return; }
   box.replaceChildren(el('p', { class: 'muted' }, 'Loading...'));
-  const [modeBox, satBox] = await Promise.all([bookingModeControl(), openSaturdaysControl()]);
+  const [modeBox, satBox, rabiesBox] = await Promise.all([bookingModeControl(), openSaturdaysControl(), rabiesStopControl()]);
   box.replaceChildren(
     el('section', { class: 'd-box' }, modeBox),
     el('section', { class: 'd-box' }, satBox),
+    el('section', { class: 'd-box' }, rabiesBox),
     el('p', { class: 'line' }, 'Texting on/off and test mode are at the top of Texts.'));
 }
 // Online booking setting: approve each one, instant for pets seen in the last 12 weeks, or instant for all.
@@ -3276,6 +3326,19 @@ async function bookingModeControl() {
   } }, t)));
   return el('div', { class: 'booking-mode' }, el('p', { class: 'mini-label' }, 'Online booking by clients'), seg,
     el('p', { class: 'line' }, 'On schedule = the pet had a completed visit in the last 12 weeks. Clients only ever see times that pass every booking rule.'));
+}
+
+// Rabies booking stop (SH-8): off until Ellice turns it on.
+async function rabiesStopControl() {
+  const { data } = await db.from('app_settings').select('value').eq('key', 'rabies_booking_stop').maybeSingle();
+  let on = String(data?.value) === 'true';
+  const seg = el('div', { class: 'seg' }, ...[[false, 'Off'], [true, 'On']].map(([v, t]) => el('button', { class: v === on ? 'on' : '', onclick: async (e) => {
+    const { error } = await db.from('app_settings').upsert({ key: 'rabies_booking_stop', value: v });
+    if (error) { $('status').textContent = error.message; return; }
+    on = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
+  } }, t)));
+  return el('div', {}, el('p', { class: 'mini-label' }, 'Rabies booking stop'), seg,
+    el('p', { class: 'line' }, 'On = staff can\'t book a pet with no rabies info (or not vaccinated) without typing a reason. Already-booked visits are never cancelled.'));
 }
 
 // The "declined" text, filled in for one online request (same wording the client's Home card uses).
@@ -3877,12 +3940,12 @@ $('close-day').addEventListener('click', closeThisDay);
 // What's waiting for me (Dec 17): counts feed the red badge on MORE; the list is More › Notifications.
 // Ellice sees everything (Shauntra's too, so she can clear them for her); Shauntra sees only her own.
 // Unread texts are the count on the TEXT tab. Nothing here saves anything by itself: each row opens the screen that does.
-const needs = { texts: [], textUnread: 0, textFailed: 0, requests: 0, rabies: 0, rabiesMissing: 0, cash: null, notes: [], todos: [], health: [] };
+const needs = { texts: [], textUnread: 0, textFailed: 0, requests: 0, rabies: 0, rabiesMissing: 0, rabiesFour: 0, cash: null, notes: [], todos: [], health: [] };
 const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const cashTotal = () => { const c = needs.cash; return c ? c.n + c.m + c.r + c.k : 0; };
 function notifCount() {
   return (needs.health || []).length + (isLead() && needs.textFailed ? 1 : 0) + (needs.notes || []).length + (needs.requests || 0)
-    + (needs.rabies ? 1 : 0) + (needs.rabiesMissing ? 1 : 0) + (cashTotal() ? 1 : 0) + (needs.todos || []).length;
+    + (needs.rabies ? 1 : 0) + (needs.rabiesMissing ? 1 : 0) + (needs.rabiesFour ? 1 : 0) + (cashTotal() ? 1 : 0) + (needs.todos || []).length;
 }
 function drawNeeds() {
   if (!me) return;
@@ -3909,6 +3972,7 @@ function drawNotifs() {
   }
   if (needs.requests) row('CLIENT REQUESTS', 'ellice', needs.requests + (needs.requests === 1 ? ' request is waiting for an answer.' : ' requests are waiting for an answer.'), 'Open', () => openRequests());
   if (needs.rabiesMissing) row('NO RABIES INFO', 'rabies', needs.rabiesMissing + (needs.rabiesMissing === 1 ? ' pet has' : ' pets have') + ' no rabies record at all' + (isLead() ? '' : ' on your visits') + ' in the next 2 weeks.', 'Open', () => openRabiesList());
+  if (needs.rabiesFour) row('TURNING 4 MONTHS', 'rabies', needs.rabiesFour + (needs.rabiesFour === 1 ? ' young pet turns' : ' young pets turn') + ' 4 months in the next 2 weeks: ask for rabies.', 'Open', () => openRabiesList());
   if (needs.rabies) row('RABIES TO VERIFY', 'rabies', needs.rabies + (needs.rabies === 1 ? ' pet' : ' pets') + (isLead() ? '' : ' on your visits') + ' in the next 2 weeks.', 'Open', () => openRabiesList());
   const c = needs.cash;
   if (cashTotal()) {
