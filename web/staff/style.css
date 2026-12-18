@@ -980,3 +980,101 @@ button.rabies-chip { cursor: pointer; }
   padding: 10px 12px; margin: 4px 0; border: 1px solid #d9d4e5; border-radius: 10px; background: #fff; font-size: 15px; }
 .rabies-line > span:first-child { flex: 1; min-width: 0; }
 .rabies-q { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid #eee; }
+
+/* =====================================================================
+   Staff Home v2 (Dec 17, Ellice): the calendar is home. Black brand band with the date arrows,
+   slim Day / Week / Month / List + Mine / All, and 4 bottom tabs (HOME · CLIENTS · TEXT · MORE)
+   on every screen size. CLIENTS and MORE are their own pages. No pink.
+   ===================================================================== */
+main#day { padding-top: 0; padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
+.home-top { position: sticky; top: 0; z-index: 10; display: block; margin: 0 -14px; padding: 0 0 6px; background: var(--bg); }
+.brand-band { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 8px 14px; background-color: var(--black); border-bottom: 4px solid var(--red);
+  background-image: radial-gradient(ellipse 7px 5px at 70% 25%, rgba(255,255,255,.16) 90%, transparent 100%), radial-gradient(ellipse 4px 4px at 79% 70%, rgba(255,255,255,.14) 90%, transparent 100%),
+    radial-gradient(ellipse 8px 6px at 88% 35%, rgba(255,255,255,.12) 90%, transparent 100%), radial-gradient(ellipse 4px 3px at 96% 78%, rgba(255,255,255,.14) 90%, transparent 100%); }
+.band-logo { flex: none; height: 36px; width: auto; background: #fff; border-radius: 8px; padding: 2px 6px; }
+.brand-band .nav { flex: 1; min-width: 0; margin: 0; gap: 4px; justify-content: flex-end; position: relative; }
+.brand-band .nav #prev, .brand-band .nav #next { flex: none; width: 40px; height: 40px; padding: 0; border-radius: 999px; border: 2px solid #fff; background: transparent; color: #fff; font-size: 22px; box-shadow: none; }
+.brand-band .nav > #today { flex: 0 1 auto; min-width: 0; height: 40px; padding: 0 12px; border-radius: 999px; border: 0; background: #fff; color: var(--black); box-shadow: none;
+  font-family: "Fredoka", system-ui, sans-serif; font-weight: 700; font-size: 16px; }
+.home-top .health-banner { margin: 0; border: 0; border-radius: 0; background: var(--red); color: #fff; }
+.home-top .health-banner .health-line, .home-top .health-banner .health-item, .home-top .health-banner .link { color: #fff; }
+.home-top .health-banner .health-line { padding: 6px 14px; font-size: 13px; }
+.cal-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 14px 0; }
+.cal-seg { display: inline-flex; border: 1.5px solid var(--black); border-radius: 999px; overflow: hidden; background: #fff; }
+.cal-seg > button { all: unset; box-sizing: border-box; cursor: pointer; padding: 6px 11px; font-family: "Fredoka", system-ui, sans-serif; font-weight: 600; font-size: 13px; color: var(--black); }
+.cal-seg > button + button { border-left: 1px solid #d4d4d8; }
+.cal-seg > button.on { background: var(--black); color: #fff; }
+.cal-seg > button:focus-visible { outline: 2px solid var(--red); outline-offset: -3px; }
+.cal-seg.wide { display: flex; margin: 14px 0 8px; }
+.cal-seg.wide > button { flex: 1; text-align: center; padding: 10px 6px; }
+@media (max-width: 360px) { .cal-seg > button { padding: 6px 8px; font-size: 12px; } }
+
+/* the hour grid: fills the screen between the header and the tabs; red "now" line */
+.tl-scroll { max-height: calc(100vh - 250px); min-height: 300px; }
+.tl-now { border-top-color: var(--red); }
+.tl-now::before, .tl-now span { background: var(--red); }
+.tl-block .first-tag { display: block; flex: none; align-self: flex-start; max-width: 100%; margin-bottom: 2px; padding: 1px 5px; border-radius: 4px; background: var(--black); color: #fde047;
+  font-size: 10px; font-weight: 800; letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-block .first-who { flex: none; font-weight: 800; font-size: 12.5px; color: var(--black); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.peek-btn { border: 1.5px solid var(--black); border-bottom-width: 4px; background: #fff; color: var(--black); }
+
+/* week: one slim row per day */
+.week { display: grid; gap: 6px; margin-top: 8px; }
+.week[hidden] { display: none; }
+.wk-day { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 104px 1fr; gap: 8px; align-items: center; padding: 10px 12px;
+  background: #fff; border: 1.5px solid #d4d4d8; border-radius: 12px; }
+.wk-day.today { border-color: var(--black); border-bottom-width: 4px; }
+.wk-day.past { opacity: .6; }
+.wk-date { font-family: "Fredoka", system-ui, sans-serif; font-weight: 700; font-size: 15px; }
+.wk-people { display: grid; gap: 2px; font-size: 13px; color: #3f3f46; }
+.wk-who.shauntra b { color: var(--red); }
+.wk-who.ellice b { color: var(--ellice); }
+
+/* bottom tabs on every screen size: the only sticky thing at the bottom */
+#day > .staff-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0;
+  padding: 0 max(0px, calc(50% - 340px)) env(safe-area-inset-bottom); border-radius: 0; border-top: 3px solid var(--black); background: #fff; box-shadow: none; }
+body.tabs-over #day > .staff-tabs { padding: 0 max(0px, calc(50% - 340px)) env(safe-area-inset-bottom); border-top: 3px solid var(--black); box-shadow: none; }
+#day > .staff-tabs > * { all: unset; box-sizing: border-box; cursor: pointer; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  height: 60px; font-family: "Fredoka", system-ui, sans-serif; font-weight: 700; font-size: 12px; letter-spacing: .06em; color: var(--black); }
+#day > .staff-tabs > .on, body.tabs-over #day > .staff-tabs > .on { background: var(--black); color: #fff; box-shadow: none; }
+#day > .staff-tabs > *:focus-visible { outline: 2px solid var(--red); outline-offset: -3px; }
+.staff-tabs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#day > .staff-tabs .badge { position: absolute; top: 6px; left: calc(50% + 6px); right: auto; min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; box-sizing: border-box;
+  border-radius: 999px; background: var(--red); color: #fff; font-family: system-ui, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0; }
+.fab { bottom: calc(76px + env(safe-area-inset-bottom)); right: 14px; border: 2px solid var(--black); box-shadow: 0 3px 0 var(--black); }
+body.page-open .fab { display: none; }
+
+/* CLIENTS and MORE pages: under the visit/client cards and sheets, above the calendar */
+.page { position: fixed; top: 0; left: 0; right: 0; bottom: calc(63px + env(safe-area-inset-bottom)); z-index: 19; display: flex; flex-direction: column; background: var(--bg); }
+.page[hidden] { display: none; }
+body.page-open { overflow: hidden; }
+.page-bar { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--black); border-bottom: 4px solid var(--red); }
+.page-bar h2 { flex: 1; margin: 0; font-size: 22px; color: #fff; text-align: left; }
+.page-bar .link { color: #fff; font-weight: 700; font-size: 16px; padding: 4px 0; }
+.page-body { flex: 1; overflow-y: auto; width: 100%; max-width: 680px; margin: 0 auto; padding: 14px; box-sizing: border-box; }
+.page .find input { display: block; width: 100%; box-sizing: border-box; height: 46px; margin-top: 4px; padding: 0 12px; font-size: 16px; border: 1.5px solid var(--black); border-radius: 12px; }
+.client-list { display: grid; gap: 6px; }
+.client-list .tile, .page .find-results .tile { width: 100%; cursor: pointer; font: inherit; }
+.more-list { display: grid; gap: 10px; }
+.more-list[hidden], #notifs[hidden], #settings[hidden] { display: none; }
+.more-list > button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 10px 14px;
+  background: #fff; border: 1.5px solid var(--black); border-bottom-width: 4px; border-radius: 14px; }
+.more-list > button > span:first-child { flex: 1; min-width: 0; }
+.more-list > button::after { content: "\203A"; font-size: 22px; line-height: 1; }
+.more-list strong { display: block; font-family: "Fredoka", system-ui, sans-serif; font-size: 17px; }
+.more-list small { display: block; margin-top: 2px; font-size: 13px; color: #52525b; }
+.more-list .badge { position: static; }
+.notif-list { display: grid; gap: 8px; }
+.notif { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; background: #fff; border: 1.5px solid var(--black); border-left-width: 6px; border-radius: 12px; }
+.notif.alert { border-left-color: #b00020; }
+.notif.from-shauntra, .notif.rabies { border-left-color: var(--red); }
+.notif.from-ellice, .notif.ellice { border-left-color: var(--ellice); }
+.notif-text { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 14px; overflow-wrap: anywhere; }
+.notif-kind { font-size: 11px; font-weight: 800; letter-spacing: .05em; color: #52525b; }
+.notif.alert .notif-kind { color: #b00020; }
+.notif-go { flex: none; height: 38px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--black); background: #fff; color: var(--black); cursor: pointer;
+  font-family: "Fredoka", system-ui, sans-serif; font-weight: 700; font-size: 14px; }
+.notif-tools { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; }
+#notifs #requests { margin-top: 14px; }
+#settings { display: grid; gap: 10px; }
+#settings .close-day-btn, #settings > .secondary { width: 100%; margin: 0; }
