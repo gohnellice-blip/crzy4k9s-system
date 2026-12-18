@@ -1137,3 +1137,11 @@ body.page-open { overflow: hidden; }
 .as-dot { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #d60613; color: #fff; font-weight: 700; font-size: 13px; flex: none; }
 .as-open { border-color: var(--ellice); color: var(--ellice); }
 .c-summary .as-doc .as-head h3 { font-size: 20px; }
+
+/* ✖ Cancel all (SH-9) */
+.seg-wrap button { flex: 1 1 40%; }
+.check-row { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; font-size: 15px; line-height: 1.35; }
+.check-row input { display: inline-block; width: 20px; height: 20px; margin: 1px 0 0; padding: 0; flex: none; }
+.ca-list { max-height: 40vh; overflow-y: auto; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 4px 0 8px; }
+.ca-done { border-left: 4px solid var(--line); }
+.sheet input[placeholder^="More detail"] { width: 100%; margin-top: 6px; }
