@@ -455,7 +455,10 @@ begin
     end;
     if pet is null then return jsonb_build_object('ok', false, 'error', 'pet'); end if;
   end if;
-  return private.cancel_all_preview(c.id, pet, p ->> 'reason');
+  -- Their pets too (the client screen needs the ids to pick which pet passed away or was rehomed).
+  return private.cancel_all_preview(c.id, pet, p ->> 'reason') || jsonb_build_object('pets',
+    coalesce((select jsonb_agg(jsonb_build_object('id', pp.id, 'name', pp.name) order by pp.name) from public.pets pp
+               where pp.client_id = c.id and pp.status = 'active' and pp.merged_into is null), '[]'::jsonb));
 end;
 $$;
 

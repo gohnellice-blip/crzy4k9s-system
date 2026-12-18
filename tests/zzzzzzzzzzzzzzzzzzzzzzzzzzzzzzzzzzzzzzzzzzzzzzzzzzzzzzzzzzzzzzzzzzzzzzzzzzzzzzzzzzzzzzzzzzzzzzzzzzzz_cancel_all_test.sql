@@ -125,6 +125,8 @@ end $$;
 
 -- 7. Welcome back: an inactive client can sign in, sees the screen, must choose
 set role anon;
+select pg_temp.check('CA client preview lists their pets with ids',
+  public.site_cancel_all_preview('{"code": "CANALLCCC3"}') -> 'pets' @> '[{"name": "Dot"}]');
 select pg_temp.check('CA welcome: the normal pages don''t open for an inactive household',
   (public.site_cancel_all_preview('{"code": "CANALLBBB2"}') ->> 'error') = 'notfound');
 select pg_temp.check('CA welcome: the Welcome back screen finds them and lists their pets',
