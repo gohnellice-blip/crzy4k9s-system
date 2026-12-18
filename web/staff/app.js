@@ -2163,7 +2163,7 @@ function searchPick(items, { placeholder = 'Type to search', value = null, oncha
       el('button', { type: 'button', class: 'pick-row' + (x.id === picked ? ' on' : ''), role: 'option',
         onclick: () => { picked = x.id; draw(); if (onchange) onchange(picked); } },
         el('span', { class: 'pick-name' }, x.label), x.sub ? el('span', { class: 'pick-sub' }, x.sub) : null))
-      : [el('p', { class: 'muted' }, 'Nothing matches "' + input.value + '".')]));
+      : [el('p', { class: 'muted' }, words.length ? 'Nothing matches "' + input.value + '".' : 'Nothing to pick from yet.')]));
     const on = list.querySelector('.on'); if (on && !words.length) on.scrollIntoView({ block: 'nearest' });
   };
   input.addEventListener('input', draw);
@@ -2886,7 +2886,7 @@ async function openReschedule(id, after) {
       el('button', { onclick: () => { week = addDays(week, -7); drawWeek(); }, 'aria-label': 'Previous week' }, '‹'), weekLabel,
       el('button', { onclick: () => { week = addDays(week, 7); drawWeek(); }, 'aria-label': 'Next week' }, '›')),
     weekBox,
-    el('div', { class: 'r-jumps' }, plusWeeks(1), plusWeeks(4), plusWeeks(6), el('label', { class: 'r-jump' }, '📅 ', jump)),
+    el('div', { class: 'r-jumps' }, plusWeeks(1), plusWeeks(4), plusWeeks(6), el('label', { class: 'r-jump' }, 'Date ', jump)),
     times,
     el('label', { class: 'check ignore-rules' }, anyway, ' Show times outside the rules (only for a move you have planned)'));
   await drawWeek();
