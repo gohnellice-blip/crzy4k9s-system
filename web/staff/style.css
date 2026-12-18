@@ -1164,3 +1164,86 @@ body.page-open { overflow: hidden; }
 .gc-new { outline: 2px solid var(--accent, #2a7); }
 .gc-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .gc-actions button { flex: 1; }
+
+/* ---------- Calm staff screens (Ellice OK'd Dec 18): white, black, one red button, kind colour as a stripe only ----------
+   Visit page, quick visit pop-up, client page top and every pop-up sheet. Same buttons, same actions; only the look. */
+.ico { display: inline-grid; place-items: center; line-height: 0; }
+.ico svg { width: 22px; height: 22px; }
+/* Visit page header: white (no pink), the visit kind is the stripe on top + the chip's dot. */
+.d-top { background: #fff; border-top: 8px solid var(--k, var(--red)); border-bottom: 1px solid var(--line); padding: 16px 18px 14px; }
+.d-top h2 { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 27px; }
+.d-top h2 .pet-ic { width: 34px; height: 34px; border: 2px solid var(--black); border-radius: 50%; }
+.d-top h2 .pet-ic svg { width: 20px; height: 20px; }
+.d-when { font-size: 15px; margin: 2px 0 10px; }
+.d-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.d-tags .kind-tag { background: #fff; border: 1.5px solid var(--black); color: var(--black); font-family: "Fredoka", system-ui, sans-serif; font-weight: 600; font-size: 13px; padding: 3px 11px; display: inline-flex; align-items: center; gap: 5px; }
+.d-tags .kind-tag::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--k); }
+.d-tags .who-tag { font-family: "Fredoka", system-ui, sans-serif; font-size: 13px; padding: 3px 11px; border: 1.5px solid transparent; }
+/* Chips (VIP, owes, first visit, notes, birthday): white with a thin outline. Purple/red stay for the groomers. */
+.badge-chip, .badge-chip.vip, .badge-chip.new, .badge-chip.notes, .badge-chip.bday, .badge-chip.quiet, .badge-chip.signup {
+  background: #fff; color: var(--black); border: 1.5px solid var(--black); font-family: "Fredoka", system-ui, sans-serif; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 5px; }
+.badge-chip.money { background: #fff; color: var(--black); border: 1.5px solid var(--red); }
+.badge-chip.blocked { background: var(--black); color: #fff; border: 1.5px solid var(--black); }
+.badge-chip .ico svg { width: 13px; height: 13px; stroke: var(--red); stroke-width: 2.4; }
+/* Here (or Ready / Cash out) is the one big button; I helped sits beside it, small and outlined. */
+.d-main { display: flex; gap: 10px; align-items: stretch; background: #fff; padding: 14px 18px 16px; border-bottom: 1px solid var(--line); }
+.d-main > .steps { flex: 1 1 auto; margin: 0; min-width: 0; }
+.d-main > .help-row { flex: 0 1 auto; margin: 0; flex-direction: column; justify-content: center; }
+.d-main.only-help > .help-row { flex: 1; flex-direction: row; }
+.d-main .big { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.big.here, .d-main .big.here { border: 2px solid var(--black); box-shadow: 0 4px 0 var(--black); border-radius: 14px; font-size: 21px; padding: 13px; }
+.big .ico svg { stroke-width: 2.2; }
+@media (max-width: 520px) { .d-main { flex-direction: column; } .d-main > .help-row { flex-direction: row; } }
+.help-chip, .help-chip.shauntra { background: #fff; display: inline-flex; align-items: center; gap: 6px; border-width: 1.5px; border-radius: 14px; font-family: "Fredoka", system-ui, sans-serif; font-weight: 600; }
+.help-chip .ico svg { width: 16px; height: 16px; stroke-width: 2.2; }
+/* The five quick actions: one quiet strip of line icons. */
+.sheet-icons { gap: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #fff; }
+.sheet-icon { border: 0; border-right: 1px solid var(--line); border-radius: 0; padding: 11px 2px 12px; gap: 4px; font-size: 13px; font-weight: 600; color: var(--black); }
+.sheet-icon:last-child { border-right: 0; }
+.d-icons { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 0; }
+/* Cards: all the same. White, thin grey edge, black Fredoka heading with a small red bar. */
+.d-box { margin: 12px 14px 0; padding: 13px 16px; }
+.d-box h3 { color: var(--black); font-weight: 600; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.d-box h3::before { content: ""; align-self: center; flex: none; width: 4px; height: 17px; border-radius: 2px; background: var(--red); }
+.d-box h3 small { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 500; font-size: 13px; color: var(--muted); }
+.d-box h3 > span { display: inline-flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+/* Alerts that must not be missed: white with a red edge. Notes: quiet grey. No teal or lavender boxes. */
+.alerts { padding: 12px 14px 0; }
+.alert.money { background: #fff; color: var(--black); border: 2px solid var(--red); border-left-width: 6px; }
+.alert.health { border-left-width: 6px; color: var(--black); }
+.alert.note { background: #fff; color: var(--black); border: 1px solid var(--line); border-left: 6px solid var(--black); }
+.alert.estimate { background: #fff; border: 1px solid var(--line); border-left: 6px solid var(--black); }
+/* VIP to do today: one line per perk, buttons on the right. */
+.d-vip .vip-line { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 15px; }
+.d-vip h3 + .vip-line { border-top: 0; padding-top: 2px; }
+.vip-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex: none; }
+.d-box .mini, .d-vip .mini { background: #fff; color: var(--black); border: 1.5px solid var(--black); border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+/* Change this visit: Move · Cancel · No-show · Late as one outlined row; the rest folds under "More". */
+.d-change .small-actions { display: flex; gap: 0; border: 1.5px solid var(--black); border-radius: 12px; overflow: hidden; }
+.d-change .small-actions .mini { flex: 1; border: 0; border-right: 1px solid var(--line); border-radius: 0; padding: 9px 4px; font-size: 14px; }
+.d-change .small-actions .mini:last-child { border-right: 0; }
+.d-change .d-edit summary { font-family: inherit; font-weight: 400; font-size: 14px; color: var(--muted); }
+.d-change .d-edit summary b { color: var(--black); font-weight: 600; }
+/* Times and history: folded away under their heading. */
+.d-fold > summary { font-family: "Fredoka", system-ui, sans-serif; font-weight: 600; font-size: 16px; cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
+.d-fold > summary::-webkit-details-marker { display: none; }
+.d-fold > summary::after { content: "›"; color: var(--muted); transition: transform .15s; }
+.d-fold[open] > summary { margin-bottom: 8px; }
+.d-fold[open] > summary::after { transform: rotate(90deg); }
+/* Client page top: the round buttons become the same quiet strip; Book stays the red one. */
+.c-rounds { gap: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.c-round { border: 0; border-right: 1px solid var(--line); border-radius: 0; padding: 10px 2px 11px; gap: 4px; font-size: 13px; font-weight: 600; }
+.c-round:last-child { border-right: 0; }
+.c-round.book { border-right-color: var(--red); }
+/* Pop-up sheets: plain black titles (no emojis), thin rule under the title. */
+.sheet-head { border-bottom: 1px solid var(--line); padding-bottom: 10px; margin-bottom: 12px; }
+.sheet-head h3 { font-family: "Fredoka", system-ui, sans-serif; font-weight: 600; color: var(--black); }
+/* Pet notes: quiet grey, black labels; visit summary + client page links stay, just quieter. */
+.d-box .care-note { background: var(--bg); border-left: 3px solid var(--black); border-radius: 8px; }
+.d-box .care-note span { color: var(--black); }
+.d-box .rc-open { display: inline-block; width: auto; flex: none; padding: 8px 14px; border: 1.5px solid var(--black); box-shadow: none; border-radius: 999px; font-weight: 600; font-size: 14px; margin: 10px 8px 0 0; }
+.d-box > .link { display: block; margin-top: 10px; color: var(--muted); text-decoration: none; font-size: 14px; }
+.help-chip { white-space: nowrap; }
+.big.here, .big.finish, .big.cashout { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.d-vip .vip-line { flex-wrap: wrap; } .d-vip .vip-line > span:first-child { flex: 1 1 160px; }
