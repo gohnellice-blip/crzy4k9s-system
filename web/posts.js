@@ -20,6 +20,223 @@
 //   imageCat / imageDog: { src, alt } a different banner photo for that side
 
 const POSTS = [
+  // SH-24 (Dec 18). Bruiser photo still to come: add images/d-bruiser.webp, remove "placeholder" on the photo below,
+  // and add an imageDog banner. Until then DOGS shows the paw banner.
+  {
+    "title": "\"But they seem fine\": how {pets} hide pain",
+    "date": "2026-12-18",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "keywords": "pain hiding hide pain signs dental teeth mouth arthritis joints senior limping vet",
+    "imageCat": {
+      "src": "images/c-grasscat.webp",
+      "alt": "A white cat lying calmly on the grass mat at the salon"
+    },
+    "body": [
+      {
+        "p": "Your {pet} can be sore every day and still eat their dinner, play and greet you at the door. It isn't that they're fine. Many {pets} are simply very good at not showing it."
+      },
+      {
+        "h": "Our own Bruiser",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "img": "images/d-bruiser.webp",
+        "alt": "Bruiser, one of our Boston Terriers",
+        "placeholder": true,
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "p": "Bruiser is one of our two Boston Terriers. He hurt his leg in August, when he was still under a year old. His vet was on the fence about surgery, because clinically, he looked good. He's so young, and we didn't want him dealing with more than he had to as he got older, so we went ahead.",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "p": "At his rechecks, it was the same story: rehab, another recheck, and \"clinically, he looks good\". His vet told us he was making it really hard on her, because he looked so good. The doubt was still there, so we went ahead with a second surgery.",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "p": "After that surgery, his vet called us. She said she had never seen anything like it, and it had been quite a difficult surgery. He was in rough shape, and in so much pain.",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "p": "And he seemed completely fine. He'd go for walks if you let him. He wanted to play. He was doing all the things.",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "p": "There are a million stories like this. Our {pets} are good at hiding pain.",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "h": "Why they hide it"
+      },
+      {
+        "p": "Vets describe it as a survival response. In the wild, cats are mid-level predators: hunters, but also hunted. A cat that shows it's hurt or sick becomes an easier target, so hiding pain kept them safe. That instinct is still there in the cat on your couch.",
+        "only": [
+          "cat"
+        ]
+      },
+      {
+        "p": "Dogs have an instinct to hide or mask pain, which makes it hard to spot, even for vets. A dog in pain may still wag their tail and greet people.",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "p": "Excitement and nerves can cover it up too. A {pet} who is busy, excited or worried, at the vet or anywhere new, may not show pain they'd show at home."
+      },
+      {
+        "p": "And a lot of pain comes on slowly. When changes build over weeks or months, it's easy to call it \"just getting older\". Owners tend to watch for sudden, obvious pain, like a yelp or a limp, rather than gradual changes in behaviour."
+      },
+      {
+        "h": "Mouth pain"
+      },
+      {
+        "p": "Much of each tooth sits below the gum line, so teeth can look healthy while problems are building underneath. By 3 years old, many dogs and cats already show signs of dental disease."
+      },
+      {
+        "p": "Most {pets} keep eating through mouth pain[[|. A cat may still eat but scoop food out of the bowl first|]]. Signs to watch for:"
+      },
+      {
+        "list": [
+          "Bad breath that doesn't go away",
+          "Red or swollen gums",
+          "Chewing slowly, or dropping food",
+          "Less interest in hard food or treats",
+          "Drooling, or pawing or rubbing at the face",
+          "Not wanting their face or mouth touched"
+        ]
+      },
+      {
+        "p": "Wondering about teeth cleaning without a vet? Read our post on cosmetic teeth cleaning.",
+        "linkText": "our post on cosmetic teeth cleaning",
+        "linkPost": "Cosmetic teeth cleaning for {pets}: is it safe?"
+      },
+      {
+        "h": "Joint pain"
+      },
+      {
+        "p": "Arthritis in cats is far more common than most people think, and it's often missed. Cats rarely limp. They change how they move instead. Researchers at NC State's pain research centre report x-ray signs of joint disease in over 90% of cats as they age, though not every cat with those changes shows pain.",
+        "only": [
+          "cat"
+        ]
+      },
+      {
+        "p": "Signs to watch for:",
+        "only": [
+          "cat"
+        ]
+      },
+      {
+        "list": [
+          "Hesitating before jumping, jumping less, or choosing lower spots",
+          "Sleeping more, playing less",
+          "Grooming less, especially the back and back end. This can show up as a greasy coat or mats along the lower back",
+          "Litter box accidents or trouble getting in and out",
+          "Being more sensitive when handled, grumpier or hiding more"
+        ],
+        "only": [
+          "cat"
+        ]
+      },
+      {
+        "p": "Arthritis is one of the most common causes of long-term pain in dogs, especially seniors. Signs to watch for:",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "list": [
+          "Slow to get up, or groaning when lying down or standing",
+          "Not wanting to use stairs, jump into the car or go as far on walks",
+          "Sitting or lying down during walks",
+          "Slipping on smooth floors, or shifting weight off one leg",
+          "Licking or chewing at one spot, like a joint",
+          "Restless, can't get comfortable, or pacing",
+          "Grumpy when touched in certain places, or not wanting to be brushed"
+        ],
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "p": "Long nails change how a dog stands and walks, too. Read Long nails hurt.",
+        "linkText": "Long nails hurt",
+        "linkPost": "Long nails hurt",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "h": "And more"
+      },
+      {
+        "p": "Pain doesn't only show up in the mouth and joints. Some general changes worth noticing in any {pet}:"
+      },
+      {
+        "list": [
+          "Eating or drinking less, or weight loss",
+          "Sleeping more, or hiding and keeping to themselves",
+          "Accidents in the house[[| or outside the litter box|]]",
+          "Panting at rest, squinting or half-closed eyes",
+          "A change in personality: snappier, quieter or clingier than usual"
+        ]
+      },
+      {
+        "p": "These signs have many possible causes, not only pain, so your vet is the right person to look."
+      },
+      {
+        "p": "Vets even use cats' faces to read pain. The Feline Grimace Scale scores ear position, how tightly the eyes are closed, muzzle tension, whisker position and head position.",
+        "only": [
+          "cat"
+        ]
+      },
+      {
+        "h": "Why we notice"
+      },
+      {
+        "p": "A groom is hands-on, nose to tail. We see how your {pet} stands, how they move on and off the table, what they'd rather we didn't touch, and how their skin and coat look in places that are hard to see at home. We can't diagnose, and we'll never guess. If we notice something, we'll tell you what we saw so you can check with your vet. See Skin changes we watch for.",
+        "linkText": "Skin changes we watch for",
+        "linkPost": "Skin changes we watch for"
+      },
+      {
+        "p": "It's also one of the reasons we work one-on-one and at your {pet}'s pace. A {pet} who's sore somewhere gets breaks, gentle positioning and a groom that works around them, not through them."
+      },
+      {
+        "h": "When to see your vet"
+      },
+      {
+        "p": "You know your {pet} best. If something seems different, even if it's small and even if they're still eating and playing, book a visit with your vet. If your {pet} seems to be in a lot of pain suddenly, call your vet or the nearest emergency vet."
+      }
+    ]
+  },
   {
     "title": "Our philosophy: do no harm, pets are family",
     "date": "2026-11-27",
