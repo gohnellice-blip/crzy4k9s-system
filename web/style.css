@@ -2723,12 +2723,13 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .gcv-body { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
 .gcv-body > p { margin: 0; line-height: 1.45; }
 .gcv-body .gc-box { margin: 0; }
-.gc-card { box-sizing: border-box; width: 100%; padding: 18px; display: flex; flex-direction: column; gap: 12px; text-align: left;
+.gc-card { box-sizing: border-box; width: 100%; padding: 18px 18px 18px 34px; background-image: linear-gradient(90deg, var(--red) 16px, transparent 16px) !important; display: flex; flex-direction: column; gap: 12px; text-align: left;
   border: 3px solid var(--black); border-radius: 20px; box-shadow: 0 6px 0 var(--black); background: var(--white); color: var(--black); }
 .gc-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .gc-card-biz { display: flex; flex-direction: column; gap: 2px; }
 .gc-card-biz strong { font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.2rem; color: var(--red); }
-.gc-card-biz span { font-size: 0.75rem; letter-spacing: 0.16em; font-weight: 700; }
+.gc-card-biz span { font-size: 0.75rem; letter-spacing: 0.16em; font-weight: 700; color: var(--red); }
+.gc-card-logo { display: block; width: 100%; max-width: 190px; height: auto; border-radius: 6px; }
 .gc-card-amount { font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 2.4rem; line-height: 1; font-weight: 700; }
 .gc-card-rule { height: 3px; border-radius: 2px; background: var(--red); }
 .gc-card-who p { margin: 0 0 3px; font-size: 0.98rem; overflow-wrap: anywhere; }

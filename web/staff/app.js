@@ -3534,7 +3534,8 @@ async function openGiftCards(focusCode) {
         g.note ? el('p', { class: 'line' }, g.note) : null,
         ...(g.uses || []).map((u) => el('p', { class: 'line' }, shortDayFmt.format(new Date(u.at)) + ' · ' + u.what + ' · −' + money(u.amount)
           + (Number(u.refunded) ? ' · ' + money(u.refunded) + ' put back' : ''))),
-        el('button', { class: 'secondary', onclick: () => printGiftCard(g) }, '🖨️ Print card'))));
+        el('div', { class: 'gc-actions' }, el('button', { class: 'secondary', onclick: () => printGiftCard(g) }, '🖨️ Print card'),
+          el('button', { class: 'secondary', onclick: () => shareGiftCard(g) }, '📱 Digital card')))));
   }
   const online = el('section', { class: 'd-box' }, el('h3', {}, 'Asked for online'), el('p', { class: 'line' }, 'Loading…'));
   giftCardRequests(online);
@@ -3617,18 +3618,80 @@ async function giftCardRequests(box) {
     ...waiting,
     done.length ? el('p', { class: 'mini-label' }, 'Lately') : null, ...done);
 }
-// A printable card (fits a half page; print on card stock and cut, or save as PDF to email).
-function printGiftCard(g) {
-  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// The branded card (Ellice, Dec 18: "crzy4k9s branded, both digital and printed"). One drawing for both:
+// 3.5 × 2 in at 300 dpi, so the printed card and the picture you text or email look exactly the same.
+let gcLogo = null;
+async function giftCardImage(g) {
+  const W = 1050, H = 600, cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const x = cv.getContext('2d');
+  const F = '"Fredoka", "Segoe UI", Roboto, Arial, sans-serif';
+  try {
+    for (const w of [600, 700]) {
+      const f = new FontFace('Fredoka', 'url(../fonts/fredoka-latin-' + w + '-normal.woff2)', { weight: String(w) });
+      document.fonts.add(await f.load());
+    }
+  } catch (e) { /* falls back to the system font */ }
+  if (!gcLogo) gcLogo = await new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = '../images/logo-web.webp'; });
+  const rr = (l, t, w, h, r) => { x.beginPath(); x.roundRect(l, t, w, h, r); };
+  // Card: white, black border, red band on the left with paw prints.
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+  rr(10, 10, W - 20, H - 20, 44); x.fillStyle = '#fff'; x.fill(); x.lineWidth = 10; x.strokeStyle = '#000'; x.stroke();
+  x.save(); rr(15, 15, W - 30, H - 30, 40); x.clip();
+  x.fillStyle = '#d60613'; x.fillRect(0, 0, 54, H);
+  x.restore();
+  const paw = (cx, cy, s) => { x.fillStyle = '#fff';
+    for (const [dx, dy, rx, ry] of [[-.33, -.15, .13, .18], [0, -.3, .13, .18], [.33, -.15, .13, .18]]) { x.beginPath(); x.ellipse(cx + dx * s, cy + dy * s, rx * s, ry * s, 0, 0, 7); x.fill(); }
+    x.beginPath(); x.ellipse(cx, cy + .2 * s, .3 * s, .24 * s, 0, 0, 7); x.fill(); };
+  for (const y of [110, 300, 490]) paw(34, y, 34);
+  // Logo (top left) and amount (top right)
+  if (gcLogo) { const lh = 150, lw = lh * gcLogo.width / gcLogo.height; x.drawImage(gcLogo, 84, 40, Math.min(lw, 470), Math.min(lw, 470) * gcLogo.height / gcLogo.width); }
+  x.fillStyle = '#000'; x.textAlign = 'right'; x.textBaseline = 'alphabetic';
+  x.font = '700 104px ' + F; x.fillText('$' + Number(g.amount).toFixed(2).replace(/\.00$/, ''), W - 60, 140);
+  x.font = '700 26px ' + F; x.fillStyle = '#d60613'; x.fillText('G I F T   C A R D', W - 62, 182);
+  // Red rule
+  x.fillStyle = '#d60613'; rr(84, 214, W - 144, 8, 4); x.fill();
+  // For / from
+  x.textAlign = 'left'; x.fillStyle = '#000';
+  let y = 280;
+  const fit = (t, max) => { while (x.measureText(t).width > max && t.length > 4) t = t.slice(0, -2) + '…'; return t; };
+  x.font = '600 38px ' + F;
+  if (g.for) { x.fillText(fit('For ' + g.for, 520), 84, y); y += 50; }
+  if (g.buyer) { x.font = '600 30px ' + F; x.fillStyle = '#444'; x.fillText(fit('From ' + g.buyer, 520), 84, y); }
+  // Code box (right)
+  x.setLineDash([14, 10]); x.lineWidth = 5; x.strokeStyle = '#000'; rr(640, 246, W - 700, 126, 22); x.stroke(); x.setLineDash([]);
+  x.textAlign = 'center'; x.fillStyle = '#000'; x.font = '700 20px ' + F; x.fillText('C A R D   C O D E', 640 + (W - 700) / 2, 284);
+  x.font = '700 50px ' + F; x.fillText(g.code, 640 + (W - 700) / 2, 346);
+  // Small print (wording approved by Ellice, Dec 18)
+  x.textAlign = 'left'; x.fillStyle = '#333'; x.font = '600 25px ' + F;
+  x.fillText('Gift card for grooming and products. No expiry. Not exchangeable for cash.', 84, 470);
+  x.fillStyle = '#000'; x.font = '700 25px ' + F;
+  x.fillText('45 Grist Mill Rd, Unit 11, Holland Landing, ON  ·  Call or text (905) 960-2142', 84, 518);
+  return cv;
+}
+async function giftCardBlob(g) { const cv = await giftCardImage(g); return new Promise((ok) => cv.toBlob(ok, 'image/png')); }
+// Digital: share the picture (phone: Messages, email…) or save it.
+async function shareGiftCard(g) {
+  const blob = await giftCardBlob(g);
+  const name = 'Crzy4k9s-gift-card-' + g.code + '.png';
+  const file = new File([blob], name, { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Crzy4k9s & Cats 2 gift card' }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(blob), a = el('a', { href: url, download: name });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  toast('Saved the picture. Attach it to a text or email.');
+}
+// Printed: the same picture at its real size (3.5 × 2 in). Print on card stock and cut.
+async function printGiftCard(g) {
   const w = window.open('', '_blank');
   if (!w) { toast('Allow pop-ups to print.'); return; }
+  const url = (await giftCardImage(g)).toDataURL('image/png');
   w.document.title = 'Gift card ' + g.code;
-  w.document.body.innerHTML = '<style>body{font-family:system-ui,sans-serif;padding:24px}.card{width:3.5in;height:2in;border:2px solid #222;border-radius:14px;padding:16px 18px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between}'
-    + '.top{display:flex;justify-content:space-between;align-items:baseline}.biz{font-weight:700;font-size:15px}.amt{font-size:26px;font-weight:800}.for{font-size:14px}.code{font-family:ui-monospace,monospace;font-size:17px;letter-spacing:2px;font-weight:700}.small{font-size:10px;color:#444}</style>'
-    + '<div class="card"><div class="top"><span class="biz">Crzy4k9s &amp; Cats 2</span><span class="amt">' + esc(money(g.amount)) + '</span></div>'
-    + '<div class="for">' + (g.for ? 'For ' + esc(g.for) : 'Gift card') + '</div>'
-    + '<div><div class="code">' + esc(g.code) + '</div><div class="small">Gift card for grooming and products. No expiry. Not exchangeable for cash.</div></div></div>';
-  w.print();
+  w.document.body.innerHTML = '<style>@page{margin:0.5in}body{margin:0}img{width:3.5in;height:2in;display:block}</style><img alt="Gift card">';
+  const img = w.document.querySelector('img');
+  img.onload = () => w.print();
+  img.src = url;
 }
 // ---------- 🛍️ Sell a product with no grooming visit (SH-19 part 1, Dec 18) ----------
 // Walk-ins need no client (an optional name is kept). Paid in full; HST 13%; a tip goes to whoever rings it up.

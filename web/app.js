@@ -4835,7 +4835,8 @@ async function showGiftCard() {
   title.textContent = "Your gift card is ready";
   const card = bookEl("div", "gc-card");
   const top = bookEl("div", "gc-card-top"), names = bookEl("div", "gc-card-biz");
-  names.append(bookEl("strong", null, "CRZY4K9S & CATS 2"), bookEl("span", null, "GIFT CARD"));
+  const logo = document.createElement("img"); logo.src = "images/logo-web.webp"; logo.alt = "Crzy4k9s & Cats 2 Dog & Cat Grooming"; logo.className = "gc-card-logo";
+  names.append(logo, bookEl("span", null, "GIFT CARD"));
   top.append(names, bookEl("span", "gc-card-amount", money(g.amount)));
   const who = bookEl("div", "gc-card-who");
   if (g.for) who.append(line("For: " + g.for));
