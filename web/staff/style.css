@@ -1422,3 +1422,12 @@ button.link.kit-nav { color: var(--black); text-decoration: none; font-weight: 6
 .sheet::before { content: ""; display: block; width: 40px; height: 5px; border-radius: 3px; background: #d4d4d8; margin: -4px auto 8px; }
 @media (min-width: 700px) { .sheet::before { display: none; } }
 .sheet-head { position: sticky; top: -14px; z-index: 2; background: #fff; padding-top: 6px; }
+
+/* ---------- In-app "Are you sure?" and notice cards (SH-29 stage B) ---------- */
+.ask-back { z-index: 300; }
+.ask-card { max-width: 460px; padding: 18px 18px 22px; }
+.ask-title { font-family: "Fredoka", system-ui, sans-serif; font-weight: 600; font-size: 20px; line-height: 1.25; margin: 4px 0 8px; color: var(--black); }
+.ask-body { margin: 0 0 16px; color: var(--muted); font-size: 15px; line-height: 1.45; white-space: pre-wrap; }
+.ask-btns { display: grid; gap: 8px; margin-top: 6px; }
+.ask-btns button { width: 100%; min-height: 50px; margin: 0; font-family: "Fredoka", system-ui, sans-serif; font-weight: 700; font-size: 16px; border-radius: 14px; }
+.ask-btns .secondary { background: #fff; color: var(--black); border: 1.5px solid var(--black); box-shadow: none; }
