@@ -3599,7 +3599,7 @@ $('close-learn').addEventListener('click', () => closeFullScreens());
 // you can also type one, or tap "Ready for pickup" on an appointment.
 const TEXT_KIND = { approved: 'Booking approved', declined: 'Booking declined', moved: 'Moved', cancelled: 'Cancelled',
   reminder_3day: '3-day reminder', reminder_1hr: '1-hour reminder', ready: 'Ready for pickup', typed: '',
-  request_received: 'Request received', plan_saved: 'Annual schedule booked', visit_notes: 'Visit summary', earlier: 'Earlier time offered', earlier_taken: 'Earlier time already taken',
+  request_received: 'Request received', plan_saved: 'Annual schedule booked', visit_notes: 'Visit summary', assessment_ready: 'Assessment ready', earlier: 'Earlier time offered', earlier_taken: 'Earlier time already taken',
   no_show: 'Missed appointment', closed: 'Closed today', due_visit: 'Due for a visit', after_hours: 'Auto-reply: closed',
   busy: 'Auto-reply: with pets', confirmed: 'Auto-reply: confirmed', change: 'Auto-reply: change or cancel', new_number: 'Auto-reply: new number',
   quo_app: 'Sent from the Quo app', passed: 'Auto-reply: passed along', unclear: 'Auto-reply: not clear', quo_auto: 'Quo auto-text (missed call / voicemail)' };
