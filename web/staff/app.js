@@ -4942,8 +4942,8 @@ function sheet(title, ...kids) {
 // ---------- App-style kit (SH-29 stage A, Ellice OK'd Dec 18): look only, every screen keeps its steps ----------
 // Drop-downs become a tap row that opens a searchable picker (long lists) or a row of buttons (4 or fewer short
 // choices). The real <select> stays underneath as the source of truth, so every screen works exactly as before.
-// Text links used as buttons become outlined chips. Edit visit is skipped until its own stage (D).
-const KIT_SKIP = '.edit-box, .edit-line, .d-edit, .edit-controls';
+// Text links used as buttons become outlined chips. Pickers built with searchPick / segPick are left as they are.
+const KIT_SKIP = '.pick, .seg-pick';
 const SELECT_VALUE = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
 const SELECT_INDEX = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'selectedIndex');
 function kitLabel(sel) {
@@ -4975,7 +4975,7 @@ function kitSelect(sel) {
     const cur = sel.options[sel.selectedIndex];
     const short = opts.length > 1 && opts.length <= 4 && opts.every((o) => o.value !== '' && o.text.length <= 22);
     if (short) {
-      wrap.replaceChildren(el('div', { class: 'kit-seg', role: 'group', 'aria-label': kitLabel(sel) }, ...opts.map((o) => {
+      wrap.replaceChildren(el('div', { class: 'kit-seg seg-pick', role: 'group', 'aria-label': kitLabel(sel) }, ...opts.map((o) => {
         const b = el('button', { type: 'button', class: o === cur ? 'on' : '', onclick: () => pickChange(o.value) }, o.text);
         b.disabled = o.disabled || sel.disabled;
         return b;
