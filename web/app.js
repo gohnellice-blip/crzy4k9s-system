@@ -632,7 +632,7 @@ const SERVICE_ABOUT = {
   "Feline Brushing / Combing": "Thorough combing to remove loose undercoat, which helps prevent matting and hairballs. No bath.",
   "Small Area Matting Removal": "One small area. Matting pulls on the skin and holds moisture against it, so if there's more than one small area, full service is the more appropriate choice.",
   "Feline Small Area Matting Removal": "One small area. Matting pulls on the skin and holds moisture against it, so if there's more than one small area, full service is the more appropriate choice.",
-  "Ear Cleaning": "A gentle cleaning of the outer ear. If we notice redness, odour or discharge, we'll let you know so you can check with your vet.",
+  "Ear Cleaning": "A gentle cleaning of the outer ear. Ears vary greatly, so the price does too: from a quick wipe up to $30, depending on ear condition. If we notice redness, odour or discharge, we'll let you know so you can check with your vet.",
   "Eye Cleaning": "A gentle clean around the eyes to remove discharge and debris, plus eye lubrication.",
   "Eye and Ear Care": "Eye cleaning and ear cleaning together.",
   "Eye Trim": "We trim only the hair directly in front of the eyes, so your pet can see comfortably. Not a face trim.",
