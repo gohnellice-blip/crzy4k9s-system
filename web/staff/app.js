@@ -143,9 +143,20 @@ function signupBadge(clientId) {
 }
 
 // ---------- the day ----------
-$('prev').addEventListener('click', () => { day = view === 'month' ? addMonths(day, -1) : addDays(day, view === 'week' ? -7 : -1); $('booked-banner').hidden = true; load(); });
-$('next').addEventListener('click', () => { day = view === 'month' ? addMonths(day, 1) : addDays(day, view === 'week' ? 7 : 1); $('booked-banner').hidden = true; load(); });
-$('today').addEventListener('click', () => { day = todayInToronto(); load(); });
+$('prev').addEventListener('click', () => { slideCal(-1); day = view === 'month' ? addMonths(day, -1) : addDays(day, view === 'week' ? -7 : -1); $('booked-banner').hidden = true; load(); });
+$('next').addEventListener('click', () => { slideCal(1); day = view === 'month' ? addMonths(day, 1) : addDays(day, view === 'week' ? 7 : 1); $('booked-banner').hidden = true; load(); });
+$('go-today').addEventListener('click', () => { day = todayInToronto(); $('booked-banner').hidden = true; slideCal(0); load(); });
+// Tap the date to jump to any date (the phone's own date picker).
+$('today').addEventListener('click', () => {
+  const pick = $('jump-date');
+  pick.value = day;
+  try { pick.showPicker(); } catch { pick.focus(); pick.click(); }
+});
+$('jump-date').addEventListener('change', (e) => {
+  const v = e.target.value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || v === day) return;
+  slideCal(v > day ? 1 : -1); day = v; $('booked-banner').hidden = true; load();
+});
 $('show-mine').addEventListener('click', () => { showMine = true; remember('showMine', true); load(); });
 $('show-all').addEventListener('click', () => { showMine = false; remember('showMine', false); load(); });
 // Testing only: hidden once test mode is off (config.js), and asks first.
@@ -159,7 +170,10 @@ $('make-test').addEventListener('click', async () => {
   load();
 });
 
+let loadToken = 0;  // a newer load (fast swiping) wins; an older one that finishes late draws nothing
 async function load() {
+  const token = ++loadToken;
+  navLabels();
   // Phones get the short day name ("Fri, Dec 11") so the date, arrows and Mine | Everyone fit on one line.
   $('date-label').textContent = (narrow.matches ? shortDayFmt : dateFmt).format(torontoMidnight(day).getTime() + 12 * 3600000);
   if (!$('booking').hidden) {
@@ -193,6 +207,7 @@ async function load() {
     .gte('starts_at', from).lt('starts_at', to)
     .in('status', ['booked', 'done'])
     .order('starts_at');
+  if (token !== loadToken) return;
   if (error) { $('status').textContent = 'Could not load the day: ' + error.message; return; }
   const off = await db.from('time_off').select('id, staff_id, starts_at, ends_at, reason, staff ( display_name )')
     .lt('starts_at', to).gt('ends_at', from).order('starts_at');
@@ -209,6 +224,7 @@ async function load() {
     const had = new Set((seen.data || []).map((r) => r.client_id));
     firstVisitClients = new Set(ids.filter((id) => !had.has(id)));
   }
+  if (token !== loadToken) return;
   const isMine = (a) => a.appointment_staff.some((s) => s.staff_id === me.id);
   const rows = showMine ? data.filter(isMine) : data;
   $('timeline').hidden = view !== 'timeline';
@@ -3223,6 +3239,9 @@ async function book(startIso, button, msg, typed, rabiesReason) {
 
 // ---------- timeline view: the day at a glance, one column per groomer ----------
 const OPEN_HOUR = 9, CLOSE_HOUR = 20, PX_PER_HOUR = 56;
+// Day grid (Dec 18, Ellice): a shaded half hour above opening and below closing, so a 9:00 visit or the last hour
+// never looks cut off. Only looks: times, dragging and booking still stop at opening and closing.
+const GRID_PAD = PX_PER_HOUR / 2;
 // The day opens on the hour grid, one column per groomer, like DaySmart (audit plan stage 7, Dec 11).
 // Once per device: switch to the grid; after that whatever they pick last is remembered.
 if (saved('gridDefault', '') !== '1') { remember('view', 'timeline'); remember('dayView', 'timeline'); remember('gridDefault', '1'); }
@@ -3977,18 +3996,83 @@ async function openSell(client) {
     toast('Sale recorded.');
   }
 }
-// Swipe left/right on the day to change day (like flipping a page). The arrows still work.
+// ---------- moving through dates (Dec 18) ----------
+// Swipe the calendar left/right (Day and List: a day; Week: a week; Month: a month), the ‹ › arrows,
+// ← / → and T on a computer keyboard, or a sideways two-finger swipe on a laptop touchpad.
+// Never while something sits on top of the calendar (a visit pop-up, a page, a sheet, booking, personal time).
+function navLabels() {
+  const unit = view === 'month' ? 'month' : view === 'week' ? 'week' : 'day';
+  $('prev').setAttribute('aria-label', 'Previous ' + unit);
+  $('next').setAttribute('aria-label', 'Next ' + unit);
+  const t = todayInToronto();
+  const onToday = view === 'month' ? day.slice(0, 7) === t.slice(0, 7) : view === 'week' ? mondayOf(day) === mondayOf(t) : day === t;
+  $('go-today').hidden = onToday;
+  document.body.classList.toggle('off-today', !onToday);
+}
+function calCovered() {
+  return document.body.classList.contains('detail-open') || document.body.classList.contains('page-open')
+    || !!document.querySelector('.sheet-back') || !$('urgent-overlay').hidden
+    || !$('booking').hidden || !$('personal').hidden || $('day').hidden;
+}
+// A quick slide so you can see the calendar moved (dir 1 = later, -1 = earlier, 0 = back to today).
+function slideCal(dir) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  for (const id of ['timeline', 'list', 'week', 'month', 'empty', 'closed-day']) {
+    const box = $(id);
+    box.classList.remove('slide-next', 'slide-prev', 'slide-fade');
+    void box.offsetWidth;   // restart the animation
+    box.classList.add(dir > 0 ? 'slide-next' : dir < 0 ? 'slide-prev' : 'slide-fade');
+  }
+}
 {
-  let sx = 0, sy = 0, st = 0;
+  let sx = 0, sy = 0, st = 0, track = false;
   const area = $('day');
-  area.addEventListener('touchstart', (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); }, { passive: true });
+  // Anywhere on the calendar page (including the empty space under a short week) except the controls and tabs.
+  const NOT_HERE = '.staff-tabs, #fab, .cal-seg, #booking, #personal, input, select, textarea';
+  const inZone = (t) => !!(t.closest && !t.closest(NOT_HERE));
+  area.addEventListener('touchstart', (e) => {
+    track = e.touches.length === 1 && inZone(e.target);
+    if (!track) return;
+    const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now();
+  }, { passive: true });
+  area.addEventListener('touchmove', (e) => {
+    if (!track) return;
+    if (e.touches.length > 1) { track = false; return; }   // pinch-zoom is not a swipe
+    // Clearly sideways: keep it ours, so the browser doesn't turn it into "go back a page".
+    // Up/down moves are never stopped, so scrolling and pull-to-refresh work as before.
+    const t = e.touches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (!dragging && e.cancelable && Math.abs(dx) > 12 && Math.abs(dx) > 1.8 * Math.abs(dy)) e.preventDefault();
+  }, { passive: false });
   area.addEventListener('touchend', (e) => {
-    if (view === 'month' || view === 'week' || !$('booking').hidden || !e.target.closest('#timeline, #list, #empty, #closed-day')) return;
-    if (dragging || Date.now() - dragEnded < 600) return;   // a drag on the grid is not a swipe
+    if (!track) return;
+    track = false;
+    if (calCovered()) return;
+    if (dragging || Date.now() - dragEnded < 600) return;   // dragging a visit to move it is not a swipe
     const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
-    if (Date.now() - st < 600 && Math.abs(dx) > 70 && Math.abs(dy) < 45) $(dx < 0 ? 'next' : 'prev').click();
+    // Clearly sideways: at least 60 px, and far more sideways than up/down (so scrolling and pull-to-refresh stay as they are).
+    if (Date.now() - st < 800 && Math.abs(dx) >= 60 && Math.abs(dx) > 1.8 * Math.abs(dy)) $(dx < 0 ? 'next' : 'prev').click();
+  }, { passive: true });
+  area.addEventListener('touchcancel', () => { track = false; }, { passive: true });
+
+  // Laptop touchpad: one sideways two-finger swipe = one step (the rest of that swipe's glide is ignored).
+  let acc = 0, quietTimer = 0, spent = false;
+  area.addEventListener('wheel', (e) => {
+    if (e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY) || calCovered() || !inZone(e.target)) return;
+    clearTimeout(quietTimer);
+    quietTimer = setTimeout(() => { acc = 0; spent = false; }, 250);
+    if (spent) return;
+    acc += e.deltaX;
+    if (Math.abs(acc) >= 90) { spent = true; $(acc > 0 ? 'next' : 'prev').click(); }
   }, { passive: true });
 }
+// Computer keyboard: ← previous, → next, T today (not while typing or with something open).
+document.addEventListener('keydown', (e) => {
+  if (e.altKey || e.ctrlKey || e.metaKey || calCovered()) return;
+  if (e.target.closest && e.target.closest('input, select, textarea, [contenteditable]')) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); $('prev').click(); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); $('next').click(); }
+  else if ((e.key === 't' || e.key === 'T') && !$('go-today').hidden) $('go-today').click();
+});
 $('view-timeline').addEventListener('click', () => { view = 'timeline'; remember('view', view); remember('dayView', view); load(); });
 $('view-month').addEventListener('click', () => { view = 'month'; remember('view', view); load(); });
 $('view-week').addEventListener('click', () => { view = 'week'; remember('view', view); load(); });
@@ -4146,8 +4230,8 @@ function drawTimeline(rows) {
   const nowH = hourOf(new Date().toISOString());
   const showNow = day === todayInToronto() && nowH >= OPEN_HOUR && nowH <= CLOSE_HOUR;
   const nowTop = (nowH - OPEN_HOUR) * PX_PER_HOUR;
-  const body = el('div', { class: 'tl-body', style: grid }, hours, ...cols,
-    showNow ? el('div', { class: 'tl-now', style: 'top:' + nowTop + 'px', 'aria-label': 'Now' }, el('span', {}, timeFmt.format(new Date()).replace(/\s?[ap]\.m\./i, ''))) : null);
+  const body = el('div', { class: 'tl-body', style: grid + ';--tl-pad:' + GRID_PAD + 'px' }, hours, ...cols,
+    showNow ? el('div', { class: 'tl-now', style: 'top:' + (nowTop + GRID_PAD) + 'px', 'aria-label': 'Now' }, el('span', {}, timeFmt.format(new Date()).replace(/\s?[ap]\.m\./i, ''))) : null);
   const scroller = el('div', { class: 'tl-scroll' }, body);
   for (const [b, a] of dragBlocks) makeDraggable(b, a, scroller);
   const keepTop = box.querySelector('.tl-scroll')?.scrollTop;
@@ -4158,7 +4242,8 @@ function drawTimeline(rows) {
   if (gridScrolledFor !== day) {
     gridScrolledFor = day;
     const firstTop = rows.length ? Math.min(...rows.map((a) => (hourOf(a.starts_at) - OPEN_HOUR) * PX_PER_HOUR)) : 0;
-    scroller.scrollTop = Math.max(0, (showNow ? nowTop - PX_PER_HOUR * 0.75 : firstTop - 12));
+    // (the first visit keeps the half-hour buffer's worth of space above it)
+    scroller.scrollTop = Math.max(0, showNow ? nowTop + GRID_PAD - PX_PER_HOUR * 0.75 : firstTop);
   } else if (keepTop != null) scroller.scrollTop = keepTop;
 }
 let gridScrolledFor = null;
@@ -4167,12 +4252,16 @@ let gridScrolledFor = null;
 async function drawWeekView() {
   const mon = mondayOf(day);
   const end = addDays(mon, 7);
-  $('date-label').textContent = 'Week of ' + shortDayFmt.format(torontoMidnight(mon).getTime() + 12 * 3600000).replace(/^\w+,\s*/, '');
+  const md = (d) => shortDayFmt.format(torontoMidnight(d).getTime() + 12 * 3600000).replace(/^\w+,\s*/, '');
+  // Phones: "Dec 14 – 20" so the date still fits beside Today and the arrows.
+  $('date-label').textContent = narrow.matches ? md(mon) + ' – ' + (mon.slice(5, 7) === addDays(mon, 6).slice(5, 7) ? addDays(mon, 6).slice(8).replace(/^0/, '') : md(addDays(mon, 6)))
+    : 'Week of ' + md(mon);
   const box = $('week');
   box.replaceChildren(el('p', { class: 'muted' }, 'Loading the week...'));
   const from = torontoMidnight(mon).toISOString(), to = torontoMidnight(end).toISOString();
   const { data, error } = await db.from('appointments').select('client_id, starts_at, ends_at, status, arrived_at, appointment_items ( pet_id ), appointment_staff ( staff_id, staff ( display_name ) )')
     .gte('starts_at', from).lt('starts_at', to).in('status', ['booked', 'done']).order('starts_at');
+  if (end !== addDays(mondayOf(day), 7)) return;   // swiped on to another week while this one loaded
   if (error) { box.replaceChildren(el('p', { class: 'error' }, 'Could not load the week: ' + error.message)); return; }
   const rows = notPersonal(data || []);
   const dayKey = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(iso));
