@@ -628,18 +628,18 @@ function fillMenuPrices() {
 /* ---------------- Services and prices (Dec 14): read from the live menu ---------------- */
 let servicesPet = "dog";
 const SERVICE_ABOUT = {
-  "Brushing / Combing": "Brushing and combing only. No bath, no haircut.",
-  "Feline Brushing / Combing": "Combing only. No bath, no haircut.",
-  "Small Area Matting Removal": "One small area only. More than that? Full service is the gentler choice.",
-  "Feline Small Area Matting Removal": "One small area only. More than that? Full service is the gentler choice.",
-  "Ear Cleaning": "A gentle ear clean.",
-  "Eye Cleaning": "A gentle clean around the eyes.",
+  "Brushing / Combing": "Brushing and combing to lift loose undercoat and keep tangles from forming. No bath, no haircut.",
+  "Feline Brushing / Combing": "Thorough combing to remove loose undercoat, which helps prevent matting and hairballs. No bath.",
+  "Small Area Matting Removal": "One small area. Matting pulls on the skin and holds moisture against it, so if there's more than one small area, full service is the gentler choice.",
+  "Feline Small Area Matting Removal": "One small area. Matting pulls on the skin and holds moisture against it, so if there's more than one small area, full service is the gentler choice.",
+  "Ear Cleaning": "A gentle cleaning of the outer ear. If we notice redness, odour or discharge, we'll let you know so you can check with your vet.",
+  "Eye Cleaning": "A gentle clean around the eyes to remove discharge and debris.",
   "Eye and Ear Care": "Eye cleaning and ear cleaning together.",
-  "Eye Trim": "Only the hair in front of the eyes, so your pet can see. Not a face trim.",
-  "Impawfect Paw Tidy": "We trim the long hair around and on top of the paws to make them look neat. It's \"impawfect\" because without a bath it can't be perfect: dirty hair doesn't cooperate. No nail trim.",
-  "Sanitary Trim": "A hygiene trim of the hair around the rear and underside.",
-  "Nail Grinding": "Dogs only. Smooths the nail edges after a nail trim.",
-  "Triple Oil Application": "Iv San Bernard triple oil, applied to the coat.",
+  "Eye Trim": "We trim only the hair directly in front of the eyes, so your pet can see comfortably. Not a face trim.",
+  "Impawfect Paw Tidy": "We trim the long hair around and on top of the paws for a neater look. Without a bath, the hair still holds dirt and oil and doesn't sit as evenly, so the finish is tidy but not as polished as after a full service. That's the \"impawfect\". No nail trim.",
+  "Sanitary Trim": "A hygiene trim of the hair around the rear and underside, to keep the area comfortable and easier to keep clean.",
+  "Nail Grinding": "Dogs only. After the trim, we smooth the nail edges so they're less likely to snag or scratch.",
+  "Triple Oil Application": "Iv San Bernard triple oil, applied to the affected area(s) of the skin to help restore its balance.",
   "Spa Upgrade": "An extra spa treatment with your visit.",
   "Breath Spray": "By request.",
 };
@@ -687,7 +687,8 @@ async function showServices() {
   const single = mine.find(function (s) { return s.name === "Nail Trim, single"; });
   const four = mine.find(function (s) { return s.name === "Nail Trim, 4-week plan"; });
   if (single) nails.push(serviceRow("Nail trim", from(single.price),
-    four ? "On an annual schedule, every 4 weeks: " + from(four.price) + "." : null));
+    "Shorter nails are more comfortable, and regular trims keep them that way."
+    + (four ? " On an annual schedule, every 4 weeks: " + from(four.price) + "." : "")));
   const some = mine.find(function (s) { return s.family === "then_some"; });
   if (some) nails.push(serviceRow("Nail Trim and Then Some", from(some.alacarte != null ? some.alacarte : some.price),
     "Nails, eyes and ears. On an annual schedule: " + from(some.price) + "."));
@@ -695,7 +696,10 @@ async function showServices() {
   const singles = mine.filter(function (s) { return s.category === "add_on" && !s.addOn; }).map(rowOf);
   const addOns = mine.filter(function (s) { return s.addOn; }).map(rowOf);
   const young = mine.filter(function (s) { return s.category === "program"; }).map(function (s) {
-    return serviceRow(/5 months/.test(s.name) ? "Up to 5 months" : "Up to 8 months", Number(s.price) ? from(s.price) : "Complimentary");
+    return /5 months/.test(s.name)
+      ? serviceRow("Up to 5 months", Number(s.price) ? from(s.price) : "Complimentary",
+          "Once your " + (cat ? "kitten" : "puppy") + " has had their first set of vaccines: a meet & greet, nail trim, eye and ear cleaning, about 10 minutes of brushing and combing, eye tidy, sanitary trim, and more based on their needs. A short, positive first visit to build on.")
+      : serviceRow("Up to 8 months", Number(s.price) ? from(s.price) : "Complimentary");
   });
   const consults = mine.filter(function (s) { return s.category === "consult"; }).map(function (s) {
     return Number(s.price) ? serviceRow("Specialist consultation", money(s.price), "About 45 minutes: skin and coat assessment, your goals, a written care plan and estimate.")
@@ -706,10 +710,12 @@ async function showServices() {
     return serviceRow(n, n === "Hydration Spray" ? from(s.price) : money(s.price));
   });
   list.replaceChildren.apply(list, [
-    serviceSection("Full service", "All inclusive: bath, haircut or coat care, and all the essentials. We don't express anal glands or brush teeth, as part of a visit or as an add-on. Full service grooming is pre-booked every 6 weeks or less. Not for you? We also offer single services and monthly care.", full),
+    serviceSection("Full service", cat
+      ? "Everything in one visit. We assess your cat's skin and coat and hand select the right products for their needs. A warm, gentle dry, nail trim, thorough combing and deshedding to remove undercoat and dead hair (which helps prevent matting and hairballs), eye and ear cleaning, a finishing coat oil, a spritz (or scent free) and a bandana. We never trim the tertiary hairs on the legs and feet: like whiskers, they help with senses and balance. We don't express anal glands or brush teeth, as part of a visit or as an add-on. Full service grooming is pre-booked every 6 weeks or less. Not for you? We also offer single services and monthly care."
+      : "Everything in one visit. We assess your dog's skin and coat and hand select the right products for their needs. Then a thorough dry (with a happy hoodie and cotton-ball ear plugs to soften the noise), nail trim and pad shave, the coat work their coat type needs (a thorough deshed, a haircut, or a brush and tidy), eye and ear cleaning, a finishing coat oil, a spritz (scent free on request) and a Crzy4k9s Classic bandana. We don't express anal glands or brush teeth, as part of a visit or as an add-on. Full service grooming is pre-booked every 6 weeks or less. Not for you? We also offer single services and monthly care.", full),
     serviceSection("Bath and tidy", "Everything in a full service except the body haircut.", bath.length ? [serviceRow("Dogs", from(lowest(bath)))] : []),
-    serviceSection("Everything but the bath", "Care for the basic essentials, with no bath and no haircut: nail trim, eye and ear cleaning, brushing and combing, plus eye lube, eye trim, sanitary trim, paw tidy and small area matting removal if needed."
-      + (cat ? "" : " Sometimes a dry shampoo.") + " Pets with higher coat or skin needs may need more than this, but it can support their routine.", monthly),
+    serviceSection("Everything but the bath", "The essentials, with no bath and no haircut: nail trim, eye and ear cleaning, brushing and combing, plus eye lube, eye trim, sanitary trim, paw tidy and small area matting removal when needed."
+      + (cat ? "" : " Sometimes a dry shampoo.") + " Regular visits put expert eyes on your pet's skin and coat between grooms, so changes get noticed early. Pets with higher skin or coat needs may need more than this, but it can support their routine.", monthly),
     serviceSection("Nails", null, nails),
     serviceSection("Single services", "Booked on their own. Sign in to book online, or text us.", singles),
     serviceSection("Add-ons", "Added to a visit. Just ask us.", addOns),
@@ -750,11 +756,11 @@ async function showEstimate() {
   const dog = isDog ? dogGroom(answers.coat, answers.weight) : null;
   document.getElementById("est-dog").textContent = dog
     ? "Starting at " + money(dog.price) + " plus HST (" + dog.name + ")"
-    : "We'll confirm " + (document.getElementById("pet-name-input").value.trim() || "your dog") + "'s estimate with you.";
+    : (document.getElementById("pet-name-input").value.trim() || "Your dog") + "'s estimate depends on their coat and size. Text us and we'll build it with you.";
   show("est-dog", isDog && !answers.weightConsult);
   const cat = !isDog ? catGroom(answers.coat, answers.weight) : null;
   document.getElementById("est-cat").textContent = cat
-    ? "Starting at " + money(cat.price) + " plus HST (" + cat.name + ")" : "We'll confirm your cat's estimate with you.";
+    ? "Starting at " + money(cat.price) + " plus HST (" + cat.name + ")" : "Your cat's estimate depends on their coat and size. Text us and we'll build it with you.";
   show("est-cat", !isDog);
   show("est-warn", answers.historyWarn && !youngster);
 
