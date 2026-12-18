@@ -2926,8 +2926,40 @@ async function showReportCards(list) {
   if (!r.ok || !r.reports.length) return;
   const token = await accessToken();
   const fmt = new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  // Skin and coat assessments (SH-16) get their own heading and look, above the visit summaries.
+  const CA = window.CrzyAssess;
+  const assessments = CA ? r.reports.filter((rc) => CA.isAssessment(rc.checks)) : [];
+  const summaries = r.reports.filter((rc) => assessments.indexOf(rc) === -1);
+  if (assessments.length) list.append(bookEl("h3", "section-title", assessments.length === 1 ? "Skin and coat assessment" : "Skin and coat assessments"));
+  assessments.forEach(function (rc, i) {
+    const card = document.createElement("details");
+    card.className = "as-client";
+    if (i === 0) card.open = true;
+    const sum = document.createElement("summary");
+    sum.append(speciesIcon(rc.species === "cat"), document.createTextNode(rc.pet + "'s assessment · " + fmt.format(new Date(rc.date + "T12:00:00Z"))));
+    card.append(sum);
+    const d = { pet: rc.pet, species: rc.species, date: fmt.format(new Date(rc.date + "T12:00:00Z")), by: rc.by, checks: rc.checks,
+      note: rc.note, homeCare: rc.homeCare, photos: [] };
+    const doc = bookEl("div", "as-doc");
+    const draw = () => { doc.innerHTML = CA.html(d); };
+    draw();
+    card.append(doc);
+    // Photos: signed links load after the card shows.
+    if (token && (rc.photos || []).length) {
+      Promise.all(rc.photos.map((path) => signedUrl(path, token))).then((urls) => { d.photos = urls.filter(Boolean); draw(); });
+    }
+    const row = bookEl("div", "as-actions");
+    const pr = bookEl("button", "skip as-print", "Print or save as PDF"); pr.type = "button";
+    pr.addEventListener("click", function () { if (!CA.print(d)) alert("Please allow pop-ups to print."); });
+    const learn = bookEl("button", "link-button", "Learn more in Skin and Coat School"); learn.type = "button";
+    learn.addEventListener("click", function () { location.hash = "screen-feed"; });
+    row.append(pr, learn);
+    card.append(row);
+    list.append(card);
+  });
+  if (!summaries.length) return;
   list.append(bookEl("h3", "section-title", "Visit summaries"));
-  r.reports.forEach(function (rc, i) {
+  summaries.forEach(function (rc, i) {
     const card = document.createElement("details");
     card.className = "rc-client";
     if (i === 0) card.open = true;

@@ -905,6 +905,13 @@ function summariesBox(p) {
     const url = (path) => (signed.find((x) => x.path === path) || {}).signedUrl;
     list.replaceChildren(...data.map((r) => {
       const checks = r.checks || {};
+      if (window.CrzyAssess?.isAssessment(checks)) {   // skin and coat assessment (SH-16): same layout the client sees, plus print
+        const d = { pet: p.name, species: p.species, date: shortDate.format(new Date(r.sent_at || r.created_at)), by: r.author?.display_name || '',
+          checks, note: r.body, homeCare: r.recommendations, photos: (r.photo_paths || []).map(url).filter(Boolean) };
+        const doc = el('div', { class: 'as-doc' }); doc.innerHTML = window.CrzyAssess.html(d);
+        return el('details', { class: 'c-summary' }, el('summary', {}, '🔬 Assessment · ' + d.date + (d.by ? ' · ' + d.by : '')), doc,
+          el('button', { class: 'd-btn', type: 'button', onclick: () => { if (!window.CrzyAssess.print(d)) toast('Allow pop-ups to print.'); } }, '🖨 Print or save as PDF'));
+      }
       const keys = Object.keys(SUMMARY_LABELS).concat(Object.keys(checks).filter((k) => !(k in SUMMARY_LABELS)));
       return el('details', { class: 'c-summary' },
         el('summary', {}, shortDate.format(new Date(r.sent_at || r.created_at)) + (r.author?.display_name ? ' · ' + r.author.display_name : '')),
@@ -1346,6 +1353,157 @@ async function openReportCard(a, pet, slot) {
       el('button', { class: 'big start', type: 'button', onclick: () => save(true) }, 'Send to client'))));
 }
 
+// ---------- skin and coat assessment (SH-16, Dec 18): the written plan the paid Specialist consultation promises ----------
+// Saved like a visit summary (kind 'report_card') with checks.form = ['assessment']; the shared
+// ../assessment.js holds the chip lists, the pet outline and the client/print layout.
+async function isPaidConsult(a, pet) {
+  const svcs = await ensureServices();
+  return a.appointment_items.some((i) => i.pet_id === pet.id && (svcs.find((s) => s.id === i.service_id) || {}).category === 'consult'
+    && Number((svcs.find((s) => s.id === i.service_id) || {}).base_price) > 0)
+    || a.appointment_items.some((i) => i.pet_id === pet.id && /specialist consult|assessment/i.test(i.description || ''));
+}
+async function openAssessment(a, pet, slot) {
+  if (slot.childElementCount) { slot.replaceChildren(); return; }  // tap again to close
+  const CA = window.CrzyAssess;
+  if (!CA) { slot.replaceChildren(el('p', { class: 'error' }, 'The assessment form did not load. Refresh the page.')); return; }
+  slot.replaceChildren(el('p', { class: 'muted' }, 'Loading...'));
+  const species = pet.species === 'cat' ? 'cat' : 'dog';
+  const O = CA.options(species);
+  const { data: existing } = await db.from('client_reports').select('id, checks, body, recommendations, photo_paths, status')
+    .eq('pet_id', pet.id).eq('appointment_id', a.id).eq('kind', 'report_card').maybeSingle();
+  if (existing && !CA.isAssessment(existing.checks) && Object.keys(existing.checks || {}).length) {
+    slot.replaceChildren(el('p', { class: 'error' }, 'A visit summary was already started for ' + pet.name + ' on this visit. Only one can go with a visit.')); return;
+  }
+  const k = JSON.parse(JSON.stringify(existing?.checks || {}));
+  k.form = ['assessment'];
+  let care = (existing?.recommendations || '').split('\n').filter(Boolean);
+  let photos = existing?.photo_paths || [];
+  let marks = CA.parseMarks(k.marks);
+  const one = (key) => (k[key] || [])[0] || '';
+
+  // Chips: many = tap several; single = one answer. "Nothing noted" clears the rest (and the rest clear it).
+  const chips = (key, list, { single = false, nothing = false } = {}) => {
+    const box = el('div', { class: 'chips' });
+    const draw = () => box.replaceChildren(...(nothing ? [CA.NOTHING] : []).concat(list).map((o) => {
+      const on = (k[key] || []).includes(o);
+      return el('button', { class: 'chip' + (on ? ' on' : ''), type: 'button', onclick: () => {
+        const cur = k[key] || [];
+        if (on) k[key] = cur.filter((x) => x !== o);
+        else if (single) k[key] = [o];
+        else if (o === CA.NOTHING) { k[key] = [o]; delete k[key + '_where']; }
+        else k[key] = [...cur.filter((x) => x !== CA.NOTHING), o];
+        draw();
+      } }, o);
+    }));
+    draw();
+    return box;
+  };
+  const text = (key, placeholder, rows = 2) => {
+    const t = el('textarea', { rows, placeholder });
+    t.value = one(key);
+    t.addEventListener('input', () => { k[key] = t.value.trim() ? [t.value.trim()] : []; });
+    return t;
+  };
+  const lbl = (s) => el('div', { class: 'mini-label' }, s);
+  const group = (title, ...kids) => el('div', { class: 'as-group' }, el('h5', {}, title), ...kids);
+
+  // Pet outline: tap to drop a numbered mark, then say what it is ("watch this growth").
+  const mapBox = el('div', { class: 'as-map-edit' });
+  const markList = el('div', { class: 'as-mark-list' });
+  const drawMap = () => {
+    mapBox.innerHTML = CA.outlineSvg(species, marks);
+    const svg = mapBox.querySelector('svg');
+    svg.addEventListener('click', (ev) => {
+      const pt = svg.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+      const p = pt.matrixTransform(svg.getScreenCTM().inverse());
+      marks.push({ x: Math.round(Math.max(12, Math.min(388, p.x))), y: Math.round(Math.max(12, Math.min(228, p.y))), label: '' });
+      drawMap();
+      const inputs = markList.querySelectorAll('input'); inputs[inputs.length - 1]?.focus();
+    });
+    markList.replaceChildren(...marks.map((m, i) => {
+      const inp = el('input', { type: 'text', placeholder: 'What is here? e.g. Watch this growth', value: m.label });
+      inp.addEventListener('input', () => { m.label = inp.value; });
+      return el('div', { class: 'as-mark-row' }, el('span', { class: 'as-dot' }, String(i + 1)), inp,
+        el('button', { class: 'link', type: 'button', 'aria-label': 'Remove mark ' + (i + 1), onclick: () => { marks.splice(i, 1); drawMap(); } }, 'Remove'));
+    }));
+  };
+  drawMap();
+
+  const careBox = (() => {
+    const box = el('div', { class: 'chips' });
+    const draw = () => box.replaceChildren(...O.home.map((o) => el('button', { class: 'chip' + (care.includes(o) ? ' on' : ''), type: 'button',
+      onclick: () => { care = care.includes(o) ? care.filter((x) => x !== o) : [...care, o]; draw(); } }, o)));
+    draw();
+    return box;
+  })();
+  const amount = el('input', { type: 'number', min: '0', step: '0.01', inputmode: 'decimal', placeholder: 'e.g. 109.99', value: one('est_amount') });
+  const estSvc = el('input', { type: 'text', placeholder: 'Service (blank = the service picked above)', value: one('est_service') });
+  const note = el('textarea', { rows: 3, placeholder: 'A personal note for the owner (optional)' });
+  note.value = (existing?.body || '').trim();
+  const file = el('input', { type: 'file', accept: 'image/*', multiple: true });
+  const photoNote = el('p', { class: 'muted' }, photos.length ? photos.length + ' photo(s) attached' : '');
+  const msg = el('p', { class: 'error' });
+
+  const collect = () => {
+    k.about = [pet.breed, ageText(pet), pet.weight_lbs ? pet.weight_lbs + ' lb' : ''].filter(Boolean);
+    k.marks = CA.packMarks(marks);
+    k.est_amount = amount.value ? [Number(amount.value).toFixed(2).replace(/\.00$/, '')] : [];
+    k.est_service = estSvc.value.trim() ? [estSvc.value.trim()] : [];
+    for (const key of Object.keys(k)) if (Array.isArray(k[key]) && !k[key].length) delete k[key];
+    k.form = ['assessment'];
+  };
+  const preview = () => ({ pet: pet.name, species, date: shortDate.format(new Date(a.starts_at)), by: me.display_name,
+    checks: k, note: note.value, homeCare: care.join('\n'), photos: [] });
+  const save = async (send) => {
+    msg.textContent = '';
+    collect();
+    if (send && !(k.skin || []).length && !(k.coat || []).length) { msg.textContent = 'Answer Skin and Coat first (or tap Nothing noted).'; return; }
+    for (const f of file.files || []) {
+      const path = a.client_id + '/' + pet.id + '/assessment-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '.jpg';
+      const up = await db.storage.from('pet-uploads').upload(path, f, { contentType: f.type || 'image/jpeg' });
+      if (up.error) { msg.textContent = 'Photo did not upload: ' + up.error.message; return; }
+      photos = [...photos, path];
+    }
+    file.value = '';
+    const row = { pet_id: pet.id, appointment_id: a.id, kind: 'report_card', title: CA.TITLE,
+      checks: k, body: note.value.trim() || ' ', recommendations: care.join('\n'), photo_paths: photos, author_id: me.id,
+      status: send ? 'sent' : (existing?.status || 'draft'), sent_at: send ? new Date().toISOString() : (existing?.status === 'sent' ? undefined : null),
+      updated_at: new Date().toISOString() };
+    if (row.sent_at === undefined) delete row.sent_at;
+    const res = existing?.id ? await db.from('client_reports').update(row).eq('id', existing.id)
+                             : await db.from('client_reports').insert(row);
+    if (res.error) { msg.textContent = res.error.message; return; }
+    slot.replaceChildren(el('div', { class: 'rc-card' }, el('p', { class: 'ok' }, send ? '✓ Sent. ' + pet.name + '\'s assessment is in the client\'s Visits.' : '✓ Draft saved.'),
+      el('button', { class: 'd-btn', type: 'button', onclick: () => { if (!CA.print(preview())) toast('Allow pop-ups to print.'); } }, '🖨 Print or save as PDF')));
+  };
+
+  slot.replaceChildren(el('div', { class: 'rc-card as-card' },
+    el('h4', {}, '🔬 Skin and coat assessment for ' + pet.name + ' (goes to the client)' + (existing?.status === 'sent' ? ' (already sent: sending again updates it)' : '')),
+    el('p', { class: 'muted' }, [pet.breed, ageText(pet), pet.weight_lbs ? pet.weight_lbs + ' lb' : ''].filter(Boolean).join(' · ') || 'Breed, age and weight come from the pet\'s record.'),
+    group('About', lbl('Coat type'), chips('coat_type', O.coatType)),
+    group('Owner', lbl('Their goals (their words)'), text('goals', 'e.g. less shedding in the house'),
+      lbl('Products they use now'), text('products_now', 'Their words', 1),
+      lbl('Bathing at home'), chips('bathing', O.bathing, { single: true }),
+      lbl(species === 'cat' ? 'Combing at home' : 'Brushing at home'), chips('brushing', O.brushing, { single: true }),
+      lbl('Conditions their vet has diagnosed (their words)'), text('vet_dx', 'Leave blank if none mentioned', 1)),
+    group('What we observed', lbl('Skin'), chips('skin', O.skin, { nothing: true }), lbl('Skin: where'), chips('skin_where', O.areas),
+      lbl('Coat'), chips('coat', O.coat, { nothing: true }), lbl('Coat: where'), chips('coat_where', O.areas),
+      lbl('Nails, feet, ears and eyes'), chips('feet', O.feet, { nothing: true })),
+    group('Mark the spot (optional)', el('p', { class: 'muted' }, 'Tap the outline to add a numbered mark, then say what it is. Say which side if it matters.'), mapBox, markList),
+    group('How ' + pet.name + ' did', chips('mood', O.mood), text('mood_note', 'One warm line (optional), e.g. leaned right into the brushing by the end', 1)),
+    group('Our recommendations', lbl('Service'), chips('service', O.service, { single: true }), lbl('How often'), chips('every', O.every, { single: true }),
+      lbl('At home'), careBox, lbl('Products'), chips('products', O.products)),
+    group('Vet check (only if needed)', el('p', { class: 'muted' }, 'Shows the client "We are groomers, not vets" and sends them to their vet. Never a diagnosis.'),
+      chips('vet', O.vet), lbl('Where'), chips('vet_where', O.areas)),
+    group('Estimate', lbl('Starting at ($, before HST)'), amount, estSvc),
+    group('Next steps', chips('next', O.next)),
+    note, lbl('Photos (optional, several allowed)'), file, photoNote, msg,
+    el('div', { class: 'rc-buttons' },
+      el('button', { class: 'd-btn', type: 'button', onclick: () => save(false) }, 'Save draft'),
+      el('button', { class: 'd-btn', type: 'button', onclick: () => { collect(); if (!CA.print(preview())) toast('Allow pop-ups to print.'); } }, '🖨 Print'),
+      el('button', { class: 'big start', type: 'button', onclick: () => save(true) }, 'Send to client'))));
+}
+
 // ---------- kept prices (a pet's own full groom / bath & tidy price) ----------
 function keptPriceBox(pet, kept) {
   const box = el('div', { class: 'kept-box' });
@@ -1541,6 +1699,8 @@ async function openDetail(id) {
     const rcSlot = el('div', { class: 'rc-slot' });
     const rcBtn = ['booked', 'done'].includes(a.status)
       ? el('button', { class: 'd-btn rc-open', onclick: () => openReportCard(a, p, rcSlot) }, '📨 Visit summary for the client') : null;
+    // A paid Specialist consultation gets the written skin and coat assessment instead (SH-16).
+    if (rcBtn) isPaidConsult(a, p).then((yes) => { if (yes) rcBtn.replaceWith(el('button', { class: 'd-btn rc-open as-open', onclick: () => openAssessment(a, p, rcSlot) }, '🔬 Skin and coat assessment for the client')); });
     return section(petIcon(p.species) + ' ' + p.name + (p.breed ? ' · ' + p.breed : '') + (p.weight_lbs ? ' · ' + p.weight_lbs + ' lb' : ''),
       notes.length ? el('div', { class: 'care-notes' }, ...notes.map((n) =>
         el('div', { class: 'care-note' }, el('span', {}, NOTE_NAMES[n.kind] || 'Note'), n.body.replace(/^(DaySmart checkboxes: |From DaySmart: )/, ''))))
