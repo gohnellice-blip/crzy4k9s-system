@@ -2991,11 +2991,12 @@ async function showReportCards(list) {
     }
     const row = bookEl("div", "as-actions");
     const pr = bookEl("button", "skip as-print", "Print or save as PDF"); pr.type = "button";
-    pr.addEventListener("click", function () { if (!CA.print(d)) alert("Please allow pop-ups to print."); });
+    const prMsg = bookEl("p", "as-print-msg"); prMsg.setAttribute("role", "status");
+    pr.addEventListener("click", function () { prMsg.textContent = CA.print(d) ? "" : "Your browser blocked the print window. Please allow pop-ups for this site, then tap Print again."; });
     const learn = bookEl("button", "link-button", "Learn more in Skin and Coat School"); learn.type = "button";
     learn.addEventListener("click", function () { location.hash = "screen-feed"; });
     row.append(pr, learn);
-    card.append(row);
+    card.append(row, prMsg);
     list.append(card);
   });
   if (!summaries.length) return;
