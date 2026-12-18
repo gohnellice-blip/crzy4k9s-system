@@ -1313,3 +1313,46 @@ body.page-open { overflow: hidden; }
 .texts-switch-row > span { display: block; flex: 1; }
 .texts-dot { display: inline-block; vertical-align: middle; margin: -2px 7px 0 0; }
 .texts-chip { display: inline-block; margin-right: 6px; }
+/* =====================================================================
+   Moving through dates (Dec 18): Today pill (only when away from today), date = pick any date,
+   a short slide when the calendar moves. Swipes and keys are in app.js "moving through dates".
+   ===================================================================== */
+.brand-band .nav > #today { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.brand-band .nav > #today .date-caret { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--red); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.brand-band .nav > #today span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.brand-band .nav .go-today { flex: none; height: 40px; padding: 0 12px; border-radius: 999px; border: 2px solid #fff; background: var(--red); color: #fff;
+  font-family: "Fredoka", system-ui, sans-serif; font-weight: 700; font-size: 15px; box-shadow: none; cursor: pointer; }
+.brand-band .nav .go-today[hidden] { display: none; }
+/* The date picker opens from the date button; the box itself stays invisible under it. */
+.jump-date { position: absolute; right: 44px; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.brand-band .nav #prev, .brand-band .nav #next { cursor: pointer; }
+/* Phones: when Today shows, the logo gets a little smaller so everything stays on one line. */
+@media (max-width: 480px) {
+  body.off-today .band-logo { height: 24px; padding: 1px 3px; border-radius: 6px; }
+  body.off-today .brand-band { gap: 6px; padding-left: 10px; padding-right: 10px; }
+  .brand-band .nav .go-today { height: 34px; padding: 0 8px; font-size: 13px; }
+  body.off-today .brand-band .nav #prev, body.off-today .brand-band .nav #next { width: 34px; height: 34px; font-size: 20px; }
+  body.off-today .brand-band .nav > #today { height: 34px; padding: 0 7px; font-size: 14px; gap: 2px; }
+  body.off-today .brand-band .nav > #today .date-caret { width: 13px; height: 13px; }
+}
+/* A sideways swipe must never become the browser's "go back a page" gesture (Chrome does that on an overscroll).
+   Only sideways: pull-to-refresh (up/down) stays. */
+html, body { overscroll-behavior-x: none; }
+/* Swiping on the calendar is ours sideways; up/down scrolling (and pull-to-refresh) stay with the phone. */
+#timeline, #list, #week, #month, #empty, #closed-day { touch-action: pan-y pinch-zoom; }
+@keyframes cal-in-next { from { transform: translateX(36px); opacity: .25; } to { transform: none; opacity: 1; } }
+@keyframes cal-in-prev { from { transform: translateX(-36px); opacity: .25; } to { transform: none; opacity: 1; } }
+@keyframes cal-in-fade { from { opacity: .25; } to { opacity: 1; } }
+.slide-next { animation: cal-in-next .22s ease-out; }
+.slide-prev { animation: cal-in-prev .22s ease-out; }
+.slide-fade { animation: cal-in-fade .22s ease-out; }
+@media (prefers-reduced-motion: reduce) { .slide-next, .slide-prev, .slide-fade { animation: none; } }
+
+/* Day grid buffer (Dec 18, Ellice): a shaded half hour above opening and below closing (size set in app.js GRID_PAD),
+   so the first and last hour never look cut off. Shaded like DaySmart's closed hours, but much less of it. */
+.tl-body .tl-hours, .tl-body .tl-col { margin: var(--tl-pad, 0) 0; }
+.tl-body .tl-col::before, .tl-body .tl-col::after { content: ""; position: absolute; left: 0; right: 0; height: var(--tl-pad, 0); pointer-events: none;
+  background: repeating-linear-gradient(135deg, #ececf1, #ececf1 6px, #f4f4f7 6px, #f4f4f7 12px); }
+.tl-body .tl-col::before { bottom: 100%; border-radius: 12px 12px 0 0; }
+.tl-body .tl-col::after { top: 100%; border-radius: 0 0 12px 12px; }
+.tl-body .tl-col { border-radius: 0; }
