@@ -722,6 +722,7 @@ async function openClient(id, tab) {
       digits ? round('📞', 'Call', { href: 'tel:' + digits }) : null,
       digits ? round('💬', 'Text', { onclick: () => openTexts({ client_id: c.id, phone: c.phone, name }) }) : null,
       round('📝', 'Note', { onclick: () => openNoteSheet({ client: c, pets }, () => again('notes')) }),
+      round('🛍️', 'Sell', { onclick: () => openSell({ id: c.id, name }) }),
       round('＋', 'Book', { class: 'c-round book', onclick: async () => {
         closeDetail(); view = 'list'; remember('view', view); await load();
         $('new-appt').click(); await chooseClient({ id: c.id, first_name: c.first_name, last_name: c.last_name, phone: c.phone });
@@ -3046,6 +3047,7 @@ $('open-notifs').addEventListener('click', () => showMore('notifs'));
 $('open-settings').addEventListener('click', () => showMore('settings'));
 $('open-blocked').addEventListener('click', () => showBlocked());
 $('open-reports').addEventListener('click', () => showMore('reports'));
+$('open-sell').addEventListener('click', () => openSell(null));
 // ---------- 📊 Reports (SH-5, Dec 18): money in, sales, HST, tips, by groomer, downloads ----------
 // All the adding up happens in the database (staff_money_report), so every screen and download shows the same numbers.
 const METHOD_WORD = { debit: 'Debit', visa: 'Visa', mastercard: 'Mastercard', cash: 'Cash', etransfer: 'e-Transfer', credit: 'Credit (before Visa/Mastercard)', other: 'Other' };
@@ -3112,7 +3114,7 @@ function drawReportBody() {
     const checks = d.checks || {};
     fill(body, 
       el('section', { class: 'rep-hero' }, el('span', {}, 'Money in'), el('strong', {}, money(mi.total)),
-        el('span', {}, s.visits + ' visits · ' + mi.count + ' payments')),
+        el('span', {}, s.visits + ' visits · ' + (n(s.product_sales) ? s.product_sales + ' product sales · ' : '') + mi.count + ' payments')),
       n(mi.count) === 0 ? el('p', { class: 'line' }, 'Nothing recorded for these dates. Visits only count here once they are cashed out in this system.') : null,
       repCard('Sales', [['Services (before HST)', money(s.services)], ['Products (before HST)', money(s.products)],
         ['HST on services and products', money(hstOnSales)], ['Fees collected (HST included)', money(s.fees)], ['Tips', money(s.tips)],
@@ -3144,7 +3146,7 @@ function drawReportBody() {
       ...d.payments.map((p) => el('button', { class: 'rep-pay', onclick: p.appointment_id ? () => openDetail(p.appointment_id) : null },
         el('span', { class: 'rep-pay-top' }, el('strong', {}, (p.client || 'Client') + (p.groomer ? ' · ' + p.groomer : '')), el('strong', {}, money(p.amount))),
         el('span', { class: 'rep-pay-sub' }, [new Date(p.at).toLocaleString('en-CA', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
-          METHOD_WORD[p.method] || p.method, p.what === 'visit' ? null : (FEE_WORD[p.what.slice(4)] || 'Fee') + ' paid on its own',
+          METHOD_WORD[p.method] || p.method, p.what === 'visit' ? null : payWhat(p),
           n(p.services) ? 'services ' + money(p.services) : null, n(p.products) ? 'products ' + money(p.products) : null,
           n(p.fees) && p.what === 'visit' ? 'fees ' + money(p.fees) : null, 'HST ' + money(p.hst), n(p.tip) ? 'tip ' + money(p.tip) : null].filter(Boolean).join(' · ')))));
   } else {
@@ -3156,6 +3158,8 @@ function drawReportBody() {
   }
 }
 // CSV: quote every cell; a cell that starts with = + - @ gets a leading ' so a spreadsheet never runs it as a formula.
+// What a payment was for, in words (list and CSV).
+const payWhat = (p) => p.what === 'visit' ? 'Visit' : p.what === 'product_sale' ? 'Product sale (no visit)' : (FEE_WORD[p.what.slice(4)] || 'Fee') + ' paid on its own';
 const csvCell = (v) => { let x = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(x) && isNaN(Number(x))) x = "'" + x; return '"' + x.replace(/"/g, '""') + '"'; };
 const csvAmt = (v) => Number(v || 0).toFixed(2);
 function repSummaryRows() {
@@ -3164,7 +3168,7 @@ function repSummaryRows() {
     ['Sales', 'Amount'], ['Services (before HST)', csvAmt(s.services)], ['Products (before HST)', csvAmt(s.products)],
     ['HST on services and products', csvAmt(n(s.hst) - n(s.hst_in_fees))], ['Fees collected (HST included)', csvAmt(s.fees)],
     ['HST inside fees', csvAmt(s.hst_in_fees)], ['HST collected (total)', csvAmt(s.hst)], ['Tips', csvAmt(s.tips)],
-    ['Money in', csvAmt(d.money_in.total)], ['Visits', s.visits], ['Payments', d.money_in.count], [],
+    ['Money in', csvAmt(d.money_in.total)], ['Visits', s.visits], ['Product sales (no visit)', s.product_sales || 0], ['Payments', d.money_in.count], [],
     ['Payment type', 'Amount', 'Count'], ...Object.entries(d.money_in.by_method || {}).map(([m, v]) => [METHOD_WORD[m] || m, csvAmt(v.total), v.count]), [],
     ['Groomer', 'Services before HST', 'Tips', 'Visits'], ...d.by_groomer.map((g) => [g.name, csvAmt(g.services), csvAmt(g.tips), g.visits]), [],
     ['Service type', 'Before HST'], ...Object.entries(d.by_kind || {}).map(([k, v]) => [KIND_WORD[k] || k, csvAmt(v)]), [],
@@ -3177,7 +3181,7 @@ function repDownload(which) {
   if (which === 'summary') rows = repSummaryRows();
   else if (which === 'payments') rows = [['Date', 'Time', 'Visit date', 'Client', 'Groomer', 'What', 'Payment type', 'Services', 'Products', 'Fees (HST incl.)', 'HST', 'Tip', 'Tip typed', 'Amount paid'],
     ...d.payments.map((p) => { const at = new Date(p.at); return [isoDay(at), at.toLocaleTimeString('en-CA', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }),
-      p.visit_at ? isoDay(new Date(p.visit_at)) : '', p.client || '', p.groomer || '', p.what === 'visit' ? 'Visit' : (FEE_WORD[p.what.slice(4)] || 'Fee') + ' paid on its own',
+      p.visit_at ? isoDay(new Date(p.visit_at)) : '', p.client || '', p.groomer || '', payWhat(p),
       METHOD_WORD[p.method] || p.method, csvAmt(p.services), csvAmt(p.products), csvAmt(p.fees), csvAmt(p.hst), csvAmt(p.tip), p.tip_typed ? 'yes' : 'no', csvAmt(p.amount)]; })];
   else rows = [['Month', 'Services', 'Products', 'Fees (HST incl.)', 'HST', 'Tips', 'Money in (visits)'],
     ...d.by_month.map((m) => [m.month, csvAmt(m.services), csvAmt(m.products), csvAmt(m.fees), csvAmt(m.hst), csvAmt(m.tips), csvAmt(m.received)])];
@@ -3196,6 +3200,123 @@ function repPrint() {
   w.document.title = 'Money summary ' + rep.from + ' to ' + rep.to;
   w.document.body.innerHTML = '<style>body{font-family:system-ui,sans-serif;padding:24px}table{border-collapse:collapse}td{padding:4px 14px 4px 0;font-size:14px}td:nth-child(n+2){text-align:right}</style><table>' + rows + '</table>';
   w.print();
+}
+// ---------- 🛍️ Sell a product with no grooming visit (SH-19 part 1, Dec 18) ----------
+// Walk-ins need no client (an optional name is kept). Paid in full; HST 13%; a tip goes to whoever rings it up.
+// The database (staff_sell) checks everything again and splits products / HST / tip for Reports.
+async function openSell(client) {
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  const products = (await ensureServices()).filter((x) => x.category === 'retail');
+  let who = client;                          // { id, name } or null = walk-in
+  const qty = new Map(products.map((x) => [x.id, 0]));
+  const priceOf = new Map(products.map((x) => [x.id, Number(x.base_price)]));
+  const reasonOf = new Map();
+  let method = 'debit';
+  const msg = el('p', { class: 'error' });
+  const short = (x) => x.name.replace(/ \(take home\)$/, '');
+  const subtotal = () => Math.round(products.reduce((t, x) => t + qty.get(x.id) * priceOf.get(x.id), 0) * 100) / 100;
+  const tax = () => Math.round(subtotal() * HST * 100) / 100;
+  const bill = () => Math.round((subtotal() + tax()) * 100) / 100;
+
+  // Who's buying
+  const whoBox = el('section', { class: 'd-box' });
+  const search = el('input', { type: 'search', placeholder: 'Find a client: name or phone' });
+  const found = el('div', { class: 'sell-found' });
+  const walkName = el('input', { placeholder: 'Name (optional)' });
+  let timer = null;
+  search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(findBuyer, 250); });
+  async function findBuyer() {
+    const q = search.value.trim().replace(/[%,()]/g, '');
+    if (q.length < 2) { found.replaceChildren(); return; }
+    const digits = q.replace(/\D/g, '');
+    const { data } = await db.from('clients').select('id, first_name, last_name, phone').limit(6)
+      .or(digits.length >= 3 ? `phone.ilike.%${digits.slice(-4)}%` : `first_name.ilike.%${q}%,last_name.ilike.%${q}%`);
+    found.replaceChildren(...(data || []).map((c) => el('button', { class: 'chip', onclick: () => {
+      who = { id: c.id, name: [c.first_name, c.last_name].filter(Boolean).join(' ') }; drawWho(); } },
+      [c.first_name, c.last_name].filter(Boolean).join(' '))),
+      ...(data && data.length ? [] : [el('p', { class: 'line' }, 'Nobody matches. Use Walk-in instead.')]));
+  }
+  function drawWho() {
+    whoBox.replaceChildren(el('h3', {}, 'Who'),
+      who ? el('div', { class: 'd-row' }, el('span', {}, '👤 ' + who.name),
+              el('button', { class: 'link', onclick: () => { who = null; drawWho(); } }, 'Change'))
+          : el('div', {}, search, found, el('p', { class: 'mini-label' }, 'Or a walk-in (no client record needed)'), walkName));
+  }
+  drawWho();
+
+  // What
+  const totals = el('div');
+  const drawTotals = () => totals.replaceChildren(
+    el('div', { class: 'd-row' }, el('span', {}, 'Products'), el('strong', {}, money(subtotal()))),
+    el('div', { class: 'd-row' }, el('span', {}, 'HST 13%'), el('strong', {}, money(tax()))),
+    el('div', { class: 'd-row total' }, el('span', {}, 'Total'), el('strong', {}, money(bill()))));
+  const tip = el('input', { type: 'number', step: '0.01', min: '0', placeholder: '0.00' });
+  const amount = el('input', { type: 'number', step: '0.01', min: '0', value: '0.00' });
+  const refresh = () => { drawTotals(); amount.value = (bill() + Number(tip.value || 0)).toFixed(2); };
+  tip.addEventListener('input', refresh);
+  const rows = products.map((x) => {
+    const n = el('strong', { class: 'sell-qty' }, '0');
+    const priceIn = el('input', { type: 'number', step: '0.01', min: '0', value: Number(x.base_price).toFixed(2), class: 'sell-price' });
+    const why = el('input', { placeholder: 'Why a different price? (e.g. open bottle)', hidden: true });
+    const step = (d) => { qty.set(x.id, Math.max(0, Math.min(20, qty.get(x.id) + d))); n.textContent = String(qty.get(x.id)); refresh(); };
+    priceIn.addEventListener('input', () => {
+      priceOf.set(x.id, Math.max(0, Number(priceIn.value || 0)));
+      why.hidden = Math.abs(priceOf.get(x.id) - Number(x.base_price)) < 0.005; refresh(); });
+    why.addEventListener('input', () => reasonOf.set(x.id, why.value));
+    return el('div', { class: 'sell-row' },
+      el('div', { class: 'sell-line' }, el('span', { class: 'sell-name' }, short(x)), priceIn,
+        el('button', { class: 'chip', 'aria-label': 'One less', onclick: () => step(-1) }, '−'), n,
+        el('button', { class: 'chip', 'aria-label': 'One more', onclick: () => step(1) }, '+')), why);
+  });
+  const seg = el('div', { class: 'seg' }, ...PAY_METHODS.map(([v, t]) =>
+    el('button', { 'data-v': v, class: v === method ? 'on' : '', onclick: (e) => { method = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget); } }, t)));
+  const note = el('input', { placeholder: 'Note (optional)' });
+  const go = el('button', { class: 'primary', onclick: record }, 'Record sale');
+  refresh();
+  box.replaceChildren(el('div', { class: 'detail-card' },
+    el('div', { class: 'c-title' }, el('h2', {}, '🛍️ Sell a product'), closeBtn()),
+    el('p', { class: 'muted' }, 'For take-home products bought without a grooming visit. Selling during a visit? Use Cash out on the visit instead.'),
+    whoBox,
+    el('section', { class: 'd-box' }, el('h3', {}, 'What'),
+      products.length ? el('div', {}, ...rows) : el('p', { class: 'line' }, 'No take-home products are on the menu.'), totals),
+    el('section', { class: 'd-box' }, el('h3', {}, 'Payment'),
+      el('p', { class: 'line' }, 'Take the payment on the TD terminal first, then record it here.'),
+      el('label', { class: 'mini-label' }, 'Tip (optional)', tip),
+      el('label', { class: 'mini-label' }, 'Amount paid, tip included', amount),
+      el('p', { class: 'mini-label' }, 'How'), seg, note),
+    msg, go));
+
+  async function record() {
+    msg.textContent = '';
+    const items = products.filter((x) => qty.get(x.id) > 0).map((x) => {
+      const it = { service_id: x.id, qty: qty.get(x.id) };
+      if (Math.abs(priceOf.get(x.id) - Number(x.base_price)) >= 0.005) { it.price = priceOf.get(x.id); it.reason = (reasonOf.get(x.id) || '').trim(); }
+      return it;
+    });
+    if (!items.length) { msg.textContent = 'Tap + on at least one product.'; return; }
+    if (items.some((i) => 'price' in i && !i.reason)) { msg.textContent = 'Say why the price is different from the menu.'; return; }
+    if (Number(amount.value) < bill() - 0.004) { msg.textContent = 'A product sale is paid in full: the total is ' + money(bill()) + '.'; return; }
+    const pay = { amount: Number(amount.value), method, note: note.value || null };
+    if (tip.value !== '') pay.tip = Number(tip.value);
+    go.disabled = true;
+    const { data: saleId, error } = await db.rpc('staff_sell', { p_client: who?.id || null, p_walk_in: who ? null : walkName.value || null,
+      p_items: items, p_payments: [pay], p_note: null });
+    if (error) { msg.textContent = 'Not recorded: ' + (error.hint || error.message); go.disabled = false; return; }
+    const what = items.map((i) => i.qty + ' × ' + short(products.find((x) => x.id === i.service_id))).join(', ');
+    box.replaceChildren(el('div', { class: 'detail-card' },
+      el('div', { class: 'c-title' }, el('h2', {}, '✅ Sale recorded'), closeBtn()),
+      el('p', {}, what + ' · ' + money(pay.amount) + ' · ' + (METHOD_WORD[method] || method)),
+      el('p', { class: 'line' }, (who ? who.name : (walkName.value.trim() || 'Walk-in')) + '. It shows in Reports under Products and Payments.'),
+      el('button', { class: 'secondary', onclick: () => openSell(null) }, 'Sell something else'),
+      el('button', { class: 'link', onclick: async (e) => {
+        if (!confirm('Undo this sale? Only today\'s sales can be undone.')) return;
+        e.target.disabled = true;
+        const r = await db.rpc('staff_undo_sale', { p_sale: saleId });
+        if (r.error) { toast('Could not undo: ' + (r.error.hint || r.error.message)); e.target.disabled = false; return; }
+        toast('Sale undone.'); closeDetail(); } }, 'Undo this sale (mistake)')));
+    toast('Sale recorded.');
+  }
 }
 // Swipe left/right on the day to change day (like flipping a page). The arrows still work.
 {
