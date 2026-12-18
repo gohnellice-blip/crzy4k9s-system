@@ -2702,3 +2702,11 @@ body.embed #site-tabs, body.embed #public-doors { display: none !important; }
 .vip-card.slim .vip-paw { width: 1.5rem; height: 1.5rem; }
 .vip-card.member .vip-more > summary.about-more { background: transparent; color: #fff; border-color: #fff; }
 .vip-card.member .vip-perk-line { text-align: center; font-weight: 600; }
+
+/* Skin and coat assessment (SH-16): a paid, written plan, so it looks different from a visit summary:
+   black outline, purple lining, red name. */
+.as-client { border: 3px solid var(--black); border-radius: 18px; padding: 0.8rem 1rem; margin: 0.8rem 0; background: #fff; box-shadow: 0 4px 0 #3b1d5e; }
+.as-client > summary { font-weight: 800; cursor: pointer; color: #6d28d9; }
+.as-client > summary .species-icon { width: 1.2rem; height: 1.2rem; vertical-align: -3px; margin-right: 6px; }
+body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 #3b1d5e; }
+.as-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }

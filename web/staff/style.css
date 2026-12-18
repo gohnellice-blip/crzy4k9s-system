@@ -1120,3 +1120,14 @@ body.page-open { overflow: hidden; }
 .add-product-row select { flex: 1; min-width: 0; }
 .add-product-row .qty { width: 64px; margin: 0; }
 .add-product-row .secondary { width: auto; margin: 0; padding: 10px 16px; }
+
+/* Skin and coat assessment builder (SH-16): purple edge so it never looks like a visit summary */
+.as-card { border-color: var(--ellice); border-width: 3px; }
+.as-group { border-top: 1px solid #e5e5e5; padding-top: 8px; }
+.as-group h5 { margin: 0 0 4px; font-family: "Fredoka", system-ui, sans-serif; font-size: 16px; color: var(--ellice); }
+.as-map-edit svg { width: 100%; max-width: 420px; height: auto; cursor: crosshair; touch-action: manipulation; border: 1px dashed #bbb; border-radius: 12px; background: #fafafa; }
+.as-mark-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.as-mark-row input { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid #ccc; border-radius: 8px; font: inherit; }
+.as-dot { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #d60613; color: #fff; font-weight: 700; font-size: 13px; flex: none; }
+.as-open { border-color: var(--ellice); color: var(--ellice); }
+.c-summary .as-doc .as-head h3 { font-size: 20px; }
