@@ -4511,9 +4511,11 @@ function requestCard(r) {
     };
     card.append(el('label', { class: 'mini-label' }, 'Text to the client (edit if you like)', draft),
       el('div', { class: 'actions' },
-        r.clients ? el('button', { class: 'big', onclick: async () => {
-          err.textContent = '';
+        r.clients ? el('button', { class: 'big', onclick: async (ev) => {
+          const b = ev.currentTarget; if (b.disabled) return;
+          b.disabled = true; err.textContent = '';   // a double tap sends once
           const { error } = await db.rpc('staff_send_text', { p_client: r.clients.id, p_body: draft.value });
+          b.disabled = false;
           if (error) { err.textContent = error.message; return; }
           await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {});
           sent.textContent = 'Sent. When they answer: tap below, or move the visit (back on schedule clears this by itself).';
@@ -4723,9 +4725,12 @@ async function openTextThread(t) {
   countTexts();
   const box = el('textarea', { rows: 3, placeholder: 'Type a text to ' + (t.name || t.phone) + '...', maxlength: 600 });
   const msg = el('p', { class: 'error' });
+  let sending = false;   // a double tap sends once
   const send = async () => {
-    msg.textContent = '';
+    if (sending) return;
+    sending = true; msg.textContent = '';
     const { error: e } = await db.rpc('staff_send_text', { p_client: t.client_id, p_body: box.value });
+    sending = false;
     if (e) { msg.textContent = e.message; return; }
     await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {});
     openTextThread(t);
