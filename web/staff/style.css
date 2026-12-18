@@ -1422,3 +1422,15 @@ button.link.kit-nav { color: var(--black); text-decoration: none; font-weight: 6
 .sheet::before { content: ""; display: block; width: 40px; height: 5px; border-radius: 3px; background: #d4d4d8; margin: -4px auto 8px; }
 @media (min-width: 700px) { .sheet::before { display: none; } }
 .sheet-head { position: sticky; top: -14px; z-index: 2; background: #fff; padding-top: 6px; }
+
+/* ---------- App-style kit, stage D (SH-29, Ellice OK'd Dec 18): Edit visit's change panels ---------- */
+/* The panel under the Edit visit buttons is a white card like the rest of the kit, its heading uses the brand font,
+   and its own Save is the one red button on screen (Done stays outlined). Look only. */
+.edit-box.confirm { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.edit-box.confirm > p:first-child strong { font-family: "Fredoka", system-ui, sans-serif; font-weight: 700; font-size: 17px; color: var(--black); }
+.edit-box.confirm > button.secondary:not(.anyway-btn) { display: block; width: 100%; min-height: 50px; margin-top: 12px; background: var(--red); color: #fff;
+  border-color: var(--red); font-family: "Fredoka", system-ui, sans-serif; font-weight: 700; font-size: 17px; border-radius: 12px; }
+.edit-box.confirm > button.secondary:not(.anyway-btn):disabled { opacity: .55; }
+.edit-box.confirm textarea { border: 1.5px solid #c9c9cf; border-radius: 12px; }
+.edit-box.confirm textarea:focus { outline: none; border-color: var(--black); }
+.r-jump { font-weight: 600; font-size: 14px; color: var(--black); }
