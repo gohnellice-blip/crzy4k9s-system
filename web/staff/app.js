@@ -1667,6 +1667,8 @@ function timesSection(a, section) {
 // deliberate extra step with a reason, and every change is logged.
 const PRICE_REASONS = ['Goodwill', 'Vet staff', 'Trade', 'Care case', 'Fixing a mistake', 'Other'];
 const HST = 0.13;
+// How clients pay (Ellice, Dec 17): no Amex or Discover.
+const PAY_METHODS = [['debit', 'Debit'], ['visa', 'Visa'], ['mastercard', 'Mastercard'], ['cash', 'Cash'], ['etransfer', 'e-Transfer']];
 async function ensureServices() {
   if (!bk.services.length) {
     const { data } = await db.from('services').select('id, name, species, category, base_price, alacarte_price, program_family, planned_minutes, active, sort_order').eq('active', true).order('sort_order');
@@ -1781,27 +1783,42 @@ function editControls(a, pets) {
         el('span', {}, (FEE_WORD[f.kind] || 'Fee') + ' · ' + shortDayFmt.format(new Date(f.created_at))), el('strong', {}, money(f.amount))) };
     });
     const feesOn = () => feeTicks.filter((t) => t.c.checked).reduce((x, t) => x + Number(t.f.amount), 0);
-    const totalNow = () => Math.round((sub + tax + feesOn()) * 100) / 100;
-    const total = totalNow();
-    const totalCell = el('strong', {}, money(total));
-    const amount = el('input', { type: 'number', step: '0.01', min: '0', value: total.toFixed(2) });
-    for (const t of feeTicks) t.c.addEventListener('change', () => { totalCell.textContent = money(totalNow()); amount.value = totalNow().toFixed(2); });
+    const billNow = () => Math.round((sub + tax + feesOn()) * 100) / 100;
+    const totalCell = el('strong', {}, money(billNow()));
+    // Take-home products (the menu's retail items). Adding one reopens Cash out with the new total.
+    const products = (await ensureServices()).filter((x) => x.category === 'retail');
+    const prodSel = el('select', {}, ...products.map((x) => el('option', { value: x.id }, x.name.replace(/ \(take home\)$/, '') + ' · ' + money(x.base_price))));
+    const qty = el('input', { type: 'number', min: '1', max: '20', step: '1', value: '1', class: 'qty' });
+    const addProduct = async () => { openCloseFor = a.id; if (!(await run('staff_add_product', { p_appointment: a.id, p_service: prodSel.value, p_qty: Number(qty.value) }))) openCloseFor = null; };
+    // Tip: typed here (card tips from the TD slip), or left blank = whatever was paid over the bill.
+    const tip = el('input', { type: 'number', step: '0.01', min: '0', placeholder: '0.00' });
+    const amount = el('input', { type: 'number', step: '0.01', min: '0', value: billNow().toFixed(2) });
+    const refresh = () => { totalCell.textContent = money(billNow()); amount.value = (billNow() + Number(tip.value || 0)).toFixed(2); };
+    for (const t of feeTicks) t.c.addEventListener('change', refresh);
+    tip.addEventListener('input', refresh);
     let method = 'debit';
-    const seg = el('div', { class: 'seg' }, ...[['debit', 'Debit'], ['credit', 'Credit'], ['cash', 'Cash'], ['etransfer', 'E-transfer'], ['other', 'Other']].map(([v, t]) =>
+    const seg = el('div', { class: 'seg' }, ...PAY_METHODS.map(([v, t]) =>
       el('button', { 'data-v': v, class: v === method ? 'on' : '', onclick: (e) => { method = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget); } }, t)));
-    const note = el('input', { placeholder: 'Note (optional, e.g. tip included)' });
+    const note = el('input', { placeholder: 'Note (optional)' });
     box(el('p', {}, el('strong', {}, '💳 Cash out')),
-      el('div', { class: 'd-row' }, el('span', {}, 'Services'), el('strong', {}, money(sub))),
+      el('div', { class: 'd-row' }, el('span', {}, 'Services and products'), el('strong', {}, money(sub))),
       el('div', { class: 'd-row' }, el('span', {}, 'HST 13%'), el('strong', {}, money(tax))),
       ...feeTicks.map((t) => t.row),
-      el('div', { class: 'd-row total' }, el('span', {}, 'Total'), totalCell),
+      el('div', { class: 'd-row total' }, el('span', {}, 'Bill'), totalCell),
       feeTicks.length ? el('p', { class: 'line' }, 'Ticked fees are added to this bill and cleared when you record the payment. Untick to leave a fee owing.') : null,
-      el('p', { class: 'line' }, 'Take the payment on the TD terminal first, then record it here. Tips: type the amount actually paid.'),
-      el('p', { class: 'line' }, '💸 Paying by e-Transfer? Cash out as E-transfer now: the Interac email confirms it when it arrives (tips are fine), and you hear about it if it never comes.'),
-      el('label', { class: 'mini-label' }, 'Amount paid', amount), el('p', { class: 'mini-label' }, 'How'), seg, note,
-      el('button', { class: 'primary', onclick: () => run('close_with_payment', { p_appointment: a.id,
-        p_payments: [{ amount: Number(amount.value), method, note: note.value || null }],
-        p_fees: feeTicks.filter((t) => t.c.checked).map((t) => t.f.id) }) }, 'Record payment & cash out'));
+      products.length ? el('div', { class: 'add-product' }, el('p', { class: 'mini-label' }, 'Selling a take-home product?'),
+        el('div', { class: 'add-product-row' }, prodSel, qty, el('button', { class: 'secondary', onclick: addProduct }, 'Add'))) : null,
+      el('p', { class: 'line' }, 'Take the payment on the TD terminal first, then record it here.'),
+      el('label', { class: 'mini-label' }, 'Tip (from the TD slip, or what they added)', tip),
+      el('label', { class: 'mini-label' }, 'Amount paid, tip included', amount),
+      el('p', { class: 'line' }, 'No tip typed? Anything paid over the bill is saved as the tip.'),
+      el('p', { class: 'line' }, '💸 Paying by e-Transfer? Cash out as e-Transfer now: the Interac email confirms it when it arrives (tips are fine), and you hear about it if it never comes.'),
+      el('p', { class: 'mini-label' }, 'How'), seg, note,
+      el('button', { class: 'primary', onclick: () => {
+        const pay = { amount: Number(amount.value), method, note: note.value || null };
+        if (tip.value !== '') pay.tip = Number(tip.value);
+        return run('close_with_payment', { p_appointment: a.id, p_payments: [pay], p_fees: feeTicks.filter((t) => t.c.checked).map((t) => t.f.id) });
+      } }, 'Record payment & cash out'));
   }
   async function bookNext() {
     closeDetail();
@@ -2764,8 +2781,10 @@ async function loadClientList() {
 // ☰ MORE: Notifications first, then Skin & Coat School, Reports, Blocked clients, Settings.
 function showMore(which) {
   $('more-home').hidden = which !== 'home'; $('notifs').hidden = which !== 'notifs'; $('settings').hidden = which !== 'settings';
+  $('reports').hidden = which !== 'reports';
   $('more-back').hidden = which === 'home';
-  $('more-title').textContent = { home: 'More', notifs: 'Notifications', settings: 'Settings' }[which];
+  $('more-title').textContent = { home: 'More', notifs: 'Notifications', settings: 'Settings', reports: 'Reports' }[which];
+  if (which === 'reports') drawReports();
   if (which === 'notifs') { $('requests').hidden = true; drawNotifs(); }
   if (which === 'settings') {
     $('close-day').textContent = 'Mark salon closed on ' + shortDayFmt.format(torontoMidnight(day).getTime() + 12 * 3600000) + ' (weather or emergency)';
@@ -2778,7 +2797,158 @@ $('more-back').addEventListener('click', () => showMore('home'));
 $('open-notifs').addEventListener('click', () => showMore('notifs'));
 $('open-settings').addEventListener('click', () => showMore('settings'));
 $('open-blocked').addEventListener('click', () => showBlocked());
-$('open-reports').addEventListener('click', () => toast('Reports are coming soon: money totals by payment method, HST collected, and by groomer.'));
+$('open-reports').addEventListener('click', () => showMore('reports'));
+// ---------- 📊 Reports (SH-5, Dec 18): money in, sales, HST, tips, by groomer, downloads ----------
+// All the adding up happens in the database (staff_money_report), so every screen and download shows the same numbers.
+const METHOD_WORD = { debit: 'Debit', visa: 'Visa', mastercard: 'Mastercard', cash: 'Cash', etransfer: 'e-Transfer', credit: 'Credit (before Visa/Mastercard)', other: 'Other' };
+const KIND_WORD = { groom: 'Grooms', bath_tidy: 'Baths and tidies', nails: 'Nails', program: 'Monthly program', add_on: 'Add-ons', consult: 'Consults', retail: 'Products', other: 'DaySmart or other' };
+const fill = (node, ...kids) => node.replaceChildren(...kids.filter((k) => k != null));
+const rep = { range: 'month', tab: 'summary', from: null, to: null, data: null };
+const isoDay = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
+function reportRange(range) {
+  const today = isoDay(new Date()), [y, m] = today.split('-').map(Number);
+  const pad = (n) => String(n).padStart(2, '0');
+  const lastOfMonth = (yy, mm) => yy + '-' + pad(mm) + '-' + pad(new Date(Date.UTC(yy, mm, 0)).getUTCDate());
+  const dow = new Date(today + 'T12:00:00Z').getUTCDay();           // 0 = Sunday
+  if (range === 'today') return [today, today];
+  if (range === 'week') return [addDays(today, -((dow + 6) % 7)), today]; // weeks start Monday
+  if (range === 'month') return [y + '-' + pad(m) + '-01', today];
+  if (range === 'lastmonth') { const ly = m === 1 ? y - 1 : y, lm = m === 1 ? 12 : m - 1; return [ly + '-' + pad(lm) + '-01', lastOfMonth(ly, lm)]; }
+  if (range === 'year') return [y + '-01-01', today];
+  if (range === 'lastyear') return [(y - 1) + '-01-01', (y - 1) + '-12-31'];
+  return [rep.from || today, rep.to || today];
+}
+const rangeLabel = (f, t) => {
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
+  const d = (x) => fmt.format(new Date(x + 'T12:00:00Z'));
+  return f === t ? d(f) : d(f) + ' to ' + d(t);
+};
+async function drawReports() {
+  const box = $('reports');
+  const [f, t] = reportRange(rep.range);
+  rep.from = f; rep.to = t;
+  const chips = el('div', { class: 'rep-chips' }, ...[['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['lastmonth', 'Last month'],
+    ['year', 'This year'], ['lastyear', 'Last year'], ['custom', 'Pick dates']].map(([k, label]) =>
+    el('button', { class: 'rep-chip' + (rep.range === k ? ' on' : ''), onclick: () => { rep.range = k; drawReports(); } }, label)));
+  const custom = rep.range === 'custom' ? (() => {
+    const a = el('input', { type: 'date', value: f }), b = el('input', { type: 'date', value: t });
+    return el('div', { class: 'rep-custom' }, el('label', { class: 'mini-label' }, 'From', a), el('label', { class: 'mini-label' }, 'To', b),
+      el('button', { class: 'secondary', onclick: () => { rep.from = a.value; rep.to = b.value; drawReports(); } }, 'Show'));
+  })() : null;
+  const tabs = el('div', { class: 'rep-tabs' }, ...[['summary', 'Summary'], ['days', 'By day'], ['payments', 'Payments'], ['export', 'Download']].map(([k, label]) =>
+    el('button', { class: rep.tab === k ? 'on' : '', onclick: () => { rep.tab = k; drawReportBody(); } }, label)));
+  const body = el('div', { id: 'rep-body' }, el('p', { class: 'muted' }, 'Adding up…'));
+  fill(box, chips, custom, el('p', { class: 'muted rep-range' }, rangeLabel(f, t)), tabs, body);
+  const { data, error } = await db.rpc('staff_money_report', { p_from: f, p_to: t });
+  if (rep.from !== f || rep.to !== t) return;                    // a newer range was picked meanwhile
+  if (error) { fill(body, el('p', { class: 'error' }, 'Could not load the report: ' + (error.hint || error.message))); return; }
+  rep.data = data;
+  drawReportBody();
+}
+function repCard(title, rows, foot, cls) {
+  return el('section', { class: 'rep-card' + (cls ? ' ' + cls : '') }, el('h3', {}, title),
+    ...rows.filter(Boolean).map(([label, value, extra]) => el('div', { class: 'd-row' + (extra === 'total' ? ' total' : ''), onclick: typeof extra === 'function' ? extra : null },
+      el('span', {}, label), el('strong', {}, value))),
+    foot ? el('p', { class: 'line' }, foot) : null);
+}
+function drawReportBody() {
+  const body = $('rep-body'), d = rep.data;
+  if (!body || !d) return;
+  for (const b of document.querySelectorAll('.rep-tabs button')) b.classList.toggle('on', b.textContent === { summary: 'Summary', days: 'By day', payments: 'Payments', export: 'Download' }[rep.tab]);
+  const s = d.sales, mi = d.money_in, n = (x) => Number(x || 0);
+  if (rep.tab === 'summary') {
+    const hstOnSales = n(s.hst) - n(s.hst_in_fees);
+    const methods = Object.entries(mi.by_method || {}).sort((a, b) => n(b[1].total) - n(a[1].total));
+    const shareNote = d.by_groomer.length ? 'Services before HST. Tips: ' + d.by_groomer.map((g) => g.name + ' ' + money(g.tips)).join(' · ') + '. A helper is credited for the minutes they helped (🤝).' : null;
+    const kinds = Object.entries(d.by_kind || {}).filter(([, v]) => n(v) !== 0).sort((a, b) => n(b[1]) - n(a[1]));
+    const checks = d.checks || {};
+    fill(body, 
+      el('section', { class: 'rep-hero' }, el('span', {}, 'Money in'), el('strong', {}, money(mi.total)),
+        el('span', {}, s.visits + ' visits · ' + mi.count + ' payments')),
+      n(mi.count) === 0 ? el('p', { class: 'line' }, 'Nothing recorded for these dates. Visits only count here once they are cashed out in this system.') : null,
+      repCard('Sales', [['Services (before HST)', money(s.services)], ['Products (before HST)', money(s.products)],
+        ['HST on services and products', money(hstOnSales)], ['Fees collected (HST included)', money(s.fees)], ['Tips', money(s.tips)],
+        ['Money in', money(mi.total), 'total']],
+        n(s.not_split) ? s.not_split + ' payment(s) have no HST/tip split yet.' : null),
+      repCard('How clients paid', methods.map(([m, v]) => [(METHOD_WORD[m] || m) + ' · ' + v.count, money(v.total)])),
+      repCard('By groomer', d.by_groomer.map((g) => [g.name + ' · ' + g.visits + ' visits', money(g.services)]), shareNote),
+      kinds.length ? repCard('By service type', kinds.map(([k, v]) => [KIND_WORD[k] || k, money(v)]), 'Before HST. Visits imported from DaySmart have no menu link, so they show as "DaySmart or other".') : null,
+      repCard('HST', [['On services and products (13%)', money(hstOnSales)], ['Inside fees (13/113)', money(s.hst_in_fees)], ['HST collected', money(s.hst), 'total']],
+        'Your accountant decides what is remitted.'),
+      repCard('Fees and free visits', [['Fees charged', money(d.fees.charged)], ['Fees waived · ' + d.fees.waived_count, money(d.fees.waived)],
+        ['Still owing now (all dates)', money(d.fees.owing_now)], ['Goodwill visits · ' + d.goodwill.count + ' (full value)', money(d.goodwill.full_value)]]),
+      repCard('Needs a look', [
+        ['Past visits not cashed out', String(checks.not_cashed_out)],
+        ['Paid less than the bill', String((checks.underpaid || []).length)],
+        ['e-Transfers to check (all dates)', String(checks.etransfers_to_check)]], null, 'rep-warn'),
+      ...(checks.not_cashed_out_list || []).slice(0, 20).map((x) => el('button', { class: 'c-visit', onclick: () => openDetail(x.appointment_id) },
+        el('span', { class: 'c-visit-when' }, shortDayFmt.format(new Date(x.starts_at))), el('span', { class: 'c-visit-what' }, 'Not cashed out' + (x.source === 'daysmart' ? ' (DaySmart)' : '')), el('span', { class: 'c-visit-end' }, '›'))),
+      ...(checks.underpaid || []).map((x) => el('button', { class: 'c-visit', onclick: () => openDetail(x.appointment_id) },
+        el('span', { class: 'c-visit-when' }, 'Short'), el('span', { class: 'c-visit-what' }, 'Paid ' + money(x.paid) + ', bill ' + money(x.bill)), el('span', { class: 'c-visit-end' }, '›'))));
+  } else if (rep.tab === 'days') {
+    const long = (new Date(rep.to) - new Date(rep.from)) / 86400000 > 62;
+    fill(body, long
+      ? repCard('Month by month', d.by_month.map((m) => [m.month + ' · services ' + money(m.services) + ' · HST ' + money(m.hst), money(m.received)]), 'Money in per month (payments taken at a visit).')
+      : repCard('Day by day', d.by_day.map((x) => [shortDayFmt.format(new Date(x.day + 'T12:00:00Z')) + ' · ' + x.count + ' payments', money(x.received)]),
+        d.by_day.length ? 'Tap Payments to see each one.' : 'Nothing recorded for these dates.'));
+  } else if (rep.tab === 'payments') {
+    fill(body, el('p', { class: 'line' }, d.payments.length + ' payments, newest first. Tap one to open the visit.'),
+      ...d.payments.map((p) => el('button', { class: 'rep-pay', onclick: p.appointment_id ? () => openDetail(p.appointment_id) : null },
+        el('span', { class: 'rep-pay-top' }, el('strong', {}, (p.client || 'Client') + (p.groomer ? ' · ' + p.groomer : '')), el('strong', {}, money(p.amount))),
+        el('span', { class: 'rep-pay-sub' }, [new Date(p.at).toLocaleString('en-CA', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
+          METHOD_WORD[p.method] || p.method, p.what === 'visit' ? null : (FEE_WORD[p.what.slice(4)] || 'Fee') + ' paid on its own',
+          n(p.services) ? 'services ' + money(p.services) : null, n(p.products) ? 'products ' + money(p.products) : null,
+          n(p.fees) && p.what === 'visit' ? 'fees ' + money(p.fees) : null, 'HST ' + money(p.hst), n(p.tip) ? 'tip ' + money(p.tip) : null].filter(Boolean).join(' · ')))));
+  } else {
+    fill(body, el('p', { class: 'line' }, 'Each file covers ' + rangeLabel(rep.from, rep.to) + '. CSV files open in Excel, Google Sheets or QuickBooks.'),
+      el('button', { class: 'rep-dl', onclick: () => repDownload('summary') }, el('strong', {}, 'Summary for the accountant'), el('small', {}, 'Sales, HST, tips, payment types, by groomer, fees (CSV)')),
+      el('button', { class: 'rep-dl', onclick: () => repDownload('payments') }, el('strong', {}, 'Every payment'), el('small', {}, 'Date, client, groomer, services, products, fees, HST, tip, type (CSV)')),
+      el('button', { class: 'rep-dl', onclick: () => repDownload('months') }, el('strong', {}, 'Month by month'), el('small', {}, 'One line per month, for year-end (CSV)')),
+      el('button', { class: 'rep-dl', onclick: repPrint }, el('strong', {}, 'Print or save as PDF'), el('small', {}, 'The summary, ready to file')));
+  }
+}
+// CSV: quote every cell; a cell that starts with = + - @ gets a leading ' so a spreadsheet never runs it as a formula.
+const csvCell = (v) => { let x = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(x) && isNaN(Number(x))) x = "'" + x; return '"' + x.replace(/"/g, '""') + '"'; };
+const csvAmt = (v) => Number(v || 0).toFixed(2);
+function repSummaryRows() {
+  const d = rep.data, s = d.sales, n = (x) => Number(x || 0);
+  return [['Crzy4k9s & Cats 2 money summary', rep.from + ' to ' + rep.to], [],
+    ['Sales', 'Amount'], ['Services (before HST)', csvAmt(s.services)], ['Products (before HST)', csvAmt(s.products)],
+    ['HST on services and products', csvAmt(n(s.hst) - n(s.hst_in_fees))], ['Fees collected (HST included)', csvAmt(s.fees)],
+    ['HST inside fees', csvAmt(s.hst_in_fees)], ['HST collected (total)', csvAmt(s.hst)], ['Tips', csvAmt(s.tips)],
+    ['Money in', csvAmt(d.money_in.total)], ['Visits', s.visits], ['Payments', d.money_in.count], [],
+    ['Payment type', 'Amount', 'Count'], ...Object.entries(d.money_in.by_method || {}).map(([m, v]) => [METHOD_WORD[m] || m, csvAmt(v.total), v.count]), [],
+    ['Groomer', 'Services before HST', 'Tips', 'Visits'], ...d.by_groomer.map((g) => [g.name, csvAmt(g.services), csvAmt(g.tips), g.visits]), [],
+    ['Service type', 'Before HST'], ...Object.entries(d.by_kind || {}).map(([k, v]) => [KIND_WORD[k] || k, csvAmt(v)]), [],
+    ['Fees', 'Amount'], ['Fees charged', csvAmt(d.fees.charged)], ['Fees waived', csvAmt(d.fees.waived)], ['Still owing now (all dates)', csvAmt(d.fees.owing_now)],
+    ['Goodwill visits (count)', d.goodwill.count], ['Goodwill visits (full value)', csvAmt(d.goodwill.full_value)]];
+}
+function repDownload(which) {
+  const d = rep.data; if (!d) return;
+  let rows;
+  if (which === 'summary') rows = repSummaryRows();
+  else if (which === 'payments') rows = [['Date', 'Time', 'Visit date', 'Client', 'Groomer', 'What', 'Payment type', 'Services', 'Products', 'Fees (HST incl.)', 'HST', 'Tip', 'Tip typed', 'Amount paid'],
+    ...d.payments.map((p) => { const at = new Date(p.at); return [isoDay(at), at.toLocaleTimeString('en-CA', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }),
+      p.visit_at ? isoDay(new Date(p.visit_at)) : '', p.client || '', p.groomer || '', p.what === 'visit' ? 'Visit' : (FEE_WORD[p.what.slice(4)] || 'Fee') + ' paid on its own',
+      METHOD_WORD[p.method] || p.method, csvAmt(p.services), csvAmt(p.products), csvAmt(p.fees), csvAmt(p.hst), csvAmt(p.tip), p.tip_typed ? 'yes' : 'no', csvAmt(p.amount)]; })];
+  else rows = [['Month', 'Services', 'Products', 'Fees (HST incl.)', 'HST', 'Tips', 'Money in (visits)'],
+    ...d.by_month.map((m) => [m.month, csvAmt(m.services), csvAmt(m.products), csvAmt(m.fees), csvAmt(m.hst), csvAmt(m.tips), csvAmt(m.received)])];
+  const csv = '\ufeff' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  const a = el('a', { href: url, download: 'crzy4k9s-' + which + '-' + rep.from + '-to-' + rep.to + '.csv' });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+function repPrint() {
+  if (!rep.data) return;
+  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const rows = repSummaryRows().map((r) => r.length ? '<tr>' + r.map((c) => '<td>' + esc(c) + '</td>').join('') + '</tr>' : '<tr><td colspan="4">&nbsp;</td></tr>').join('');
+  const w = window.open('', '_blank');
+  if (!w) { toast('Allow pop-ups to print.'); return; }
+  w.document.title = 'Money summary ' + rep.from + ' to ' + rep.to;
+  w.document.body.innerHTML = '<style>body{font-family:system-ui,sans-serif;padding:24px}table{border-collapse:collapse}td{padding:4px 14px 4px 0;font-size:14px}td:nth-child(n+2){text-align:right}</style><table>' + rows + '</table>';
+  w.print();
+}
 // Swipe left/right on the day to change day (like flipping a page). The arrows still work.
 {
   let sx = 0, sy = 0, st = 0;
@@ -3431,7 +3601,7 @@ async function openFees(clientId, name, after) {
       if (r.error) { msg.textContent = 'Could not save: ' + (r.error.hint || r.error.message); return; }
       toast('Saved'); done();
     };
-    const paidBtns = el('div', { class: 'seg' }, ...[['etransfer', 'e-Transfer'], ['debit', 'Debit'], ['credit', 'Credit'], ['cash', 'Cash']]
+    const paidBtns = el('div', { class: 'seg' }, ...PAY_METHODS
       .map(([v, t]) => el('button', { onclick: () => act('staff_fee_paid', { p_balance: f.id, p_method: v }) }, t)));
     const why = el('input', { placeholder: 'Reason to waive (required)' });
     return el('div', { class: 'd-box fee-box' },
