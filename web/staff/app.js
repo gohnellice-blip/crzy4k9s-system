@@ -4357,7 +4357,8 @@ $('close-requests').addEventListener('click', () => { $('requests').hidden = tru
 // ⚙ Settings (Ellice only, Dec 11): the shop-wide switches that used to hide inside Requests.
 async function showSettings() {
   const box = $('lead-settings');
-  if (!me?.can_track_others) { box.replaceChildren(); return; }
+  // Shauntra sees and can change these too (Ellice, Dec 18: never lock Shauntra out). The look-only reviewer does not.
+  if (!me || me.role === 'reviewer') { box.replaceChildren(); return; }
   box.replaceChildren(el('p', { class: 'muted' }, 'Loading...'));
   const [modeBox, satBox, rabiesBox] = await Promise.all([bookingModeControl(), openSaturdaysControl(), rabiesStopControl()]);
   box.replaceChildren(
