@@ -973,6 +973,12 @@ button.danger { background: #b3261e; color: #fff; border: 0; border-radius: 12px
 .rabies-chip.r-warn { border-color: #b45309; background: #fffbeb; color: #78350f; }
 .rabies-chip.r-stop { border-color: #b00020; background: #fff1f2; color: #7f1d1d; }
 button.rabies-chip { cursor: pointer; }
+/* SH-8 (Dec 18): rabies flag on the day grid, the week and the visit sheet. */
+.tl-rabies { position: absolute; top: 2px; right: 3px; font-size: 12px; line-height: 1; padding: 2px 3px; border-radius: 6px; border: 1.5px solid; background: #fffbeb; }
+.tl-rabies.r-warn { border-color: #b45309; }
+.tl-rabies.r-stop { border-color: #b00020; background: #fff1f2; }
+.wk-rabies { font-size: 12px; font-weight: 700; color: #78350f; }
+.sheet-rabies:empty { display: none; }
 .rabies-fact { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .rabies-head { margin: 14px 0 6px; font-size: 15px; }
 .rabies-clinic { margin: 10px 0 4px; font-size: 14px; }

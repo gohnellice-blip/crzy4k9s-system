@@ -219,6 +219,7 @@ async function load() {
   else render(rows, showMine ? data.filter((a) => !isMine(a)) : []);
   drawHome(rows);
   if (view === 'list') markRabies(rows, day);
+  if (view === 'timeline') markRabiesGrid(rows, day);
   countRequests();
   countRabies();
   countToClose();
@@ -378,6 +379,7 @@ async function openSheet(id) {
         .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n))),
     el('p', { class: 'line' }, a.appointment_items.map((i) => i.description).join(' + ')),
     badges.length ? el('div', { class: 'sheet-badges' }, ...badges) : null,
+    sheetRabies(a, () => { close(); load(); openSheet(a.id); }),
     steps, icons, contact,
     booked ? el('div', { class: 'small-actions sheet-more-actions' },
       el('button', { class: 'mini', onclick: () => full('noshow') }, 'No-show'),
@@ -481,6 +483,39 @@ async function markRabies(rows, day) {
     if (chips.length) card.querySelector('.meta')?.after(el('div', { class: 'rabies-row' }, ...chips));
   }
 }
+// Day grid (Dec 18, SH-8): a small 💉 on every visit not yet started whose pet's rabies isn't confirmed.
+// Amber = to verify / no info; red = not vaccinated. Tapping the visit opens it; the sheet shows the chips.
+const RABIES_OK = ['verified', 'exemption'];
+async function markRabiesGrid(rows, onDay) {
+  const m = await rabiesStates(rows.flatMap((a) => a.appointment_items.map((i) => i.pet_id)), onDay);
+  for (const a of rows) {
+    const block = document.querySelector('#timeline .tl-block[data-appt="' + a.id + '"]');
+    if (!block) continue;
+    block.querySelector('.tl-rabies')?.remove();
+    if (a.arrived_at || a.status === 'done') continue;
+    const bad = a.appointment_items.map((i) => m[i.pet_id]).filter((r) => r && !RABIES_OK.includes(r.state));
+    if (!bad.length) continue;
+    const stop = bad.some((r) => r.state === 'not_vaccinated');
+    block.prepend(el('span', { class: 'tl-rabies ' + (stop ? 'r-stop' : 'r-warn'), title: stop ? 'Not vaccinated' : 'Rabies not confirmed' }, '💉'));
+  }
+}
+// Visit sheet: one chip per pet whose rabies isn't confirmed, with Verify one tap away.
+function sheetRabies(a, after) {
+  const box = el('div', { class: 'rabies-row sheet-rabies' });
+  if (a.arrived_at || a.status !== 'booked') return box;
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(a.starts_at));
+  const items = (a.appointment_items || []).filter((i, n, all) => i.pet_id && all.findIndex((x) => x.pet_id === i.pet_id) === n);
+  rabiesStates(items.map((i) => i.pet_id), day).then((m) => {
+    const todo = items.filter((i) => m[i.pet_id] && !RABIES_OK.includes(m[i.pet_id].state));
+    const chips = todo.map((i) => {
+      const chip = rabiesChip(m[i.pet_id], m[i.pet_id].state === 'not_vaccinated' ? null
+        : () => verifyRabies({ id: i.pet_id, name: i.pets?.name || 'Pet', species: i.pets?.species, clinic: m[i.pet_id].clinic }, after));
+      return items.length > 1 ? el('span', {}, petIcon(i.pets?.species) + ' ' + (i.pets?.name || '') + ' ', chip) : chip;
+    });
+    if (chips.length) box.replaceChildren(...chips);
+  });
+  return box;
+}
 // 🔔 Here was stopped: verify each pet on the visit, then tap Here again.
 async function rabiesStop(a) {
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(a.starts_at));
@@ -543,7 +578,9 @@ async function openRabiesList() {
   const kids = [];
   const sent = rows.filter((r) => r.section === 'photos');
   if (sent.length) kids.push(head('Sent by the client'), ...sent.map(line));
-  const visits = rows.filter((r) => r.section === 'visits');
+  const none = rows.filter((r) => r.section === 'visits' && r.state === 'missing');
+  if (none.length) kids.push(head('No rabies info at all (' + none.length + ')'), ...none.map(line));
+  const visits = rows.filter((r) => r.section === 'visits' && r.state !== 'missing');
   const clinics = [...new Set(visits.map((r) => r.clinic))];
   if (visits.length) kids.push(head('Visits coming up (' + visits.length + ')'));
   for (const c of clinics) {
@@ -559,7 +596,9 @@ async function countRabies() {
   let soon = (data || []).filter((r) => r.soon);
   // Shauntra: only pets on HER visits in the next 2 weeks (Ellice sees everyone's and can verify them for her).
   if (!isLead()) soon = soon.filter((r) => myPetsSoon.has(r.pet));
-  needs.rabies = soon.length;
+  // No rabies info at all (Dec 18, SH-8) is its own row, ahead of "to verify".
+  needs.rabiesMissing = soon.filter((r) => r.state === 'missing').length;
+  needs.rabies = soon.length - needs.rabiesMissing;
   drawNeeds();
 }
 // Pets on my own visits in the next 2 weeks (for Shauntra's rabies count and list).
@@ -3094,7 +3133,7 @@ function drawTimeline(rows) {
       const state = mine.actual_end ? ' done' : mine.actual_start ? ' running' : '';
       const pets = [...new Set(a.appointment_items.map((i) => petLabel(i.pets)))].filter(Boolean).join(', ');
       const blockEl = el('button', {
-        class: 'tl-block k-' + kindOf(a) + state + (a.id === justBooked ? ' new' : ''),
+        class: 'tl-block k-' + kindOf(a) + state + (a.id === justBooked ? ' new' : ''), 'data-appt': a.id,
         style: 'top:' + top + 'px;height:' + h + 'px' + (across(a) > 1
           ? ';left:calc(' + (100 * side.get(a.id) / across(a)) + '% + 2px);right:auto;width:calc(' + (100 / across(a)) + '% - 4px)' : ''),
         onclick: () => { if (Date.now() - dragEnded > 500) openSheet(a.id); },
@@ -3143,7 +3182,7 @@ async function drawWeekView() {
   const box = $('week');
   box.replaceChildren(el('p', { class: 'muted' }, 'Loading the week...'));
   const from = torontoMidnight(mon).toISOString(), to = torontoMidnight(end).toISOString();
-  const { data, error } = await db.from('appointments').select('client_id, starts_at, ends_at, status, appointment_staff ( staff_id, staff ( display_name ) )')
+  const { data, error } = await db.from('appointments').select('client_id, starts_at, ends_at, status, arrived_at, appointment_items ( pet_id ), appointment_staff ( staff_id, staff ( display_name ) )')
     .gte('starts_at', from).lt('starts_at', to).in('status', ['booked', 'done']).order('starts_at');
   if (error) { box.replaceChildren(el('p', { class: 'error' }, 'Could not load the week: ' + error.message)); return; }
   const rows = notPersonal(data || []);
@@ -3160,14 +3199,24 @@ async function drawWeekView() {
         el('b', {}, showMine ? '' : n),
         off ? ' off' : mine.length ? ' ' + mine.length + (mine.length === 1 ? ' visit' : ' visits') + ' · from ' + timeFmt.format(new Date(mine[0].starts_at)) : ' free');
     });
+    const flag = d >= today ? el('span', { class: 'wk-rabies', hidden: true }) : null;
+    if (flag) weekRabies(here.filter((a) => a.status === 'booked' && !a.arrived_at && (!showMine || a.appointment_staff.some((s) => s.staff_id === me.id))), d, flag);
     days.push(el('button', { class: 'wk-day' + (d === today ? ' today' : '') + (d < today ? ' past' : ''),
       onclick: () => { day = d; view = saved('dayView', 'timeline'); remember('view', view); load(); } },
       el('span', { class: 'wk-date' }, shortDayFmt.format(torontoMidnight(d).getTime() + 12 * 3600000)),
-      el('span', { class: 'wk-people' }, ...per)));
+      el('span', { class: 'wk-people' }, ...per, flag)));
   }
   box.replaceChildren(...days, el('p', { class: 'line' }, 'Tap a day to open it.'));
 }
 
+// Week (Dec 18, SH-8): "💉 N to verify" on a day with visits whose rabies isn't confirmed for that day.
+async function weekRabies(visits, d, flag) {
+  const ids = visits.flatMap((a) => (a.appointment_items || []).map((i) => i.pet_id)).filter(Boolean);
+  if (!ids.length) return;
+  const m = await rabiesStates(ids, d);
+  const n = visits.filter((a) => (a.appointment_items || []).some((i) => m[i.pet_id] && !RABIES_OK.includes(m[i.pet_id].state))).length;
+  if (n) { flag.textContent = '💉 ' + n + (n === 1 ? ' visit' : ' visits') + ': rabies to confirm'; flag.hidden = false; }
+}
 
 // ---------- personal time ----------
 let personalWho = null;
@@ -3828,12 +3877,12 @@ $('close-day').addEventListener('click', closeThisDay);
 // What's waiting for me (Dec 17): counts feed the red badge on MORE; the list is More › Notifications.
 // Ellice sees everything (Shauntra's too, so she can clear them for her); Shauntra sees only her own.
 // Unread texts are the count on the TEXT tab. Nothing here saves anything by itself: each row opens the screen that does.
-const needs = { texts: [], textUnread: 0, textFailed: 0, requests: 0, rabies: 0, cash: null, notes: [], todos: [], health: [] };
+const needs = { texts: [], textUnread: 0, textFailed: 0, requests: 0, rabies: 0, rabiesMissing: 0, cash: null, notes: [], todos: [], health: [] };
 const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const cashTotal = () => { const c = needs.cash; return c ? c.n + c.m + c.r + c.k : 0; };
 function notifCount() {
   return (needs.health || []).length + (isLead() && needs.textFailed ? 1 : 0) + (needs.notes || []).length + (needs.requests || 0)
-    + (needs.rabies ? 1 : 0) + (cashTotal() ? 1 : 0) + (needs.todos || []).length;
+    + (needs.rabies ? 1 : 0) + (needs.rabiesMissing ? 1 : 0) + (cashTotal() ? 1 : 0) + (needs.todos || []).length;
 }
 function drawNeeds() {
   if (!me) return;
@@ -3859,6 +3908,7 @@ function drawNotifs() {
       async () => { await db.rpc('ack_staff_message', { p_id: m.id }); loadMessages(); });
   }
   if (needs.requests) row('CLIENT REQUESTS', 'ellice', needs.requests + (needs.requests === 1 ? ' request is waiting for an answer.' : ' requests are waiting for an answer.'), 'Open', () => openRequests());
+  if (needs.rabiesMissing) row('NO RABIES INFO', 'rabies', needs.rabiesMissing + (needs.rabiesMissing === 1 ? ' pet has' : ' pets have') + ' no rabies record at all' + (isLead() ? '' : ' on your visits') + ' in the next 2 weeks.', 'Open', () => openRabiesList());
   if (needs.rabies) row('RABIES TO VERIFY', 'rabies', needs.rabies + (needs.rabies === 1 ? ' pet' : ' pets') + (isLead() ? '' : ' on your visits') + ' in the next 2 weeks.', 'Open', () => openRabiesList());
   const c = needs.cash;
   if (cashTotal()) {
