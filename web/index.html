@@ -112,6 +112,8 @@
         <button type="button" class="welcome-link-btn welcome-link-wide" data-go="screen-about">ABOUT US</button>
         <button type="button" class="welcome-link-btn" data-go="screen-feed">SKIN AND COAT SCHOOL</button>
         <button type="button" class="welcome-link-btn" data-go="screen-policies">OUR POLICIES</button>
+        <!-- Gift cards (SH-27): shown only while the "gift_cards_online" setting is on -->
+        <button type="button" class="welcome-link-btn welcome-link-wide" data-go="screen-giftcards" data-gift-door hidden>GIFT CARDS</button>
       </div>
 
       <!-- Find us card (Dec 12): dalmatian strip + black FIND US band on top, white body
@@ -831,6 +833,7 @@
       <div id="services-list"></div>
       <p class="hint">Prices are estimates, plus HST. Estimates are subject to change based on condition, and we'll always ask you before any increase.</p>
       <button type="button" id="services-book" class="pill" data-go="screen-book" hidden>BOOK A VISIT</button>
+      <button type="button" class="welcome-link-btn gc-door-menu" data-go="screen-giftcards" data-gift-door hidden>GIFT CARDS</button>
       <button type="button" class="back" data-back>Back</button>
     </section>
 
@@ -1354,6 +1357,78 @@
     </section>
 
     <!-- Request a call back: name, phone, a day + time (or FLEXIBLE) and call/text/either are required. No policies here: nothing gets booked. -->
+    <!-- GIFT CARDS (SH-27 step 1, Dec 18). Only reachable while the "gift_cards_online" setting is on.
+         Asking makes a request, not a card: staff confirm the payment, then the card shows on the private link.
+         ALL WORDING HERE IS A DRAFT until Ellice OKs it (it shows to nobody while the setting is off). -->
+    <section id="screen-giftcards" class="screen" hidden>
+      <h2 tabindex="-1">Give a gift card</h2>
+      <p class="text-block">For a groom, a nail trim, or something to take home.</p>
+      <a id="gc-mine" class="about-more" href="#screen-giftcard" hidden>Open the gift card you asked for ›</a>
+      <form id="gc-form" class="form">
+        <fieldset>
+          <legend>How much?</legend>
+          <div class="chips">
+            <label class="chip"><input type="radio" name="gcAmount" value="50" required><span>$50</span></label>
+            <label class="chip"><input type="radio" name="gcAmount" value="100"><span>$100</span></label>
+            <label class="chip"><input type="radio" name="gcAmount" value="150"><span>$150</span></label>
+            <label class="chip"><input type="radio" name="gcAmount" value="250"><span>$250</span></label>
+            <label class="chip"><input type="radio" name="gcAmount" value="other"><span>ANOTHER AMOUNT</span></label>
+          </div>
+          <div id="gc-other-box" hidden>
+            <label for="gc-other">Amount, $1 to $5,000</label>
+            <input id="gc-other" type="number" inputmode="decimal" min="1" max="5000" step="0.01">
+          </div>
+        </fieldset>
+        <div id="gc-covers" class="gc-covers" hidden></div>
+
+        <label for="gc-from">From</label>
+        <input id="gc-from" type="text" maxlength="80" autocomplete="name" required>
+        <label for="gc-for">For (optional)</label>
+        <input id="gc-for" type="text" maxlength="80">
+        <label for="gc-note">A short note for the card (optional)</label>
+        <input id="gc-note" type="text" maxlength="300">
+
+        <fieldset>
+          <legend>How would you like it?</legend>
+          <div class="chips">
+            <label class="chip"><input type="radio" name="gcDelivery" value="printable" required checked><span>PRINTABLE CARD</span></label>
+            <label class="chip"><input type="radio" name="gcDelivery" value="physical"><span>PHYSICAL CARD</span></label>
+          </div>
+          <p class="hint" id="gc-delivery-hint">A private link to a card you can print or send on.</p>
+        </fieldset>
+        <fieldset>
+          <legend>How would you like to pay?</legend>
+          <div class="chips">
+            <label class="chip"><input type="radio" name="gcPay" value="etransfer" required checked><span>INTERAC E-TRANSFER</span></label>
+            <label class="chip"><input type="radio" name="gcPay" value="salon"><span>AT THE SALON</span></label>
+          </div>
+          <p class="hint" id="gc-pay-hint">Your card is ready once we see the payment.</p>
+        </fieldset>
+
+        <label for="gc-phone">Your mobile number</label>
+        <input id="gc-phone" type="tel" autocomplete="tel" data-phone required>
+        <p class="hint">Only so we can reach you about this gift card.</p>
+
+        <!-- Spam trap: hidden from people, only bots fill it in -->
+        <div class="trap" aria-hidden="true">
+          <label for="gc-website">Website</label>
+          <input id="gc-website" type="text" tabindex="-1" autocomplete="off">
+        </div>
+
+        <button type="submit" class="pill">ASK FOR THIS GIFT CARD</button>
+        <p id="gc-status" class="status" role="status" hidden></p>
+      </form>
+      <p class="hint">No expiry date. No fees. Not exchangeable for cash. There is no HST on a gift card: HST is charged when the card is used.</p>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- One gift card, by its private link (?g=...). Waiting for payment, or the card itself. -->
+    <section id="screen-giftcard" class="screen" hidden>
+      <h2 tabindex="-1" id="gcv-title">Your gift card</h2>
+      <div id="gcv-body" class="gcv-body"></div>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
     <section id="screen-callback" class="screen" hidden>
       <h2 tabindex="-1">Get in touch</h2>
       <p class="text-block callback-intro">Ask a question, or ask us to call or text you back. We'll get back to you as soon as we can.</p>

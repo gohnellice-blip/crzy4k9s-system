@@ -2710,3 +2710,35 @@ body.embed #site-tabs, body.embed #public-doors { display: none !important; }
 .as-client > summary .species-icon { width: 1.2rem; height: 1.2rem; vertical-align: -3px; margin-right: 6px; }
 body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 #3b1d5e; }
 .as-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+
+/* ---------- Gift cards online (SH-27 step 1, Dec 18). Purple, red, black, white only. ---------- */
+.gc-door-menu { width: 100%; max-width: 400px; margin-top: 10px; }
+.gc-covers, .gc-box { width: 100%; max-width: 400px; box-sizing: border-box; padding: 12px 1rem; margin: 0.5rem 0 1rem;
+  border: 2px solid var(--black); border-radius: 18px; box-shadow: 0 4px 0 var(--black); background: var(--white); text-align: left; }
+.gc-covers-title, .gc-box-title { margin: 0 0 6px; font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.1rem; font-weight: 700; color: var(--black); }
+.gc-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 3px 0; font-size: 0.95rem; }
+.gc-row strong { white-space: nowrap; }
+.gc-covers .hint, .gc-box .hint { margin: 8px 0 0; text-align: left; }
+.gc-box p { margin: 6px 0 0; line-height: 1.45; font-size: 0.95rem; }
+.gcv-body { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 12px; align-items: stretch; }
+.gcv-body > p { margin: 0; line-height: 1.45; }
+.gcv-body .gc-box { margin: 0; }
+.gc-card { box-sizing: border-box; width: 100%; padding: 18px; display: flex; flex-direction: column; gap: 12px; text-align: left;
+  border: 3px solid var(--black); border-radius: 20px; box-shadow: 0 6px 0 var(--black); background: var(--white); color: var(--black); }
+.gc-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.gc-card-biz { display: flex; flex-direction: column; gap: 2px; }
+.gc-card-biz strong { font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.2rem; color: var(--red); }
+.gc-card-biz span { font-size: 0.75rem; letter-spacing: 0.16em; font-weight: 700; }
+.gc-card-amount { font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 2.4rem; line-height: 1; font-weight: 700; }
+.gc-card-rule { height: 3px; border-radius: 2px; background: var(--red); }
+.gc-card-who p { margin: 0 0 3px; font-size: 0.98rem; overflow-wrap: anywhere; }
+.gc-card-who .gc-card-note { font-style: italic; }
+.gc-card-code { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px; border: 2px dashed var(--black); border-radius: 12px; }
+.gc-card-code span { font-size: 0.75rem; letter-spacing: 0.14em; font-weight: 700; }
+.gc-card-code strong { font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.6rem; letter-spacing: 0.08em; }
+.gc-card-small { margin: 0; font-size: 0.8rem; line-height: 1.45; color: #444; }
+@media print {
+  body.gc-print * { visibility: hidden; }
+  body.gc-print .gc-card, body.gc-print .gc-card * { visibility: visible; }
+  body.gc-print .gc-card { position: absolute; top: 0.5in; left: 0.5in; width: 4.5in; box-shadow: none; }
+}
