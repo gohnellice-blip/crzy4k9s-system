@@ -1363,3 +1363,4 @@ html, body { overscroll-behavior-x: none; }
 .sheet-more-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .edit-saved { color: var(--black); font-weight: 600; margin: 6px 0; }
 .edit-total { margin-top: 10px; }
+.anyway-btn { display: block; margin-top: 8px; }
