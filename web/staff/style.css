@@ -1154,3 +1154,8 @@ body.page-open { overflow: hidden; }
 .sell-line .chip { min-width: 40px; }
 .sell-qty { min-width: 20px; text-align: center; }
 .sell-found { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+
+/* ↩️ Refunds (SH-19 part 2) */
+.rep-pay-wrap { display: grid; gap: 2px; }
+.rep-pay.refund { border-style: dashed; }
+.rep-pay-act { justify-self: end; font-size: 13px; padding: 2px 4px; }
