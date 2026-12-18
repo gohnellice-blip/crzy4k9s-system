@@ -2269,6 +2269,7 @@ function editControls(a, pets) {
     const seg = el('div', { class: 'seg' }, ...PAY_METHODS.map(([v, t]) =>
       el('button', { 'data-v': v, class: v === method ? 'on' : '', onclick: (e) => { method = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget); } }, t)));
     const note = el('input', { placeholder: 'Note (optional)' });
+    const shortBox = el('div', { class: 'goodwill-box short-box', hidden: true });
     box(el('p', {}, el('strong', {}, '💳 Cash out')),
       fullSvc > 0 ? el('label', { class: 'check' }, gwOn, ' 🤝 Goodwill visit (free or reduced)') : null, gwBox,
       el('div', { class: 'd-row' }, el('span', {}, 'Services and products'), subCell),
@@ -2284,9 +2285,9 @@ function editControls(a, pets) {
       el('label', { class: 'mini-label' }, 'Amount paid, tip included (not counting the gift card)', amount),
       el('p', { class: 'line' }, 'No tip typed? Anything paid over the bill is saved as the tip.'),
       el('p', { class: 'line' }, '💸 Paying by e-Transfer? Cash out as e-Transfer now: the Interac email confirms it when it arrives (tips are fine), and you hear about it if it never comes.'),
-      el('p', { class: 'mini-label' }, 'How'), seg, note,
+      el('p', { class: 'mini-label' }, 'How'), seg, note, shortBox,
       el('button', { class: 'primary', onclick: () => {
-        msg.textContent = '';
+        msg.textContent = ''; shortBox.hidden = true;
         const gcProblem = gc.problem();
         if (gcProblem) { msg.textContent = gcProblem; return; }
         const pay = { amount: Number(amount.value), method, note: note.value || null };
@@ -2301,6 +2302,28 @@ function editControls(a, pets) {
           if (gwReason.value === 'other' && !gwNote.value.trim()) { msg.textContent = 'Add a note for "Other".'; return; }
           args.p_goodwill = { reason: gwReason.value, charged: gwCharged(), note: gwNote.value.trim() || null };
           if (Number(amount.value || 0) === 0) args.p_payments = pays.filter((x) => x.method === 'gift_card');   // nothing else paid
+        }
+        // Paid less than the bill: say so and let staff choose. Never a hard stop (Ellice, Dec 18).
+        const short = Math.round((billNow() - (pay.amount + gc.used() - (pay.tip || 0))) * 100) / 100;
+        if (short > 0.004 && !gwOn.checked) {
+          const leaveOwing = () => {
+            // Fees the payment doesn't reach stay owing as they are; any part left over becomes a new balance.
+            let rem = short;
+            for (const t of feeTicks.filter((t) => t.c.checked).sort((x, y) => Number(y.f.amount) - Number(x.f.amount))) {
+              if (Number(t.f.amount) <= rem + 0.004) { t.c.checked = false; rem = Math.round((rem - Number(t.f.amount)) * 100) / 100; }
+            }
+            args.p_fees = feeTicks.filter((t) => t.c.checked).map((t) => t.f.id);
+            return run('close_with_payment_owing', args);
+          };
+          shortBox.replaceChildren(
+            el('p', {}, el('strong', {}, '⚠ ' + money(short) + ' short of the ' + money(billNow()) + ' bill')),
+            el('p', { class: 'line' }, 'Leave it owing: it shows on their account and on their next bill. Fees not covered stay owing too.'),
+            el('button', { class: 'primary', onclick: leaveOwing }, 'Leave ' + money(short) + ' owing & cash out'),
+            fullSvc > 0 ? el('button', { class: 'secondary', onclick: () => { shortBox.hidden = true; gwOn.checked = true; gwBox.hidden = false;
+              msg.textContent = 'Pick the goodwill reason and their price, then record the payment again.'; gwBox.scrollIntoView({ block: 'center' }); } }, '🤝 It was goodwill') : null,
+            el('button', { class: 'secondary', onclick: () => { shortBox.hidden = true; amount.focus(); } }, 'Go back and fix the amount'));
+          shortBox.hidden = false; shortBox.scrollIntoView({ block: 'center' });
+          return;
         }
         return run('close_with_payment', args);
       } }, 'Record payment & cash out'));
