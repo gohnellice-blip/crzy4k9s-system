@@ -162,7 +162,7 @@ $('show-all').addEventListener('click', () => { showMine = false; remember('show
 // Testing only: hidden once test mode is off (config.js), and asks first.
 $('test-tools').hidden = !TEST_MODE;
 $('make-test').addEventListener('click', async () => {
-  if (!confirm('Add pretend TEST appointments to ' + day + '? They show on the real calendar until removed.')) return;
+  if (!await ask('Add pretend TEST appointments to ' + day + '? They show on the real calendar until removed.')) return;
   $('status').textContent = 'Adding test appointments...';
   const { data, error } = await db.rpc('create_test_day', { p_day: day });
   $('status').textContent = error ? 'Could not add test appointments: ' + error.message
@@ -1099,14 +1099,14 @@ function stepsBox(a, after) {
     box.append(
       el('span', { class: 'clock' }, '🔔 Here ' + t(a.arrived_at) + lateText(a) + ' · ' + minutesBetween(a.arrived_at, new Date()) + ' min so far'),
       el('button', { class: 'big finish', onclick: async () => { await readyNow(a); after(); } }, ico('ready'), 'Ready'),
-      el('button', { class: 'link', onclick: async () => { if (confirm('Undo 🔔 Here?')) { if (await visitStep(a, 'undo_here')) after(); } } }, 'Undo'));
+      el('button', { class: 'link', onclick: async () => { if (await ask('Undo 🔔 Here?')) { if (await visitStep(a, 'undo_here')) after(); } } }, 'Undo'));
   } else {
     box.append(
       el('span', { class: 'clock' }, '🐾 Ready ' + t(a.ready_at)
         + (a.arrived_at ? ' · ' + minutesBetween(a.arrived_at, a.ready_at) + ' min (booked ' + booked + ')' : '')
         + (a.picked_up_at ? ' · 👋 picked up ' + t(a.picked_up_at) : '')),
       a.status === 'booked' ? el('button', { class: 'big cashout', onclick: () => { openCloseFor = a.id; openDetail(a.id); } }, ico('cashout'), 'Cash out') : null,
-      el('button', { class: 'link', onclick: async () => { if (confirm('Undo 🐾 Ready?')) { if (await visitStep(a, 'undo_ready')) after(); } } }, 'Undo'));
+      el('button', { class: 'link', onclick: async () => { if (await ask('Undo 🐾 Ready?')) { if (await visitStep(a, 'undo_ready')) after(); } } }, 'Undo'));
   }
   return box;
 }
@@ -1136,7 +1136,7 @@ function helpChips(a, after) {
     chip.disabled = !today;   // other days: only removing is possible
     chips.push(chip);
     if (mine.length) chips.push(el('button', { class: 'link', onclick: async () => {
-      if (!confirm('Remove ' + (m.id === me.id ? 'your' : m.display_name + '\'s') + ' helped time on this visit?')) return;
+      if (!await ask('Remove ' + (m.id === me.id ? 'your' : m.display_name + '\'s') + ' helped time on this visit?')) return;
       const { error } = await db.rpc('staff_help_remove', { p_appointment: a.id, p_staff: m.id });
       if (error) toast('Could not remove: ' + error.message); else after();
     } }, '✕ remove'));
@@ -1329,11 +1329,11 @@ function cancelAllDone(x, client, after) {
   const n = (x.visits || []).length;
   const when = shortDate.format(new Date(x.created_at));
   const undo = el('button', { class: 'chip', onclick: async () => {
-    if (!confirm('Undo this cancel all? Visits come back if their time is still free, and statuses go back.')) return;
+    if (!await ask('Undo this cancel all? Visits come back if their time is still free, and statuses go back.')) return;
     undo.disabled = true;
     const { data, error } = await db.rpc('staff_cancel_all_undo', { p_action: x.id });
-    if (error) { alert('Didn\'t undo: ' + error.message); undo.disabled = false; return; }
-    alert('✓ Undone. ' + data.restored + ' visit' + (data.restored === 1 ? '' : 's') + ' back.'
+    if (error) { tell('Didn\'t undo: ' + error.message); undo.disabled = false; return; }
+    tell('✓ Undone. ' + data.restored + ' visit' + (data.restored === 1 ? '' : 's') + ' back.'
       + ((data.not_restored || []).length ? '\nNot put back: ' + data.not_restored.join('; ') + '. Book those again by hand.' : ''));
     if (after) after('visits'); else load();
     box.remove();
@@ -1363,9 +1363,9 @@ function cancelAllDone(x, client, after) {
 
 async function makeActive(client, pet, after) {
   const who = pet ? pet.name : [client.first_name, client.last_name].filter(Boolean).join(' ');
-  if (!confirm('Make ' + who + ' active again?' + (pet ? '' : ' Their pets stay as they are; bring each pet back from the Pets tab.'))) return;
+  if (!await ask('Make ' + who + ' active again?' + (pet ? '' : ' Their pets stay as they are; bring each pet back from the Pets tab.'))) return;
   const { error } = await db.rpc('staff_make_active', { p_client: client.id, p_pet: pet ? pet.id : null });
-  if (error) { alert('Didn\'t save: ' + error.message); return; }
+  if (error) { tell('Didn\'t save: ' + error.message); return; }
   toast('✓ ' + who + ' is active again');
   if (after) after(pet ? 'pets' : null);
 }
@@ -1710,7 +1710,7 @@ function keptPriceBox(pet, kept) {
       if (!v) return;
     }
     const res = await db.from('pets').update({ estimate_hold: v ? v.slice(0, 200) : null }).eq('id', pet.id);
-    if (res.error) { alert(res.error.message); return; }
+    if (res.error) { tell(res.error.message); return; }
     pet.estimate_hold = v;
     draw();
   };
@@ -2400,7 +2400,7 @@ function editControls(a, pets, opts = {}) {
       el('p', { class: 'line' }, 'No tip typed? Anything paid over the bill is saved as the tip.'),
       el('p', { class: 'line' }, '💸 Paying by e-Transfer? Cash out as e-Transfer now: the Interac email confirms it when it arrives (tips are fine), and you hear about it if it never comes.'),
       el('p', { class: 'mini-label' }, 'How'), seg, note, shortBox,
-      el('button', { class: 'primary', onclick: () => {
+      el('button', { class: 'primary', onclick: async () => {
         msg.textContent = ''; shortBox.hidden = true;
         const gcProblem = gc.problem();
         if (gcProblem) { msg.textContent = gcProblem; return; }
@@ -2408,7 +2408,7 @@ function editControls(a, pets, opts = {}) {
         if (tip.value !== '') pay.tip = Number(tip.value);
         // A tip bigger than what was paid over the bill asks first; staff can always say yes (Ellice, Dec 18).
         if (pay.tip > 0 && !gwOn.checked && pay.tip > pay.amount + gc.used() - billNow() + 0.004
-            && !confirm('The tip (' + money(pay.tip) + ') is more than what was paid over the bill (' + money(billNow()) + ').\n\nOK = save the tip as typed. Cancel = fix the amount paid.')) return;
+            && !await ask('The tip (' + money(pay.tip) + ') is more than what was paid over the bill (' + money(billNow()) + ').\n\nOK = save the tip as typed. Cancel = fix the amount paid.')) return;
         const pays = [gc.payment(), pay.amount > 0 || pay.tip > 0 || !gc.used() ? pay : null].filter(Boolean);   // card covers it all: no $0 payment
         const args = { p_appointment: a.id, p_payments: pays, p_fees: feeTicks.filter((t) => t.c.checked).map((t) => t.f.id) };
         if (gwOn.checked) {
@@ -2536,10 +2536,10 @@ async function showToClose() {
         + ' · ' + money(total(a)) + (Number(e.tip) > 0 ? ' + ' + money(e.tip) + ' tip' : '')) : null,
       el('div', { class: 'small-actions' },
         el('button', { class: 'secondary', onclick: () => again('staff_etransfer_ok', { p_id: e.id }) }, '✓ Looks right'),
-        el('button', { class: 'link', onclick: () => confirm('Undo this match? The payment is removed and the visit goes back on To cash out.') && again('staff_etransfer_undo', { p_id: e.id }) }, 'Undo')));
+        el('button', { class: 'link', onclick: async () => await ask('Undo this match? The payment is removed and the visit goes back on To cash out.') && again('staff_etransfer_undo', { p_id: e.id }) }, 'Undo')));
   });
   const allOk = autoRows.length > 1 ? el('button', { class: 'link', onclick: async () => {
-    if (!confirm('Mark all ' + autoRows.length + ' automatic matches as checked?')) return;
+    if (!await ask('Mark all ' + autoRows.length + ' automatic matches as checked?')) return;
     for (const e of auto.data) { const { error } = await db.rpc('staff_etransfer_ok', { p_id: e.id }); if (error) { msg.textContent = error.message; break; } }
     showToClose(); load();
   } }, 'I checked them all: mark all as right') : null;
@@ -2548,7 +2548,7 @@ async function showToClose() {
     el('div', { class: 'd-row' }, el('span', {}, 'Visit ' + shortDate.format(new Date(p.starts_at)) + ' · ' + [p.first_name, p.last_name].filter(Boolean).join(' ')), el('strong', {}, money(p.amount))),
     el('div', { class: 'small-actions' },
       el('button', { class: 'secondary', onclick: () => again('staff_etransfer_found', { p_payment: p.payment_id, p_note: null }) }, 'Found it / paid'),
-      el('button', { class: 'link', onclick: () => confirm('Still owed? The payment is removed and ' + money(p.amount) + ' goes on their balance for the next visit.') && again('staff_etransfer_still_owed', { p_payment: p.payment_id }) }, 'Still owed'))));
+      el('button', { class: 'link', onclick: async () => await ask('Still owed? The payment is removed and ' + money(p.amount) + ' goes on their balance for the next visit.') && again('staff_etransfer_still_owed', { p_payment: p.payment_id }) }, 'Still owed'))));
   const sc = scoreRes.data || {};
   const score = el('p', { class: 'line' }, '📊 Last 30 days: ' + (sc.confirmed || 0) + ' e-Transfers confirmed your cash-out · '
     + (sc.auto_closed || 0) + ' cashed out visits by themselves · ' + (sc.mismatch || 0) + " didn't match · " + (sc.not_received || 0) + ' not received');
@@ -2556,7 +2556,7 @@ async function showToClose() {
     el('div', { class: 'd-row' }, el('span', {}, shortDate.format(new Date(a.starts_at)) + ' · ' + who(a) + (pets(a) ? ' · ' + pets(a) : '')), el('strong', {}, money(total(a)))),
     el('div', { class: 'small-actions' },
       el('button', { class: 'secondary', onclick: () => { openCloseFor = a.id; openDetail(a.id); } }, '💳 Cash out'),
-      el('button', { class: 'link', onclick: () => confirm('Mark this visit as never happened? No fee and no text.') && again('staff_didnt_happen', { p_appointment: a.id }) }, "Didn't happen"))));
+      el('button', { class: 'link', onclick: async () => await ask('Mark this visit as never happened? No fee and no text.') && again('staff_didnt_happen', { p_appointment: a.id }) }, "Didn't happen"))));
   const oldDs = visits.filter((a) => a.source === 'daysmart');
   const before = el('input', { type: 'date' });
   box.replaceChildren(el('div', { class: 'detail-card' },
@@ -2579,7 +2579,7 @@ async function showToClose() {
       el('p', { class: 'line' }, 'For tickets DaySmart never closed, paid by card or cash before the new system. Matching e-Transfers cash out first by themselves. Everything still open before this date is cashed out as "paid, method not recorded":'),
       before, el('button', { class: 'secondary', onclick: async () => {
         if (!before.value) { msg.textContent = 'Pick a date.'; return; }
-        if (!confirm('Cash out every old DaySmart visit before ' + before.value + ' as paid (method not recorded)?')) return;
+        if (!await ask('Cash out every old DaySmart visit before ' + before.value + ' as paid (method not recorded)?')) return;
         const { data, error } = await db.rpc('staff_close_backlog', { p_before: before.value });
         if (error) { msg.textContent = error.message; return; }
         msg.textContent = 'Cashed out ' + data + ' old visits.'; showToClose(); load();
@@ -3139,8 +3139,8 @@ segment('level-seg', (v) => { bk.level = Number(v); refreshBooking('level'); });
 segment('timing-seg', (v) => { bk.lateManual = true; bk.late = Number(v); $('timing-help').textContent = TIMING_HELP[v]; refreshBooking('timing'); });
 segment('groomer-seg', (v) => { bk.staff = v; refreshBooking('groomer'); });
 segment('np-species-seg', (v) => { bk.species = v; });
-$('ignore-rules').addEventListener('change', (e) => {
-  if (e.target.checked && !confirm('Book outside the rules?\n\nThis skips the no-gaps rule, nail grouping, daily limits and CLOSED days. Only for a squeeze-in you have planned.')) e.target.checked = false;
+$('ignore-rules').addEventListener('change', async (e) => {
+  if (e.target.checked && !await ask('Book outside the rules?\n\nThis skips the no-gaps rule, nail grouping, daily limits and CLOSED days. Only for a squeeze-in you have planned.')) e.target.checked = false;
   refreshBooking('rules');
 });
 
@@ -3601,7 +3601,7 @@ const payWhat = (p) => p.what === 'visit' ? 'Visit' : p.what === 'product_sale' 
 function refundAction(p) {
   const isToday = isoDay(new Date(p.at)) === isoDay(new Date());
   if (p.what === 'refund') return isToday && p.refund_id ? el('button', { class: 'link rep-pay-act', onclick: async (e) => {
-    if (!confirm('Undo this refund? Only today\'s refunds can be undone.')) return;
+    if (!await ask('Undo this refund? Only today\'s refunds can be undone.')) return;
     e.target.disabled = true;
     const r = await db.rpc('staff_undo_refund', { p_refund: p.refund_id });
     if (r.error) { toast('Could not undo: ' + (r.error.hint || r.error.message)); e.target.disabled = false; return; }
@@ -3719,7 +3719,7 @@ async function openGiftCards(focusCode) {
     msg.textContent = '';
     const amt = Math.round(Number(amount.value || 0) * 100) / 100;
     if (!(amt >= 1 && amt <= 5000)) { msg.textContent = 'Type an amount between $1 and $5,000.'; return; }
-    if (!confirm('Record a ' + money(amt) + ' gift card paid by ' + (METHOD_WORD[method] || method) + '?\n\nTake the payment on the TD terminal first.')) return;
+    if (!await ask('Record a ' + money(amt) + ' gift card paid by ' + (METHOD_WORD[method] || method) + '?\n\nTake the payment on the TD terminal first.')) return;
     go.disabled = true;
     const { data, error } = await db.rpc('staff_sell_gift_card', { p_amount: amt, p_client: null, p_buyer: buyer.value.trim() || null,
       p_for: forName.value.trim() || null, p_payments: [{ amount: amt, method }], p_note: note.value.trim() || null });
@@ -3784,7 +3784,7 @@ async function openAddOnAsks() {
   let on = data.on === true;
   const seg = el('div', { class: 'seg' }, ...[[false, 'Off'], [true, 'On']].map(([v, t]) => el('button', { class: v === on ? 'on' : '', onclick: async (e) => {
     if (v === on) return;
-    if (v && !confirm('Let clients add to their own visits?\n\nAn ADD TO THIS VISIT button will show on every upcoming visit on the client site, straight away.')) return;
+    if (v && !await ask('Let clients add to their own visits?\n\nAn ADD TO THIS VISIT button will show on every upcoming visit on the client site, straight away.')) return;
     const { error: err } = await db.from('app_settings').upsert({ key: 'client_add_ons', value: v });
     if (err) { toast('Not changed: ' + err.message); return; }
     on = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
@@ -3803,7 +3803,7 @@ async function openAddOnAsks() {
       el('p', { class: 'line' }, [r.pet, r.client, shortDayFmt.format(new Date(r.starts_at)) + ' ' + timeFmt.format(new Date(r.starts_at)),
         (r.groomers || []).join(' + ') || null, r.minutes ? 'usually about ' + r.minutes + ' min' : null].filter(Boolean).join(' · ')),
       msg,
-      el('button', { class: 'primary', onclick: () => { if (confirm('Add ' + r.service + ' (' + money(r.price) + ' plus HST) to this visit?\n\nThe visit keeps its length: lengthen or move it yourself if it needs it.')) answer(true); } }, 'Yes, add it'),
+      el('button', { class: 'primary', onclick: async () => { if (await ask('Add ' + r.service + ' (' + money(r.price) + ' plus HST) to this visit?\n\nThe visit keeps its length: lengthen or move it yourself if it needs it.')) answer(true); } }, 'Yes, add it'),
       el('button', { class: 'secondary', onclick: () => {
         const why = prompt('Not this visit. The client sees this reason (optional, keep it short):', '');
         if (why !== null) answer(false, why);
@@ -3835,7 +3835,7 @@ async function openProductOrders() {
   let on = data.on === true;
   const seg = el('div', { class: 'seg' }, ...[[false, 'Off'], [true, 'On']].map(([v, t]) => el('button', { class: v === on ? 'on' : '', onclick: async (e) => {
     if (v === on) return;
-    if (v && !confirm('Let clients order take-home products for pickup?\n\nAn ORDER FOR PICKUP button will show on every signed-in client\'s Home page, straight away.')) return;
+    if (v && !await ask('Let clients order take-home products for pickup?\n\nAn ORDER FOR PICKUP button will show on every signed-in client\'s Home page, straight away.')) return;
     const { error: err } = await db.from('app_settings').upsert({ key: 'product_orders', value: v });
     if (err) { toast('Not changed: ' + err.message); return; }
     on = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
@@ -3857,8 +3857,8 @@ async function openProductOrders() {
         'asked ' + shortDayFmt.format(new Date(o.asked_at))].filter(Boolean).join(' · ')),
       msg,
       o.status === 'asked' ? el('button', { class: 'primary', onclick: () => set('ready') }, 'Ready for pickup')
-        : el('button', { class: 'primary', onclick: () => { if (confirm('Mark this order picked up?\n\nThis records no money. Ring it up with Sell a product first.')) set('picked_up'); } }, 'Picked up'),
-      el('button', { class: 'secondary', onclick: () => { if (confirm('Cancel this order? The client sees it as cancelled.')) set('cancelled'); } }, 'Cancel order'));
+        : el('button', { class: 'primary', onclick: async () => { if (await ask('Mark this order picked up?\n\nThis records no money. Ring it up with Sell a product first.')) set('picked_up'); } }, 'Picked up'),
+      el('button', { class: 'secondary', onclick: async () => { if (await ask('Cancel this order? The client sees it as cancelled.')) set('cancelled'); } }, 'Cancel order'));
   });
   box.replaceChildren(el('div', { class: 'detail-card' },
     el('div', { class: 'c-title' }, el('h2', {}, 'Product orders'), closeBtn()),
@@ -3876,7 +3876,7 @@ async function giftCardRequests(box) {
   let on = data.on === true;
   const seg = el('div', { class: 'seg' }, ...[[false, 'Off'], [true, 'On']].map(([v, t]) => el('button', { class: v === on ? 'on' : '', onclick: async (e) => {
     if (v === on) return;
-    if (v && !confirm('Turn on buying gift cards online?\n\nA GIFT CARDS button will show on the client site for everyone, straight away.')) return;
+    if (v && !await ask('Turn on buying gift cards online?\n\nA GIFT CARDS button will show on the client site for everyone, straight away.')) return;
     const { error: err } = await db.from('app_settings').upsert({ key: 'gift_cards_online', value: v });
     if (err) { toast('Not changed: ' + err.message); return; }
     on = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
@@ -3901,7 +3901,7 @@ async function giftCardRequests(box) {
     }));
     const yes = el('button', { class: 'primary', onclick: async () => {
       msg.textContent = '';
-      if (!confirm('Has the ' + money(r.amount) + ' come in by ' + (METHOD_WORD[method] || method) + '?\n\nThis makes the gift card. ' + r.from + ' will see its code on their private link.')) return;
+      if (!await ask('Has the ' + money(r.amount) + ' come in by ' + (METHOD_WORD[method] || method) + '?\n\nThis makes the gift card. ' + r.from + ' will see its code on their private link.')) return;
       yes.disabled = true;
       const res = await db.rpc('staff_gift_card_request_confirm', { p_request: r.id, p_method: method, p_etransfer: et });
       yes.disabled = false;
@@ -4114,7 +4114,7 @@ async function openSell(client) {
     if (tip.value !== '') pay.tip = Number(tip.value);
     // A tip bigger than what was paid over the total asks first; staff can always say yes (Ellice, Dec 18).
     if (pay.tip > 0 && pay.tip > pay.amount + gc.used() - bill() + 0.004) {
-      if (!confirm('The tip (' + money(pay.tip) + ') is more than what was paid over the total (' + money(bill()) + ').\n\nOK = save the tip as typed. Cancel = fix the amount paid.')) return;
+      if (!await ask('The tip (' + money(pay.tip) + ') is more than what was paid over the total (' + money(bill()) + ').\n\nOK = save the tip as typed. Cancel = fix the amount paid.')) return;
       pay.tip_ok = true;
     }
     const pays = [gc.payment(), pay.amount > 0 || !gc.used() ? pay : null].filter(Boolean);
@@ -4129,7 +4129,7 @@ async function openSell(client) {
       el('p', { class: 'line' }, (who ? who.name : (walkName.value.trim() || 'Walk-in')) + '. It shows in Reports under Products and Payments.'),
       el('button', { class: 'secondary', onclick: () => openSell(null) }, 'Sell something else'),
       el('button', { class: 'link', onclick: async (e) => {
-        if (!confirm('Undo this sale? Only today\'s sales can be undone.')) return;
+        if (!await ask('Undo this sale? Only today\'s sales can be undone.')) return;
         e.target.disabled = true;
         const r = await db.rpc('staff_undo_sale', { p_sale: saleId });
         if (r.error) { toast('Could not undo: ' + (r.error.hint || r.error.message)); e.target.disabled = false; return; }
@@ -4784,17 +4784,17 @@ async function drawTextSwitch() {
   const rows = [el('div', { class: 'texts-switch-row ' + (on ? 'on' : 'off') },
     el('span', {}, el('i', { class: 'texts-dot' + (on ? ' on' : '') }), on ? 'Texting is ON: reminders and updates go out automatically.' : 'Texting is PAUSED: nothing is sent.'),
     el('button', { class: on ? 'secondary' : 'primary', onclick: async () => {
-      if (on && !confirm('Pause ALL texts? Reminders and updates stop until you switch it back on.')) return;
+      if (on && !await ask('Pause ALL texts? Reminders and updates stop until you switch it back on.')) return;
       const { error } = await db.rpc('staff_set_texting', { p_on: !on });
-      if (error) alert(error.message);
+      if (error) tell(error.message);
       drawTextSwitch();
     } }, on ? 'Pause all texts' : 'Switch texting on'))];
   if (st?.testOnly) rows.push(el('div', { class: 'texts-switch-row test' },
     el('span', {}, el('b', { class: 'texts-chip' }, 'TEST MODE'), ' Only ' + ((st.testNumbers || []).join(', ') || 'test numbers') + ' get texts. Real clients get nothing yet.'),
     el('button', { class: 'secondary', onclick: async () => {
-      if (!confirm('Go live? Every client with text reminders on will start getting reminders and updates.')) return;
+      if (!await ask('Go live? Every client with text reminders on will start getting reminders and updates.')) return;
       const { error } = await db.rpc('staff_texting_go_live');
-      if (error) alert(error.message);
+      if (error) tell(error.message);
       drawTextSwitch();
     } }, 'Go live')));
   $('texts-switch').replaceChildren(...rows);
@@ -4894,14 +4894,14 @@ setInterval(() => { if (me && !document.hidden) countTexts(); }, 60000);
 // Every button text: show the exact words first, then send.
 async function sendTemplate(a, template, detail = null) {
   const { data: words, error: e1 } = await db.rpc('staff_preview_text', { p_client: a.client_id, p_template: template, p_appt: a.id, p_message: detail });
-  if (e1) { alert(e1.message); return false; }
-  if (!confirm('Send this text?\n\n' + words)) return false;
+  if (e1) { tell(e1.message); return false; }
+  if (!await ask('Send this text?\n\n' + words)) return false;
   const { error } = await db.rpc('staff_send_template', { p_client: a.client_id, p_template: template, p_appt: a.id, p_message: detail });
-  if (error) { alert(error.message); return false; }
+  if (error) { tell(error.message); return false; }
   await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {});
   return true;
 }
-async function textReady(a) { if (await sendTemplate(a, 'ready')) alert('Sent: ready for pickup.'); }
+async function textReady(a) { if (await sendTemplate(a, 'ready')) tell('Sent: ready for pickup.'); }
 // A simple pop-up sheet (instead of browser pop-ups): title, content, a close button.
 // Fees a client owes: mark one paid (e-Transfer, debit, credit or cash; nothing else) or waive it with a reason.
 async function openFees(clientId, name, after) {
@@ -5059,6 +5059,32 @@ function kitForm(box) {
   main.before(foot);
   foot.append(...after, main);
 }
+// ---------- In-app "Are you sure?" and notice cards (SH-29 stage B, Ellice OK'd Dec 18) ----------
+// Same words and the same yes/no as the browser pop-ups they replace, in the app's own look.
+function askCard(text, buttons) {
+  return new Promise((resolve) => {
+    const [head, ...rest] = String(text).split('\n\n');
+    const back = el('div', { class: 'sheet-back ask-back' });
+    let done = false;
+    const finish = (v) => { if (done) return; done = true; back.remove(); document.removeEventListener('keydown', onKey, true); resolve(v); };
+    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); finish(false); } };
+    back.addEventListener('click', (e) => { if (e.target === back) finish(false); });
+    document.addEventListener('keydown', onKey, true);
+    back.append(el('div', { class: 'sheet ask-card', role: 'alertdialog', 'aria-modal': 'true' },
+      el('h3', { class: 'ask-title' }, calmTitle(head)),
+      rest.length ? el('p', { class: 'ask-body' }, rest.join('\n\n')) : null,
+      el('div', { class: 'ask-btns' }, ...buttons.map(([label, value, cls]) => el('button', { class: cls, onclick: () => finish(value) }, label)))));
+    document.body.append(back);
+    back.querySelector('.ask-btns button')?.focus();
+  });
+}
+// Replaces confirm(): resolves true for yes, false for no / tap outside / Esc.
+function ask(text) {
+  const okCancel = /\bOK = /.test(text);   // texts that explain "OK = … Cancel = …" keep those two words
+  return askCard(text, [[okCancel ? 'OK' : 'Yes', true, 'primary'], [okCancel ? 'Cancel' : 'No, go back', false, 'secondary']]);
+}
+// Replaces alert(): a card with one OK button.
+function tell(text) { return askCard(text, [['OK', true, 'primary']]); }
 // Offer an earlier time: pick a real open time, see the exact text, send. Their YES moves them automatically.
 async function textEarlier(a) {
   const item = a.appointment_items[0];
@@ -5162,7 +5188,7 @@ function blockSection(c, name, after) {
           ? await db.rpc('staff_unblock_client', { p_client: c.id, p_reason: why.value || null })
           : await db.rpc('staff_block_client', { p_client: c.id, p_reason: why.value });
         if (r.error) { msg.textContent = r.error.hint || r.error.message; return; }
-        if (!data.blocked_at && r.data?.upcoming) alert(name + ' is blocked. ' + r.data.upcoming + (r.data.upcoming === 1 ? ' visit is' : ' visits are') + ' still booked: look at them on the Visits tab.');
+        if (!data.blocked_at && r.data?.upcoming) tell(name + ' is blocked. ' + r.data.upcoming + (r.data.upcoming === 1 ? ' visit is' : ' visits are') + ' still booked: look at them on the Visits tab.');
         after();
       } }, data.blocked_at ? 'Unblock' : 'Block online booking'),
       el('button', { class: 'link', onclick: () => { form.hidden = true; open.hidden = false; } }, 'Never mind'), msg);
@@ -5203,16 +5229,16 @@ function offersFact(clientId) {
     value.textContent = offersLine(o);
     box.querySelector('.offers-off')?.remove();
     if (o.ok || o.state === 'implied') box.append(el('button', { class: 'd-btn offers-off', onclick: async () => {
-      if (!confirm('Turn offer texts off for this client? Booking texts keep going. Only they can turn offers back on, from their page.')) return;
+      if (!await ask('Turn offer texts off for this client? Booking texts keep going. Only they can turn offers back on, from their page.')) return;
       const { data, error } = await db.rpc('staff_offers_off', { p_client: clientId });
-      if (error) { alert(error.message); return; }
+      if (error) { tell(error.message); return; }
       draw(data);
     } }, 'Turn offers off'));
   };
   offersFor(clientId).then(draw);
   return box;
 }
-async function textDueVisit(a) { if (await sendTemplate(a, 'due_visit')) alert('Sent.'); }
+async function textDueVisit(a) { if (await sendTemplate(a, 'due_visit')) tell('Sent.'); }
 
 // New text: find any client by name or phone, then open their conversation.
 let textSearchTimer = null;
@@ -5245,11 +5271,11 @@ $('texts-search').addEventListener('input', () => {
 async function closeThisDay() {
   const reason = prompt('Mark the salon closed on ' + day + '? Every booked appointment that day is cancelled with NO fee and each client gets a text.\n\nShort reason for the text (e.g. "snowstorm"):');
   if (!reason || !reason.trim()) return;
-  if (!confirm('Last check: cancel ALL booked appointments on ' + day + ' (' + reason.trim() + ') and text the clients?')) return;
+  if (!await ask('Last check: cancel ALL booked appointments on ' + day + ' (' + reason.trim() + ') and text the clients?')) return;
   const { data, error } = await db.rpc('staff_close_day', { p_day: day, p_reason: reason.trim() });
-  if (error) { alert(error.message); return; }
+  if (error) { tell(error.message); return; }
   await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {});
-  alert(data + ' appointment(s) cancelled and texted.');
+  tell(data + ' appointment(s) cancelled and texted.');
   load();
 }
 $('close-day').addEventListener('click', closeThisDay);
