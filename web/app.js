@@ -2495,6 +2495,7 @@ function pickBookTime(day, t, button) {
     : book.touchUp ? bookEl("p", null, "Touch-Up Visit: " + dollars(book.touchUp.price) + " plus HST.")
     : day.estimate == null
       ? bookEl("p", null, "Estimate: Shauntra or Ellice will confirm " + book.pet.name + "'s estimate with you before the visit.")
+      : Number(day.estimate) === 0 ? bookEl("p", null, "This visit is free.")
       : bookEl("p", null, "Estimate: starting at " + dollars(day.estimate) + " plus HST" + (day.timing ? " (" + day.timing + " pricing, as it's been a while since the last visit)" : "") + ". Estimates are subject to change based on condition."),
     // 107: monthly services off a year plan show what the program price would be (never blocks booking).
     !book.vip && day.estimate != null && day.priceRule === "regular" && day.programPrice != null && Number(day.programPrice) < Number(day.estimate)
@@ -3318,7 +3319,7 @@ function drawDashboard() {
   const post = typeof POSTS !== "undefined" ? POSTS.filter((x) => !x.low).sort((a, b) => b.date.localeCompare(a.date))[0] : null;
   document.getElementById("dash-learn").hidden = !post;
   if (post) {
-    document.getElementById("dash-learn-title").textContent = post.title;
+    document.getElementById("dash-learn-title").textContent = forSide(post.title, "all");   // {pets} becomes "pets"
     document.getElementById("dash-learn-go").onclick = function () {
       goTo("screen-feed");
       setTimeout(function () {
