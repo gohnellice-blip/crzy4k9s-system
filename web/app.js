@@ -153,7 +153,8 @@ function showScreen(id) {
   if (id === "screen-cancel" && !cancelling) id = "screen-returning"; // nothing picked to cancel
   const APP_SCREENS = ["screen-returning", "screen-request", "screen-book", "screen-profile", "screen-visits", "screen-feed", "screen-work", "screen-alerts"];
   // Setup comes first: welcome, policies, details (rabies first), preferences, before anything else on their link.
-  if (returning && !returning.staff && checkinNeeded() && (APP_SCREENS.indexOf(id) !== -1 || id === "screen-cancel")) id = "screen-checkin";
+  if (id === "screen-cancel-all" && (!returning || returning.staff)) id = "screen-returning";
+  if (returning && !returning.staff && checkinNeeded() && (APP_SCREENS.indexOf(id) !== -1 || id === "screen-cancel" || id === "screen-cancel-all")) id = "screen-checkin";
   if (id === "screen-checkin" && !(returning && !returning.staff && checkinNeeded())) id = "screen-returning";
   if (id === "screen-checkin") showCheckin();
   if (id === "screen-book" && !returning) id = "screen-returning";
@@ -182,6 +183,7 @@ function showScreen(id) {
   if (id === "screen-request") prepareRequest();
   if (id === "screen-returning") loadReturning();
   if (id === "screen-cancel") showCancel();
+  if (id === "screen-cancel-all") showCancelAll();
   if (id === "screen-vet") {
     // The vet note explanation only shows if VET NOTE was picked.
     document.getElementById("vet-note-text").hidden = answers.rabies !== "VET NOTE";
@@ -1164,7 +1166,7 @@ async function getFromSheet(params) {
 
 // Shows one part of the returning-client screen and hides the others.
 function showReturningPart(idToShow) {
-  ["ret-loading", "ret-found", "ret-error", "ret-lost"].forEach(function (id) {
+  ["ret-loading", "ret-found", "ret-error", "ret-lost", "ret-welcome"].forEach(function (id) {
     document.getElementById(id).hidden = id !== idToShow;
   });
 }
@@ -3146,6 +3148,8 @@ async function loadReturning() {
       }
     }
     showScreen(currentScreenId()); // now that we know who it is, show the bottom buttons
+  } else if (result.error === "notfound" && await showWelcomeBack()) {
+    // Inactive account: "Welcome back" (they choose; nothing changes until they do).
   } else if (result.error === "notfound") {
     forgetClient();
     linkNotFound = true;
@@ -3265,6 +3269,7 @@ function showAppointments() {
   });
   document.getElementById("ret-none").hidden = visible.length > 0;
   document.getElementById("dash-all").hidden = visible.length < 2;
+  document.getElementById("cancel-all-link").hidden = !returning.appointments.length;
   drawNextVisit(visible);
   showNotifications();
   showPlans();
@@ -3636,6 +3641,122 @@ function showNotifications() {
   list.replaceChildren(...notes.map(requestCard));
   document.getElementById("ret-notes").hidden = notes.length === 0;
 }
+
+// ---------------- Cancel all visits (SH-9) ----------------
+// One reason, the visits and any fee (the normal rule, visit by visit), then done. Passed away / rehomed: that pet only.
+// Moved away / not coming back / not happy: the account rests (inactive) until they choose to come back. No texts are sent.
+let caPreview = null, caPets = [];
+const CA_PET_REASONS = ["passed_away", "rehomed"];
+function caReason() { const r = document.querySelector('input[name="ca-reason"]:checked'); return r ? r.value : ""; }
+async function showCancelAll() {
+  const form = document.getElementById("cancel-all-form");
+  form.reset(); form.hidden = false;
+  document.getElementById("ca-done").hidden = true;
+  document.getElementById("ca-pet-box").hidden = true;
+  document.getElementById("ca-notice").hidden = true;
+  document.getElementById("ca-ack-row").hidden = true;
+  document.getElementById("ca-visits").replaceChildren(bookEl("p", "text-block", "Pick a reason above to see your visits."));
+  form.querySelector('button[type="submit"]').disabled = true;
+  caPreview = null;
+  // Their pets (with ids) for "Which pet?".
+  let r; try { r = await callSystem("site_cancel_all_preview", { p: { code: LINK_CODE } }, 15000); } catch (e) { r = null; }
+  caPets = r && r.ok ? r.pets || [] : [];
+  document.getElementById("ca-pet").replaceChildren(...caPets.map(function (p) { const o = document.createElement("option"); o.value = p.id; o.textContent = p.name; return o; }));
+}
+async function caRefresh() {
+  const why = caReason();
+  const send = document.querySelector('#cancel-all-form button[type="submit"]');
+  send.disabled = true; caPreview = null;
+  const petBox = document.getElementById("ca-pet-box");
+  petBox.hidden = CA_PET_REASONS.indexOf(why) === -1;
+  document.getElementById("ca-detail-label").textContent = why === "not_happy"
+    ? "We'd really like to know what we could do better, if you're willing to share (optional)" : "Tell us more (optional)";
+  const list = document.getElementById("ca-visits");
+  if (!why) return;
+  list.replaceChildren(bookEl("p", "status", "Checking your visits…"));
+  let r;
+  try { r = await callSystem("site_cancel_all_preview", { p: { code: LINK_CODE, reason: why, pet: petBox.hidden ? null : document.getElementById("ca-pet").value } }, 15000); } catch (e) { r = null; }
+  if (why !== caReason()) return;
+  if (!r || !r.ok) { list.replaceChildren(bookEl("p", "status", "Sorry, we couldn't load your visits. Please try again, or call us at (905) 960-2142.")); return; }
+  caPreview = r;
+  const ul = bookEl("ul", "appt-list");
+  r.visits.forEach(function (v) {
+    ul.append(bookEl("li", null, v.when + (v.pets ? " · " + v.pets : "") + (v.shared ? " (the rest of this visit stays booked)" : "")
+      + (Number(v.fee) > 0 ? " · late-cancellation fee " + dollars(v.fee) : "")));
+  });
+  list.replaceChildren(r.visits.length ? ul : bookEl("p", "text-block", "There are no upcoming visits to cancel."));
+  const fee = Number(r.fees_total);
+  const note = document.getElementById("ca-notice");
+  note.hidden = !r.visits.length;
+  note.textContent = why === "passed_away" ? "There's no fee."
+    : fee > 0 ? "Visits 48 hours or more away are free to cancel. A visit less than 48 hours away has a late-cancellation fee of " + dollars(fee)
+      + " (HST included). It stays on file, and we'll sort it out together if you ever come back."
+    : "Your visits are 48 hours or more away, so there's no fee.";
+  document.getElementById("ca-ack-text").textContent = fee > 0 ? "I understand the " + dollars(fee) + " fee stays on file." : "I'd like to cancel these visits.";
+  document.getElementById("ca-ack-row").hidden = !r.visits.length;
+  send.disabled = !r.visits.length;
+}
+document.getElementById("ca-reasons").addEventListener("change", caRefresh);
+document.getElementById("ca-pet").addEventListener("change", caRefresh);
+document.getElementById("cancel-all-form").addEventListener("submit", async function (event) {
+  event.preventDefault();
+  if (!caPreview) return;
+  const status = document.getElementById("ca-status");
+  if (!document.getElementById("ca-ack").checked) { status.hidden = false; status.textContent = "Please tick the box above first."; return; }
+  const send = event.target.querySelector('button[type="submit"]');
+  send.disabled = true; status.hidden = false; status.textContent = "Cancelling…";
+  const why = caReason();
+  const petId = CA_PET_REASONS.indexOf(why) !== -1 ? document.getElementById("ca-pet").value : null;
+  let r;
+  try {
+    r = await callSystem("site_cancel_all", { p: { code: LINK_CODE, reason: why, pet: petId, detail: document.getElementById("ca-detail").value,
+      acknowledged: true, fee: Number(caPreview.fees_total) } }, 20000);
+  } catch (e) { r = null; }
+  if (r && r.error === "fee_changed") { await caRefresh(); status.textContent = "Something changed since you opened the page: please check and confirm again."; return; }
+  if (!r || !r.ok) { status.textContent = "Sorry, that didn't go through. Please try again, or call us at (905) 960-2142."; send.disabled = false; return; }
+  status.hidden = true;
+  event.target.hidden = true;
+  const pet = r.pet || "";
+  const names = pet || caPets.map(function (p) { return p.name; }).join(" & ") || "your pet";
+  document.getElementById("ca-done-text").textContent =
+    why === "passed_away" ? "We're so sorry about " + pet + ". " + pet + "'s upcoming visits are cancelled. It was a privilege to care for " + pet + ", and we're thinking of you."
+    : why === "taking_a_break" ? "Your upcoming visits are cancelled. Whenever you're ready, sign in and tap \"Yes, I want to book again\", or text us, and we'll find a time."
+    : (pet ? pet + "'s upcoming visits are cancelled. " : "Your upcoming visits are cancelled. ")
+      + "We're sorry to see you go, and it's been a privilege caring for " + names + ". If you ever want to come back, our door is always open: just sign in and tap \"Yes, I want to book again\", or text us.";
+  const home = document.getElementById("ca-home");
+  home.textContent = r.inactive ? "SIGN OUT" : "BACK TO HOME";
+  home.onclick = r.inactive ? function () { document.getElementById("client-signout").click(); } : function () { location.reload(); };
+  document.querySelectorAll("#screen-cancel-all > .back").forEach(function (e) { e.hidden = true; });
+  document.getElementById("ca-done").hidden = false;
+});
+
+// ---------------- Welcome back (inactive account) ----------------
+// Signing in never reactivates anyone: they choose "Yes, I want to book again" (Ellice, Dec 17). Staff get a card.
+async function showWelcomeBack() {
+  let w; try { w = await callSystem("site_welcome", { p_code: LINK_CODE }, 15000); } catch (e) { w = null; }
+  if (!w || !w.ok || !w.inactive) return false;
+  document.getElementById("welcome-name").textContent = w.name ? ", " + String(w.name).replace(/^TEST\s+/i, "") : "";
+  const box = document.getElementById("welcome-pets");
+  box.replaceChildren(...(w.pets || []).map(function (p) {
+    const l = bookEl("label", "chip"); const i = document.createElement("input");
+    i.type = "checkbox"; i.value = p.id; i.checked = true; l.append(i, bookEl("span", null, p.name)); return l;
+  }));
+  document.getElementById("welcome-pets-box").hidden = !(w.pets || []).length;
+  document.getElementById("welcome-status").hidden = true;
+  showReturningPart("ret-welcome");
+  return true;
+}
+document.getElementById("welcome-yes").addEventListener("click", async function () {
+  const b = this; b.disabled = true;
+  const status = document.getElementById("welcome-status");
+  status.hidden = false; status.textContent = "Welcome back! Getting your account ready…";
+  const pets = [...document.querySelectorAll("#welcome-pets input:checked")].map(function (i) { return i.value; });
+  let r; try { r = await callSystem("site_welcome_back", { p: { code: LINK_CODE, yes: true, pets: pets } }, 20000); } catch (e) { r = null; }
+  if (!r || !r.ok) { status.textContent = "Sorry, that didn't go through. Please try again, or call us at (905) 960-2142."; b.disabled = false; return; }
+  location.replace(location.pathname + "?c=" + encodeURIComponent(LINK_CODE) + "#screen-returning");
+  location.reload();
+});
+document.getElementById("welcome-no").addEventListener("click", function () { document.getElementById("client-signout").click(); });
 
 // Cancel screen (paste-in 99): instant. The system works out the exact fee right now
 // (same math as the staff Cancel, VIP pass automatic); the client accepts it and it's done.
