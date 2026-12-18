@@ -2745,11 +2745,21 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 }
 
 /* ---------- Add to this visit (SH-27 step 2, Dec 18) ---------- */
-.ao-row { padding: 10px 0; border-top: 2px solid var(--black); }
-.ao-row .hint { margin: 4px 0 0; text-align: left; }
-.ao-name { font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 700; font-size: 1.02rem; }
-.ao-act { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.ao-act .welcome-link-btn { min-height: 44px; padding: 6px 18px; }
-.ao-state { margin: 0; font-weight: 700; }
-.ao-sure { width: 100%; display: flex; flex-direction: column; gap: 8px; }
+.ao-box { padding-top: 4px; }
+.ao-group { margin: 14px 0 2px; font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--red, #d60613); }
+.ao-row { padding: 10px 0; border-top: 1px solid #ddd; }
+.ao-group + .ao-row, .ao-group + .ao-note + .ao-row { border-top: 0; }
+.ao-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.ao-left { display: flex; flex-direction: column; min-width: 0; }
+.ao-name { font-weight: 700; font-size: 1rem; line-height: 1.25; }
+.ao-price { font-size: 0.85rem; color: #555; }
+.ao-act { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
+.ao-act .ao-go { min-height: 40px; min-width: 72px; padding: 4px 14px; margin: 0; }
+.ao-state { font-weight: 700; font-size: 0.9rem; white-space: nowrap; }
+.ao-link { background: none; border: 0; padding: 6px 0; font: inherit; font-size: 0.85rem; text-decoration: underline; color: var(--black); cursor: pointer; }
+.gc-box p.ao-note { margin: 4px 0 0; font-size: 0.85rem; color: #555; line-height: 1.4; }
+.ao-more { margin-top: 2px; }
+.ao-more summary { font-size: 0.8rem; color: #555; text-decoration: underline; cursor: pointer; list-style: none; padding: 4px 0; }
+.ao-more summary::-webkit-details-marker { display: none; }
+.ao-sure { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; }
 .ao-sure p { margin: 0; }

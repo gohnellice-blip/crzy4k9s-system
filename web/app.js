@@ -4755,52 +4755,61 @@ async function showAddOns() {
   };
   const parts = [];
   if (r.waiting_ok) parts.push(line("We've sent you a new estimate for this visit. Please answer it on your Home page before adding anything."));
+  const many = (r.pets || []).length > 1;
   (r.pets || []).forEach(function (pet) {
-    const box = bookEl("div", "about-card gc-box");
-    box.append(bookEl("h3", "gc-box-title", pet.name));
-    if ((pet.on || []).length) box.append(line("On this visit: " + pet.on.join(", ") + ".", "hint"));
+    const box = bookEl("div", "about-card gc-box ao-box");
+    if (many) box.append(bookEl("h3", "gc-box-title", pet.name));
     if (!(pet.items || []).length) box.append(line("Nothing to add for this visit."));
-    (pet.items || []).forEach(function (it) {
-      const row = bookEl("div", "ao-row"), head = bookEl("div", "gc-row");
-      head.append(bookEl("span", "ao-name", it.name.replace(/^Feline /, "").replace(" (take home)", "")), bookEl("strong", null, "starting at " + money(it.price)));
-      row.append(head);
-      if (SERVICE_ABOUT[it.name]) row.append(line(SERVICE_ABOUT[it.name], "hint"));
-      const act = bookEl("div", "ao-act");
-      if (it.state === "on") act.append(line("Already on this visit.", "ao-state"));
+    const drawRow = function (it) {
+      const row = bookEl("div", "ao-row"), top = bookEl("div", "ao-top"), left = bookEl("div", "ao-left"), act = bookEl("div", "ao-act");
+      const shown = it.name.replace(/^Feline /, "").replace(" (take home)", "");
+      left.append(bookEl("span", "ao-name", shown), bookEl("span", "ao-price", "starting at " + money(it.price)));
+      top.append(left, act);
+      row.append(top);
+      const under = function (text) { row.append(line(text, "ao-note")); };
+      const small = function (text, fn) { const x = bookEl("button", "ao-link", text); x.type = "button"; x.addEventListener("click", function () { fn(x); }); return x; };
+      if (it.state === "on") act.append(bookEl("span", "ao-state", "✓ On this visit"));
       else if (it.state === "added") {
-        act.append(line("✓ Added to this visit", "ao-state"));
-        if (it.mode === "now" && it.row) {
-          const rm = bookEl("button", "skip", "REMOVE"); rm.type = "button";
-          rm.addEventListener("click", function () { send("site_add_on_remove", { row: it.row }, rm); });
-          act.append(rm);
-        }
+        act.append(bookEl("span", "ao-state", "✓ Added"));
+        if (it.mode === "now" && it.row) act.append(small("Remove", function (x) { send("site_add_on_remove", { row: it.row }, x); }));
       } else if (it.state === "asked") {
-        act.append(line("Asked. We'll answer here on your page.", "ao-state"));
-        const wd = bookEl("button", "skip", "NEVER MIND"); wd.type = "button";
-        wd.addEventListener("click", function () { send("site_add_on_remove", { row: it.row }, wd); });
-        act.append(wd);
+        act.append(bookEl("span", "ao-state", "Asked"), small("Cancel", function (x) { send("site_add_on_remove", { row: it.row }, x); }));
+        under("We'll answer here on your page.");
       } else if (it.state === "declined") {
-        act.append(line("Not this visit" + (it.note ? ": " + it.note : ". Text or call us if you'd like to talk it through."), "ao-state"));
+        act.append(bookEl("span", "ao-state ao-no", "Not this visit"));
+        under(it.note || "Text or call us if you'd like to talk it through.");
       } else if (it.mode === "ask" && !r.can_ask) {
-        act.append(line("Too close to this visit to ask online. Text or call us at (905) 960-2142.", "hint"));
+        under("Too close to this visit to ask online. Text or call us at (905) 960-2142.");
       } else {
-        const go = bookEl("button", "welcome-link-btn", it.mode === "now" ? "ADD" : "ASK TO ADD"); go.type = "button";
+        const go = bookEl("button", "welcome-link-btn ao-go", it.mode === "now" ? "ADD" : "ASK"); go.type = "button";
         go.addEventListener("click", function () {
           const sure = bookEl("div", "ao-sure");
           const yes = bookEl("button", "pill", it.mode === "now" ? "YES, ADD IT" : "YES, ASK"); yes.type = "button";
           const no = bookEl("button", "skip", "NOT NOW"); no.type = "button";
           sure.append(line(it.mode === "now"
-            ? "Add " + it.name + " for " + pet.name + "? It adds starting at " + money(it.price) + " plus HST to this visit."
-            : "Ask us to add " + it.name + " for " + pet.name + "? Starting at " + money(it.price) + " plus HST. Nothing changes until we say yes."), yes, no);
+            ? "Add " + shown + (many ? " for " + pet.name : "") + "? Starting at " + money(it.price) + " plus HST."
+            : "Ask us to add " + shown + (many ? " for " + pet.name : "") + "? Nothing changes until we say yes."), yes, no);
           yes.addEventListener("click", function () { send("site_add_on", { pet: pet.id, service: it.service }, yes); });
-          no.addEventListener("click", function () { sure.replaceWith(go); });
-          go.replaceWith(sure);
+          no.addEventListener("click", function () { sure.remove(); go.hidden = false; });
+          go.hidden = true;
+          row.append(sure);
         });
         act.append(go);
       }
-      row.append(act);
-      box.append(row);
-    });
+      if (SERVICE_ABOUT[it.name]) {
+        const more = bookEl("details", "ao-more");
+        more.append(bookEl("summary", null, "What is it?"), line(SERVICE_ABOUT[it.name], "ao-note"));
+        row.append(more);
+      }
+      return row;
+    };
+    const now = (pet.items || []).filter(function (it) { return it.mode !== "ask"; });
+    const ask = (pet.items || []).filter(function (it) { return it.mode === "ask"; });
+    if (now.length) { box.append(bookEl("h4", "ao-group", "Add now")); now.forEach(function (it) { box.append(drawRow(it)); }); }
+    if (ask.length) {
+      box.append(bookEl("h4", "ao-group", "Ask us first"), line("These depend on your pet's coat. We'll say yes or no.", "ao-note"));
+      ask.forEach(function (it) { box.append(drawRow(it)); });
+    }
     parts.push(box);
   });
   if (!parts.length) parts.push(line("Nothing to add for this visit."));
