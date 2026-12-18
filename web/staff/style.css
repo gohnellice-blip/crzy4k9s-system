@@ -1159,3 +1159,6 @@ body.page-open { overflow: hidden; }
 .rep-pay-wrap { display: grid; gap: 2px; }
 .rep-pay.refund { border-style: dashed; }
 .rep-pay-act { justify-self: end; font-size: 13px; padding: 2px 4px; }
+
+/* Gift cards (SH-19 part 3) */
+.gc-new { outline: 2px solid var(--accent, #2a7); }
