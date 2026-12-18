@@ -2914,6 +2914,8 @@ const ICONS = {
   helped: '<path d="M12 5v14M5 12h14"/>',
   star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
   cat: '<circle cx="12" cy="13" r="7"/><path d="M9 12h.01M15 12h.01M10.5 15.5c1 .7 2 .7 3 0"/>',
+  alert: '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>',
+  verify: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>',
   dog: '<path d="M5 8c0-2 1-4 3-4l1 3h6l1-3c2 0 3 2 3 4v5a7 7 0 01-14 0z"/><path d="M10 12h.01M14 12h.01M11 15.5h2"/>',
 };
 function ico(name, cls = '') {
@@ -4502,8 +4504,8 @@ const TEXT_KIND = { approved: 'Booking approved', declined: 'Booking declined', 
   no_show: 'Missed appointment', closed: 'Closed today', due_visit: 'Due for a visit', after_hours: 'Auto-reply: closed',
   busy: 'Auto-reply: with pets', confirmed: 'Auto-reply: confirmed', change: 'Auto-reply: change or cancel', new_number: 'Auto-reply: new number',
   quo_app: 'Sent from the Quo app', passed: 'Auto-reply: passed along', unclear: 'Auto-reply: not clear', quo_auto: 'Quo auto-text (missed call / voicemail)' };
-const TEXT_STATUS = { queued: '⏳ waiting', sending: '⏳ sending', sent: '✓ sent', delivered: '✓✓ delivered',
-  failed: '⚠ not sent', received: '' };
+const TEXT_STATUS = { queued: 'waiting', sending: 'sending', sent: '✓ sent', delivered: '✓✓ delivered',
+  failed: 'not sent', received: '' };
 const whenFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 let textThread = null; // { client_id, phone, name }
 
@@ -4547,7 +4549,7 @@ async function drawTextSwitch() {
   const { data: st } = await db.rpc('staff_texting_state');
   const on = Boolean(st?.enabled);
   const rows = [el('div', { class: 'texts-switch-row ' + (on ? 'on' : 'off') },
-    el('span', {}, on ? '🟢 Texting is ON: reminders and updates go out automatically.' : '⏸ Texting is PAUSED: nothing is sent.'),
+    el('span', {}, el('i', { class: 'texts-dot' + (on ? ' on' : '') }), on ? 'Texting is ON: reminders and updates go out automatically.' : 'Texting is PAUSED: nothing is sent.'),
     el('button', { class: on ? 'secondary' : 'primary', onclick: async () => {
       if (on && !confirm('Pause ALL texts? Reminders and updates stop until you switch it back on.')) return;
       const { error } = await db.rpc('staff_set_texting', { p_on: !on });
@@ -4555,7 +4557,7 @@ async function drawTextSwitch() {
       drawTextSwitch();
     } }, on ? 'Pause all texts' : 'Switch texting on'))];
   if (st?.testOnly) rows.push(el('div', { class: 'texts-switch-row test' },
-    el('span', {}, '🧪 TEST MODE: only ' + ((st.testNumbers || []).join(', ') || 'test numbers') + ' get texts. Real clients get nothing yet.'),
+    el('span', {}, el('b', { class: 'texts-chip' }, 'TEST MODE'), ' Only ' + ((st.testNumbers || []).join(', ') || 'test numbers') + ' get texts. Real clients get nothing yet.'),
     el('button', { class: 'secondary', onclick: async () => {
       if (!confirm('Go live? Every client with text reminders on will start getting reminders and updates.')) return;
       const { error } = await db.rpc('staff_texting_go_live');
@@ -4583,13 +4585,21 @@ async function openTexts(client = null) {
   $('texts-list').replaceChildren(el('p', { class: 'muted' }, 'Loading...'));
   const rows = await countTexts();
   if (!rows.length) { $('texts-list').replaceChildren(el('p', { class: 'muted' }, 'No texts yet.')); return; }
-  $('texts-list').replaceChildren(...rows.map((r) => el('button', { class: 'text-row' + (r.unread ? ' unread' : ''),
+  // Calm Texts (Ellice OK'd Dec 18): Unread first, then Earlier; initials in a round tag (red = unread).
+  const initials = (r) => (r.name ? r.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() : '#');
+  const textRow = (r) => el('button', { class: 'text-row' + (r.unread ? ' unread' : ''),
       onclick: () => openTextThread({ client_id: r.client_id, phone: r.phone, name: r.name }) },
-    el('div', { class: 'text-row-top' }, el('strong', {}, r.name || r.phone),
-      el('span', { class: 'muted' }, whenFmt.format(new Date(r.last_at)))),
-    el('div', { class: 'text-row-body' }, (r.last_dir === 'incoming' ? '' : 'You: ') + (r.last_body || '📷 Photo')),
-    r.unread ? el('span', { class: 'badge' }, String(r.unread)) : null,
-    r.failed ? el('span', { class: 'text-failed' }, '⚠ ' + r.failed + ' not sent') : null)));
+    el('span', { class: 'text-av', 'aria-hidden': 'true' }, initials(r)),
+    el('span', { class: 'text-mid' },
+      el('strong', {}, r.name || r.phone, r.unread ? el('span', { class: 'badge' }, String(r.unread)) : null),
+      el('span', { class: 'text-row-body' }, (r.last_dir === 'incoming' ? '' : 'You: ') + (r.last_body || 'Photo')),
+      r.failed ? el('span', { class: 'text-failed' }, r.failed + ' not sent · tap to fix') : null),
+    el('span', { class: 'text-when' }, whenFmt.format(new Date(r.last_at))));
+  const unreadRows = rows.filter((r) => r.unread), readRows = rows.filter((r) => !r.unread);
+  const head = (t, n) => el('h3', { class: 'notif-group' }, t, n ? el('small', {}, String(n)) : null);
+  $('texts-list').replaceChildren(
+    ...(unreadRows.length ? [head('Unread', unreadRows.length), el('div', { class: 'notif-box' }, ...unreadRows.map(textRow))] : []),
+    ...(readRows.length ? [head(unreadRows.length ? 'Earlier' : 'All texts'), el('div', { class: 'notif-box' }, ...readRows.map(textRow))] : []));
 }
 async function openTextThread(t) {
   textThread = t;
@@ -4608,8 +4618,18 @@ async function openTextThread(t) {
     await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {});
     openTextThread(t);
   };
-  const bubbles = (data || []).slice().reverse().map((m) => el('div', { class: 'bubble ' + (m.direction === 'incoming' ? 'in' : 'out') + (m.status === 'failed' ? ' failed' : '') },
-    (TEXT_KIND[m.template] || (m.template || '').startsWith('helper_')) ? el('div', { class: 'bubble-kind' }, TEXT_KIND[m.template] || '🤖 Automated helper') : null,
+  const isAuto = (m) => Boolean(TEXT_KIND[m.template] || (m.template || '').startsWith('helper_'));
+  const dayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' });
+  const mWhen = (m) => new Date(m.sent_at || m.send_after || m.created_at);
+  const bubbles = [];
+  let lastDay = '';
+  for (const m of (data || []).slice().reverse()) {
+    const d = dayFmt.format(mWhen(m));
+    if (d !== lastDay) { bubbles.push(el('div', { class: 'bubble-day' }, d === dayFmt.format(new Date()) ? 'Today' : d)); lastDay = d; }
+    bubbles.push(oneBubble(m));
+  }
+  function oneBubble(m) { return el('div', { class: 'bubble ' + (m.direction === 'incoming' ? 'in' : 'out') + (isAuto(m) ? ' auto' : '') + (m.status === 'failed' ? ' failed' : '') },
+    isAuto(m) ? el('div', { class: 'bubble-kind' }, 'Automatic · ' + (TEXT_KIND[m.template] || 'helper')) : null,
     m.body ? el('div', { class: 'bubble-text' }, m.body) : null,
     ...(Array.isArray(m.media) ? m.media : []).map((f) => /^image\//.test(f.type || '') || /\.(jpe?g|png|gif|webp|heic)(\?|$)/i.test(f.url)
       ? el('a', { href: f.url, target: '_blank', rel: 'noopener' }, el('img', { class: 'bubble-img', src: f.url, alt: 'Photo from client', loading: 'lazy' }))
@@ -4619,7 +4639,7 @@ async function openTextThread(t) {
     m.status === 'failed' ? el('div', { class: 'bubble-fix' },
       el('span', {}, m.error || ''),
       el('button', { class: 'link', onclick: async () => { await db.rpc('staff_retry_text', { p_id: m.id }); await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {}); openTextThread(t); } }, 'Try again'),
-      el('button', { class: 'link', onclick: () => navigator.clipboard?.writeText(m.body) }, 'Copy the words')) : null));
+      el('button', { class: 'link', onclick: () => navigator.clipboard?.writeText(m.body) }, 'Copy the words')) : null); }
   const back = el('button', { class: 'link', onclick: () => openTexts() }, '‹ All texts');
   $('texts-thread').replaceChildren(back,
     el('div', { class: 'bubbles' }, ...(bubbles.length ? bubbles : [el('p', { class: 'muted' }, 'No texts with this client yet.')])),
@@ -4901,36 +4921,54 @@ function drawNeeds() {
   if (!$('notifs').hidden && !$('more-page').hidden) drawNotifs();
 }
 function drawNotifs() {
+  // Calm Notifications (Ellice OK'd Dec 18): three groups (Needs action, Notes, To-do), one line per item,
+  // red only for urgent things. Every button opens the same screen it did before.
   const box = $('notif-list');
   if (!box || !me) return;
-  const rows = [];
-  const row = (kind, cls, text, label, go) => rows.push(el('div', { class: 'notif ' + cls },
-    el('div', { class: 'notif-text' }, el('span', { class: 'notif-kind' }, kind), el('span', {}, text)),
-    el('button', { class: 'notif-go', onclick: go }, label)));
+  const groups = { act: [], notes: [], todo: [] };
+  const btn = (label, go) => el('button', { class: 'notif-go', onclick: go }, label);
+  const item = (g, icon, tone, title, count, sub, ...buttons) => groups[g].push(el('div', { class: 'notif ' + tone },
+    el('span', { class: 'notif-ic' }, ico(icon)),
+    el('div', { class: 'notif-text' }, el('strong', {}, title, count ? el('span', { class: 'notif-n' }, String(count)) : null), sub ? el('span', {}, sub) : null),
+    el('div', { class: 'notif-btns' }, ...buttons)));
   if (isLead()) {
-    for (const h of needs.health || []) row('SOMETHING IS BROKEN', 'alert', h.text, h.go ? 'Open' : 'Details',
-      () => (h.go === 'texts' ? openTexts() : h.go === 'requests' ? openRequests() : ($('health-banner').classList.add('open'), checkHealth(), window.scrollTo({ top: 0 }))));
-    if (needs.textFailed) row('TEXTS NOT SENT', 'alert', needs.textFailed + (needs.textFailed === 1 ? ' text did not send.' : ' texts did not send.'), 'Open', () => openTexts());
+    for (const h of needs.health || []) item('act', 'alert', 'urgent', 'Something is broken', 0, h.text,
+      btn(h.go ? 'Open' : 'Details', () => (h.go === 'texts' ? openTexts() : h.go === 'requests' ? openRequests() : ($('health-banner').classList.add('open'), checkHealth(), window.scrollTo({ top: 0 })))));
+    if (needs.textFailed) item('act', 'text', 'urgent', 'Texts not sent', needs.textFailed, 'Open Texts to try again.', btn('Open', () => openTexts()));
   }
-  for (const m of needs.notes || []) {
-    const from = m.author?.display_name || 'Staff';
-    row((m.urgent ? 'URGENT NOTE FROM ' : 'NOTE FROM ') + from.toUpperCase(), from === 'Shauntra' ? 'from-shauntra' : 'from-ellice', m.body, 'Got it',
-      async () => { await db.rpc('ack_staff_message', { p_id: m.id }); loadMessages(); });
-  }
-  if (needs.requests) row('CLIENT REQUESTS', 'ellice', needs.requests + (needs.requests === 1 ? ' request is waiting for an answer.' : ' requests are waiting for an answer.'), 'Open', () => openRequests());
-  if (needs.rabiesMissing) row('NO RABIES INFO', 'rabies', needs.rabiesMissing + (needs.rabiesMissing === 1 ? ' pet has' : ' pets have') + ' no rabies record at all' + (isLead() ? '' : ' on your visits') + ' in the next 2 weeks.', 'Open', () => openRabiesList());
-  if (needs.rabiesFour) row('TURNING 4 MONTHS', 'rabies', needs.rabiesFour + (needs.rabiesFour === 1 ? ' young pet turns' : ' young pets turn') + ' 4 months in the next 2 weeks: ask for rabies.', 'Open', () => openRabiesList());
-  if (needs.rabies) row('RABIES TO VERIFY', 'rabies', needs.rabies + (needs.rabies === 1 ? ' pet' : ' pets') + (isLead() ? '' : ' on your visits') + ' in the next 2 weeks.', 'Open', () => openRabiesList());
+  if (needs.rabiesMissing) item('act', 'alert', 'urgent', 'No rabies info', needs.rabiesMissing,
+    'No rabies record at all' + (isLead() ? '' : ' on your visits') + ', next 2 weeks', btn('Open', () => openRabiesList()));
+  if (needs.rabiesFour) item('act', 'here', 'red', 'Turning 4 months', needs.rabiesFour, 'Young pets, next 2 weeks: ask for rabies', btn('Open', () => openRabiesList()));
+  if (needs.rabies) item('act', 'verify', 'red', 'Rabies to verify', needs.rabies, (isLead() ? 'Pets' : 'Pets on your visits') + ' in the next 2 weeks', btn('Open', () => openRabiesList()));
+  if (needs.requests) item('act', 'text', '', 'Client requests', needs.requests, 'Waiting for an answer', btn('Open', () => openRequests()));
+  if (needs.addOns) item('act', 'book', '', 'Add-on requests', needs.addOns, 'Clients asked to add something to a visit', btn('Open', () => openAddOnAsks()));
+  if (needs.orders) item('act', 'book', '', 'Product orders', needs.orders, 'Take-home orders to get ready', btn('Open', () => openProductOrders()));
   const c = needs.cash;
   if (cashTotal()) {
     const parts = [c.n ? c.n + ' visit' + (c.n === 1 ? '' : 's') + ' to cash out' : '', c.m ? c.m + ' e-Transfer' + (c.m === 1 ? '' : 's') + ' to check' : '',
       c.r ? c.r + ' auto-match' + (c.r === 1 ? '' : 'es') + ' to review' : '', c.k ? c.k + ' e-Transfer' + (c.k === 1 ? '' : 's') + ' not received' : ''].filter(Boolean);
-    row('CASH OUT', 'cash', parts.join(' · ') + ' (last 2 weeks).', 'Open', () => showToClose());
+    item('act', 'cashout', '', 'Cash out', 0, parts.join(' · ') + ' (last 2 weeks)', btn('Open', () => showToClose()));
   }
-  if (needs.addOns) row('ADD-ON REQUESTS', 'ellice', needs.addOns + (needs.addOns === 1 ? ' client asked to add something to a visit.' : ' clients asked to add something to a visit.'), 'Open', () => openAddOnAsks());
-  if (needs.orders) row('PRODUCT ORDERS', 'ellice', needs.orders + (needs.orders === 1 ? ' take-home order to get ready.' : ' take-home orders to get ready.'), 'Open', () => openProductOrders());
-  for (const t of needs.todos || []) row('TO-DO', 'todo', t.title, 'Open', () => openTodos());
-  box.replaceChildren(...(rows.length ? rows : [el('p', { class: 'need-none' }, 'All caught up.')]),
+  // The 6 pm "still not closed" reminders (automatic, no author) fold into one line; Got it clears them all.
+  const nudges = (needs.notes || []).filter((m) => !m.author_id && /still not closed/.test(m.body || ''));
+  if (nudges.length) item('act', 'cashout', '', 'Visits not closed', nudges.length,
+    nudges.length === 1 ? '1 end-of-day reminder' : nudges.length + ' end-of-day reminders',
+    btn('Open', () => showToClose()),
+    btn('Got it', async (ev) => { ev.target.disabled = true; await Promise.all(nudges.map((m) => db.rpc('ack_staff_message', { p_id: m.id }))); loadMessages(); }));
+  for (const m of (needs.notes || []).filter((x) => !nudges.includes(x))) {
+    const from = m.author?.display_name;
+    const body = calmTitle(m.body || '');
+    // Automatic notes say what happened ("New client booked online") instead of "NOTE FROM STAFF".
+    const cut2 = from ? -1 : body.indexOf(': ');
+    const title = from ? (m.urgent ? 'Urgent from ' : 'From ') + from : cut2 > 0 && cut2 < 45 ? body.slice(0, cut2) : 'Automatic note';
+    const sub = from ? m.body : cut2 > 0 && cut2 < 45 ? body.slice(cut2 + 2) : body;
+    item('notes', from ? 'notes' : 'client', (m.urgent ? 'urgent ' : '') + (from === 'Shauntra' ? 'from-shauntra' : from ? 'from-ellice' : ''), title, 0, sub,
+      btn('Got it', async () => { await db.rpc('ack_staff_message', { p_id: m.id }); loadMessages(); }));
+  }
+  for (const t of needs.todos || []) item('todo', 'ready', '', t.title, 0, '', btn('Open', () => openTodos()));
+  const group = (title, list) => (list.length ? [el('h3', { class: 'notif-group' }, title, el('small', {}, String(list.length))), el('div', { class: 'notif-box' }, ...list)] : []);
+  const all = [...group('Needs action', groups.act), ...group('Notes', groups.notes), ...group('To-do', groups.todo)];
+  box.replaceChildren(...(all.length ? all : [el('p', { class: 'need-none' }, 'All caught up.')]),
     el('div', { class: 'notif-tools' },
       el('button', { class: 'link', onclick: () => showToClose() }, isLead() ? 'Full cash out list (older too)' : 'Your cash out list'),
       el('button', { class: 'link', onclick: () => openRabiesList() }, 'Rabies list'),
