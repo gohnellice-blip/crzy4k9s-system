@@ -383,7 +383,8 @@ async function openSheet(id) {
     steps, icons, contact,
     booked ? el('div', { class: 'small-actions sheet-more-actions' },
       el('button', { class: 'mini', onclick: () => full('noshow') }, 'No-show'),
-      el('button', { class: 'mini', onclick: () => full('late') }, 'Late')) : null,
+      el('button', { class: 'mini', onclick: () => full('late') }, 'Late'),
+      el('button', { class: 'mini', onclick: () => { close(); openCancelAll({ client: { id: a.client_id, ...c }, pets, pet: pets.length === 1 ? pets[0] : null }); } }, 'Cancel all…')) : null,
     el('button', { class: 'd-btn sheet-full', onclick: () => full() }, 'More about this visit ›'));
 }
 
@@ -675,10 +676,10 @@ async function openClient(id, tab) {
     box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading...')));
   const nowIso = new Date().toISOString();
   const pick = 'id, starts_at, ends_at, status, notes, appointment_items ( description, notes, final_price, quoted_price, pet_id, service_id, pets ( id, name, species ) ), appointment_staff ( staff_id, staff ( display_name ) )';
-  const [cl, up, past, fees, rwRes, vnotes, changes] = await Promise.all([
+  const [cl, up, past, fees, rwRes, vnotes, changes, acts] = await Promise.all([
     db.from('clients').select(`id, first_name, last_name, phone, email, address, alternate_contact, staff_notes, text_consent, text_stopped_at,
-        text_alt_name, text_alt_phone, text_alt_on, text_alt_access, status, blocked_at,
-        pets ( id, name, species, breed, weight_lbs, birth_date, age_note, status, estimate_hold, needs_both_groomers, shauntra_ok,
+        text_alt_name, text_alt_phone, text_alt_on, text_alt_access, status, blocked_at, inactive_reason, inactive_at,
+        pets ( id, name, species, breed, weight_lbs, birth_date, age_note, status, estimate_hold, needs_both_groomers, shauntra_ok, merged_into,
                pet_health ( vet_clinic, vet_notes, rabies_status, rabies_expires ),
                pet_care_notes ( kind, body, created_at ) )`).eq('id', id).single(),
     db.from('appointments').select(pick).eq('client_id', id).eq('status', 'booked').gte('starts_at', nowIso).order('starts_at').limit(30),
@@ -687,6 +688,8 @@ async function openClient(id, tab) {
     db.rpc('staff_rewards', { p_client: id }),
     db.from('appointments').select('id, starts_at, notes').eq('client_id', id).not('notes', 'is', null).neq('notes', '').order('starts_at', { ascending: false }).limit(20),
     db.from('detail_changes').select('field, old_value, new_value, at, pet_id, staff ( display_name )').eq('client_id', id).order('at', { ascending: false }).limit(15),
+    db.from('cancel_all_actions').select('id, created_at, reason, reason_detail, scope, visits, fees_total, by_client, pet_id, undone_at')
+      .eq('client_id', id).is('undone_at', null).gte('created_at', new Date(Date.now() - 30 * 86400000).toISOString()).order('created_at', { ascending: false }),
   ]);
   if (cl.error) { box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'error' }, cl.error.message), closeBtn())); return; }
   const c = cl.data;
@@ -707,14 +710,13 @@ async function openClient(id, tab) {
     owing > 0 ? el('button', { class: 'badge-chip money', onclick: () => openFees(c.id, name, again) }, '💲 Owes ' + money(owing) + (noShowOwed ? ' · can\'t book online until the no-show fee is paid' : '') + ' ›') : null,
     signupBadge(c.id),
     !c.text_consent ? el('span', { class: 'badge-chip quiet' }, '🔕 Texts off') : null,
-    c.status !== 'active' ? el('span', { class: 'badge-chip quiet' }, 'Archived') : null,
+    c.status !== 'active' ? el('button', { class: 'badge-chip quiet', onclick: () => makeActive(c, null, again) },
+      'Inactive' + (c.inactive_reason ? ' · ' + c.inactive_reason : '') + ' · Make active again ›') : null,
   ].filter(Boolean);
-  const more = el('details', { class: 'c-more' }, el('summary', { 'aria-label': 'More' }, '⋯'),
-    el('div', { class: 'c-more-menu' }, retireBox('client_moved', c.id, 'Moved away',
-      'all of ' + (c.first_name || 'this client') + "'s upcoming visits will be cancelled and the household archived")));
+  const cancelAll = (pet) => openCancelAll({ client: c, pets, pet }, again);
   const round = (emoji, label, attrs) => el(attrs.href ? 'a' : 'button', { class: 'c-round', ...attrs }, el('span', { 'aria-hidden': 'true' }, emoji), label);
   const top = el('div', { class: 'c-top' },
-    el('div', { class: 'c-title' }, el('h2', {}, '👤 ' + name), el('div', { class: 'c-top-right' }, more, closeBtn())),
+    el('div', { class: 'c-title' }, el('h2', {}, '👤 ' + name), el('div', { class: 'c-top-right' }, closeBtn())),
     el('div', { class: 'c-pets' }, ...pets.map((p) => el('button', { class: 'c-pet-chip', onclick: () => { clientTab = 'pets'; drawTab(); } },
       petIcon(p.species) + ' ' + p.name + (birthdayNear(p, todayInToronto()) ? ' 🎂' : '')))),
     badges.length ? el('div', { class: 'sheet-badges' }, ...badges) : null,
@@ -727,7 +729,8 @@ async function openClient(id, tab) {
         closeDetail(); view = 'list'; remember('view', view); await load();
         $('new-appt').click(); await chooseClient({ id: c.id, first_name: c.first_name, last_name: c.last_name, phone: c.phone });
         $('booking').scrollIntoView({ behavior: 'smooth' });
-      } })));
+      } }),
+      c.status === 'active' ? round('✖', 'Cancel all', { onclick: () => cancelAll(null) }) : null));
 
   // ---- Visits ----
   const visitLine = (v) => el('button', { class: 'c-visit', onclick: () => openSheet(v.id) },
@@ -753,6 +756,7 @@ async function openClient(id, tab) {
           el('button', { class: 'd-btn', onclick: () => openPlanYear(lastAppt, pets, planSlot) }, 'Annual schedule from ' + shortDate.format(new Date(lastAppt.starts_at))), planSlot)
       : null;
     return [
+      ...(acts.data || []).map((x) => cancelAllDone(x, c, again)),
       next ? el('div', { class: 'c-next' },
         el('div', { class: 'mini-label' }, 'Next visit'),
         el('button', { class: 'c-next-main', onclick: () => openSheet(next.id) },
@@ -762,6 +766,7 @@ async function openClient(id, tab) {
             .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n)))),
         el('div', { class: 'c-next-acts' },
           el('button', { class: 'chip', onclick: () => openReschedule(next.id, () => again('visits')) }, '↪ Move'),
+          el('button', { class: 'chip', onclick: () => cancelAll(null) }, '✖ Cancel all…'),
           el('button', { class: 'chip', onclick: () => openSheet(next.id) }, 'Open ›')))
         : section(null, el('p', { class: 'line' }, '📅 Nothing booked ahead.')),
       later.length ? section('📅 Upcoming (' + later.length + ')', ...later.map(visitLine)) : null,
@@ -799,11 +804,14 @@ async function openClient(id, tab) {
       el('div', { class: 'c-chips' }, shauntraBox(p), bothBox(p)),
       keptSlot,
       summariesBox(p),
-      el('details', { class: 'c-more-inline' }, el('summary', {}, 'More…'),
-        el('div', { class: 'retire-row' },
-          retireBox('pet_passed', p.id, '🌈 Passed away', p.name + ' comes off every upcoming visit'),
-          retireBox('pet_rehomed', p.id, 'Rehomed', p.name + ' comes off every upcoming visit'))));
+      el('div', { class: 'retire-row' },
+        el('button', { class: 'chip', onclick: () => cancelAll(p) }, '✖ Cancel all for ' + p.name + '…')));
   });
+  const restingPets = (c.pets || []).filter((p) => p.status !== 'active' && !p.merged_into);
+  const petsTabAll = () => [...petsTab(), restingPets.length ? section('Inactive pets',
+    ...restingPets.map((p) => el('div', { class: 'retire-row' },
+      el('span', {}, petIcon(p.species) + ' ' + p.name + ' · ' + (p.status === 'passed_away' ? '🌈 passed away' : 'archived') + ' '),
+      el('button', { class: 'mini', onclick: () => makeActive(c, p, again) }, 'Make active again')))) : null];
 
   // ---- Notes (one list; filter by pet / client / visits) ----
   let noteFilter = 'all';
@@ -878,7 +886,7 @@ async function openClient(id, tab) {
   function drawTab() {
     tabs.replaceChildren(...TABS.map(([k, label]) => el('button', { role: 'tab', class: 'c-tab' + (k === clientTab ? ' on' : ''), 'aria-selected': String(k === clientTab),
       onclick: () => { clientTab = k; drawTab(); } }, label)));
-    const kids = ({ visits: visitsTab, pets: petsTab, notes: notesTab, details: detailsTab })[clientTab]();
+    const kids = ({ visits: visitsTab, pets: petsTabAll, notes: notesTab, details: detailsTab })[clientTab]();
     body.replaceChildren(...kids.filter(Boolean));
   }
   drawTab();
@@ -1173,21 +1181,150 @@ function shauntraBox(p) {
   return el('div', { class: 'both-line' }, chip);
 }
 
-// ---------- Passed away / rehomed / moved: quiet removal (archived, nothing deleted, no texts) ----------
-function retireBox(kind, id, label, what) {
-  const box = el('span', { class: 'retire' });
-  const ask = el('button', { class: 'mini', onclick: () => {
-    box.replaceChildren(el('span', {}, label + ': ' + what + '. No texts or fees go to the client. Sure? '),
-      el('button', { class: 'mini danger', onclick: async (ev) => {
-        ev.target.disabled = true;
-        const { data, error } = await db.rpc('staff_retire', { p_kind: kind, p_id: id });
-        box.replaceChildren(el('span', {}, error ? 'Didn\'t save: ' + error.message
-          : '✓ Done. ' + (data.removed ? data.removed + ' upcoming visit' + (data.removed > 1 ? 's' : '') + ' updated quietly.' : 'No upcoming visits to change.')));
-      } }, 'Yes'),
-      el('button', { class: 'mini', onclick: () => box.replaceChildren(ask) }, 'No'));
-  } }, label + '…');
-  box.append(ask);
+// ---------- ✖ Cancel all (SH-9, Ellice Dec 17): one action, a reason, then cancel only / + pet / + whole household ----------
+// Fees follow the normal cancel rule visit by visit and go on file (never chased). Passed away = never a fee. No texts while it runs.
+// Nothing is deleted; Undo (30 days) and "Make active again" put things back. Replaces the old Moved away / Passed away / Rehomed buttons.
+const CANCEL_REASONS = [['passed_away', '🌈 Passed away'], ['rehomed', 'Rehomed'], ['moved_away', 'Moved away'], ['not_coming_back', 'Not coming back'],
+  ['taking_a_break', 'Taking a break'], ['not_happy', 'Not happy with the service'], ['other', 'Other']];
+const cancelReasonLabel = (k) => (CANCEL_REASONS.find((r) => r[0] === k) || [k, k])[1].replace('🌈 ', '');
+function openCancelAll({ client, pets, pet }, after) {
+  const who = [client.first_name, client.last_name].filter(Boolean).join(' ') || 'this client';
+  let reason = null, petId = pet?.id || '', choice = null;
+  const detail = el('input', { placeholder: 'More detail (optional; needed for Other)', maxlength: '300' });
+  const reasons = el('div', { class: 'seg seg-wrap' });
+  const petSel = el('select', {}, el('option', { value: '' }, 'Whole household'), ...(pets || []).map((p) => el('option', { value: p.id }, p.name)));
+  petSel.value = petId;
+  const choices = el('div', { class: 'ca-choices' });
+  const list = el('div', { class: 'ca-list' });
+  const summary = el('p', { class: 'line' });
+  const charge = el('input', { type: 'checkbox', checked: true });
+  const chargeRow = el('label', { class: 'check-row', hidden: true }, charge, ' Put the fee on file (never chased; sorted out if they come back)');
+  const msg = el('p', { class: 'error' });
+  const go = el('button', { class: 'big start', disabled: true }, 'Cancel all');
+  let preview = null;
+  const petName = () => (pets || []).find((p) => p.id === petId)?.name;
+  const drawReasons = () => reasons.replaceChildren(...CANCEL_REASONS.map(([k, t]) => el('button', { class: k === reason ? 'on' : '', onclick: () => {
+    reason = k;
+    choice = ['passed_away', 'rehomed'].includes(k) ? 'pet' : ['moved_away', 'not_coming_back', 'not_happy'].includes(k) ? 'client' : 'visits';
+    if (choice === 'pet' && !petId && (pets || []).length === 1) { petId = pets[0].id; petSel.value = petId; }
+    drawReasons(); drawChoices(); refresh();
+  } }, t)));
+  const drawChoices = () => {
+    const opt = (k, text, off) => el('label', { class: 'check-row' + (off ? ' muted' : '') },
+      el('input', { type: 'radio', name: 'ca-choice', checked: choice === k, disabled: !!off, onchange: () => { choice = k; refresh(); } }), ' ' + text);
+    const n = petName();
+    choices.replaceChildren(
+      opt('visits', 'Cancel the visits only'),
+      opt('pet', n ? 'Cancel + mark ' + n + (reason === 'passed_away' ? ' passed away' : ' archived') : 'Cancel + mark a pet passed away or archived (pick the pet above)', !n),
+      opt('client', 'Cancel + make ' + who + ' inactive (all their pets archived)'));
+  };
+  const refresh = async () => {
+    msg.textContent = ''; go.disabled = true;
+    if (choice === 'pet' && !petId) { choice = 'visits'; drawChoices(); }
+    if (!reason) { list.replaceChildren(el('p', { class: 'muted' }, 'Pick a reason first.')); summary.textContent = ''; return; }
+    list.replaceChildren(el('p', { class: 'muted' }, 'Loading the visits...'));
+    const { data, error } = await db.rpc('staff_cancel_all_preview', { p_client: client.id, p_pet: choice === 'client' ? null : (petId || null), p_reason: reason });
+    if (error) { list.replaceChildren(el('p', { class: 'error' }, error.message)); return; }
+    preview = data;
+    list.replaceChildren(...(data.visits.length ? data.visits.map((v) => el('label', { class: 'check-row ca-visit' },
+      el('input', { type: 'checkbox', checked: true, 'data-id': v.id, onchange: drawSummary }),
+      ' ' + v.when + ' · ' + v.pets + (v.shared ? ' (only ' + petName() + ' comes off; the visit stays)' : '')
+        + (v.status === 'requested' ? ' · request' : '') + (Number(v.fee) > 0 ? ' · fee ' + money(v.fee) : ''))) : [el('p', { class: 'muted' }, 'No upcoming visits.')]));
+    drawSummary();
+  };
+  const ticked = () => [...list.querySelectorAll('input[type=checkbox]:checked')].map((x) => x.dataset.id);
+  const drawSummary = () => {
+    if (!preview) return;
+    const ids = ticked();
+    const fee = preview.visits.filter((v) => ids.includes(v.id)).reduce((t, v) => t + Number(v.fee), 0);
+    chargeRow.hidden = !(fee > 0);
+    const n = petName();
+    summary.textContent = 'Cancels ' + ids.length + ' visit' + (ids.length === 1 ? '' : 's')
+      + (choice === 'pet' && n ? ' and marks ' + n + (reason === 'passed_away' ? ' passed away' : ' archived') : '')
+      + (choice === 'client' ? ' and makes ' + who + ' inactive' : '')
+      + '. Fee: ' + (fee > 0 ? money(fee) + (charge.checked ? ' on file' : ' (not charged, kept as waived)') : 'none') + '. No texts go out.'
+      + (ids.length ? ' DaySmart is still the live calendar: cancel these there too.' : '')
+      + (reason === 'passed_away' ? ' A "card and flowers" to-do is added.' : '');
+    go.textContent = 'Yes, cancel ' + ids.length + ' visit' + (ids.length === 1 ? '' : 's') + (choice === 'visits' ? '' : ' + mark ' + (choice === 'pet' ? 'pet' : 'inactive'));
+    go.disabled = !reason || (reason === 'other' && !detail.value.trim()) || (choice === 'visits' && !ids.length);
+  };
+  charge.addEventListener('change', drawSummary);
+  detail.addEventListener('input', drawSummary);
+  petSel.addEventListener('change', () => {
+    petId = petSel.value;
+    if (!petId && choice === 'pet') choice = 'visits';
+    if (petId && choice === 'visits' && ['passed_away', 'rehomed'].includes(reason)) choice = 'pet';
+    drawChoices(); refresh();
+  });
+  let close = () => {};
+  go.addEventListener('click', async () => {
+    go.disabled = true; msg.textContent = '';
+    const body = { client: client.id, scope: choice, reason, detail: detail.value.trim(), visits: ticked(), charge: charge.checked };
+    if (choice !== 'client' && petId) body.pet = petId;
+    if (choice === 'pet') body.pet_status = reason === 'passed_away' ? 'passed_away' : 'archived';
+    if (choice === 'client' && petId && reason === 'passed_away') { body.pet = petId; body.pet_status = 'passed_away'; }
+    const { data, error } = await db.rpc('staff_cancel_all', { p: body });
+    if (error) { msg.textContent = 'Didn\'t save: ' + error.message; go.disabled = false; return; }
+    close();
+    toast('✓ ' + data.cancelled + ' visit' + (data.cancelled === 1 ? '' : 's') + ' cancelled');
+    const { data: act } = await db.from('cancel_all_actions').select('id, created_at, reason, reason_detail, scope, visits, fees_total, by_client, pet_id, undone_at').eq('id', data.action).single();
+    if (after) after('visits');   // the client page shows it at the top of Visits, with Undo
+    else { load(); if (act) sheet('✓ Done', cancelAllDone(act, client, null)); }
+  });
+  close = sheet('✖ Cancel all for ' + who,
+    el('p', { class: 'mini-label' }, '1. Why?'), reasons, detail,
+    el('p', { class: 'mini-label' }, '2. For'), petSel,
+    el('p', { class: 'mini-label' }, '3. Then'), choices,
+    el('p', { class: 'mini-label' }, '4. Visits (untick any to keep)'), list,
+    chargeRow, summary, msg, go);
+  drawReasons(); drawChoices(); refresh();
+}
+
+// A recent cancel all: what it did, Undo (30 days), and the goodbye text (staff tap; off until Ellice OKs the wording).
+function cancelAllDone(x, client, after) {
+  const box = el('section', { class: 'd-box ca-done' });
+  const n = (x.visits || []).length;
+  const when = shortDate.format(new Date(x.created_at));
+  const undo = el('button', { class: 'chip', onclick: async () => {
+    if (!confirm('Undo this cancel all? Visits come back if their time is still free, and statuses go back.')) return;
+    undo.disabled = true;
+    const { data, error } = await db.rpc('staff_cancel_all_undo', { p_action: x.id });
+    if (error) { alert('Didn\'t undo: ' + error.message); undo.disabled = false; return; }
+    alert('✓ Undone. ' + data.restored + ' visit' + (data.restored === 1 ? '' : 's') + ' back.'
+      + ((data.not_restored || []).length ? '\nNot put back: ' + data.not_restored.join('; ') + '. Book those again by hand.' : ''));
+    if (after) after('visits'); else load();
+    box.remove();
+  } }, '↩ Undo');
+  const textSlot = el('div');
+  const textBtn = el('button', { class: 'chip', onclick: async () => {
+    const { data, error } = await db.rpc('staff_goodbye_text', { p_action: x.id, p_send: false });
+    if (error) { textSlot.replaceChildren(el('p', { class: 'error' }, error.message)); return; }
+    textSlot.replaceChildren(el('p', { class: 'text-preview' }, data.body),
+      data.sent ? el('p', { class: 'muted' }, '✓ Already sent.')
+      : !data.on ? el('p', { class: 'muted' }, 'Goodbye texts are off until Ellice OKs the wording.')
+      : el('div', { class: 'rc-buttons' },
+          el('button', { class: 'd-btn', onclick: async (e) => {
+            e.target.disabled = true;
+            const r = await db.rpc('staff_goodbye_text', { p_action: x.id, p_send: true });
+            textSlot.replaceChildren(el('p', { class: r.error ? 'error' : 'muted' }, r.error ? r.error.message : '✓ Sent.'));
+          } }, 'Send'),
+          el('button', { class: 'mini', onclick: () => textSlot.replaceChildren() }, 'Skip')));
+  } }, '💬 Goodbye text…');
+  box.append(el('p', { class: 'line' }, '✖ Cancelled all on ' + when + (x.by_client ? ' (by the client online)' : '') + ': '
+      + cancelReasonLabel(x.reason) + (x.reason_detail ? ' ("' + x.reason_detail + '")' : '') + ' · ' + n + ' visit' + (n === 1 ? '' : 's')
+      + (Number(x.fees_total) > 0 ? ' · fee on file ' + money(x.fees_total) : '')
+      + (x.scope === 'client' ? ' · household inactive' : '')),
+    el('div', { class: 'c-next-acts' }, undo, textBtn), textSlot);
   return box;
+}
+
+async function makeActive(client, pet, after) {
+  const who = pet ? pet.name : [client.first_name, client.last_name].filter(Boolean).join(' ');
+  if (!confirm('Make ' + who + ' active again?' + (pet ? '' : ' Their pets stay as they are; bring each pet back from the Pets tab.'))) return;
+  const { error } = await db.rpc('staff_make_active', { p_client: client.id, p_pet: pet ? pet.id : null });
+  if (error) { alert('Didn\'t save: ' + error.message); return; }
+  toast('✓ ' + who + ' is active again');
+  if (after) after(pet ? 'pets' : null);
 }
 
 // ---------- VIP: what's due for each pet today ----------
@@ -2990,42 +3127,21 @@ async function loadClientList() {
   $('cl-active').classList.toggle('on', clientListMode === 'active');
   $('cl-archived').classList.toggle('on', clientListMode === 'archived');
   box.replaceChildren(el('p', { class: 'muted' }, 'Loading...'));
-  const now = Date.now();
-  const yearAgo = new Date(now - 365 * 86400000), twoAgo = new Date(now - 730 * 86400000);
-  // Last completed visit per client, last 2 years (read 1,000 rows at a time: the most the database hands back at once).
-  const last = new Map();
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await db.from('appointments').select('client_id, starts_at').eq('status', 'done')
-      .gte('starts_at', twoAgo.toISOString()).order('starts_at', { ascending: false }).range(from, from + 999);
-    if (token !== clientListToken) return;
-    if (error) { box.replaceChildren(el('p', { class: 'error' }, 'Could not load the clients: ' + error.message)); return; }
-    for (const r of data) if (!last.has(r.client_id)) last.set(r.client_id, r.starts_at);
-    if (data.length < 1000) break;
-  }
-  // A brand-new client with a visit booked but none done yet also counts as active.
-  const { data: upcoming } = await db.from('appointments').select('client_id, starts_at').eq('status', 'booked')
-    .gte('starts_at', new Date(now).toISOString()).order('starts_at').limit(1000);
+  // Worked out in the database (staff_client_list, SH-4): active = a visit in the past 12 months or one booked ahead,
+  // and not marked inactive; archived = last visit 12 to 24 months ago, or marked inactive. Search still finds everyone.
+  const { data, error } = await db.rpc('staff_client_list', { p_mode: clientListMode });
   if (token !== clientListToken) return;
-  const next = new Map();
-  for (const r of upcoming || []) if (!next.has(r.client_id)) next.set(r.client_id, r.starts_at);
-  const active = (id) => (last.has(id) && new Date(last.get(id)) >= yearAgo) || (!last.has(id) && next.has(id));
-  const pool = new Set([...last.keys(), ...next.keys()]);
-  const ids = [...pool].filter((id) => !personalClientIds.has(id) && (clientListMode === 'active' ? active(id) : last.has(id) && !active(id)));
-  const people = [];
-  for (let i = 0; i < ids.length; i += 150) {
-    const { data, error } = await db.from('clients').select('id, first_name, last_name, phone, pets ( name, species, status )').in('id', ids.slice(i, i + 150));
-    if (token !== clientListToken) return;
-    if (error) { box.replaceChildren(el('p', { class: 'error' }, 'Could not load the clients: ' + error.message)); return; }
-    people.push(...data);
-  }
+  if (error) { box.replaceChildren(el('p', { class: 'error' }, 'Could not load the clients: ' + error.message)); return; }
+  const people = (data || []).filter((c) => !personalClientIds.has(c.id));
   const name = (c) => [c.first_name, c.last_name].filter(Boolean).join(' ');
-  people.sort((x, y) => (x.last_name || '').localeCompare(y.last_name || '') || (x.first_name || '').localeCompare(y.first_name || ''));
   box.replaceChildren(
-    el('p', { class: 'mini-label' }, people.length + (clientListMode === 'active' ? ' active clients (a visit in the past 12 months, or a first visit booked)' : ' archived clients (last visit 12 to 24 months ago)')),
+    el('p', { class: 'mini-label' }, people.length + (clientListMode === 'active' ? ' active clients (a visit in the past 12 months, or a visit booked)' : ' archived clients (last visit 12 to 24 months ago, or marked inactive)')),
     ...people.map((c) => el('button', { class: 'tile', onclick: () => openClient(c.id) },
       el('span', { class: 'tile-main' }, name(c) || '(no name)'),
-      el('span', { class: 'tile-sub' }, [(c.pets || []).filter((p) => p.status === 'active').map((p) => petIcon(p.species) + ' ' + p.name).join('  '),
-        last.has(c.id) ? 'last visit ' + shortDate.format(new Date(last.get(c.id))) : next.has(c.id) ? 'first visit ' + shortDate.format(new Date(next.get(c.id))) : ''].filter(Boolean).join(' · ')))));
+      el('span', { class: 'tile-sub' }, [(c.pets || []).filter((p) => p.status === 'active' || c.status !== 'active').map((p) => petIcon(p.species) + ' ' + p.name).join('  '),
+        c.status !== 'active' ? 'inactive' + (c.inactive_reason ? ': ' + c.inactive_reason : '') : '',
+        c.last_done ? 'last visit ' + shortDate.format(new Date(c.last_done)) : '',
+        c.next_at && !c.last_done ? 'first visit ' + shortDate.format(new Date(c.next_at)) : ''].filter(Boolean).join(' · ')))));
 }
 // ☰ MORE: Notifications first, then Skin & Coat School, Reports, Blocked clients, Settings.
 function showMore(which) {
