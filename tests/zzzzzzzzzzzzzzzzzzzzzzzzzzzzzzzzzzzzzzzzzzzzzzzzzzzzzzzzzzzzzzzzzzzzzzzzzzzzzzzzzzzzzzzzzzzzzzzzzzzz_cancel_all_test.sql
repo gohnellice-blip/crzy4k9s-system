@@ -117,11 +117,19 @@ select pg_temp.check('CA list: an inactive client is off Active and on Archived 
 -- 6. Goodbye text: preview only, off until Ellice OKs the words
 select pg_temp.check('CA goodbye: preview is filled in',
   (public.staff_goodbye_text((select id from public.cancel_all_actions where client_id = '10000000-0000-0000-0000-0000000ca002')) ->> 'body') like 'Hi Ben,%Cal%');
+reset role;
+update public.app_settings set value = value || '{"on": false}' where key = 'goodbye_texts';
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
 do $$ begin
   perform public.staff_goodbye_text((select id from public.cancel_all_actions where client_id = '10000000-0000-0000-0000-0000000ca002'), true);
   raise notice 'FAIL CA goodbye: refuses to send while switched off';
 exception when others then raise notice 'PASS CA goodbye: refuses to send while switched off';
 end $$;
+reset role;
+update public.app_settings set value = value || '{"on": true}' where key = 'goodbye_texts';
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
 
 -- 7. Welcome back: an inactive client can sign in, sees the screen, must choose
 set role anon;
