@@ -144,6 +144,8 @@ function showScreen(id) {
   if (id === "screen-giftcards" && !giftCards.on) id = "screen-welcome";   // switched off (or not checked yet)
   if (id === "screen-giftcards") showGiftCards();
   if (id === "screen-giftcard") showGiftCard();
+  if (id === "screen-addons" && !(addOns.on && addOns.ticket && returning && !returning.staff)) id = "screen-returning";
+  if (id === "screen-addons") showAddOns();
   showPetTag(id);
   // "Have more than one pet?" only shows before the first pet is added.
   if (id === "screen-pet-type") {
@@ -647,6 +649,9 @@ const SERVICE_ABOUT = {
   "Triple Oil Application": "Iv San Bernard triple oil, applied to the affected area(s) of the skin to help restore its balance.",
   "Spa Upgrade": "Premium shampoo and conditioner, leave-in extras, finishing sprays and other extra products chosen for your pet's coat and its individual needs, a nose and paw balm application, a matching scent and breath spray.",
   "Breath Spray": "A spritz of breath spray, by request.",
+  "Nose and Paw Balm Application": "A balm applied to the nose and paw pads. Already part of Spa Upgrade.",
+  "Fancy Accessory": "A dressier accessory to go home in.",
+  "Extra Deshedding": "Further undercoat removal beyond what a full service includes, for heavy or seasonal coats. With a bath or groom only. Please ask first, so we can make sure your visit has room for it.",
 };
 function serviceRow(name, price, about) {
   const row = bookEl("div", "svc-row");
@@ -3260,7 +3265,10 @@ function showAppointments() {
       move.className = "skip";
       move.textContent = "MOVE";
       move.dataset.move = appt.ticket;
-      item.append(what, move, cancel, pickupBox(appt));
+      const add = document.createElement("button");
+      add.type = "button"; add.className = "skip"; add.textContent = "ADD TO THIS VISIT";
+      add.dataset.addons = appt.ticket; add.hidden = !addOns.on;
+      item.append(what, add, move, cancel, pickupBox(appt));
       body.appendChild(item);
     });
     card.appendChild(body);
@@ -4704,6 +4712,101 @@ hideMissingPostLinks();
 watchAboutPhotos();
 buildChips();
 document.querySelectorAll("form").forEach(checkRequiredGroups);
+
+/* ---------------- Add to this visit (SH-27 step 2, Dec 18) ---------------- */
+// Hidden until the "client_add_ons" setting is on (site_add_ons_on). Two kinds, decided in the database:
+// "now" goes on the visit when the client confirms; "ask" waits for a staff yes. The visit's total is never shown here.
+const addOns = { on: false, ticket: null };
+async function checkAddOnsOn() {
+  let on = false;
+  try { on = (await callSystem("site_add_ons_on", {}, 15000)) === true; } catch (e) { on = false; }
+  addOns.on = on;
+  document.querySelectorAll("[data-addons]").forEach(function (b) { b.hidden = !on; });
+}
+document.addEventListener("click", function (event) {
+  const b = event.target.closest ? event.target.closest("[data-addons]") : null;
+  if (!b || !addOns.on) return;
+  addOns.ticket = b.dataset.addons;
+  goTo("screen-addons");
+});
+async function showAddOns() {
+  const body = document.getElementById("addons-body"), when = document.getElementById("addons-when");
+  const line = function (text, cls) { return bookEl("p", cls || null, text); };
+  when.textContent = "";
+  body.replaceChildren(line("One moment…", "status"));
+  let r;
+  try { r = await callSystem("site_add_ons", { p_code: LINK_CODE, p_ticket: addOns.ticket }, 20000); } catch (e) { r = null; }
+  if (!r || !r.ok) {
+    body.replaceChildren(line(r && r.error === "visit" ? "This visit can't be added to any more. Text or call us at (905) 960-2142 and we'll help."
+      : "We couldn't load that just now. Please try again, or text or call us at (905) 960-2142."));
+    return;
+  }
+  when.textContent = r.when;
+  const send = async function (name, args, button) {
+    button.disabled = true;
+    let x;
+    try { x = await callSystem(name, { p: Object.assign({ code: LINK_CODE, ticket: addOns.ticket }, args) }, 20000); } catch (e) { x = { ok: false }; }
+    if (x && x.ok) { refreshHomeLater = true; showAddOns(); return; }
+    button.disabled = false;
+    const why = { estimate: "Please answer the new estimate we sent you first. It's on your Home page.", too_late: "It's too close to this visit to ask online. Text or call us at (905) 960-2142.",
+      already: "That's already on this visit.", staff: "We added that one for you. To change it, text or call us at (905) 960-2142." };
+    const note = bookEl("p", "status", why[x && x.error] || "Sorry, that didn't go through. Please try again, or text or call us at (905) 960-2142.");
+    button.after(note);
+  };
+  const parts = [];
+  if (r.waiting_ok) parts.push(line("We've sent you a new estimate for this visit. Please answer it on your Home page before adding anything."));
+  (r.pets || []).forEach(function (pet) {
+    const box = bookEl("div", "about-card gc-box");
+    box.append(bookEl("h3", "gc-box-title", pet.name));
+    if ((pet.on || []).length) box.append(line("On this visit: " + pet.on.join(", ") + ".", "hint"));
+    if (!(pet.items || []).length) box.append(line("Nothing to add for this visit."));
+    (pet.items || []).forEach(function (it) {
+      const row = bookEl("div", "ao-row"), head = bookEl("div", "gc-row");
+      head.append(bookEl("span", "ao-name", it.name.replace(/^Feline /, "").replace(" (take home)", "")), bookEl("strong", null, "starting at " + money(it.price)));
+      row.append(head);
+      if (SERVICE_ABOUT[it.name]) row.append(line(SERVICE_ABOUT[it.name], "hint"));
+      const act = bookEl("div", "ao-act");
+      if (it.state === "on") act.append(line("Already on this visit.", "ao-state"));
+      else if (it.state === "added") {
+        act.append(line("✓ Added to this visit", "ao-state"));
+        if (it.mode === "now" && it.row) {
+          const rm = bookEl("button", "skip", "REMOVE"); rm.type = "button";
+          rm.addEventListener("click", function () { send("site_add_on_remove", { row: it.row }, rm); });
+          act.append(rm);
+        }
+      } else if (it.state === "asked") {
+        act.append(line("Asked. We'll answer here on your page.", "ao-state"));
+        const wd = bookEl("button", "skip", "NEVER MIND"); wd.type = "button";
+        wd.addEventListener("click", function () { send("site_add_on_remove", { row: it.row }, wd); });
+        act.append(wd);
+      } else if (it.state === "declined") {
+        act.append(line("Not this visit" + (it.note ? ": " + it.note : ". Text or call us if you'd like to talk it through."), "ao-state"));
+      } else if (it.mode === "ask" && !r.can_ask) {
+        act.append(line("Too close to this visit to ask online. Text or call us at (905) 960-2142.", "hint"));
+      } else {
+        const go = bookEl("button", "welcome-link-btn", it.mode === "now" ? "ADD" : "ASK TO ADD"); go.type = "button";
+        go.addEventListener("click", function () {
+          const sure = bookEl("div", "ao-sure");
+          const yes = bookEl("button", "pill", it.mode === "now" ? "YES, ADD IT" : "YES, ASK"); yes.type = "button";
+          const no = bookEl("button", "skip", "NOT NOW"); no.type = "button";
+          sure.append(line(it.mode === "now"
+            ? "Add " + it.name + " for " + pet.name + "? It adds starting at " + money(it.price) + " plus HST to this visit."
+            : "Ask us to add " + it.name + " for " + pet.name + "? Starting at " + money(it.price) + " plus HST. Nothing changes until we say yes."), yes, no);
+          yes.addEventListener("click", function () { send("site_add_on", { pet: pet.id, service: it.service }, yes); });
+          no.addEventListener("click", function () { sure.replaceWith(go); });
+          go.replaceWith(sure);
+        });
+        act.append(go);
+      }
+      row.append(act);
+      box.append(row);
+    });
+    parts.push(box);
+  });
+  if (!parts.length) parts.push(line("Nothing to add for this visit."));
+  body.replaceChildren(...parts);
+}
+checkAddOnsOn();
 
 /* ---------------- Gift cards online (SH-27 step 1, Dec 18) ---------------- */
 // Everything here is hidden until the "gift_cards_online" setting is on (site_gift_cards_on).

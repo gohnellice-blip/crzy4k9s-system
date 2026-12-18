@@ -1422,6 +1422,16 @@
       <button type="button" class="back" data-back>Back</button>
     </section>
 
+    <!-- ADD TO THIS VISIT (SH-27 step 2, Dec 18). Only reachable while the "client_add_ons" setting is on.
+         Filled in by app.js from site_add_ons. WORDING IS A DRAFT until Ellice OKs it. -->
+    <section id="screen-addons" class="screen" hidden>
+      <h2 tabindex="-1">Add to this visit</h2>
+      <p id="addons-when" class="text-block"></p>
+      <div id="addons-body" class="gcv-body"></div>
+      <p class="hint">Prices are starting at, plus HST. Estimates are subject to change based on condition.</p>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
     <!-- One gift card, by its private link (?g=...). Waiting for payment, or the card itself. -->
     <section id="screen-giftcard" class="screen" hidden>
       <h2 tabindex="-1" id="gcv-title">Your gift card</h2>
