@@ -39,7 +39,7 @@
 
   // Who signed it. "Certified" is used only for Ellice's ISB certificate (and pet CPR).
   function signature(by) {
-    if (/^ellice/i.test(by || '')) return ['Ellice, Skin and Coat Specialist', 'Iv San Bernard Pet Skin Academy: Skin and Coat Science certification · Case Study Mentorship'];
+    if (/^ellice/i.test(by || '')) return ['Ellice, Skin and Coat Specialist', 'Certified in Skin and Coat Science through Iv San Bernard\'s Pet Skin Academy · Case Study Mentorship completed'];
     if (/^shauntra/i.test(by || '')) return ['Shauntra, Cat Specialist'];
     return by ? [by] : [];
   }
