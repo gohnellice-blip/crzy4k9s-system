@@ -2151,6 +2151,35 @@ async function ensureServices() {
   }
   return bk.services;
 }
+// Type to search: a search box that filters big tappable rows as you type (services, products).
+function searchPick(items, { placeholder = 'Type to search', value = null, onchange = null } = {}) {
+  let picked = value;
+  const input = el('input', { type: 'search', class: 'pick-search', placeholder, autocomplete: 'off' });
+  const list = el('div', { class: 'pick-list', role: 'listbox' });
+  const draw = () => {
+    const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const hits = items.filter((x) => words.every((w) => (x.label + ' ' + (x.group || '')).toLowerCase().includes(w)));
+    list.replaceChildren(...(hits.length ? hits.map((x) =>
+      el('button', { type: 'button', class: 'pick-row' + (x.id === picked ? ' on' : ''), role: 'option',
+        onclick: () => { picked = x.id; draw(); if (onchange) onchange(picked); } },
+        el('span', { class: 'pick-name' }, x.label), x.sub ? el('span', { class: 'pick-sub' }, x.sub) : null))
+      : [el('p', { class: 'muted' }, 'Nothing matches "' + input.value + '".')]));
+    const on = list.querySelector('.on'); if (on && !words.length) on.scrollIntoView({ block: 'nearest' });
+  };
+  input.addEventListener('input', draw);
+  draw();
+  return { node: el('div', { class: 'pick' }, input, list),
+    get value() { return picked; }, set value(v) { picked = v; draw(); } };
+}
+// A row of buttons where one is on (handling level, timing, dog or cat).
+function segPick(options, value) {
+  let picked = value;
+  const node = el('div', { class: 'seg seg-pick' });
+  const draw = () => node.replaceChildren(...options.map(([v, t]) =>
+    el('button', { type: 'button', class: String(v) === String(picked) ? 'on' : '', onclick: () => { picked = v; draw(); } }, t)));
+  draw();
+  return { node, get value() { return picked; }, set value(v) { picked = v; draw(); } };
+}
 function editControls(a, pets, opts = {}) {
   const panel = el('div');
   const msg = el('p', { class: 'error' });
@@ -2171,17 +2200,17 @@ function editControls(a, pets, opts = {}) {
     await openDetail(a.id); load(); return true;
   };
   const box = (...kids) => { panel.replaceChildren(el('div', { class: 'confirm edit-box' }, ...kids, msg,
-    el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'))); panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
+    el('button', { class: 'chip never-mind', onclick: () => panel.replaceChildren() }, 'Never mind'))); panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
   const price = (i) => Number(i.quoted_price || 0);
   const clientPets = async () => (await db.from('pets').select('id, name, species').eq('client_id', a.client_id).eq('status', 'active').order('name')).data || pets;
 
   const lineRows = a.appointment_items.map((i) => el('div', { class: 'edit-line' },
     el('div', { class: 'edit-line-name' }, (i.pets ? petIcon(i.pets.species) + ' ' + i.pets.name + ' · ' : '') + i.description + ' · ' + money(i.quoted_price)),
     el('div', { class: 'small-actions' },
-      el('button', { class: 'link', onclick: () => changeService(i) }, 'Change service'),
-      el('button', { class: 'link', onclick: () => changePrice(i) }, 'Change price'),
-      el('button', { class: 'link', onclick: () => changePet(i) }, 'Change pet'),
-      a.appointment_items.length > 1 ? el('button', { class: 'link', onclick: () => box(el('p', {}, 'Remove "' + i.description + '" from this appointment?'),
+      el('button', { class: 'chip', onclick: () => changeService(i) }, 'Service'),
+      el('button', { class: 'chip', onclick: () => changePrice(i) }, 'Price'),
+      el('button', { class: 'chip', onclick: () => changePet(i) }, 'Pet'),
+      a.appointment_items.length > 1 ? el('button', { class: 'chip', onclick: () => box(el('p', {}, 'Remove "' + i.description + '" from this appointment?'),
         el('button', { class: 'secondary', onclick: () => run('remove_item', { p_item: i.id }) }, 'Yes, remove it')) }, 'Remove') : null)));
 
   async function autoTiming(select, petId, serviceId) {
@@ -2189,54 +2218,81 @@ function editControls(a, pets, opts = {}) {
     if (e) select.value = String(e.daysLate < 8 ? 0 : e.daysLate <= 28 ? 10 : 40);
   }
   async function serviceFields(species) {
-    const list = (await ensureServices()).filter((s) => s.species === 'any' || s.species === species);
-    const sel = el('select', {}, ...list.map((s) => el('option', { value: s.id }, s.name + ' · ' + svcPrice(s))));
-    const level = el('select', {}, ...['No handling level', 'Level 1 · +$25', 'Level 2 · +$50', 'Level 3 · +$75'].map((t, n) => el('option', { value: n }, t)));
-    const timing = el('select', {}, el('option', { value: 0 }, 'On schedule'), el('option', { value: 10 }, 'Catch-up (+22%)'), el('option', { value: 40 }, 'Reset (+55%)'));
-    return { sel, level, timing, nodes: [el('label', { class: 'mini-label' }, 'Service', sel), el('label', { class: 'mini-label' }, 'Handling level', level),
-      el('label', { class: 'mini-label' }, 'Timing', timing), el('p', { class: 'line' }, 'The system works out the price.')] };
+    const list = (await ensureServices()).filter((s) => (s.species === 'any' || s.species === species) && s.category !== 'retail');
+    const level = segPick([[0, 'None'], [1, 'Level 1 +$25'], [2, 'Level 2 +$50'], [3, 'Level 3 +$75']], 0);
+    const timing = segPick([[0, 'On schedule'], [10, 'Catch-up +22%'], [40, 'Reset +55%']], 0);
+    const sel = searchPick(list.map((s) => ({ id: s.id, label: s.name, sub: svcPrice(s), group: CATEGORY_NAMES[s.category] || '' })),
+      { placeholder: 'Type a service name', value: list[0]?.id || null, onchange: (v) => { if (sel.petId) autoTiming(timing, sel.petId, v); } });
+    return { sel, level, timing, nodes: [el('p', { class: 'mini-label' }, 'Service'), sel.node, el('p', { class: 'mini-label' }, 'Handling level'), level.node,
+      el('p', { class: 'mini-label' }, 'Timing'), timing.node, el('p', { class: 'line' }, 'The system works out the price.')] };
+  }
+  // Pick one of the client's pets with big buttons, or add a brand new pet right here.
+  function petPick(all, value, onchange) {
+    let picked = value;
+    const tiles = el('div', { class: 'pick-pets' });
+    const form = el('div', { class: 'new-pet-inline', hidden: true });
+    const draw = () => tiles.replaceChildren(
+      ...all.map((p) => el('button', { type: 'button', class: 'tile' + (p.id === picked ? ' on' : ''), onclick: () => { picked = p.id; draw(); onchange(picked); } },
+        el('span', { class: 'tile-main' }, petIcon(p.species) + ' ' + p.name))),
+      el('button', { type: 'button', class: 'tile new-tile', onclick: () => { form.hidden = !form.hidden; if (!form.hidden) name.focus(); } }, '+ New pet'));
+    const name = el('input', { placeholder: 'Pet\'s name', maxlength: '60' });
+    const kind = segPick([['dog', 'Dog'], ['cat', 'Cat']], 'dog');
+    const weight = el('input', { type: 'number', min: '0', step: '0.1', placeholder: 'Weight in lb (optional)' });
+    const err = el('p', { class: 'error' });
+    form.append(el('p', { class: 'mini-label' }, 'New pet for this client'), name, kind.node, weight, err,
+      el('button', { type: 'button', class: 'secondary', onclick: async () => {
+        err.textContent = '';
+        if (!name.value.trim()) { err.textContent = 'Add the pet\'s name.'; return; }
+        const { data, error } = await db.from('pets').insert({ client_id: a.client_id, name: name.value.trim(), species: kind.value,
+          weight_lbs: weight.value ? Number(weight.value) : null }).select('id, name, species').single();
+        if (error) { err.textContent = error.message; return; }
+        all.push(data); picked = data.id; form.hidden = true; name.value = ''; weight.value = ''; draw(); onchange(picked);
+      } }, 'Save pet'));
+    draw();
+    return { node: el('div', {}, tiles, form), get value() { return picked; }, species: () => all.find((p) => p.id === picked)?.species || 'dog' };
   }
   async function changeService(i) {
     const f = await serviceFields(i.pets?.species || 'dog');
     if (i.service_id) f.sel.value = i.service_id;
+    f.sel.petId = i.pet_id;
     if (i.pet_id) autoTiming(f.timing, i.pet_id, f.sel.value);
     box(el('p', {}, el('strong', {}, 'Change service')), ...f.nodes,
       el('button', { class: 'secondary', onclick: () => run('change_item_service', { p_item: i.id, p_service: f.sel.value, p_needs_level: Number(f.level.value), p_days_late: Number(f.timing.value) }) }, 'Save service'));
   }
-  // Add a pet: one of this client's other pets joins the visit with its own service.
+  // Add a pet: another of this client's pets (or a brand new one) joins the visit with its own service.
   async function addPet() {
     const on = new Set(a.appointment_items.map((i) => i.pet_id).filter(Boolean));
-    const others = (await clientPets()).filter((p) => !on.has(p.id));
-    if (!others.length) {
-      box(el('p', {}, el('strong', {}, 'Add a pet')),
-        el('p', { class: 'line' }, 'Every pet on this client\'s file is already on this visit. A brand new pet is added on the client\'s page first.'),
-        el('button', { class: 'secondary', onclick: () => { document.querySelectorAll('.sheet-back').forEach((b) => b.remove()); openClient(a.client_id); } }, 'Open the client\'s page'));
-      return;
-    }
-    return addService(others, 'Add a pet to this visit');
+    return addService((await clientPets()).filter((p) => !on.has(p.id)), 'Add a pet to this visit');
   }
   // Add a take-home product to the visit's bill (same step Cash out uses).
   async function addProductBox() {
     const products = (await ensureServices()).filter((x) => x.category === 'retail');
     if (!products.length) { box(el('p', {}, 'No take-home products are on the menu yet.')); return; }
-    const sel = el('select', {}, ...products.map((x) => el('option', { value: x.id }, x.name.replace(/ \(take home\)$/, '') + ' · ' + money(x.base_price))));
-    const qty = el('input', { type: 'number', min: '1', max: '20', step: '1', value: '1', class: 'qty' });
-    box(el('p', {}, el('strong', {}, 'Add a product')),
-      el('div', { class: 'add-product-row' }, sel, qty,
-        el('button', { class: 'secondary', onclick: () => run('staff_add_product', { p_appointment: a.id, p_service: sel.value, p_qty: Number(qty.value) }) }, 'Add')),
-      el('p', { class: 'line' }, 'It goes on this visit\'s bill. The visit does not get longer.'));
+    const sel = searchPick(products.map((x) => ({ id: x.id, label: x.name.replace(/ \(take home\)$/, ''), sub: money(x.base_price) })),
+      { placeholder: 'Type a product name', value: products[0].id });
+    const qty = segPick([[1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], 1);
+    box(el('p', {}, el('strong', {}, 'Add a product')), sel.node,
+      el('p', { class: 'mini-label' }, 'How many'), qty.node,
+      el('p', { class: 'line' }, 'It goes on this visit\'s bill. The visit does not get longer.'),
+      el('button', { class: 'secondary', onclick: () => run('staff_add_product', { p_appointment: a.id, p_service: sel.value, p_qty: Number(qty.value) }) }, 'Add product'));
   }
   async function addService(only, title) {
     const all = Array.isArray(only) ? only : await clientPets();
-    const petSel = el('select', {}, ...all.map((p) => el('option', { value: p.id }, petIcon(p.species) + ' ' + p.name)));
-    const species = () => all.find((p) => p.id === petSel.value)?.species || 'dog';
-    let f = await serviceFields(species());
-    const slot = el('div', {}, ...f.nodes);
-    autoTiming(f.timing, petSel.value, f.sel.value);
-    petSel.addEventListener('change', async () => { f = await serviceFields(species()); slot.replaceChildren(...f.nodes); autoTiming(f.timing, petSel.value, f.sel.value); });
-    box(el('p', {}, el('strong', {}, title || 'Add a service or add-on')), el('label', { class: 'mini-label' }, 'Pet', petSel), slot,
+    let f = null;
+    const slot = el('div', {});
+    const fill = async () => {
+      if (!pet.value) { f = null; slot.replaceChildren(el('p', { class: 'line' }, all.length ? 'Pick a pet first.' : 'Every pet on file is already on this visit. Tap "+ New pet" to add another.')); return; }
+      f = await serviceFields(pet.species()); f.sel.petId = pet.value;
+      slot.replaceChildren(...f.nodes); autoTiming(f.timing, pet.value, f.sel.value);
+    };
+    const pet = petPick(all, all[0]?.id || null, fill);
+    await fill();
+    box(el('p', {}, el('strong', {}, title || 'Add a service or add-on')), el('p', { class: 'mini-label' }, 'Pet'), pet.node, slot,
       el('p', { class: 'line' }, 'The appointment gets longer by the service\'s booked time.'),
-      el('button', { class: 'secondary', onclick: () => run('add_item', { p_appointment: a.id, p_pet: petSel.value, p_service: f.sel.value, p_needs_level: Number(f.level.value), p_days_late: Number(f.timing.value) }) }, 'Add it'));
+      el('button', { class: 'secondary', onclick: () => {
+        if (!f || !pet.value || !f.sel.value) { msg.textContent = 'Pick a pet and a service first.'; return; }
+        run('add_item', { p_appointment: a.id, p_pet: pet.value, p_service: f.sel.value, p_needs_level: Number(f.level.value), p_days_late: Number(f.timing.value) });
+      } }, 'Add it'));
   }
   function changePrice(i) {
     const amount = el('input', { type: 'number', step: '0.01', min: '0', value: price(i).toFixed(2) });
@@ -2256,11 +2312,9 @@ function editControls(a, pets, opts = {}) {
       } }, 'Confirm new price'));
   }
   async function changePet(i) {
-    const all = await clientPets();
-    const sel = el('select', {}, ...all.map((p) => el('option', { value: p.id }, petIcon(p.species) + ' ' + p.name)));
-    if (i.pet_id) sel.value = i.pet_id;
-    box(el('p', {}, el('strong', {}, 'Which pet is "' + i.description + '" for?')), sel,
-      el('button', { class: 'secondary', onclick: () => run('change_item_pet', { p_item: i.id, p_pet: sel.value }) }, 'Save pet'));
+    const pet = petPick(await clientPets(), i.pet_id || null, () => {});
+    box(el('p', {}, el('strong', {}, 'Which pet is "' + i.description + '" for?')), pet.node,
+      el('button', { class: 'secondary', onclick: () => { if (pet.value) run('change_item_pet', { p_item: i.id, p_pet: pet.value }); } }, 'Save pet'));
   }
   function changeLength() {
     const mins = el('input', { type: 'number', step: '5', min: '5', value: String(minutesBetween(a.starts_at, a.ends_at)) });
