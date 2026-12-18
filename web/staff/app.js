@@ -4936,6 +4936,7 @@ function sheet(title, ...kids) {
   back.append(el('div', { class: 'sheet' },
     el('div', { class: 'sheet-head' }, el('h3', {}, calmTitle(title)), el('button', { class: 'sheet-x', 'aria-label': 'Close', onclick: close }, '✕')),
     ...kids));
+  kitForm(back.querySelector('.sheet'));
   document.body.append(back);
   return close;
 }
@@ -5039,6 +5040,25 @@ new MutationObserver(() => {
   requestAnimationFrame(() => { kitQueued = false; kitUpgrade(document.body); });
 }).observe(document.body, { childList: true, subtree: true });
 kitUpgrade(document.body);
+// App-style forms (SH-29 stage C, Ellice OK'd Dec 18): look only. Fields that sit one after another are grouped
+// into one white card, and the sheet's main button (with its error line) stays pinned at the bottom while you scroll.
+function kitForm(box) {
+  let run = [];
+  const flush = () => { if (run.length) { const card = el('div', { class: 'kit-fields' }); run[0].before(card); card.append(...run); } run = []; };
+  for (const n of [...box.children]) {
+    if (n.matches('label.mini-label') && n.querySelector('input:not([type=checkbox]):not([type=radio]), textarea, select')) run.push(n);
+    else flush();
+  }
+  flush();
+  const kids = [...box.children];
+  const main = kids.filter((n) => n.matches('button.primary')).pop();
+  if (!main) return;
+  const after = kids.slice(kids.indexOf(main) + 1);
+  if (!after.every((n) => n.matches('p.error, p.line:empty'))) return;   // only when the button really is the last thing
+  const foot = el('div', { class: 'kit-foot' });
+  main.before(foot);
+  foot.append(...after, main);
+}
 // Offer an earlier time: pick a real open time, see the exact text, send. Their YES moves them automatically.
 async function textEarlier(a) {
   const item = a.appointment_items[0];
