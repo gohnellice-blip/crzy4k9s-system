@@ -74,9 +74,9 @@ select pg_temp.check('Feb 28 2026 is in booking year 2025-26', public.booking_ye
 -- ---------- as client 1 ----------
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000c1',false);
-select pg_temp.check('client sees only their own household', (select count(*) from public.clients) = 1);
+select pg_temp.check('client reads no client rows straight from the table (the site functions serve their details)', (select count(*) from public.clients) = 0);
 select pg_temp.check('client sees no staff notes', (select count(*) from public.pet_care_notes) = 0);
-select pg_temp.check('client sees only their own sent report', (select count(*) from public.client_reports) = 1);
+select pg_temp.check('client reads no report rows straight from the table (the site serves sent ones)', (select count(*) from public.client_reports) = 0);
 select pg_temp.check('client sees no staff list', (select count(*) from public.staff) = 0);
 select pg_temp.check('client sees the service menu (active services only)', (select count(*) from public.services) = 74   -- 113: the up-to-8-week nail plan is retired; SH-25: +Touch-Up Visit
   and not exists (select 1 from public.services where not active));
@@ -91,7 +91,9 @@ select pg_temp.expect_error('a fee the client did not see is refused',
   $$select public.cancel_appointment('a0000000-0000-0000-0000-00000000000b', 0)$$, 'fee_changed');
 select pg_temp.check('cancelling with 36h notice records $56.50', public.cancel_appointment('a0000000-0000-0000-0000-00000000000b', 56.50, 'sick dog') = 56.50);
 select pg_temp.check('client sees their $56.50 balance', (select count(*) = 1 and sum(amount) = 56.50 from public.balances));
+reset role;  -- clients no longer read the appointments table directly
 select pg_temp.check('appointment shows cancelled', (select status = 'cancelled' from public.appointments where id = 'a0000000-0000-0000-0000-00000000000b'));
+set role authenticated;
 select pg_temp.check('free cancel records no fee', public.cancel_appointment('a0000000-0000-0000-0000-00000000000a', 0) = 0);
 select pg_temp.check('still only one balance', (select count(*) = 1 from public.balances));
 select pg_temp.expect_error('client cannot mark a no-show',
