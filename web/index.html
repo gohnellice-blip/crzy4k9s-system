@@ -1039,6 +1039,12 @@
           <button type="button" id="dash-learn-go" class="skip">READ IT</button>
         </div>
 
+        <!-- Take-home shop (SH-27 step 3). Hidden unless the "product_orders" setting is on. -->
+        <div id="dash-shop" class="dash-card" data-shop-door hidden>
+          <p class="dash-title">Take-home products</p>
+          <button type="button" class="skip" data-go="screen-shop">ORDER FOR PICKUP</button>
+        </div>
+
         <div class="acct-more">
           <button type="button" class="acct-link" data-go="screen-callback">📞 Request a call</button>
           <button type="button" class="acct-link" data-go="screen-feedback">💬 Feedback</button>
@@ -1429,6 +1435,15 @@
       <p id="addons-when" class="text-block"></p>
       <div id="addons-body" class="gcv-body"></div>
       <p class="hint">Plus HST. Estimates are subject to change based on condition.</p>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- TAKE-HOME SHOP: order for pickup (SH-27 step 3, Dec 18). Only reachable while the "product_orders" setting is on.
+         Filled in by app.js from site_shop. WORDING IS A DRAFT until Ellice OKs it. -->
+    <section id="screen-shop" class="screen" hidden>
+      <h2 tabindex="-1">Order for pickup</h2>
+      <div id="shop-body" class="gcv-body"></div>
+      <p class="hint">Prices are plus HST. No payment is taken online.</p>
       <button type="button" class="back" data-back>Back</button>
     </section>
 
