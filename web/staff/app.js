@@ -2049,6 +2049,51 @@ const GOODWILL_WORD = Object.fromEntries(GOODWILL_REASONS);
 const HST = 0.13;
 // How clients pay (Ellice, Dec 17): no Amex or Discover.
 const PAY_METHODS = [['debit', 'Debit'], ['visa', 'Visa'], ['mastercard', 'Mastercard'], ['cash', 'Cash'], ['etransfer', 'e-Transfer']];
+// 🎁 Paying part or all with a gift card (SH-19 part 3, Dec 18). Look the card up, take up to the bill from it;
+// the rest is paid the usual way. The database checks the balance again (and locks the card) when it's saved.
+const gcCore = (x) => String(x || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^CZ/, '');
+function giftCardPart(billNow, onChange) {
+  const on = el('input', { type: 'checkbox' });
+  const code = el('input', { placeholder: 'Card code, e.g. CZ-7K4M2Q', maxlength: '12', autocapitalize: 'characters', autocomplete: 'off' });
+  const amt = el('input', { type: 'number', step: '0.01', min: '0', value: '0.00' });
+  const info = el('p', { class: 'line' });
+  let card = null;
+  const check = async () => {
+    card = null; amt.value = '0.00';
+    const want = gcCore(code.value);
+    if (want.length !== 6) { info.textContent = 'A code has 6 letters and numbers after CZ-.'; onChange(); return; }
+    info.textContent = 'Checking…';
+    const { data, error } = await db.rpc('staff_gift_cards', { p_q: want });
+    const hit = (data || []).find((g) => gcCore(g.code) === want);
+    if (error || !hit) { info.textContent = error ? 'Could not check: ' + (error.hint || error.message) : 'No gift card has that code. Check the card.'; onChange(); return; }
+    card = hit;
+    info.textContent = hit.code + ' has ' + money(hit.balance) + ' left' + (hit.for ? ' · for ' + hit.for : '') + '.';
+    amt.value = Math.max(0, Math.min(Number(hit.balance), billNow())).toFixed(2);
+    onChange();
+  };
+  const box = el('div', { class: 'goodwill-box', hidden: true },
+    el('div', { class: 'add-product-row' }, code, el('button', { class: 'secondary', onclick: check }, 'Check')),
+    info, el('label', { class: 'mini-label' }, 'Take from the card', amt),
+    el('p', { class: 'line' }, 'The rest is paid below. HST is charged on the bill as usual.'));
+  on.addEventListener('change', () => { box.hidden = !on.checked; if (!on.checked) { card = null; amt.value = '0.00'; info.textContent = ''; } onChange(); });
+  amt.addEventListener('input', onChange);
+  code.addEventListener('keydown', (e) => { if (e.key === 'Enter') check(); });
+  const used = () => (on.checked && card ? Math.max(0, Math.round(Number(amt.value || 0) * 100) / 100) : 0);
+  return {
+    node: el('div', {}, el('label', { class: 'check' }, on, ' 🎁 Paying with a gift card'), box),
+    used,
+    // A problem to show before saving, or null.
+    problem: () => {
+      if (!on.checked) return null;
+      if (!card) return 'Check the gift card code first (or untick gift card).';
+      if (used() <= 0) return 'Type how much to take from the gift card.';
+      if (used() > Number(card.balance) + 0.004) return 'The card only has ' + money(card.balance) + ' left.';
+      if (used() > billNow() + 0.004) return 'Take no more than the bill (' + money(billNow()) + ') from the card.';
+      return null;
+    },
+    payment: () => (used() > 0 ? { amount: used(), method: 'gift_card', gift_card: card.code } : null),
+  };
+}
 async function ensureServices() {
   if (!bk.services.length) {
     const { data } = await db.from('services').select('id, name, species, category, base_price, alacarte_price, program_family, planned_minutes, active, sort_order').eq('active', true).order('sort_order');
@@ -2190,8 +2235,9 @@ function editControls(a, pets) {
     // Tip: typed here (card tips from the TD slip), or left blank = whatever was paid over the bill.
     const tip = el('input', { type: 'number', step: '0.01', min: '0', placeholder: '0.00' });
     const amount = el('input', { type: 'number', step: '0.01', min: '0', value: billNow().toFixed(2) });
+    const gc = giftCardPart(billNow, () => refresh());
     const refresh = () => { subCell.textContent = money(subNow()); taxCell.textContent = money(taxNow());
-      totalCell.textContent = money(billNow()); amount.value = (billNow() + Number(tip.value || 0)).toFixed(2); };
+      totalCell.textContent = money(billNow()); amount.value = Math.max(0, billNow() - gc.used() + Number(tip.value || 0)).toFixed(2); };
     for (const t of feeTicks) t.c.addEventListener('change', refresh);
     tip.addEventListener('input', refresh);
     gwOn.addEventListener('change', () => { gwBox.hidden = !gwOn.checked; refresh(); });
@@ -2210,23 +2256,28 @@ function editControls(a, pets) {
       products.length ? el('div', { class: 'add-product' }, el('p', { class: 'mini-label' }, 'Selling a take-home product?'),
         el('div', { class: 'add-product-row' }, prodSel, qty, el('button', { class: 'secondary', onclick: addProduct }, 'Add'))) : null,
       el('p', { class: 'line' }, 'Take the payment on the TD terminal first, then record it here.'),
+      gc.node,
       el('label', { class: 'mini-label' }, 'Tip (from the TD slip, or what they added)', tip),
-      el('label', { class: 'mini-label' }, 'Amount paid, tip included', amount),
+      el('label', { class: 'mini-label' }, 'Amount paid, tip included (not counting the gift card)', amount),
       el('p', { class: 'line' }, 'No tip typed? Anything paid over the bill is saved as the tip.'),
       el('p', { class: 'line' }, '💸 Paying by e-Transfer? Cash out as e-Transfer now: the Interac email confirms it when it arrives (tips are fine), and you hear about it if it never comes.'),
       el('p', { class: 'mini-label' }, 'How'), seg, note,
       el('button', { class: 'primary', onclick: () => {
+        msg.textContent = '';
+        const gcProblem = gc.problem();
+        if (gcProblem) { msg.textContent = gcProblem; return; }
         const pay = { amount: Number(amount.value), method, note: note.value || null };
         if (tip.value !== '') pay.tip = Number(tip.value);
-        // The tip can't be more than what was paid over the bill (stress test, Dec 18).
-        if (pay.tip > 0 && !gwOn.checked && pay.tip > pay.amount - billNow() + 0.004) {
-          msg.textContent = 'The tip (' + money(pay.tip) + ') is more than what was paid over the bill (' + money(billNow()) + '). Check the amount paid.'; return; }
-        const args = { p_appointment: a.id, p_payments: [pay], p_fees: feeTicks.filter((t) => t.c.checked).map((t) => t.f.id) };
+        // A tip bigger than what was paid over the bill asks first; staff can always say yes (Ellice, Dec 18).
+        if (pay.tip > 0 && !gwOn.checked && pay.tip > pay.amount + gc.used() - billNow() + 0.004
+            && !confirm('The tip (' + money(pay.tip) + ') is more than what was paid over the bill (' + money(billNow()) + ').\n\nOK = save the tip as typed. Cancel = fix the amount paid.')) return;
+        const pays = [gc.payment(), pay.amount > 0 || pay.tip > 0 || !gc.used() ? pay : null].filter(Boolean);   // card covers it all: no $0 payment
+        const args = { p_appointment: a.id, p_payments: pays, p_fees: feeTicks.filter((t) => t.c.checked).map((t) => t.f.id) };
         if (gwOn.checked) {
           if (Number(gwPrice.value || 0) > fullSvc) { msg.textContent = 'Their price can\'t be more than the full price.'; return; }
           if (gwReason.value === 'other' && !gwNote.value.trim()) { msg.textContent = 'Add a note for "Other".'; return; }
           args.p_goodwill = { reason: gwReason.value, charged: gwCharged(), note: gwNote.value.trim() || null };
-          if (Number(amount.value || 0) === 0) args.p_payments = [];   // nothing paid: no payment to record
+          if (Number(amount.value || 0) === 0) args.p_payments = pays.filter((x) => x.method === 'gift_card');   // nothing else paid
         }
         return run('close_with_payment', args);
       } }, 'Record payment & cash out'));
@@ -3198,9 +3249,10 @@ $('open-settings').addEventListener('click', () => showMore('settings'));
 $('open-blocked').addEventListener('click', () => showBlocked());
 $('open-reports').addEventListener('click', () => showMore('reports'));
 $('open-sell').addEventListener('click', () => openSell(null));
+$('open-giftcards').addEventListener('click', () => openGiftCards());
 // ---------- 📊 Reports (SH-5, Dec 18): money in, sales, HST, tips, by groomer, downloads ----------
 // All the adding up happens in the database (staff_money_report), so every screen and download shows the same numbers.
-const METHOD_WORD = { debit: 'Debit', visa: 'Visa', mastercard: 'Mastercard', cash: 'Cash', etransfer: 'e-Transfer', credit: 'Credit (before Visa/Mastercard)', other: 'Other' };
+const METHOD_WORD = { debit: 'Debit', visa: 'Visa', mastercard: 'Mastercard', cash: 'Cash', etransfer: 'e-Transfer', gift_card: 'Gift card', credit: 'Credit (before Visa/Mastercard)', other: 'Other' };
 const KIND_WORD = { groom: 'Grooms', bath_tidy: 'Baths and tidies', nails: 'Nails', program: 'Monthly program', add_on: 'Add-ons', consult: 'Consults', retail: 'Products', other: 'DaySmart or other' };
 const fill = (node, ...kids) => node.replaceChildren(...kids.filter((k) => k != null));
 const rep = { range: 'month', tab: 'summary', from: null, to: null, data: null };
@@ -3262,15 +3314,22 @@ function drawReportBody() {
     const shareNote = d.by_groomer.length ? 'Services before HST. Tips: ' + d.by_groomer.map((g) => g.name + ' ' + money(g.tips)).join(' · ') + '. A helper is credited for the minutes they helped (🤝).' : null;
     const kinds = Object.entries(d.by_kind || {}).filter(([, v]) => n(v) !== 0).sort((a, b) => n(b[1]) - n(a[1]));
     const checks = d.checks || {};
+    const gcs = d.gift_cards || {}, gcBusy = n(gcs.sold) || n(gcs.used) || n(gcs.owed_now) || n(gcs.refunded_to_cards);
     fill(body, 
       el('section', { class: 'rep-hero' }, el('span', {}, 'Money in'), el('strong', {}, money(mi.total)),
         el('span', {}, s.visits + ' visits · ' + (n(s.product_sales) ? s.product_sales + ' product sales · ' : '') + mi.count + ' payments')),
       n(mi.count) === 0 ? el('p', { class: 'line' }, 'Nothing recorded for these dates. Visits only count here once they are cashed out in this system.') : null,
       repCard('Sales', [['Services (before HST)', money(s.services)], ['Products (before HST)', money(s.products)],
         ['HST on services and products', money(hstOnSales)], ['Fees collected (HST included)', money(s.fees)], ['Tips', money(s.tips)],
-        ['Money in', money(mi.total), 'total']],
-        n(s.not_split) ? s.not_split + ' payment(s) have no HST/tip split yet.' : null),
-      d.refunds && n(d.refunds.count) ? repCard('Refunds', [['Refunds given · ' + d.refunds.count, '−' + money(d.refunds.total)],
+        gcBusy ? ['Sales total', money(n(s.services) + n(s.products) + hstOnSales + n(s.fees) + n(s.tips)), 'total'] : ['Money in', money(mi.total), 'total']],
+        [n(s.not_split) ? s.not_split + ' payment(s) have no HST/tip split yet.' : null,
+         gcBusy ? 'Visits and products paid with a gift card count here as sales (with their HST) on the day the card is used.' : null].filter(Boolean).join(' ') || null),
+      gcBusy ? repCard('🎁 Gift cards', [['Gift cards sold · ' + n(gcs.sold_count), money(gcs.sold)], ['Paid with gift cards', money(gcs.used)],
+        n(gcs.refunded_to_cards) ? ['Refunds put back on cards', money(gcs.refunded_to_cards)] : null,
+        ['Owed on cards now (all dates) · ' + n(gcs.open_now) + ' cards', money(gcs.owed_now), 'total']],
+        'Selling a card is money in but not a sale, so no HST then. HST is charged when a card is used. What is left on cards is owed to clients until they use it. Money in = sales − paid with gift cards + gift cards sold.') : null,
+      d.refunds && n(d.refunds.count) ? repCard('Refunds', [['Refunds given · ' + d.refunds.count, '−' + money(n(d.refunds.total) + n(d.refunds.to_gift_cards))],
+        n(d.refunds.to_gift_cards) ? ['of which put back on gift cards', '−' + money(d.refunds.to_gift_cards)] : null,
         ['of which HST', '−' + money(d.refunds.hst)], ['of which tips', '−' + money(d.refunds.tips)],
         ['Money in after refunds', money(mi.after_refunds), 'total']], 'Refunds count on the day they were given. Earlier days don\'t change.') : null,
       repCard('How clients paid', methods.map(([m, v]) => [(METHOD_WORD[m] || m) + ' · ' + v.count, money(v.total)])),
@@ -3305,7 +3364,7 @@ function drawReportBody() {
       ...d.payments.map((p) => el('div', { class: 'rep-pay-wrap' }, el('button', { class: 'rep-pay' + (p.what === 'refund' ? ' refund' : ''), onclick: p.appointment_id ? () => openDetail(p.appointment_id) : null },
         el('span', { class: 'rep-pay-top' }, el('strong', {}, (p.client || 'Client') + (p.groomer ? ' · ' + p.groomer : '')), el('strong', {}, smoney(p.amount))),
         el('span', { class: 'rep-pay-sub' }, [new Date(p.at).toLocaleString('en-CA', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
-          METHOD_WORD[p.method] || p.method, p.what === 'visit' ? null : payWhat(p),
+          (METHOD_WORD[p.method] || p.method) + (p.method === 'gift_card' && p.gift_card ? ' ' + p.gift_card : ''), p.what === 'visit' ? null : payWhat(p),
           n(p.services) ? 'services ' + smoney(p.services) : null, n(p.products) ? 'products ' + smoney(p.products) : null,
           n(p.fees) && p.what === 'visit' ? 'fees ' + money(p.fees) : null, 'HST ' + smoney(p.hst), n(p.tip) ? 'tip ' + smoney(p.tip) : null,
           n(p.refunded) ? 'refunded ' + money(p.refunded) : null].filter(Boolean).join(' · '))), refundAction(p))));
@@ -3321,6 +3380,7 @@ function drawReportBody() {
 // What a payment was for, in words (list and CSV).
 const smoney = (x) => (Number(x) < 0 ? '−' + money(-Number(x)) : money(x));   // refunds show as −$17.95
 const payWhat = (p) => p.what === 'visit' ? 'Visit' : p.what === 'product_sale' ? 'Product sale (no visit)'
+  : p.what === 'gift_card_sale' ? 'Gift card sold' + (p.gift_card ? ' ' + p.gift_card : '')
   : p.what === 'refund' ? 'Refund' + (p.reason ? ': ' + p.reason : '') : (FEE_WORD[p.what.slice(4)] || 'Fee') + ' paid on its own';
 // ---------- ↩️ Refunds (SH-19 part 2, Dec 18): Shauntra and Ellice both. The money goes back on the TD terminal,
 // in cash or by e-Transfer; this records it. Never more than was paid; a reason is required. Same-day undo for mistakes.
@@ -3341,8 +3401,10 @@ function openRefund(p) {
   const left = Math.round((Number(p.amount) - Number(p.refunded || 0)) * 100) / 100;
   const amount = el('input', { type: 'number', step: '0.01', min: '0.01', max: left.toFixed(2), value: left.toFixed(2) });
   const reason = el('input', { placeholder: 'Why? (e.g. product leaked)', maxlength: '300' });
-  let method = PAY_METHODS.some(([v]) => v === p.method) ? p.method : 'debit';
-  const seg = el('div', { class: 'seg' }, ...PAY_METHODS.map(([v, t]) =>
+  // Paid with a gift card: the refund goes back onto that card (no money changes hands).
+  const toCard = p.method === 'gift_card';
+  let method = toCard ? 'gift_card' : PAY_METHODS.some(([v]) => v === p.method) ? p.method : 'debit';
+  const seg = toCard ? el('p', { class: 'line' }, '🎁 Back onto gift card ' + (p.gift_card || '') + '.') : el('div', { class: 'seg' }, ...PAY_METHODS.map(([v, t]) =>
     el('button', { 'data-v': v, class: v === method ? 'on' : '', onclick: (e) => { method = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget); } }, t)));
   const msg = el('p', { class: 'error' });
   const go = el('button', { class: 'primary', onclick: async () => {
@@ -3354,7 +3416,7 @@ function openRefund(p) {
     go.disabled = true;
     const { error } = await db.rpc('staff_refund', { p_payment: p.payment_id, p_amount: amt, p_method: method, p_reason: reason.value.trim() });
     if (error) { msg.textContent = 'Not recorded: ' + (error.hint || error.message); go.disabled = false; return; }
-    toast('Refund recorded.'); closeDetail(); drawReports();
+    toast(toCard ? 'Refund put back on the gift card.' : 'Refund recorded.'); closeDetail(); drawReports();
   } }, 'Record refund');
   box.replaceChildren(el('div', { class: 'detail-card' },
     el('div', { class: 'c-title' }, el('h2', {}, '↩️ Refund'), closeBtn()),
@@ -3363,7 +3425,9 @@ function openRefund(p) {
       el('p', { class: 'line' }, new Date(p.at).toLocaleString('en-CA', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
         + ' · ' + (METHOD_WORD[p.method] || p.method) + (Number(p.refunded) ? ' · already refunded ' + money(p.refunded) : ''))),
     el('section', { class: 'd-box' },
-      el('p', { class: 'line' }, 'Give the money back first (TD terminal, cash or e-Transfer), then record it here. HST and tip come back in the same share as the payment.'),
+      el('p', { class: 'line' }, toCard ? 'This was paid with a gift card, so the refund goes back onto the card. HST and tip come back in the same share as the payment.'
+        : p.what === 'gift_card_sale' ? 'Selling a gift card: only what is still on the card can be given back. Give the money back first, then record it here.'
+        : 'Give the money back first (TD terminal, cash or e-Transfer), then record it here. HST and tip come back in the same share as the payment.'),
       el('label', { class: 'mini-label' }, 'Amount back (up to ' + money(left) + ')', amount),
       el('p', { class: 'mini-label' }, 'How it went back'), seg,
       el('label', { class: 'mini-label' }, 'Reason', reason)),
@@ -3378,7 +3442,10 @@ function repSummaryRows() {
     ['HST on services and products', csvAmt(n(s.hst) - n(s.hst_in_fees))], ['Fees collected (HST included)', csvAmt(s.fees)],
     ['HST inside fees', csvAmt(s.hst_in_fees)], ['HST collected (total)', csvAmt(s.hst)], ['Tips', csvAmt(s.tips)],
     ['Money in', csvAmt(d.money_in.total)], ['Refunds given', csvAmt(d.refunds?.total)], ['HST in refunds', csvAmt(d.refunds?.hst)],
-    ['Tips in refunds', csvAmt(d.refunds?.tips)], ['Money in after refunds', csvAmt(d.money_in.after_refunds ?? d.money_in.total)], ['Visits', s.visits], ['Product sales (no visit)', s.product_sales || 0], ['Payments', d.money_in.count], [],
+    ['Tips in refunds', csvAmt(d.refunds?.tips)], ['Refunds put back on gift cards (not money out)', csvAmt(d.refunds?.to_gift_cards)],
+    ['Gift cards sold (money in, not sales, no HST)', csvAmt(d.gift_cards?.sold)], ['Gift cards sold (count)', d.gift_cards?.sold_count || 0],
+    ['Paid with gift cards (in sales above, not new money)', csvAmt(d.gift_cards?.used)], ['Owed on gift cards now (all dates)', csvAmt(d.gift_cards?.owed_now)],
+    ['Money in after refunds', csvAmt(d.money_in.after_refunds ?? d.money_in.total)], ['Visits', s.visits], ['Product sales (no visit)', s.product_sales || 0], ['Payments', d.money_in.count], [],
     ['Payment type', 'Amount', 'Count'], ...Object.entries(d.money_in.by_method || {}).map(([m, v]) => [METHOD_WORD[m] || m, csvAmt(v.total), v.count]), [],
     ['Groomer', 'Services before HST', 'Tips', 'Visits'], ...d.by_groomer.map((g) => [g.name, csvAmt(g.services), csvAmt(g.tips), g.visits]), [],
     ['Service type', 'Before HST'], ...Object.entries(d.by_kind || {}).map(([k, v]) => [KIND_WORD[k] || k, csvAmt(v)]), [],
@@ -3397,12 +3464,12 @@ function repDownload(which) {
   const d = rep.data; if (!d) return;
   let rows;
   if (which === 'summary') rows = repSummaryRows();
-  else if (which === 'payments') rows = [['Date', 'Time', 'Visit date', 'Client', 'Groomer', 'What', 'Payment type', 'Services', 'Products', 'Fees (HST incl.)', 'HST', 'Tip', 'Tip typed', 'Amount paid'],
+  else if (which === 'payments') rows = [['Date', 'Time', 'Visit date', 'Client', 'Groomer', 'What', 'Payment type', 'Services', 'Products', 'Fees (HST incl.)', 'HST', 'Tip', 'Tip typed', 'Amount paid', 'Gift card'],
     ...d.payments.map((p) => { const at = new Date(p.at); return [isoDay(at), at.toLocaleTimeString('en-CA', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }),
       p.visit_at ? isoDay(new Date(p.visit_at)) : '', p.client || '', p.groomer || '', payWhat(p),
-      METHOD_WORD[p.method] || p.method, csvAmt(p.services), csvAmt(p.products), csvAmt(p.fees), csvAmt(p.hst), csvAmt(p.tip), p.tip_typed ? 'yes' : 'no', csvAmt(p.amount)]; })];
-  else rows = [['Month', 'Services', 'Products', 'Fees (HST incl.)', 'HST', 'Tips', 'Money in (payments)', 'Refunds given'],
-    ...d.by_month.map((m) => [m.month, csvAmt(m.services), csvAmt(m.products), csvAmt(m.fees), csvAmt(m.hst), csvAmt(m.tips), csvAmt(m.received), csvAmt(m.refunds)])];
+      METHOD_WORD[p.method] || p.method, csvAmt(p.services), csvAmt(p.products), csvAmt(p.fees), csvAmt(p.hst), csvAmt(p.tip), p.tip_typed ? 'yes' : 'no', csvAmt(p.amount), p.gift_card || '']; })];
+  else rows = [['Month', 'Services', 'Products', 'Fees (HST incl.)', 'HST', 'Tips', 'Money in (payments)', 'Refunds given', 'Gift cards sold', 'Paid with gift cards'],
+    ...d.by_month.map((m) => [m.month, csvAmt(m.services), csvAmt(m.products), csvAmt(m.fees), csvAmt(m.hst), csvAmt(m.tips), csvAmt(m.received), csvAmt(m.refunds), csvAmt(m.gift_cards_sold), csvAmt(m.paid_with_gift_cards)])];
   const csv = '\ufeff' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const a = el('a', { href: url, download: 'crzy4k9s-' + which + '-' + rep.from + '-to-' + rep.to + '.csv' });
@@ -3417,6 +3484,79 @@ function repPrint() {
   if (!w) { toast('Allow pop-ups to print.'); return; }
   w.document.title = 'Money summary ' + rep.from + ' to ' + rep.to;
   w.document.body.innerHTML = '<style>body{font-family:system-ui,sans-serif;padding:24px}table{border-collapse:collapse}td{padding:4px 14px 4px 0;font-size:14px}td:nth-child(n+2){text-align:right}</style><table>' + rows + '</table>';
+  w.print();
+}
+// ---------- 🎁 Gift cards (SH-19 part 3, Dec 18): sell, look up, print ----------
+// Any amount, no expiry, no fees, not cashable (Ellice, Dec 18). No HST when sold: HST is charged when the card is used.
+// The code is made by the database; the balance is always worked out from what was used, never typed.
+async function openGiftCards(focusCode) {
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  const msg = el('p', { class: 'error' });
+  // Sell
+  const amount = el('input', { type: 'number', step: '0.01', min: '1', max: '5000', placeholder: '50.00' });
+  const forName = el('input', { placeholder: 'For (name on the card, optional)', maxlength: '80' });
+  const buyer = el('input', { placeholder: 'Bought by (optional)', maxlength: '80' });
+  const note = el('input', { placeholder: 'Note (optional)', maxlength: '300' });
+  let method = 'debit';
+  const seg = el('div', { class: 'seg' }, ...PAY_METHODS.map(([v, t]) =>
+    el('button', { 'data-v': v, class: v === method ? 'on' : '', onclick: (e) => { method = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget); } }, t)));
+  const go = el('button', { class: 'primary', onclick: async () => {
+    msg.textContent = '';
+    const amt = Math.round(Number(amount.value || 0) * 100) / 100;
+    if (!(amt >= 1 && amt <= 5000)) { msg.textContent = 'Type an amount between $1 and $5,000.'; return; }
+    if (!confirm('Record a ' + money(amt) + ' gift card paid by ' + (METHOD_WORD[method] || method) + '?\n\nTake the payment on the TD terminal first.')) return;
+    go.disabled = true;
+    const { data, error } = await db.rpc('staff_sell_gift_card', { p_amount: amt, p_client: null, p_buyer: buyer.value.trim() || null,
+      p_for: forName.value.trim() || null, p_payments: [{ amount: amt, method }], p_note: note.value.trim() || null });
+    go.disabled = false;
+    if (error) { msg.textContent = 'Not recorded: ' + (error.hint || error.message); return; }
+    toast('Gift card ' + data.code + ' recorded.');
+    openGiftCards(data.code);
+  } }, 'Record gift card');
+  // Look up
+  const q = el('input', { type: 'search', placeholder: 'Find a card: code or name' });
+  const list = el('div');
+  let timer = null;
+  q.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(load, 250); });
+  async function load() {
+    const raw = q.value.trim(), core = gcCore(raw);
+    const { data, error } = await db.rpc('staff_gift_cards', { p_q: raw ? (/^(cz)?[-\s]?[a-z0-9]{6}$/i.test(raw) ? core : raw) : null });
+    if (error) { list.replaceChildren(el('p', { class: 'error' }, 'Could not load: ' + (error.hint || error.message))); return; }
+    const cards = data || [];
+    const owed = cards.reduce((t, g) => t + Number(g.balance), 0);
+    list.replaceChildren(
+      el('p', { class: 'line' }, raw ? cards.length + ' found.' : cards.length + (cards.length === 1 ? ' card · ' : ' cards · ') + money(owed) + ' still on cards (owed to clients until used).'),
+      ...cards.map((g) => el('div', { class: 'd-box' + (focusCode === g.code ? ' gc-new' : '') },
+        el('div', { class: 'd-row total' }, el('span', {}, '🎁 ' + g.code), el('strong', {}, money(g.balance) + ' left')),
+        el('p', { class: 'line' }, [money(g.amount) + ' card', 'sold ' + shortDayFmt.format(new Date(g.sold_at)), g.sold_by ? 'by ' + g.sold_by : null,
+          g.buyer ? 'bought by ' + g.buyer : null, g.for ? 'for ' + g.for : null].filter(Boolean).join(' · ')),
+        g.note ? el('p', { class: 'line' }, g.note) : null,
+        ...(g.uses || []).map((u) => el('p', { class: 'line' }, shortDayFmt.format(new Date(u.at)) + ' · ' + u.what + ' · −' + money(u.amount)
+          + (Number(u.refunded) ? ' · ' + money(u.refunded) + ' put back' : ''))),
+        el('button', { class: 'secondary', onclick: () => printGiftCard(g) }, '🖨️ Print card'))));
+  }
+  box.replaceChildren(el('div', { class: 'detail-card' },
+    el('div', { class: 'c-title' }, el('h2', {}, '🎁 Gift cards'), closeBtn()),
+    el('section', { class: 'd-box' }, el('h3', {}, 'Sell a gift card'),
+      el('p', { class: 'line' }, 'Any amount. No HST now: HST is charged when the card is used. No expiry and no fees.'),
+      el('label', { class: 'mini-label' }, 'Amount', amount), forName, buyer,
+      el('p', { class: 'mini-label' }, 'How they paid'), seg, note, msg, go),
+    el('section', { class: 'd-box' }, el('h3', {}, 'Look up a card'), q, list)));
+  if (focusCode) q.value = focusCode;
+  load();
+}
+// A printable card (fits a half page; print on card stock and cut, or save as PDF to email).
+function printGiftCard(g) {
+  const esc = (x) => String(x == null ? '' : x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const w = window.open('', '_blank');
+  if (!w) { toast('Allow pop-ups to print.'); return; }
+  w.document.title = 'Gift card ' + g.code;
+  w.document.body.innerHTML = '<style>body{font-family:system-ui,sans-serif;padding:24px}.card{width:3.5in;height:2in;border:2px solid #222;border-radius:14px;padding:16px 18px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between}'
+    + '.top{display:flex;justify-content:space-between;align-items:baseline}.biz{font-weight:700;font-size:15px}.amt{font-size:26px;font-weight:800}.for{font-size:14px}.code{font-family:ui-monospace,monospace;font-size:17px;letter-spacing:2px;font-weight:700}.small{font-size:10px;color:#444}</style>'
+    + '<div class="card"><div class="top"><span class="biz">Crzy4k9s &amp; Cats 2</span><span class="amt">' + esc(money(g.amount)) + '</span></div>'
+    + '<div class="for">' + (g.for ? 'For ' + esc(g.for) : 'Gift card') + '</div>'
+    + '<div><div class="code">' + esc(g.code) + '</div><div class="small">Gift card for grooming and products. No expiry. Not exchangeable for cash.</div></div></div>';
   w.print();
 }
 // ---------- 🛍️ Sell a product with no grooming visit (SH-19 part 1, Dec 18) ----------
@@ -3471,7 +3611,8 @@ async function openSell(client) {
     el('div', { class: 'd-row total' }, el('span', {}, 'Total'), el('strong', {}, money(bill()))));
   const tip = el('input', { type: 'number', step: '0.01', min: '0', placeholder: '0.00' });
   const amount = el('input', { type: 'number', step: '0.01', min: '0', value: '0.00' });
-  const refresh = () => { drawTotals(); amount.value = (bill() + Number(tip.value || 0)).toFixed(2); };
+  const gc = giftCardPart(bill, () => refresh());
+  const refresh = () => { drawTotals(); amount.value = Math.max(0, bill() - gc.used() + Number(tip.value || 0)).toFixed(2); };
   tip.addEventListener('input', refresh);
   const rows = products.map((x) => {
     const n = el('strong', { class: 'sell-qty' }, '0');
@@ -3500,8 +3641,9 @@ async function openSell(client) {
       products.length ? el('div', {}, ...rows) : el('p', { class: 'line' }, 'No take-home products are on the menu.'), totals),
     el('section', { class: 'd-box' }, el('h3', {}, 'Payment'),
       el('p', { class: 'line' }, 'Take the payment on the TD terminal first, then record it here.'),
+      gc.node,
       el('label', { class: 'mini-label' }, 'Tip (optional)', tip),
-      el('label', { class: 'mini-label' }, 'Amount paid, tip included', amount),
+      el('label', { class: 'mini-label' }, 'Amount paid, tip included (not counting the gift card)', amount),
       el('p', { class: 'mini-label' }, 'How'), seg, note),
     msg, go));
 
@@ -3514,18 +3656,25 @@ async function openSell(client) {
     });
     if (!items.length) { msg.textContent = 'Tap + on at least one product.'; return; }
     if (items.some((i) => 'price' in i && !i.reason)) { msg.textContent = 'Say why the price is different from the menu.'; return; }
-    if (Number(amount.value) < bill() - 0.004) { msg.textContent = 'A product sale is paid in full: the total is ' + money(bill()) + '.'; return; }
-    if (tip.value !== '' && Number(tip.value) > Number(amount.value) - bill() + 0.004) { msg.textContent = 'The tip is more than what was paid over the total (' + money(bill()) + '). Check the amount paid.'; return; }
+    const gcProblem = gc.problem();
+    if (gcProblem) { msg.textContent = gcProblem; return; }
+    if (Number(amount.value) + gc.used() < bill() - 0.004) { msg.textContent = 'A product sale is paid in full: the total is ' + money(bill()) + '.'; return; }
     const pay = { amount: Number(amount.value), method, note: note.value || null };
     if (tip.value !== '') pay.tip = Number(tip.value);
+    // A tip bigger than what was paid over the total asks first; staff can always say yes (Ellice, Dec 18).
+    if (pay.tip > 0 && pay.tip > pay.amount + gc.used() - bill() + 0.004) {
+      if (!confirm('The tip (' + money(pay.tip) + ') is more than what was paid over the total (' + money(bill()) + ').\n\nOK = save the tip as typed. Cancel = fix the amount paid.')) return;
+      pay.tip_ok = true;
+    }
+    const pays = [gc.payment(), pay.amount > 0 || !gc.used() ? pay : null].filter(Boolean);
     go.disabled = true;
     const { data: saleId, error } = await db.rpc('staff_sell', { p_client: who?.id || null, p_walk_in: who ? null : walkName.value || null,
-      p_items: items, p_payments: [pay], p_note: null });
+      p_items: items, p_payments: pays, p_note: null });
     if (error) { msg.textContent = 'Not recorded: ' + (error.hint || error.message); go.disabled = false; return; }
     const what = items.map((i) => i.qty + ' × ' + short(products.find((x) => x.id === i.service_id))).join(', ');
     box.replaceChildren(el('div', { class: 'detail-card' },
       el('div', { class: 'c-title' }, el('h2', {}, '✅ Sale recorded'), closeBtn()),
-      el('p', {}, what + ' · ' + money(pay.amount) + ' · ' + (METHOD_WORD[method] || method)),
+      el('p', {}, what + ' · ' + pays.map((x) => money(x.amount) + ' ' + (x.method === 'gift_card' ? 'gift card ' + x.gift_card : METHOD_WORD[x.method] || x.method)).join(' + ')),
       el('p', { class: 'line' }, (who ? who.name : (walkName.value.trim() || 'Walk-in')) + '. It shows in Reports under Products and Payments.'),
       el('button', { class: 'secondary', onclick: () => openSell(null) }, 'Sell something else'),
       el('button', { class: 'link', onclick: async (e) => {
