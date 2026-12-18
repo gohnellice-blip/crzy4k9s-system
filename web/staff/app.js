@@ -1906,6 +1906,9 @@ function timesSection(a, section) {
 // what). Prices: the system's price is the default; changing it by hand is a
 // deliberate extra step with a reason, and every change is logged.
 const PRICE_REASONS = ['Goodwill', 'Vet staff', 'Trade', 'Care case', 'Fixing a mistake', 'Other'];
+// Goodwill visits (SH-18): recorded at Cash out so the full value is kept and the value given shows in Reports.
+const GOODWILL_REASONS = [['program', 'Goodwill program'], ['care_case', 'Care case'], ['vet_staff', 'Vet staff'], ['trade', 'Trade'], ['other', 'Other']];
+const GOODWILL_WORD = Object.fromEntries(GOODWILL_REASONS);
 const HST = 0.13;
 // How clients pay (Ellice, Dec 17): no Amex or Discover.
 const PAY_METHODS = [['debit', 'Debit'], ['visa', 'Visa'], ['mastercard', 'Mastercard'], ['cash', 'Cash'], ['etransfer', 'e-Transfer']];
@@ -1975,11 +1978,13 @@ function editControls(a, pets) {
     const reason = el('select', {}, el('option', { value: '' }, 'Pick a reason...'), ...PRICE_REASONS.map((r) => el('option', { value: r }, r)));
     const note = el('input', { placeholder: 'Note (needed for "Other")' });
     const summary = el('p', { class: 'price-was' });
+    const gwHint = el('p', { class: 'line', hidden: true }, '🤝 Free or reduced for goodwill? Leave the price as it is and tick "Goodwill visit" in Cash out instead, so the full value shows in Reports.');
+    reason.addEventListener('change', () => { gwHint.hidden = !['Goodwill', 'Care case', 'Vet staff', 'Trade'].includes(reason.value); });
     const show = () => { summary.textContent = 'Was ' + money(price(i)) + '  →  now ' + money(Number(amount.value || 0)); };
     amount.addEventListener('input', show); show();
     box(el('p', {}, el('strong', {}, 'Change the price'), ' (' + i.description + ')'),
       el('p', { class: 'line' }, 'The system price is ' + money(price(i)) + '. A change is saved with your name and reason and shows on the Price changes list. A higher price needs the client\'s OK: you\'ll be asked for it next.'),
-      el('label', { class: 'mini-label' }, 'New price', amount), el('label', { class: 'mini-label' }, 'Reason', reason), note, summary,
+      el('label', { class: 'mini-label' }, 'New price', amount), el('label', { class: 'mini-label' }, 'Reason', reason), gwHint, note, summary,
       el('button', { class: 'secondary', onclick: () => {
         if (!reason.value) { msg.textContent = 'Pick a reason first.'; return; }
         run('change_price', { p_item: i.id, p_new_price: Number(amount.value), p_reason: reason.value, p_note: note.value || null });
@@ -2013,8 +2018,23 @@ function editControls(a, pets) {
       el('button', { class: 'secondary', onclick: () => run('set_appointment_notes', { p_appointment: a.id, p_notes: t.value }) }, 'Save note'));
   }
   async function closeOut() {
-    const sub = a.appointment_items.reduce((t, i) => t + price(i), 0);
-    const tax = Math.round(sub * HST * 100) / 100;
+    const full = a.appointment_items.reduce((t, i) => t + price(i), 0);
+    const retailIds = new Set((await ensureServices()).filter((x) => x.category === 'retail').map((x) => x.id));
+    const prodSub = a.appointment_items.filter((i) => retailIds.has(i.service_id)).reduce((t, i) => t + price(i), 0);
+    const fullSvc = Math.round((full - prodSub) * 100) / 100;
+    // Goodwill: the lines keep their full price; the client pays the agreed price (before HST, 0 = free) plus any products.
+    const gwOn = el('input', { type: 'checkbox' });
+    const gwReason = el('select', {}, ...GOODWILL_REASONS.map(([v, t]) => el('option', { value: v }, t)));
+    const gwPrice = el('input', { type: 'number', step: '0.01', min: '0', max: fullSvc.toFixed(2), value: '0' });
+    const gwNote = el('input', { placeholder: 'Note (needed for "Other")', maxlength: '300' });
+    const gwBox = el('div', { class: 'goodwill-box', hidden: true },
+      el('label', { class: 'mini-label' }, 'Why', gwReason),
+      el('label', { class: 'mini-label' }, 'Their price before HST (0 = free; full price ' + money(fullSvc) + ')', gwPrice), gwNote,
+      el('p', { class: 'line' }, 'The visit keeps its full price, so Reports show the value given. Products are charged as usual.'));
+    const gwCharged = () => Math.min(Math.max(Number(gwPrice.value || 0), 0), fullSvc);
+    const subNow = () => gwOn.checked ? gwCharged() + prodSub : full;
+    const taxNow = () => Math.round(subNow() * HST * 100) / 100;
+    const subCell = el('strong', {}, money(full)), taxCell = el('strong', {}, money(taxNow()));
     // Open fees (late cancel, no-show…) go on this bill, ticked by default. Fees made since paste-in 101 already include their HST.
     const feeRes = await db.from('balances').select('id, kind, amount, created_at').eq('client_id', a.client_id).eq('status', 'open').order('created_at');
     const feeTicks = (feeRes.data || []).map((f) => {
@@ -2023,7 +2043,7 @@ function editControls(a, pets) {
         el('span', {}, (FEE_WORD[f.kind] || 'Fee') + ' · ' + shortDayFmt.format(new Date(f.created_at))), el('strong', {}, money(f.amount))) };
     });
     const feesOn = () => feeTicks.filter((t) => t.c.checked).reduce((x, t) => x + Number(t.f.amount), 0);
-    const billNow = () => Math.round((sub + tax + feesOn()) * 100) / 100;
+    const billNow = () => Math.round((subNow() + taxNow() + feesOn()) * 100) / 100;
     const totalCell = el('strong', {}, money(billNow()));
     // Take-home products (the menu's retail items). Adding one reopens Cash out with the new total.
     const products = (await ensureServices()).filter((x) => x.category === 'retail');
@@ -2033,16 +2053,20 @@ function editControls(a, pets) {
     // Tip: typed here (card tips from the TD slip), or left blank = whatever was paid over the bill.
     const tip = el('input', { type: 'number', step: '0.01', min: '0', placeholder: '0.00' });
     const amount = el('input', { type: 'number', step: '0.01', min: '0', value: billNow().toFixed(2) });
-    const refresh = () => { totalCell.textContent = money(billNow()); amount.value = (billNow() + Number(tip.value || 0)).toFixed(2); };
+    const refresh = () => { subCell.textContent = money(subNow()); taxCell.textContent = money(taxNow());
+      totalCell.textContent = money(billNow()); amount.value = (billNow() + Number(tip.value || 0)).toFixed(2); };
     for (const t of feeTicks) t.c.addEventListener('change', refresh);
     tip.addEventListener('input', refresh);
+    gwOn.addEventListener('change', () => { gwBox.hidden = !gwOn.checked; refresh(); });
+    gwPrice.addEventListener('input', refresh);
     let method = 'debit';
     const seg = el('div', { class: 'seg' }, ...PAY_METHODS.map(([v, t]) =>
       el('button', { 'data-v': v, class: v === method ? 'on' : '', onclick: (e) => { method = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget); } }, t)));
     const note = el('input', { placeholder: 'Note (optional)' });
     box(el('p', {}, el('strong', {}, '💳 Cash out')),
-      el('div', { class: 'd-row' }, el('span', {}, 'Services and products'), el('strong', {}, money(sub))),
-      el('div', { class: 'd-row' }, el('span', {}, 'HST 13%'), el('strong', {}, money(tax))),
+      fullSvc > 0 ? el('label', { class: 'check' }, gwOn, ' 🤝 Goodwill visit (free or reduced)') : null, gwBox,
+      el('div', { class: 'd-row' }, el('span', {}, 'Services and products'), subCell),
+      el('div', { class: 'd-row' }, el('span', {}, 'HST 13%'), taxCell),
       ...feeTicks.map((t) => t.row),
       el('div', { class: 'd-row total' }, el('span', {}, 'Bill'), totalCell),
       feeTicks.length ? el('p', { class: 'line' }, 'Ticked fees are added to this bill and cleared when you record the payment. Untick to leave a fee owing.') : null,
@@ -2057,7 +2081,14 @@ function editControls(a, pets) {
       el('button', { class: 'primary', onclick: () => {
         const pay = { amount: Number(amount.value), method, note: note.value || null };
         if (tip.value !== '') pay.tip = Number(tip.value);
-        return run('close_with_payment', { p_appointment: a.id, p_payments: [pay], p_fees: feeTicks.filter((t) => t.c.checked).map((t) => t.f.id) });
+        const args = { p_appointment: a.id, p_payments: [pay], p_fees: feeTicks.filter((t) => t.c.checked).map((t) => t.f.id) };
+        if (gwOn.checked) {
+          if (Number(gwPrice.value || 0) > fullSvc) { msg.textContent = 'Their price can\'t be more than the full price.'; return; }
+          if (gwReason.value === 'other' && !gwNote.value.trim()) { msg.textContent = 'Add a note for "Other".'; return; }
+          args.p_goodwill = { reason: gwReason.value, charged: gwCharged(), note: gwNote.value.trim() || null };
+          if (Number(amount.value || 0) === 0) args.p_payments = [];   // nothing paid: no payment to record
+        }
+        return run('close_with_payment', args);
       } }, 'Record payment & cash out'));
   }
   async function bookNext() {
@@ -3126,7 +3157,13 @@ function drawReportBody() {
       repCard('HST', [['On services and products (13%)', money(hstOnSales)], ['Inside fees (13/113)', money(s.hst_in_fees)], ['HST collected', money(s.hst), 'total']],
         'Your accountant decides what is remitted.'),
       repCard('Fees and free visits', [['Fees charged', money(d.fees.charged)], ['Fees waived · ' + d.fees.waived_count, money(d.fees.waived)],
-        ['Still owing now (all dates)', money(d.fees.owing_now)], ['Goodwill visits · ' + d.goodwill.count + ' (full value)', money(d.goodwill.full_value)]]),
+        ['Still owing now (all dates)', money(d.fees.owing_now)]]),
+      repCard('🤝 Goodwill given', [['Goodwill visits · ' + d.goodwill.count, money(d.goodwill.full_value) + ' full value'],
+        ['Clients paid (before HST)', money(d.goodwill.charged)], ['Value given', money(d.goodwill.given), 'total'],
+        ['Time given', Math.round(n(d.goodwill.minutes) / 6) / 10 + ' h'],
+        ...(d.goodwill.by_reason || []).map((x) => [(GOODWILL_WORD[x.reason] || x.reason) + ' · ' + x.count, money(x.given)]),
+        ...(d.goodwill.by_groomer || []).map((x) => [x.name + ' · ' + x.count + ' visits', money(x.given)])],
+        'Value given = full price minus what the client paid, before HST. Counted by visit date. What counts for tax is your accountant\'s call.'),
       repCard('Needs a look', [
         ['Past visits not cashed out', String(checks.not_cashed_out)],
         ['Paid less than the bill', String((checks.underpaid || []).length)],
@@ -3173,7 +3210,15 @@ function repSummaryRows() {
     ['Groomer', 'Services before HST', 'Tips', 'Visits'], ...d.by_groomer.map((g) => [g.name, csvAmt(g.services), csvAmt(g.tips), g.visits]), [],
     ['Service type', 'Before HST'], ...Object.entries(d.by_kind || {}).map(([k, v]) => [KIND_WORD[k] || k, csvAmt(v)]), [],
     ['Fees', 'Amount'], ['Fees charged', csvAmt(d.fees.charged)], ['Fees waived', csvAmt(d.fees.waived)], ['Still owing now (all dates)', csvAmt(d.fees.owing_now)],
-    ['Goodwill visits (count)', d.goodwill.count], ['Goodwill visits (full value)', csvAmt(d.goodwill.full_value)]];
+    ['Goodwill visits (count)', d.goodwill.count], ['Goodwill visits (full value)', csvAmt(d.goodwill.full_value)],
+    ['Goodwill: clients paid (before HST)', csvAmt(d.goodwill.charged)], ['Goodwill: value given', csvAmt(d.goodwill.given)],
+    ['Goodwill: time given (minutes)', d.goodwill.minutes], [],
+    ['Goodwill by reason', 'Visits', 'Full value', 'Paid', 'Value given', 'Minutes'],
+    ...(d.goodwill.by_reason || []).map((x) => [GOODWILL_WORD[x.reason] || x.reason, x.count, csvAmt(x.full_value), csvAmt(x.charged), csvAmt(x.given), x.minutes]), [],
+    ['Goodwill by groomer', 'Visits', 'Value given', 'Minutes'],
+    ...(d.goodwill.by_groomer || []).map((x) => [x.name, x.count, csvAmt(x.given), x.minutes]), [],
+    ['Goodwill by month', 'Visits', 'Full value', 'Paid', 'Value given'],
+    ...(d.goodwill.by_month || []).map((x) => [x.month, x.count, csvAmt(x.full_value), csvAmt(x.charged), csvAmt(x.given)])];
 }
 function repDownload(which) {
   const d = rep.data; if (!d) return;
