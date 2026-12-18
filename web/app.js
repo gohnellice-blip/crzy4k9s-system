@@ -705,8 +705,8 @@ async function showServices() {
   // SH-25 Touch-Up Visit: flat price, so no "starting at".
   const touch = mine.find(function (s) { return /^Touch-Up Visit/.test(s.name); });
   if (touch) nails.push(serviceRow("Touch-Up Visit", money(touch.price) + " plus HST",
-    "Nails, eyes and ears between grooms" + (some ? ", normally " + from(some.alacarte != null ? some.alacarte : some.price) : "")
-    + ". For pets on a full-service annual schedule: one per grooming cycle. Separate from the VIP complimentary visit."));
+    "Nail trim and eye and ear cleaning between grooms, the same as the VIP complimentary visit" + (some ? ", normally " + from(some.alacarte != null ? some.alacarte : some.price) : "")
+    + ". For pets on a full-service annual schedule: one per grooming cycle. Extras such as brushing and combing are charged at their regular price."));
   const rowOf = function (s) { return serviceRow(s.name.replace(/^Feline /, "").replace(" (take home)", ""), from(s.price), SERVICE_ABOUT[s.name]); };
   const singles = mine.filter(function (s) { return s.category === "add_on" && !s.addOn; }).map(rowOf);
   const addOns = mine.filter(function (s) { return s.addOn; }).map(rowOf);
@@ -1981,7 +1981,7 @@ function showVipVisit() {
   if (!pet) { book.vip = null; location.hash = "screen-returning"; return; }
   book.pet = pet; book.service = book.vip.service; book.serviceName = "VIP complimentary visit: nails, eyes & ears"; book.flags = []; book.instant = null;
   box.replaceChildren(stepTitle(pet.name + "'s complimentary VIP visit"),
-    bookEl("p", "text-block", "Nails, eyes and ears, on us. It's our thank-you for keeping " + pet.name + "'s visits on schedule. Pick a time that suits you below."));
+    bookEl("p", "text-block", "Nail trim and eye and ear cleaning, on us. Extras are at their regular price. It's our thank-you for keeping " + pet.name + "'s visits on schedule. Pick a time that suits you below."));
   showTimes();
 }
 // ---------- SH-25 Touch-Up Visit: nails, eyes and ears between grooms, straight to the times ----------
@@ -1996,7 +1996,7 @@ function showTouchUpVisit() {
   if (!pet) { book.touchUp = null; drawStep(); return; }
   book.pet = pet; book.service = book.touchUp.service; book.serviceName = "Touch-Up Visit (nails, eyes, ears)"; book.flags = []; book.instant = null;
   box.replaceChildren(stepTitle(pet.name + "'s Touch-Up Visit"),
-    bookEl("p", "text-block", "Nails, eyes and ears between grooms, one per grooming cycle. Pick a time that suits you below."));
+    bookEl("p", "text-block", "Nail trim and eye and ear cleaning between grooms, one per grooming cycle. Extras are at their regular price. Pick a time that suits you below."));
   showTimes();
 }
 // ---------- Move an appointment: same pet and service, new time ----------
@@ -2105,7 +2105,7 @@ function drawStep() {
       // 109: same as last time (pinned) · 4 kinds of visit · not sure.
       items = Object.assign({}, VISIT_TYPES, { unsure: WANTS.unsure });
       if (pet.lastService) items = Object.assign({ same: { label: "Same as last time", sub: "Last time: " + pet.lastService + " (re-checked for today's weight and price)" } }, items);
-      if (touchUpReady(pet)) items = Object.assign({ touchup: { label: "Touch-Up Visit", sub: "Nails, eyes and ears between grooms" + (book.touchUpInfo.regular ? ", normally " + dollars(book.touchUpInfo.regular) : "") + ": " + dollars(book.touchUpInfo.price) + " plus HST, one per grooming cycle." } }, items);
+      if (touchUpReady(pet)) items = Object.assign({ touchup: { label: "Touch-Up Visit", sub: "Nail trim and eye and ear cleaning between grooms" + (book.touchUpInfo.regular ? ", normally " + dollars(book.touchUpInfo.regular) : "") + ": " + dollars(book.touchUpInfo.price) + " plus HST, one per grooming cycle." } }, items);
     }
     box.append(choiceButtons(items, function (key) {
       if (VISIT_OPTIONS[key]) {
@@ -3478,7 +3478,7 @@ async function showRewards() {
     card.append(top, body);
     body.append(paws, bookEl("p", "vip-lead", "Thank you for being such a wonderful part of our salon family."));
     // The complimentary nails, eyes & ears visit: one between grooms, for each pet (Ellice, Dec 14: "complimentary", not "free").
-    if ((r.pets || []).some((p) => p.free_visit === "ok") && r.service) body.append(bookEl("p", "vip-perk-line", "Your complimentary visit: nails, eyes and ears, on us."));
+    if ((r.pets || []).some((p) => p.free_visit === "ok") && r.service) body.append(bookEl("p", "vip-perk-line", "Your complimentary visit: nail trim and eye and ear cleaning, on us."));
     (r.pets || []).forEach(function (p) {
       if (p.free_visit === "ok" && r.service) {
         const b = bookEl("button", "pill rewards-free", "BOOK " + p.name.toUpperCase() + "'S COMPLIMENTARY VISIT");
