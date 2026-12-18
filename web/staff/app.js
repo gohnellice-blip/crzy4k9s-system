@@ -3267,6 +3267,9 @@ function drawReportBody() {
         ['HST on services and products', money(hstOnSales)], ['Fees collected (HST included)', money(s.fees)], ['Tips', money(s.tips)],
         ['Money in', money(mi.total), 'total']],
         n(s.not_split) ? s.not_split + ' payment(s) have no HST/tip split yet.' : null),
+      d.refunds && n(d.refunds.count) ? repCard('Refunds', [['Refunds given · ' + d.refunds.count, '−' + money(d.refunds.total)],
+        ['of which HST', '−' + money(d.refunds.hst)], ['of which tips', '−' + money(d.refunds.tips)],
+        ['Money in after refunds', money(mi.after_refunds), 'total']], 'Refunds count on the day they were given. Earlier days don\'t change.') : null,
       repCard('How clients paid', methods.map(([m, v]) => [(METHOD_WORD[m] || m) + ' · ' + v.count, money(v.total)])),
       repCard('By groomer', d.by_groomer.map((g) => [g.name + ' · ' + g.visits + ' visits', money(g.services)]), shareNote),
       kinds.length ? repCard('By service type', kinds.map(([k, v]) => [KIND_WORD[k] || k, money(v)]), 'Before HST. Visits imported from DaySmart have no menu link, so they show as "DaySmart or other".') : null,
@@ -3296,12 +3299,13 @@ function drawReportBody() {
         d.by_day.length ? 'Tap Payments to see each one.' : 'Nothing recorded for these dates.'));
   } else if (rep.tab === 'payments') {
     fill(body, el('p', { class: 'line' }, d.payments.length + ' payments, newest first. Tap one to open the visit.'),
-      ...d.payments.map((p) => el('button', { class: 'rep-pay', onclick: p.appointment_id ? () => openDetail(p.appointment_id) : null },
-        el('span', { class: 'rep-pay-top' }, el('strong', {}, (p.client || 'Client') + (p.groomer ? ' · ' + p.groomer : '')), el('strong', {}, money(p.amount))),
+      ...d.payments.map((p) => el('div', { class: 'rep-pay-wrap' }, el('button', { class: 'rep-pay' + (p.what === 'refund' ? ' refund' : ''), onclick: p.appointment_id ? () => openDetail(p.appointment_id) : null },
+        el('span', { class: 'rep-pay-top' }, el('strong', {}, (p.client || 'Client') + (p.groomer ? ' · ' + p.groomer : '')), el('strong', {}, smoney(p.amount))),
         el('span', { class: 'rep-pay-sub' }, [new Date(p.at).toLocaleString('en-CA', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
           METHOD_WORD[p.method] || p.method, p.what === 'visit' ? null : payWhat(p),
-          n(p.services) ? 'services ' + money(p.services) : null, n(p.products) ? 'products ' + money(p.products) : null,
-          n(p.fees) && p.what === 'visit' ? 'fees ' + money(p.fees) : null, 'HST ' + money(p.hst), n(p.tip) ? 'tip ' + money(p.tip) : null].filter(Boolean).join(' · ')))));
+          n(p.services) ? 'services ' + smoney(p.services) : null, n(p.products) ? 'products ' + smoney(p.products) : null,
+          n(p.fees) && p.what === 'visit' ? 'fees ' + money(p.fees) : null, 'HST ' + smoney(p.hst), n(p.tip) ? 'tip ' + smoney(p.tip) : null,
+          n(p.refunded) ? 'refunded ' + money(p.refunded) : null].filter(Boolean).join(' · '))), refundAction(p))));
   } else {
     fill(body, el('p', { class: 'line' }, 'Each file covers ' + rangeLabel(rep.from, rep.to) + '. CSV files open in Excel, Google Sheets or QuickBooks.'),
       el('button', { class: 'rep-dl', onclick: () => repDownload('summary') }, el('strong', {}, 'Summary for the accountant'), el('small', {}, 'Sales, HST, tips, payment types, by groomer, fees (CSV)')),
@@ -3312,7 +3316,56 @@ function drawReportBody() {
 }
 // CSV: quote every cell; a cell that starts with = + - @ gets a leading ' so a spreadsheet never runs it as a formula.
 // What a payment was for, in words (list and CSV).
-const payWhat = (p) => p.what === 'visit' ? 'Visit' : p.what === 'product_sale' ? 'Product sale (no visit)' : (FEE_WORD[p.what.slice(4)] || 'Fee') + ' paid on its own';
+const smoney = (x) => (Number(x) < 0 ? '−' + money(-Number(x)) : money(x));   // refunds show as −$17.95
+const payWhat = (p) => p.what === 'visit' ? 'Visit' : p.what === 'product_sale' ? 'Product sale (no visit)'
+  : p.what === 'refund' ? 'Refund' + (p.reason ? ': ' + p.reason : '') : (FEE_WORD[p.what.slice(4)] || 'Fee') + ' paid on its own';
+// ---------- ↩️ Refunds (SH-19 part 2, Dec 18): Shauntra and Ellice both. The money goes back on the TD terminal,
+// in cash or by e-Transfer; this records it. Never more than was paid; a reason is required. Same-day undo for mistakes.
+function refundAction(p) {
+  const isToday = isoDay(new Date(p.at)) === isoDay(new Date());
+  if (p.what === 'refund') return isToday && p.refund_id ? el('button', { class: 'link rep-pay-act', onclick: async (e) => {
+    if (!confirm('Undo this refund? Only today\'s refunds can be undone.')) return;
+    e.target.disabled = true;
+    const r = await db.rpc('staff_undo_refund', { p_refund: p.refund_id });
+    if (r.error) { toast('Could not undo: ' + (r.error.hint || r.error.message)); e.target.disabled = false; return; }
+    toast('Refund undone.'); drawReports(); } }, 'Undo refund (mistake)') : null;
+  if (!p.payment_id || Number(p.amount) - Number(p.refunded || 0) < 0.005) return null;
+  return el('button', { class: 'link rep-pay-act', onclick: () => openRefund(p) }, '↩️ Refund');
+}
+function openRefund(p) {
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  const left = Math.round((Number(p.amount) - Number(p.refunded || 0)) * 100) / 100;
+  const amount = el('input', { type: 'number', step: '0.01', min: '0.01', max: left.toFixed(2), value: left.toFixed(2) });
+  const reason = el('input', { placeholder: 'Why? (e.g. product leaked)', maxlength: '300' });
+  let method = PAY_METHODS.some(([v]) => v === p.method) ? p.method : 'debit';
+  const seg = el('div', { class: 'seg' }, ...PAY_METHODS.map(([v, t]) =>
+    el('button', { 'data-v': v, class: v === method ? 'on' : '', onclick: (e) => { method = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget); } }, t)));
+  const msg = el('p', { class: 'error' });
+  const go = el('button', { class: 'primary', onclick: async () => {
+    msg.textContent = '';
+    const amt = Number(amount.value);
+    if (!(amt > 0)) { msg.textContent = 'Type how much went back.'; return; }
+    if (amt > left + 0.004) { msg.textContent = 'Only ' + money(left) + ' of this payment is left to refund.'; return; }
+    if (!reason.value.trim()) { msg.textContent = 'Say why, in a few words.'; return; }
+    go.disabled = true;
+    const { error } = await db.rpc('staff_refund', { p_payment: p.payment_id, p_amount: amt, p_method: method, p_reason: reason.value.trim() });
+    if (error) { msg.textContent = 'Not recorded: ' + (error.hint || error.message); go.disabled = false; return; }
+    toast('Refund recorded.'); closeDetail(); drawReports();
+  } }, 'Record refund');
+  box.replaceChildren(el('div', { class: 'detail-card' },
+    el('div', { class: 'c-title' }, el('h2', {}, '↩️ Refund'), closeBtn()),
+    el('section', { class: 'd-box' },
+      el('div', { class: 'd-row' }, el('span', {}, (p.client || 'Client') + ' · ' + payWhat(p)), el('strong', {}, money(p.amount))),
+      el('p', { class: 'line' }, new Date(p.at).toLocaleString('en-CA', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+        + ' · ' + (METHOD_WORD[p.method] || p.method) + (Number(p.refunded) ? ' · already refunded ' + money(p.refunded) : ''))),
+    el('section', { class: 'd-box' },
+      el('p', { class: 'line' }, 'Give the money back first (TD terminal, cash or e-Transfer), then record it here. HST and tip come back in the same share as the payment.'),
+      el('label', { class: 'mini-label' }, 'Amount back (up to ' + money(left) + ')', amount),
+      el('p', { class: 'mini-label' }, 'How it went back'), seg,
+      el('label', { class: 'mini-label' }, 'Reason', reason)),
+    msg, go));
+}
 const csvCell = (v) => { let x = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(x) && isNaN(Number(x))) x = "'" + x; return '"' + x.replace(/"/g, '""') + '"'; };
 const csvAmt = (v) => Number(v || 0).toFixed(2);
 function repSummaryRows() {
@@ -3321,7 +3374,8 @@ function repSummaryRows() {
     ['Sales', 'Amount'], ['Services (before HST)', csvAmt(s.services)], ['Products (before HST)', csvAmt(s.products)],
     ['HST on services and products', csvAmt(n(s.hst) - n(s.hst_in_fees))], ['Fees collected (HST included)', csvAmt(s.fees)],
     ['HST inside fees', csvAmt(s.hst_in_fees)], ['HST collected (total)', csvAmt(s.hst)], ['Tips', csvAmt(s.tips)],
-    ['Money in', csvAmt(d.money_in.total)], ['Visits', s.visits], ['Product sales (no visit)', s.product_sales || 0], ['Payments', d.money_in.count], [],
+    ['Money in', csvAmt(d.money_in.total)], ['Refunds given', csvAmt(d.refunds?.total)], ['HST in refunds', csvAmt(d.refunds?.hst)],
+    ['Tips in refunds', csvAmt(d.refunds?.tips)], ['Money in after refunds', csvAmt(d.money_in.after_refunds ?? d.money_in.total)], ['Visits', s.visits], ['Product sales (no visit)', s.product_sales || 0], ['Payments', d.money_in.count], [],
     ['Payment type', 'Amount', 'Count'], ...Object.entries(d.money_in.by_method || {}).map(([m, v]) => [METHOD_WORD[m] || m, csvAmt(v.total), v.count]), [],
     ['Groomer', 'Services before HST', 'Tips', 'Visits'], ...d.by_groomer.map((g) => [g.name, csvAmt(g.services), csvAmt(g.tips), g.visits]), [],
     ['Service type', 'Before HST'], ...Object.entries(d.by_kind || {}).map(([k, v]) => [KIND_WORD[k] || k, csvAmt(v)]), [],
@@ -3344,8 +3398,8 @@ function repDownload(which) {
     ...d.payments.map((p) => { const at = new Date(p.at); return [isoDay(at), at.toLocaleTimeString('en-CA', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }),
       p.visit_at ? isoDay(new Date(p.visit_at)) : '', p.client || '', p.groomer || '', payWhat(p),
       METHOD_WORD[p.method] || p.method, csvAmt(p.services), csvAmt(p.products), csvAmt(p.fees), csvAmt(p.hst), csvAmt(p.tip), p.tip_typed ? 'yes' : 'no', csvAmt(p.amount)]; })];
-  else rows = [['Month', 'Services', 'Products', 'Fees (HST incl.)', 'HST', 'Tips', 'Money in (visits)'],
-    ...d.by_month.map((m) => [m.month, csvAmt(m.services), csvAmt(m.products), csvAmt(m.fees), csvAmt(m.hst), csvAmt(m.tips), csvAmt(m.received)])];
+  else rows = [['Month', 'Services', 'Products', 'Fees (HST incl.)', 'HST', 'Tips', 'Money in (payments)', 'Refunds given'],
+    ...d.by_month.map((m) => [m.month, csvAmt(m.services), csvAmt(m.products), csvAmt(m.fees), csvAmt(m.hst), csvAmt(m.tips), csvAmt(m.received), csvAmt(m.refunds)])];
   const csv = '\ufeff' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const a = el('a', { href: url, download: 'crzy4k9s-' + which + '-' + rep.from + '-to-' + rep.to + '.csv' });
