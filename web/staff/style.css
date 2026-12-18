@@ -834,7 +834,7 @@ body.detail-open .fab, body.urgent-open .fab, body.signed-out .fab { display: no
 .c-more-menu { position: absolute; right: 0; top: 46px; z-index: 5; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.15); width: 240px; }
 .c-pets { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
 .c-pet-chip { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 4px 12px; font: inherit; font-weight: 700; cursor: pointer; }
-.c-rounds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+.c-rounds { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 10px; }
 .c-round { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 1px solid #e5e1ee; background: #fff; border-radius: 14px; padding: 9px 2px; font: inherit; font-size: 12px; font-weight: 700; color: var(--ink); text-decoration: none; cursor: pointer; }
 .c-round span { font-size: 22px; line-height: 1; }
 .c-round.book { background: var(--red); color: #fff; border-color: var(--red); }
@@ -1137,3 +1137,12 @@ body.page-open { overflow: hidden; }
 .as-dot { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #d60613; color: #fff; font-weight: 700; font-size: 13px; flex: none; }
 .as-open { border-color: var(--ellice); color: var(--ellice); }
 .c-summary .as-doc .as-head h3 { font-size: 20px; }
+
+/* 🛍️ Sell a product (SH-19 part 1) */
+.sell-row { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.sell-line { display: flex; align-items: center; gap: 8px; }
+.sell-name { flex: 1; min-width: 0; }
+.sell-line .sell-price { width: 84px; margin: 0; }
+.sell-line .chip { min-width: 40px; }
+.sell-qty { min-width: 20px; text-align: center; }
+.sell-found { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
