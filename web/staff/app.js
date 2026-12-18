@@ -2218,6 +2218,9 @@ function editControls(a, pets) {
       el('button', { class: 'primary', onclick: () => {
         const pay = { amount: Number(amount.value), method, note: note.value || null };
         if (tip.value !== '') pay.tip = Number(tip.value);
+        // The tip can't be more than what was paid over the bill (stress test, Dec 18).
+        if (pay.tip > 0 && !gwOn.checked && pay.tip > pay.amount - billNow() + 0.004) {
+          msg.textContent = 'The tip (' + money(pay.tip) + ') is more than what was paid over the bill (' + money(billNow()) + '). Check the amount paid.'; return; }
         const args = { p_appointment: a.id, p_payments: [pay], p_fees: feeTicks.filter((t) => t.c.checked).map((t) => t.f.id) };
         if (gwOn.checked) {
           if (Number(gwPrice.value || 0) > fullSvc) { msg.textContent = 'Their price can\'t be more than the full price.'; return; }
@@ -3512,6 +3515,7 @@ async function openSell(client) {
     if (!items.length) { msg.textContent = 'Tap + on at least one product.'; return; }
     if (items.some((i) => 'price' in i && !i.reason)) { msg.textContent = 'Say why the price is different from the menu.'; return; }
     if (Number(amount.value) < bill() - 0.004) { msg.textContent = 'A product sale is paid in full: the total is ' + money(bill()) + '.'; return; }
+    if (tip.value !== '' && Number(tip.value) > Number(amount.value) - bill() + 0.004) { msg.textContent = 'The tip is more than what was paid over the total (' + money(bill()) + '). Check the amount paid.'; return; }
     const pay = { amount: Number(amount.value), method, note: note.value || null };
     if (tip.value !== '') pay.tip = Number(tip.value);
     go.disabled = true;
