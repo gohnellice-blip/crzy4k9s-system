@@ -1162,3 +1162,5 @@ body.page-open { overflow: hidden; }
 
 /* Gift cards (SH-19 part 3) */
 .gc-new { outline: 2px solid var(--accent, #2a7); }
+.gc-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.gc-actions button { flex: 1; }
