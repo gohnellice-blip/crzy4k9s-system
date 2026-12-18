@@ -1423,6 +1423,35 @@ button.link.kit-nav { color: var(--black); text-decoration: none; font-weight: 6
 @media (min-width: 700px) { .sheet::before { display: none; } }
 .sheet-head { position: sticky; top: -14px; z-index: 2; background: #fff; padding-top: 6px; }
 
+/* ---------- App-style forms (SH-29 stage C): grouped field cards, switches, pinned main button ---------- */
+.kit-fields { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin: 8px 0 12px; }
+.kit-fields > label.mini-label { display: block; margin: 0; padding: 10px 14px 6px; border-top: 1px solid var(--line); font-size: 12px; }
+.kit-fields > label.mini-label:first-child { border-top: 0; }
+.kit-fields > label.mini-label:focus-within { box-shadow: inset 4px 0 0 var(--red); background: #fcfcfd; }
+.sheet .kit-fields > label.mini-label :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), textarea),
+.sheet .kit-fields > label.mini-label :is(input, textarea):focus { display: block; width: 100%; min-height: 34px; margin: 2px 0 0; padding: 4px 0; border: 0; border-radius: 0;
+  background: transparent; box-shadow: none; outline: none; font-size: 16px; color: var(--black); text-transform: none; letter-spacing: 0; }
+label.check { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; padding: 6px 14px; margin: 8px 0;
+  background: #fff; border: 1px solid var(--line); border-radius: 14px; font-weight: 600; cursor: pointer; }
+label.check input[type=checkbox] { order: 2; appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 48px; height: 28px; margin: 0;
+  border-radius: 999px; background: #d4d4d8; transition: background .15s; cursor: pointer; }
+label.check input[type=checkbox]::before { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s; }
+label.check input[type=checkbox]:checked { background: var(--red); }
+label.check input[type=checkbox]:checked::before { transform: translateX(20px); }
+label.check input[type=checkbox]:focus-visible { outline: 2px solid var(--black); outline-offset: 2px; }
+.kit-foot { position: sticky; bottom: -22px; z-index: 2; background: #fff; margin: 14px -16px -22px; padding: 10px 16px 16px; border-top: 1px solid var(--line); }
+.kit-foot .error:empty { display: none; }
+.kit-foot .error { margin: 0 0 8px; }
+.kit-foot .primary { width: 100%; min-height: 50px; margin: 0; font-family: "Fredoka", system-ui, sans-serif; font-weight: 700; font-size: 17px; }
+/* ---------- In-app "Are you sure?" and notice cards (SH-29 stage B) ---------- */
+.ask-back { z-index: 300; }
+.ask-card { max-width: 460px; padding: 18px 18px 22px; }
+.ask-title { font-family: "Fredoka", system-ui, sans-serif; font-weight: 600; font-size: 20px; line-height: 1.25; margin: 4px 0 8px; color: var(--black); }
+.ask-body { margin: 0 0 16px; color: var(--muted); font-size: 15px; line-height: 1.45; white-space: pre-wrap; }
+.ask-btns { display: grid; gap: 8px; margin-top: 6px; }
+.ask-btns button { width: 100%; min-height: 50px; margin: 0; font-family: "Fredoka", system-ui, sans-serif; font-weight: 700; font-size: 16px; border-radius: 14px; }
+.ask-btns .secondary { background: #fff; color: var(--black); border: 1.5px solid var(--black); box-shadow: none; }
 /* ---------- App-style kit, stage D (SH-29, Ellice OK'd Dec 18): Edit visit's change panels ---------- */
 /* The panel under the Edit visit buttons is a white card like the rest of the kit, its heading uses the brand font,
    and its own Save is the one red button on screen (Done stays outlined). Look only. */
