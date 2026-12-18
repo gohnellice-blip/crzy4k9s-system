@@ -700,6 +700,11 @@ async function showServices() {
   const some = mine.find(function (s) { return s.family === "then_some"; });
   if (some) nails.push(serviceRow("Nail Trim and Then Some", from(some.alacarte != null ? some.alacarte : some.price),
     "Nails, eyes and ears. On an annual schedule: " + from(some.price) + "."));
+  // SH-25 Touch-Up Visit: flat price, so no "starting at".
+  const touch = mine.find(function (s) { return /^Touch-Up Visit/.test(s.name); });
+  if (touch) nails.push(serviceRow("Touch-Up Visit", money(touch.price) + " plus HST",
+    "Nails, eyes and ears between grooms" + (some ? ", normally " + from(some.alacarte != null ? some.alacarte : some.price) : "")
+    + ". For pets on a full-service annual schedule: one per grooming cycle. Separate from the VIP complimentary visit."));
   const rowOf = function (s) { return serviceRow(s.name.replace(/^Feline /, "").replace(" (take home)", ""), from(s.price), SERVICE_ABOUT[s.name]); };
   const singles = mine.filter(function (s) { return s.category === "add_on" && !s.addOn; }).map(rowOf);
   const addOns = mine.filter(function (s) { return s.addOn; }).map(rowOf);
@@ -2098,7 +2103,7 @@ function drawStep() {
       // 109: same as last time (pinned) · 4 kinds of visit · not sure.
       items = Object.assign({}, VISIT_TYPES, { unsure: WANTS.unsure });
       if (pet.lastService) items = Object.assign({ same: { label: "Same as last time", sub: "Last time: " + pet.lastService + " (re-checked for today's weight and price)" } }, items);
-      if (touchUpReady(pet)) items = Object.assign({ touchup: { label: "Touch-Up Visit", sub: "Nails, eyes and ears between grooms: " + dollars(book.touchUpInfo.price) + " plus HST." } }, items);
+      if (touchUpReady(pet)) items = Object.assign({ touchup: { label: "Touch-Up Visit", sub: "Nails, eyes and ears between grooms" + (book.touchUpInfo.regular ? ", normally " + dollars(book.touchUpInfo.regular) : "") + ": " + dollars(book.touchUpInfo.price) + " plus HST, one per grooming cycle." } }, items);
     }
     box.append(choiceButtons(items, function (key) {
       if (VISIT_OPTIONS[key]) {

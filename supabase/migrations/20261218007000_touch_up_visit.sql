@@ -5,6 +5,7 @@
 --   * Clients book it online straight to the times, like the VIP visit; it books instantly.
 --   * Staff can book it for any pet (staff can override anything).
 --   * "Nail Trim and Then Some" is unchanged. The VIP complimentary visit is unchanged.
+--   * Breath Spray is for dogs only (Ellice, Dec 18: the spray isn't made for cats).
 -- Visits already booked are not touched. Safe to run twice.
 
 -- 1. The menu item. Same length as Then Some; same groomers as Then Some.
@@ -72,6 +73,9 @@ begin
   if c.id is null then return jsonb_build_object('ok', false, 'error', 'notfound'); end if;
   return jsonb_build_object('ok', true, 'service', private.touch_up_service(),
     'price', (select base_price from public.services where id = private.touch_up_service()),
+    -- What nails, eyes and ears cost on their own (Then Some, not on a schedule), for "normally $X".
+    'regular', (select coalesce(alacarte_price, base_price) from public.services
+                 where active and name ilike 'Nail Trim and Then Some%' order by sort_order limit 1),
     'pets', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'status', private.touch_up_status(p.id))
                                        order by p.name)
                         from public.pets p where p.client_id = c.id and p.status = 'active' and p.merged_into is null), '[]'::jsonb));
@@ -107,3 +111,8 @@ begin
   execute def;
 end
 $patch$;
+
+-- 5. Breath Spray: dogs only (Ellice, Dec 18). Cats no longer see it on the menu or can book it.
+update public.services set species = 'dog' where name = 'Breath Spray' and species <> 'dog';
+delete from public.service_staff ss using public.services s
+ where ss.service_id = s.id and s.name = 'Breath Spray' and ss.pet_species = 'cat';

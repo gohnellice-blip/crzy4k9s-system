@@ -94,3 +94,7 @@ insert into public.appointment_items (appointment_id, pet_id, service_id, descri
 select v.id, '20000000-0000-0000-0000-000000025a01', s.id, s.name, 99 from v, public.services s where s.name = 'Full Service, up to 20 lb';
 select pg_temp.check('after the next groom, a new Touch-Up opens',
   private.touch_up_status('20000000-0000-0000-0000-000000025a01') = 'ok');
+select pg_temp.check('Breath Spray is dogs only, with no cat groomer',
+  (select species from public.services where name = 'Breath Spray') = 'dog'
+  and not exists (select 1 from public.service_staff ss join public.services s on s.id = ss.service_id
+                   where s.name = 'Breath Spray' and ss.pet_species = 'cat'));
