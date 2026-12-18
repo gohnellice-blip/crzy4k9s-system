@@ -54,7 +54,7 @@ select pg_temp.check('"No record" leaves it unverified', private.rabies_state((s
 
 -- Valid only until before the visit: expired for that visit.
 select public.staff_rabies_verify((select id from rv_pet), 'verified', 'certificate_photo', current_date + 2);
-select pg_temp.check('Runs out before the visit = expired for it', private.rabies_state((select id from rv_pet), current_date + 5) = 'expired');
+select pg_temp.check('Runs out before the visit = expired for it (first visit since = grace, SH-8)', private.rabies_state((select id from rv_pet), current_date + 5) = 'expired_grace');
 select pg_temp.check('Verified today', private.rabies_state((select id from rv_pet)) = 'verified');
 
 -- Verified properly.
