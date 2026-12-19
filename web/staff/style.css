@@ -1471,3 +1471,8 @@ body.accountant .page { bottom: 0; }
   border: 1px solid var(--line, #ddd); border-radius: 12px; background: #fff; font-size: 14px; }
 .acct-link { display: flex; gap: 8px; }
 .acct-link input { flex: 1; min-width: 0; }
+/* Annual schedule builder: one row per pet (tick + service) */
+.plan-pet { display: grid; gap: 4px; margin-bottom: 6px; }
+.plan-pet label.check { margin: 0; }
+.rc-card { grid-template-columns: minmax(0, 1fr); }   /* long rows (date + Remove) can't push the card wider than the screen */
+.plan-row input.plan-time { min-width: 0; }
