@@ -3036,7 +3036,7 @@ function makeDraggable(blockEl, a, scroller) {
   const move = (x, y) => {
     const dy = y - startY;
     shiftMin = Math.round(dy / pxPerMin / 15) * 15;
-    const minStart = OPEN_HOUR * 60, maxStart = CLOSE_HOUR * 60 - 15;
+    const minStart = VIEW_START * 60, maxStart = VIEW_END * 60 - 15;
     shiftMin = Math.max(minStart - startMins, Math.min(maxStart - startMins, shiftMin));
     blockEl.style.top = (origTop + shiftMin * pxPerMin) + 'px';
     const col = colOf(x, y);
@@ -3431,10 +3431,11 @@ async function book(startIso, button, msg, typed, rabiesReason) {
 }
 
 // ---------- timeline view: the day at a glance, one column per groomer ----------
+// Available hours stay 9 AM to 8 PM (OPEN_HOUR/CLOSE_HOUR). The Day grid shows more than that, 7 AM to 9 PM
+// (Dec 19, Ellice: "we do sometimes use that space to book"). The extra hours are shaded as outside available hours;
+// a visit there still shows in its real place, and dragging a visit there works with the usual "outside the rules" warning.
 const OPEN_HOUR = 9, CLOSE_HOUR = 20, PX_PER_HOUR = 56;
-// Day grid (Dec 18, Ellice): a shaded half hour above opening and below closing, so a 9:00 visit or the last hour
-// never looks cut off. Only looks: times, dragging and booking still stop at opening and closing.
-const GRID_PAD = PX_PER_HOUR / 2;
+const VIEW_START = 7, VIEW_END = 21;
 // The day opens on the hour grid, one column per groomer, like DaySmart (audit plan stage 7, Dec 11).
 // Once per device: switch to the grid; after that whatever they pick last is remembered.
 if (saved('gridDefault', '') !== '1') { remember('view', 'timeline'); remember('dayView', 'timeline'); remember('gridDefault', '1'); }
@@ -4468,16 +4469,20 @@ function drawTimeline(rows) {
   const laneOf = (a, name) => name;
   const order = (n) => (n === 'Shauntra' ? 0 : n === 'Ellice' ? 1 : 3);
   people.sort((x, y) => order(x) - order(y) || x.localeCompare(y));
-  const height = (CLOSE_HOUR - OPEN_HOUR) * PX_PER_HOUR;
+  const height = (VIEW_END - VIEW_START) * PX_PER_HOUR;
+  const yOf = (h) => (h - VIEW_START) * PX_PER_HOUR;
   const grid = 'grid-template-columns: 52px repeat(' + people.length + ', minmax(0, 1fr))';
   const hours = el('div', { class: 'tl-hours', style: 'height:' + height + 'px' });
-  for (let h = OPEN_HOUR; h <= CLOSE_HOUR; h++) {
-    hours.append(el('span', { style: 'top:' + ((h - OPEN_HOUR) * PX_PER_HOUR) + 'px' }, (h % 12 || 12) + (h < 12 ? ' AM' : ' PM')));
+  for (let h = VIEW_START; h <= VIEW_END; h++) {
+    hours.append(el('span', { class: h < OPEN_HOUR || h > CLOSE_HOUR ? 'off' : '', style: 'top:' + yOf(h) + 'px' }, (h % 12 || 12) + (h < 12 ? ' AM' : ' PM')));
   }
   const dragBlocks = [];
   const cols = people.map((name) => {
     const col = el('div', { class: 'tl-col', 'data-name': name, style: 'height:' + height + 'px' });
-    for (let h = OPEN_HOUR; h < CLOSE_HOUR; h++) col.append(el('div', { class: 'tl-line', style: 'top:' + ((h - OPEN_HOUR) * PX_PER_HOUR) + 'px' }));
+    // Shaded = outside available hours (still usable when we choose to book there).
+    if (OPEN_HOUR > VIEW_START) col.append(el('div', { class: 'tl-closed', style: 'top:0;height:' + yOf(OPEN_HOUR) + 'px' }));
+    if (VIEW_END > CLOSE_HOUR) col.append(el('div', { class: 'tl-closed', style: 'top:' + yOf(CLOSE_HOUR) + 'px;height:' + (height - yOf(CLOSE_HOUR)) + 'px' }));
+    for (let h = VIEW_START; h < VIEW_END; h++) col.append(el('div', { class: 'tl-line', style: 'top:' + yOf(h) + 'px' }));
     // Visits that overlap sit side by side (like DaySmart), not on top of each other.
     const here = rows.filter((a) => a.appointment_staff.some((s) => laneOf(a, s.staff?.display_name || 'Groomer') === name));
     const side = new Map(); const ends = [];
@@ -4490,7 +4495,7 @@ function drawTimeline(rows) {
     for (const a of rows) {
       const mine = a.appointment_staff.find((s) => laneOf(a, s.staff?.display_name || 'Groomer') === name);
       if (!mine) continue;
-      const top = Math.max(0, (hourOf(a.starts_at) - OPEN_HOUR) * PX_PER_HOUR);
+      const top = Math.max(0, yOf(hourOf(a.starts_at)));
       const h = Math.max(22, (hourOf(a.ends_at) - hourOf(a.starts_at)) * PX_PER_HOUR - 2);
       const state = mine.actual_end ? ' done' : mine.actual_start ? ' running' : '';
       const pets = [...new Set(a.appointment_items.map((i) => petLabel(i.pets)))].filter(Boolean).join(', ');
@@ -4508,7 +4513,7 @@ function drawTimeline(rows) {
       col.append(blockEl); dragBlocks.push([blockEl, a]);
     }
     for (const t of personalToday.filter((x) => (x.staff?.display_name || 'Groomer') === name)) {
-      const top = Math.max(0, (hourOf(t.starts_at) - OPEN_HOUR) * PX_PER_HOUR);
+      const top = Math.max(0, yOf(hourOf(t.starts_at)));
       const h = Math.max(22, (hourOf(t.ends_at) - hourOf(t.starts_at)) * PX_PER_HOUR - 2);
       col.append(el('div', { class: 'tl-block personal k-' + blockKind(t), style: 'top:' + top + 'px;height:' + h + 'px' },
         el('strong', {}, timeFmt.format(new Date(t.starts_at)) + ' ' + KINDS[blockKind(t)].label), el('span', {}, t.reason || '')));
@@ -4517,22 +4522,22 @@ function drawTimeline(rows) {
   });
   // The "now" line across every column (today only); the grid scrolls to it when the day first opens.
   const nowH = hourOf(new Date().toISOString());
-  const showNow = day === todayInToronto() && nowH >= OPEN_HOUR && nowH <= CLOSE_HOUR;
-  const nowTop = (nowH - OPEN_HOUR) * PX_PER_HOUR;
-  const body = el('div', { class: 'tl-body', style: grid + ';--tl-pad:' + GRID_PAD + 'px' }, hours, ...cols,
-    showNow ? el('div', { class: 'tl-now', style: 'top:' + (nowTop + GRID_PAD) + 'px', 'aria-label': 'Now' }, el('span', {}, timeFmt.format(new Date()).replace(/\s?[ap]\.m\./i, ''))) : null);
+  const showNow = day === todayInToronto() && nowH >= VIEW_START && nowH <= VIEW_END;
+  const nowTop = yOf(nowH);
+  const body = el('div', { class: 'tl-body', style: grid }, hours, ...cols,
+    showNow ? el('div', { class: 'tl-now', style: 'top:' + nowTop + 'px', 'aria-label': 'Now' }, el('span', {}, timeFmt.format(new Date()).replace(/\s?[ap]\.m\./i, ''))) : null);
   const scroller = el('div', { class: 'tl-scroll' }, body);
   for (const [b, a] of dragBlocks) makeDraggable(b, a, scroller);
   const keepTop = box.querySelector('.tl-scroll')?.scrollTop;
   box.replaceChildren(
     el('div', { class: 'tl-head', style: grid }, el('span'), ...people.map((n) => el('span', { class: n === 'Shauntra' ? 'shauntra' : n === 'Ellice' ? 'ellice' : '' }, n))),
     scroller);
-  // First time this day is drawn: jump to now (today) or to the first visit; the 1-minute refresh keeps your place.
+  // First time this day is drawn: jump to now (today), else to the first visit, else to opening (9 AM);
+  // the 1-minute refresh keeps your place. Scroll up for the early hours.
   if (gridScrolledFor !== day) {
     gridScrolledFor = day;
-    const firstTop = rows.length ? Math.min(...rows.map((a) => (hourOf(a.starts_at) - OPEN_HOUR) * PX_PER_HOUR)) : 0;
-    // (the first visit keeps the half-hour buffer's worth of space above it)
-    scroller.scrollTop = Math.max(0, showNow ? nowTop + GRID_PAD - PX_PER_HOUR * 0.75 : firstTop);
+    const firstTop = rows.length ? Math.min(yOf(OPEN_HOUR), ...rows.map((a) => yOf(hourOf(a.starts_at)))) : yOf(OPEN_HOUR);
+    scroller.scrollTop = Math.max(0, (showNow ? nowTop : firstTop) - PX_PER_HOUR * 0.5);
   } else if (keepTop != null) scroller.scrollTop = keepTop;
 }
 let gridScrolledFor = null;
