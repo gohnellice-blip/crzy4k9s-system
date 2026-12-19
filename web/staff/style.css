@@ -1348,14 +1348,14 @@ html, body { overscroll-behavior-x: none; }
 .slide-fade { animation: cal-in-fade .22s ease-out; }
 @media (prefers-reduced-motion: reduce) { .slide-next, .slide-prev, .slide-fade { animation: none; } }
 
-/* Day grid buffer (Dec 18, Ellice): a shaded half hour above opening and below closing (size set in app.js GRID_PAD),
-   so the first and last hour never look cut off. Shaded like DaySmart's closed hours, but much less of it. */
-.tl-body .tl-hours, .tl-body .tl-col { margin: var(--tl-pad, 0) 0; }
-.tl-body .tl-col::before, .tl-body .tl-col::after { content: ""; position: absolute; left: 0; right: 0; height: var(--tl-pad, 0); pointer-events: none;
+/* Day grid (Dec 19, Ellice): shows 7 AM to 9 PM. The hours outside available hours (before 9 AM, after 8 PM)
+   are shaded like DaySmart's closed hours; visits booked there still show on top of the shading. */
+.tl-closed { position: absolute; left: 0; right: 0; pointer-events: none;
   background: repeating-linear-gradient(135deg, #ececf1, #ececf1 6px, #f4f4f7 6px, #f4f4f7 12px); }
-.tl-body .tl-col::before { bottom: 100%; border-radius: 12px 12px 0 0; }
-.tl-body .tl-col::after { top: 100%; border-radius: 0 0 12px 12px; }
-.tl-body .tl-col { border-radius: 0; }
+.tl-col > .tl-closed:first-child { border-radius: 12px 12px 0 0; }
+.tl-col > .tl-closed + .tl-closed { border-radius: 0 0 12px 12px; }
+.tl-hours span.off { opacity: .6; }
+.tl-body { padding-bottom: 8px; }
 
 /* Visit pop-up: Edit · Contact · Cash out · Notes are the main row; Move, Cancel and the rest sit below, smaller. */
 .sheet-main { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; grid-auto-columns: 1fr; display: grid; }
