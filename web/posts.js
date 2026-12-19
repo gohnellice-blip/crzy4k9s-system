@@ -22,6 +22,103 @@
 //   imageCat / imageDog: { src, alt } a different banner photo for that side
 
 const POSTS = [
+  // Dec 19: cat panting post (her answers Dec 19). Sources: /mnt/project-files/drafts/cat_panting_post_draft_2026-12-19.md
+  {
+    "title": "When a cat pants, we stop",
+    "date": "2026-12-19",
+    "tags": [
+      "Cat Grooming",
+      "Informative"
+    ],
+    "keywords": "panting pant open mouth breathing stress breaks overheating heat matting pelt dryer vet emergency",
+    "image": "images/c-drying.webp",
+    "imageKind": "cat",
+    "imageAlt": "A relaxed long-haired cat with eyes closed, being dried by hand",
+    "body": [
+      {
+        "p": "Dogs pant all the time. Cats don't. A healthy cat breathes through their nose, and you usually can't see or hear them breathing unless you look very closely."
+      },
+      {
+        "p": "So when a cat opens their mouth and pants, it means something."
+      },
+      {
+        "h": "Why cats pant"
+      },
+      {
+        "p": "Veterinary sources list a short set of reasons:"
+      },
+      {
+        "list": [
+          "Stress or fear. Car rides, vet visits and grooming can all set it off.",
+          "Overheating.",
+          "Hard play. Cats pant far less readily than dogs, but it can happen.",
+          "Pain or a medical problem, including heart and breathing conditions. Only a vet can tell these apart."
+        ]
+      },
+      {
+        "p": "One thing that isn't panting: the Flehmen response. That's when a cat opens their mouth for a few seconds to take in a smell. It's brief and completely normal."
+      },
+      {
+        "h": "Why it's a full stop for us"
+      },
+      {
+        "p": "Whatever the reason, a panting cat is telling us they've reached their limit. So the moment Shauntra sees it, everything stops. No combing, no clippers, no \"just one more minute.\""
+      },
+      {
+        "p": "The cat gets a quiet break to catch their breath, at their own pace. We only carry on once their breathing is back to normal and they're relaxed again. If that takes several breaks, it takes several breaks."
+      },
+      {
+        "img": "images/c-wrapped.webp",
+        "alt": "A freshly bathed cat wrapped snugly in a towel, whiskers forward"
+      },
+      {
+        "p": "If a cat doesn't settle, we stop for the day and call you, and we'll suggest a check with your vet. Their safety comes before finishing the groom."
+      },
+      {
+        "p": "Because overheating is one cause of panting, drying gets extra care. We use specialized dryers that monitor temperature and have many safety features. A cat is never left unattended with a dryer, and most of the drying is done by hand by Shauntra."
+      },
+      {
+        "h": "Where we see it most"
+      },
+      {
+        "p": "Panting is most likely during the hardest grooms: heavy matting and pelt removal. A matted coat pulls on the skin and can be very sore underneath, and every cat handles that differently. These grooms are demanding and carry a real risk of injury, so Shauntra watches every breath."
+      },
+      {
+        "p": "For some of these grooms, Ellice works alongside her. That isn't just an extra pair of hands to hold the cat. It's another set of experienced, trained hands, helping as well as holding, so the work stays as gentle and safe as possible. Shauntra rarely needs help with cats, and she could do it on her own. We do it because it's in the best interest of the cat on the table. It's also why we can't have an owner hold for us: these grooms need trained hands."
+      },
+      {
+        "p": "The best fix is never needing a groom like that. Read Matting isn't a length problem.",
+        "linkText": "Matting isn't a length problem",
+        "linkPost": "Matting isn't a length problem"
+      },
+      {
+        "p": "Cats on a regular schedule stay comfortable, and their visits stay calm and predictable. See How often should my cat be groomed?",
+        "linkText": "How often should my cat be groomed?",
+        "linkPost": "How often should my {pet} be groomed?"
+      },
+      {
+        "h": "At home"
+      },
+      {
+        "p": "If your cat pants after hard play or on a hot day, let them rest somewhere cool and quiet. It should settle once they calm down."
+      },
+      {
+        "p": "Call your vet right away if:"
+      },
+      {
+        "list": [
+          "the panting starts suddenly, with no obvious reason",
+          "it doesn't stop once your cat has rested and calmed down",
+          "their gums look pale, white, blue, grey or yellow",
+          "they're also coughing or gagging, or they collapse",
+          "they pant or cry in the litter box"
+        ]
+      },
+      {
+        "p": "We're groomers, not vets. When it comes to breathing, don't wait and see: call your vet."
+      }
+    ]
+  },
   // SH-24 (Dec 18). DOGS banner = Bruiser at the window. A second Bruiser photo for inside the post is still to come:
   // add images/d-bruiser.webp and remove "placeholder" on the photo below (hidden until then).
   {
