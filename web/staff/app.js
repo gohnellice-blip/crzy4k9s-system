@@ -2799,7 +2799,55 @@ function manageControls(a) {
         p.pass_available ? 'Confirm cancel: VIP pass, no fee' : 'Confirm cancel' + (Number(p.fee_amount) > 0 ? ': ' + money(p.fee_amount) + ' fee' : '')),
       // "Charge the fee instead" (Ellice, Dec 11): keep the client's once-a-year pass for something bigger.
       p.pass_available ? el('button', { class: 'link', onclick: () => go(false) }, 'Charge the fee instead (' + money(p.full_fee) + ')') : null,
+      // Ellice, Dec 18: an easy, recorded way to be kind, and a way to say the salon is the one cancelling.
+      Number(p.full_fee) > 0 ? el('button', { class: 'secondary', onclick: () => noFeePanel('cancel', toldAt) }, 'No fee this time') : null,
+      el('button', { class: 'secondary', onclick: () => byUsPanel() }, 'We are cancelling'),
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Keep it'), msg));
+  }
+  // "No fee this time": pick a reason, it is saved with the waived fee so the client's history shows it.
+  const NO_FEE_REASONS = ['Pet\'s health or surgery', 'Client ill', 'Family emergency', 'Weather', 'Other'];
+  function noFeePanel(kind, toldAt) {
+    const msg = el('p', { class: 'error' });
+    const pick = segPick(NO_FEE_REASONS.map((r) => [r, r]), NO_FEE_REASONS[0]);
+    const more = el('input', { placeholder: 'Anything to add (optional)' });
+    let busy = false;
+    panel.replaceChildren(el('div', { class: 'confirm' },
+      el('strong', {}, 'No fee this time'),
+      el('p', { class: 'muted' }, kind === 'cancel'
+        ? 'The visit is cancelled with no fee. The reason is saved on the client\'s file. A VIP pass is not used up.'
+        : 'The visit is marked as a no-show with no fee. The reason is saved on the client\'s file. No text is sent.'),
+      pick.node, more,
+      el('button', { class: 'secondary', onclick: async () => {
+        if (busy) return; busy = true;
+        const why = pick.value + (more.value.trim() ? ': ' + more.value.trim() : '');
+        const alone = kind === 'cancel' ? await leftAlone(a.id) : [];
+        const r = kind === 'cancel'
+          ? await db.rpc('staff_cancel_no_fee', { p_appointment: a.id, p_why: why, p_told_at: toldAt || null })
+          : await db.rpc('staff_no_show_no_fee', { p_appointment: a.id, p_why: why });
+        busy = false;
+        if (r.error) { msg.textContent = r.error.message; return; }
+        doneWithWarning(alone);
+      } }, kind === 'cancel' ? 'Cancel the visit, no fee' : 'Mark no-show, no fee'),
+      el('button', { class: 'link', onclick: () => (kind === 'cancel' ? showCancel(toldAt) : showNoShow()) }, 'Back'), msg));
+  }
+  // "We are cancelling": never a fee, never counts against the client, their price and VIP streak are kept.
+  function byUsPanel() {
+    const msg = el('p', { class: 'error' });
+    const why = el('input', { placeholder: 'Reason for your own records (optional)' });
+    let busy = false;
+    panel.replaceChildren(el('div', { class: 'confirm' },
+      el('strong', {}, 'We are cancelling'),
+      el('p', { class: 'muted' }, 'No fee, and it never counts against the client. If they rebook within 3 weeks, their price and VIP streak stay as they were. No automatic text is sent, so let them know yourself.'),
+      why,
+      el('button', { class: 'secondary', onclick: async () => {
+        if (busy) return; busy = true;
+        const alone = await leftAlone(a.id);
+        const r = await db.rpc('staff_cancel_by_us', { p_appointment: a.id, p_why: why.value.trim() || null });
+        busy = false;
+        if (r.error) { msg.textContent = r.error.message; return; }
+        doneWithWarning(alone);
+      } }, 'Cancel the visit, no fee'),
+      el('button', { class: 'link', onclick: () => showCancel() }, 'Back'), msg));
   }
   // Late arrival policy (+ HST since 101): 10+ min late without letting us know -> $20. 20+ min late: $20 if we fit them in
   // (even if they let us know), or a 50% late cancellation if we can't.
@@ -2838,6 +2886,7 @@ function manageControls(a) {
         closeDetail(); load();
       } }, '⭐ They got back to us today: use the VIP pass, no fee') : null,
       passReady ? el('p', { class: 'muted' }, 'VIP pass: once a year, one late cancellation OR one no-show where they get back to us the same day.') : null,
+      el('button', { class: 'secondary', onclick: () => noFeePanel('noshow') }, 'No fee this time'),
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'), msg));
   }
   // Opened from the visit sheet's Move / Cancel / No-show / Late: open that panel straight away.
