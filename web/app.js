@@ -49,7 +49,10 @@ async function callSystem(name, args, timeoutMs) {
   };
   if (timeoutMs) options.signal = AbortSignal.timeout(timeoutMs);
   const response = await fetch(SUPABASE_URL + "/rest/v1/rpc/" + name, options);
-  return await response.json();
+  const answer = await response.json();
+  // Two people picking the same time at the same moment: the database keeps one. Treat the other as "just taken".
+  if (answer && answer.code === "23P01") return { ok: false, error: "taken" };
+  return answer;
 }
 
 // Shown by the browser if a client skips a "pick at least one" group.
