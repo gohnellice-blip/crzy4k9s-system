@@ -5,6 +5,17 @@ create or replace function pg_temp.check(label text, ok boolean) returns void la
 reset role;
 insert into public.clients (id, first_name, phone, email, address, alternate_contact, link_code)
 values ('10000000-0000-0000-0000-0000000000c3', 'Mover', '905-555-0193', 'm@x.ca', '4 Main St, Holland Landing ON L9N 1A1', 'Sam, 905-555-0100', 'MOVERS2345');
+-- The one-time courtesy (first short-notice change in 12 months) is already used by these clients,
+-- so the checks below still test the fee rules themselves.
+insert into public.appointments (client_id, starts_at, ends_at, status, source, allow_overlap)
+select c, now() - interval '90 days', now() - interval '90 days' + interval '1 hour', 'cancelled', 'staff', true
+  from unnest(array['10000000-0000-0000-0000-0000000000c3']::uuid[]) c;
+insert into public.visit_changes (appointment_id, client_id, kind, at, notice_hours, source)
+select a.id, a.client_id, 'moved', now() - interval '92 days', 10, 'staff' from public.appointments a
+ where a.client_id = any(array['10000000-0000-0000-0000-0000000000c3']::uuid[]) and a.status = 'cancelled' and a.source = 'staff' and a.starts_at < now() - interval '80 days';
+insert into public.balances (client_id, appointment_id, kind, amount, status, reason, resolved_at)
+select a.client_id, a.id, 'cancellation_fee', 1, 'waived', 'One-time courtesy: used earlier (test set-up)', now() from public.appointments a
+ where a.client_id = any(array['10000000-0000-0000-0000-0000000000c3']::uuid[]) and a.status = 'cancelled' and a.source = 'staff' and a.starts_at < now() - interval '80 days';
 insert into public.pets (id, client_id, name, species, breed, weight_lbs, age_note) values
   ('20000000-0000-0000-0000-0000000000c3', '10000000-0000-0000-0000-0000000000c3', 'Milo', 'dog', 'Beagle', 20, '3 years');
 insert into public.pet_health (pet_id, vet_clinic, rabies_status) values ('20000000-0000-0000-0000-0000000000c3', 'HLAH', 'vaccinated');
@@ -54,7 +65,7 @@ select pg_temp.check('moved to an open time', (select (r ->> 'ok')::boolean and 
 reset role;
 select pg_temp.check('the same appointment moved (not cancelled), and staff can see it',
   (select count(*) = 1 and bool_and(a.starts_at <> appt.starts_at and a.status = 'booked') from public.appointments a, appt
-    where a.client_id = '10000000-0000-0000-0000-0000000000c3' and a.status <> 'done')
+    where a.client_id = '10000000-0000-0000-0000-0000000000c3' and a.status <> 'done' and a.starts_at > now() - interval '80 days')   -- not the courtesy set-up row
   and exists (select 1 from public.requests where client_id = '10000000-0000-0000-0000-0000000000c3' and details ->> 'summary' like 'Moved from %'));
 -- Short notice: needs the fee acknowledged, and goes to staff.
 update public.appointments set starts_at = now() + interval '20 hours', ends_at = now() + interval '21 hours'

@@ -7,6 +7,17 @@ insert into public.clients (id, first_name, phone, email, address, link_code) va
   ('10000000-0000-0000-0000-0000000093a1', 'TEST Vippy', '905-555-0931', 'v1@x.ca', '1 Main St, Holland Landing ON L9N 1A1', 'VIPPY93001'),
   ('10000000-0000-0000-0000-0000000093a2', 'TEST Mover', '905-555-0932', 'v2@x.ca', '2 Main St, Holland Landing ON L9N 1A1', 'VIPPY93002'),
   ('10000000-0000-0000-0000-0000000093a3', 'TEST Plain', '905-555-0933', 'v3@x.ca', '3 Main St, Holland Landing ON L9N 1A1', 'VIPPY93003');
+-- The one-time courtesy (first short-notice change in 12 months) is already used by these clients,
+-- so the checks below still test the fee rules themselves.
+insert into public.appointments (client_id, starts_at, ends_at, status, source, allow_overlap)
+select c, now() - interval '90 days', now() - interval '90 days' + interval '1 hour', 'cancelled', 'staff', true
+  from unnest(array['10000000-0000-0000-0000-0000000093a1', '10000000-0000-0000-0000-0000000093a2', '10000000-0000-0000-0000-0000000093a3']::uuid[]) c;
+insert into public.visit_changes (appointment_id, client_id, kind, at, notice_hours, source)
+select a.id, a.client_id, 'moved', now() - interval '92 days', 10, 'staff' from public.appointments a
+ where a.client_id = any(array['10000000-0000-0000-0000-0000000093a1', '10000000-0000-0000-0000-0000000093a2', '10000000-0000-0000-0000-0000000093a3']::uuid[]) and a.status = 'cancelled' and a.source = 'staff' and a.starts_at < now() - interval '80 days';
+insert into public.balances (client_id, appointment_id, kind, amount, status, reason, resolved_at)
+select a.client_id, a.id, 'cancellation_fee', 1, 'waived', 'One-time courtesy: used earlier (test set-up)', now() from public.appointments a
+ where a.client_id = any(array['10000000-0000-0000-0000-0000000093a1', '10000000-0000-0000-0000-0000000093a2', '10000000-0000-0000-0000-0000000093a3']::uuid[]) and a.status = 'cancelled' and a.source = 'staff' and a.starts_at < now() - interval '80 days';
 insert into public.pets (id, client_id, name, species) values
   ('20000000-0000-0000-0000-0000000093a1', '10000000-0000-0000-0000-0000000093a1', 'Ninety', 'dog'),
   ('20000000-0000-0000-0000-0000000093a2', '10000000-0000-0000-0000-0000000093a2', 'Three', 'dog'),

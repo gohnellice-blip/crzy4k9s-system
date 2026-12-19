@@ -8,6 +8,17 @@ update public.app_settings set value = to_jsonb('instant'::text) where key = 'cl
 insert into public.clients (id, first_name, phone, email, address, alternate_contact, link_code, text_consent) values
   ('10000000-0000-0000-0000-0000000fa001', 'Vera', '905-555-0801', 'v@x.ca', '9 Main St, Holland Landing ON L9N 1A1', 'Sam, 905-555-0100', 'VERAVERAV2', true),
   ('10000000-0000-0000-0000-0000000fa002', 'Nell', '905-555-0802', 'n@x.ca', '9 Main St, Holland Landing ON L9N 1A1', 'Sam, 905-555-0100', 'NELLNELLN2', true);
+-- The one-time courtesy (first short-notice change in 12 months) is already used by these clients,
+-- so the checks below still test the fee rules themselves.
+insert into public.appointments (client_id, starts_at, ends_at, status, source, allow_overlap)
+select c, now() - interval '90 days', now() - interval '90 days' + interval '1 hour', 'cancelled', 'staff', true
+  from unnest(array['10000000-0000-0000-0000-0000000fa001', '10000000-0000-0000-0000-0000000fa002']::uuid[]) c;
+insert into public.visit_changes (appointment_id, client_id, kind, at, notice_hours, source)
+select a.id, a.client_id, 'moved', now() - interval '92 days', 10, 'staff' from public.appointments a
+ where a.client_id = any(array['10000000-0000-0000-0000-0000000fa001', '10000000-0000-0000-0000-0000000fa002']::uuid[]) and a.status = 'cancelled' and a.source = 'staff' and a.starts_at < now() - interval '80 days';
+insert into public.balances (client_id, appointment_id, kind, amount, status, reason, resolved_at)
+select a.client_id, a.id, 'cancellation_fee', 1, 'waived', 'One-time courtesy: used earlier (test set-up)', now() from public.appointments a
+ where a.client_id = any(array['10000000-0000-0000-0000-0000000fa001', '10000000-0000-0000-0000-0000000fa002']::uuid[]) and a.status = 'cancelled' and a.source = 'staff' and a.starts_at < now() - interval '80 days';
 insert into public.pets (id, client_id, name, species, breed, weight_lbs, age_note, birth_date) values
   ('20000000-0000-0000-0000-0000000fa001', '10000000-0000-0000-0000-0000000fa001', 'Pip', 'dog', 'Shih Tzu', 14, '5 years',
      ((now() at time zone 'America/Toronto')::date - interval '5 years')::date),
