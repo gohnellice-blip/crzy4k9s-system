@@ -13,6 +13,8 @@ const TZ = 'America/Toronto';
 const $ = (id) => document.getElementById(id);
 
 let me = null;          // { id, display_name }
+// SH-30: the accountant's look-only login sees Reports and nothing else (the database refuses everything else anyway).
+const isAcct = () => me?.role === 'accountant';
 // Ellice runs the admin (Dec 17): she sees everyone's notifications (and clears Shauntra's for her), client requests
 // and the red "something is broken" line. Shauntra sees only what's hers. Ellice = the login that can track others / gets requests.
 const isLead = () => !!(me && (me.can_track_others || me.receives_requests));
@@ -106,6 +108,7 @@ async function enter() {
     $('login-error').hidden = false; show('login'); return;
   }
   me = staff;
+  if (isAcct()) { enterAccountant(); return; }
   teamList = (await db.from('staff').select('id, display_name').eq('active', true).order('display_name')).data || [];
   const ps = await db.from('staff').select('personal_client_id');
   personalClientIds = new Set((ps.data || []).map((r) => r.personal_client_id).filter(Boolean));
@@ -119,12 +122,22 @@ async function enter() {
   await load();
 }
 
+// ---------- 📊 Accountant login (SH-30): Reports only, look only ----------
+// Client names show only if staff switch them on (Settings). The database hides them, not this screen.
+function enterAccountant() {
+  document.body.classList.add('accountant');
+  $('who').textContent = 'Signed in as ' + me.display_name + ' · look only';
+  show('day');
+  openPage('more');
+  showMore('reports');
+}
+
 // ---------- ⏳ Sign-up not finished (Dec 11) ----------
 // Clients must finish the welcome, their details and the policies before they can book online.
 // Clients who still have a visit (e.g. copied from DaySmart) but never did it get a small badge on the visit and client page.
 let signupMissing = new Map(); // client_id -> ['details', 'policies', ...]
 async function loadSignup() {
-  if (!me) return;
+  if (!me || isAcct()) return;
   const { data, error } = await db.rpc('staff_onboarding');
   if (error || !Array.isArray(data)) return;
   signupMissing = new Map();
@@ -172,6 +185,7 @@ $('make-test').addEventListener('click', async () => {
 
 let loadToken = 0;  // a newer load (fast swiping) wins; an older one that finishes late draws nothing
 async function load() {
+  if (isAcct()) return;
   const token = ++loadToken;
   navLabels();
   // Phones get the short day name ("Fri, Dec 11") so the date, arrows and Mine | Everyone fit on one line.
@@ -245,6 +259,7 @@ async function load() {
 let closedToday = []; // [{ name, why }]
 let workDays = null;  // name -> Set of weekdays (0 = Sunday) they normally work
 async function loadWorkDays() {
+  if (isAcct()) return;
   const { data } = await db.from('staff_hours').select('weekday, kind, effective_to, staff ( display_name, active )');
   workDays = {};
   for (const h of data || []) {
@@ -2594,6 +2609,7 @@ const QUICK_MESSAGES = ['Your client is here', 'Running late', 'Client is runnin
 let staffList = [];
 let seenMessageIds = new Set();
 async function loadMessages() {
+  if (isAcct()) return;
   if (!me) return;
   const since = new Date(Date.now() - 7 * 86400000).toISOString();
   const { data, error } = await db.from('staff_notes')
@@ -3407,6 +3423,7 @@ function openPage(which) {
   setTabOn(which);
 }
 function closePages() {
+  if (isAcct()) return;
   $('clients-page').hidden = true; $('more-page').hidden = true;
   document.body.classList.remove('page-open');
   setTabOn(document.body.classList.contains('tabs-over') ? 'texts' : 'home');
@@ -3442,10 +3459,11 @@ async function loadClientList() {
 }
 // ☰ MORE: Notifications first, then Skin & Coat School, Reports, Blocked clients, Settings.
 function showMore(which) {
+  if (isAcct()) which = 'reports';
   $('more-home').hidden = which !== 'home'; $('notifs').hidden = which !== 'notifs'; $('settings').hidden = which !== 'settings';
   $('reports').hidden = which !== 'reports';
   $('more-back').hidden = which === 'home';
-  $('more-title').textContent = { home: 'More', notifs: 'Notifications', settings: 'Settings', reports: 'Reports' }[which];
+  $('more-title').textContent = isAcct() ? 'Reports · look only' : { home: 'More', notifs: 'Notifications', settings: 'Settings', reports: 'Reports' }[which];
   if (which === 'reports') drawReports();
   if (which === 'notifs') { $('requests').hidden = true; drawNotifs(); }
   if (which === 'settings') {
@@ -3504,7 +3522,9 @@ async function drawReports() {
   const tabs = el('div', { class: 'rep-tabs' }, ...[['summary', 'Summary'], ['days', 'By day'], ['payments', 'Payments'], ['export', 'Download']].map(([k, label]) =>
     el('button', { class: rep.tab === k ? 'on' : '', onclick: () => { rep.tab = k; drawReportBody(); } }, label)));
   const body = el('div', { id: 'rep-body' }, el('p', { class: 'muted' }, 'Adding up…'));
-  fill(box, chips, custom, el('p', { class: 'muted rep-range' }, rangeLabel(f, t)), tabs, body);
+  const acctBar = isAcct() ? el('div', { class: 'acct-bar' }, el('span', {}, 'Look only. ' + (me.display_name || 'Accountant') + ' · client names are '
+    + 'shown as reference numbers unless the salon turns names on.'), el('button', { class: 'link', onclick: async () => { await db.auth.signOut(); location.reload(); } }, 'Sign out')) : null;
+  fill(box, acctBar, chips, custom, el('p', { class: 'muted rep-range' }, rangeLabel(f, t)), tabs, body);
   const { data, error } = await db.rpc('staff_money_report', { p_from: f, p_to: t });
   if (rep.from !== f || rep.to !== t) return;                    // a newer range was picked meanwhile
   if (error) { fill(body, el('p', { class: 'error' }, 'Could not load the report: ' + (error.hint || error.message))); return; }
@@ -3563,9 +3583,9 @@ function drawReportBody() {
         ['Past visits not cashed out', String(checks.not_cashed_out)],
         ['Paid less than the bill', String((checks.underpaid || []).length)],
         ['e-Transfers to check (all dates)', String(checks.etransfers_to_check)]], null, 'rep-warn'),
-      ...(checks.not_cashed_out_list || []).slice(0, 20).map((x) => el('button', { class: 'c-visit', onclick: () => openDetail(x.appointment_id) },
+      ...(checks.not_cashed_out_list || []).slice(0, 20).map((x) => el('button', { class: 'c-visit', onclick: isAcct() ? null : () => openDetail(x.appointment_id) },
         el('span', { class: 'c-visit-when' }, shortDayFmt.format(new Date(x.starts_at))), el('span', { class: 'c-visit-what' }, 'Not cashed out' + (x.source === 'daysmart' ? ' (DaySmart)' : '')), el('span', { class: 'c-visit-end' }, '›'))),
-      ...(checks.underpaid || []).map((x) => el('button', { class: 'c-visit', onclick: () => openDetail(x.appointment_id) },
+      ...(checks.underpaid || []).map((x) => el('button', { class: 'c-visit', onclick: isAcct() ? null : () => openDetail(x.appointment_id) },
         el('span', { class: 'c-visit-when' }, 'Short'), el('span', { class: 'c-visit-what' }, 'Paid ' + money(x.paid) + ', bill ' + money(x.bill)), el('span', { class: 'c-visit-end' }, '›'))));
   } else if (rep.tab === 'days') {
     const long = (new Date(rep.to) - new Date(rep.from)) / 86400000 > 62;
@@ -3575,8 +3595,8 @@ function drawReportBody() {
         d.by_day.length ? 'Tap Payments to see each one.' : 'Nothing recorded for these dates.'));
   } else if (rep.tab === 'payments') {
     fill(body, el('p', { class: 'line' }, d.payments.length + ' payments, newest first. Tap one to open the visit.'),
-      ...d.payments.map((p) => el('div', { class: 'rep-pay-wrap' }, el('button', { class: 'rep-pay' + (p.what === 'refund' ? ' refund' : ''), onclick: p.appointment_id ? () => openDetail(p.appointment_id) : null },
-        el('span', { class: 'rep-pay-top' }, el('strong', {}, (p.client || 'Client') + (p.groomer ? ' · ' + p.groomer : '')), el('strong', {}, smoney(p.amount))),
+      ...d.payments.map((p) => el('div', { class: 'rep-pay-wrap' }, el('button', { class: 'rep-pay' + (p.what === 'refund' ? ' refund' : ''), onclick: p.appointment_id && !isAcct() ? () => openDetail(p.appointment_id) : null },
+        el('span', { class: 'rep-pay-top' }, el('strong', {}, (p.client || p.client_ref || 'Client') + (p.groomer ? ' · ' + p.groomer : '')), el('strong', {}, smoney(p.amount))),
         el('span', { class: 'rep-pay-sub' }, [new Date(p.at).toLocaleString('en-CA', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
           (METHOD_WORD[p.method] || p.method) + (p.method === 'gift_card' && p.gift_card ? ' ' + p.gift_card : ''), p.what === 'visit' ? null : payWhat(p),
           n(p.services) ? 'services ' + smoney(p.services) : null, n(p.products) ? 'products ' + smoney(p.products) : null,
@@ -3599,6 +3619,7 @@ const payWhat = (p) => p.what === 'visit' ? 'Visit' : p.what === 'product_sale' 
 // ---------- ↩️ Refunds (SH-19 part 2, Dec 18): Shauntra and Ellice both. The money goes back on the TD terminal,
 // in cash or by e-Transfer; this records it. Never more than was paid; a reason is required. Same-day undo for mistakes.
 function refundAction(p) {
+  if (isAcct()) return null;
   const isToday = isoDay(new Date(p.at)) === isoDay(new Date());
   if (p.what === 'refund') return isToday && p.refund_id ? el('button', { class: 'link rep-pay-act', onclick: async (e) => {
     if (!await ask('Undo this refund? Only today\'s refunds can be undone.')) return;
@@ -4478,12 +4499,46 @@ async function showSettings() {
   // Shauntra sees and can change these too (Ellice, Dec 18: never lock Shauntra out). The look-only reviewer does not.
   if (!me || me.role === 'reviewer') { box.replaceChildren(); return; }
   box.replaceChildren(el('p', { class: 'muted' }, 'Loading...'));
-  const [modeBox, satBox, rabiesBox] = await Promise.all([bookingModeControl(), openSaturdaysControl(), rabiesStopControl()]);
+  const [modeBox, satBox, rabiesBox, acctBox] = await Promise.all([bookingModeControl(), openSaturdaysControl(), rabiesStopControl(), accountantControl()]);
   box.replaceChildren(
     el('section', { class: 'd-box' }, modeBox),
     el('section', { class: 'd-box' }, satBox),
     el('section', { class: 'd-box' }, rabiesBox),
+    el('section', { class: 'd-box' }, acctBox),
     el('p', { class: 'line' }, 'Texting on/off and test mode are at the top of Texts.'));
+}
+// Accountant login (SH-30): link the login made in Supabase, remove it, and choose whether she sees client names.
+async function accountantControl() {
+  const wrap = el('div', {});
+  const draw = (st, msg) => {
+    const names = !!st?.names;
+    const seg = el('div', { class: 'seg' }, ...[[false, 'Reference numbers'], [true, 'Client names']].map(([v, t]) => el('button', { class: v === names ? 'on' : '', onclick: async () => {
+      const { error } = await db.from('app_settings').upsert({ key: 'accountant_sees_names', value: v });
+      if (error) { toast(error.message); return; }
+      draw({ ...st, names: v });
+    } }, t)));
+    const email = el('input', { type: 'email', placeholder: 'Her login email', autocomplete: 'off' });
+    const note = el('p', { class: 'line' + (msg ? ' error' : '') }, msg || (st?.email
+      ? 'She signs in at this same page and sees Reports only. She can\'t change anything, and never sees phone numbers, emails, addresses, pets or notes.'
+      : 'First make her login in Supabase: Authentication > Users > Add user > her email, a password, tick Auto Confirm. Then type the email here.'));
+    wrap.replaceChildren(el('p', { class: 'mini-label' }, 'Accountant login (look only)'),
+      st?.email
+        ? el('div', { class: 'd-row' }, el('span', {}, st.email), el('button', { class: 'link', onclick: async () => {
+            if (!await ask('Remove the accountant login? She won\'t be able to open Reports until you link it again.')) return;
+            const r = await db.rpc('staff_remove_accountant');
+            draw(r.data || st, r.error ? 'Not removed: ' + (r.error.hint || r.error.message) : null);
+          } }, 'Remove'))
+        : el('div', { class: 'acct-link' }, email, el('button', { class: 'secondary', onclick: async () => {
+            if (!email.value.trim()) return;
+            const r = await db.rpc('staff_set_accountant', { p_email: email.value.trim() });
+            draw(r.data || st, r.error ? 'Not linked: ' + (r.error.hint || r.error.message) : null);
+          } }, 'Link')),
+      note,
+      el('p', { class: 'mini-label' }, 'On her reports, clients show as'), seg);
+  };
+  const { data, error } = await db.rpc('staff_accountant');
+  draw(data, error ? 'Could not read the accountant login: ' + error.message : null);
+  return wrap;
 }
 // Online booking setting: approve each one, instant for pets seen in the last 12 weeks, or instant for all.
 async function bookingModeControl() {
@@ -4766,6 +4821,7 @@ async function checkHealth() {
         : i.go === 'requests' ? el('button', { class: 'link', onclick: () => openRequests() }, 'Open Requests') : null)) : []));
 }
 async function countTexts() {
+  if (isAcct()) return;
   if (!me) return;
   checkHealth();
   const { data } = await db.rpc('staff_text_threads');
