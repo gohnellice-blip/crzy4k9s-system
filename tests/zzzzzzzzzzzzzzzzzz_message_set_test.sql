@@ -22,7 +22,7 @@ set session_replication_role = origin;
 
 select pg_temp.check('ready for pickup: the total with HST and how to pay (Sophie: $69 -> $77.97)',
   private.text_fill('ready', '30000000-0000-0000-0000-00000000f9a2', '10000000-0000-0000-0000-00000000f9a1')
-    like 'Hi Mona! Pickles is ready for pickup! Total: $77.97 (incl. HST). e-Transfer to crzy4k9s@gmail.com, or cash, credit or debit here (no Amex or Discover).%');
+    like 'Hi Mona! Pickles is all done and ready to go home. Please pick up by % at 45 Grist Mill Rd, Unit 11, and ring the bell when you arrive. Total: $77.97 (incl. HST). e-Transfer to crzy4k9s@gmail.com, or cash, credit or debit here (no Amex or Discover).%');
 -- late cancel: 30 hours ahead = 50%
 update public.appointments set status = 'cancelled', cancelled_at = now() where id = '30000000-0000-0000-0000-00000000f9a1';
 select pg_temp.check('cancelling with 24-48 hrs notice: the text says the 50% fee + HST ($45.20) goes on the next visit',

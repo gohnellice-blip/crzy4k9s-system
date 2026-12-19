@@ -137,7 +137,7 @@ set role authenticated;
 select public.staff_send_text('10000000-0000-0000-0000-00000000f7d1', null, 'ready', '30000000-0000-0000-0000-00000000f7d1');
 select pg_temp.check('after START: "Ready for pickup" goes out now, naming the pet',
   exists (select 1 from public.messages where client_id = '10000000-0000-0000-0000-00000000f7d1' and template = 'ready'
-          and body like 'Hi Texty! Biscuit is ready for pickup!%' and status = 'queued' and send_after <= now()));
+          and body like 'Hi Texty! Biscuit is all done and ready to go home.%' and status = 'queued' and send_after <= now()));
 select public.staff_set_texting(false);
 do $$ begin
   perform public.staff_send_text('10000000-0000-0000-0000-00000000f7d1', 'hello');
