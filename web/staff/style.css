@@ -1491,3 +1491,6 @@ body.accountant .page { bottom: 0; }
 .pickup-chip { display: inline-flex; align-items: center; border-radius: 999px; padding: 3px 10px; font-size: 13px; font-weight: 700; border: 1.5px solid #64748b; background: #fff; color: #334155; }
 .pickup-chip.late { border-color: #b45309; background: #fffbeb; color: #78350f; }
 .pickup-box .mini-label input { max-width: 9em; }
+/* Dec 19: Ready asks when you started; rabies line sits right above Ready. */
+.rabies-block { flex: 1 1 100%; margin: 0; padding: 10px 12px; border: 2px solid var(--red); border-radius: 12px; font-size: 14px; }
+.rabies-block b { color: #b0040f; }

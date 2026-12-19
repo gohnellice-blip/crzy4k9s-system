@@ -245,7 +245,7 @@ async function load() {
   const from = torontoMidnight(day).toISOString();
   const to = torontoMidnight(addDays(day, 1)).toISOString();
   const { data, error } = await db.from('appointments')
-    .select(`id, client_id, starts_at, ends_at, status, notes, arrived_at, ready_at, picked_up_at, pickup_due_at,
+    .select(`id, client_id, starts_at, ends_at, status, notes, arrived_at, ready_at, picked_up_at, pickup_due_at, start_reason,
              clients ( first_name, last_name, phone ),
              appointment_items ( description, quoted_price, final_price, planned_minutes, pet_id, pets ( name, species, birth_date, pet_care_notes ( kind ) ) ),
              appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) ),
@@ -398,7 +398,7 @@ let openPanelFor = null;   // { id, which }: open Move / Cancel / No-show / Late
 // "More about this visit" opens the full page (nothing was removed from it).
 async function openSheet(id) {
   const { data: a, error } = await db.from('appointments')
-    .select(`id, client_id, starts_at, ends_at, status, notes, arrived_at, ready_at, picked_up_at, pickup_due_at,
+    .select(`id, client_id, starts_at, ends_at, status, notes, arrived_at, ready_at, picked_up_at, pickup_due_at, start_reason,
              clients ( id, first_name, last_name, phone ),
              appointment_items ( description, notes, quoted_price, final_price, planned_minutes, pet_id, service_id, pets ( id, name, species, pet_care_notes ( kind ) ) ),
              appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) ),
@@ -577,7 +577,12 @@ async function markRabies(rows, day) {
       .filter((i, n, all) => all.findIndex((x) => x.pet_id === i.pet_id) === n)
       .map((i) => rabiesChip(m[i.pet_id], () => verifyRabies({ id: i.pet_id, name: i.pets?.name || 'Pet', species: i.pets?.species, clinic: m[i.pet_id].clinic, four: m[i.pet_id].four_months }, load)));
     card.querySelector('.rabies-row')?.remove();
+    card.querySelector('.rabies-block')?.remove();
     if (chips.length) card.querySelector('.meta')?.after(el('div', { class: 'rabies-row' }, ...chips));
+    // Dec 19: Ready is where the rabies stop happens now, so say so right above it.
+    const stops = a.appointment_items.some((i) => i.pet_id && m[i.pet_id] && !['verified', 'exemption', 'young_ok', 'expired_grace'].includes(m[i.pet_id].state));
+    const ready = card.querySelector('.ready-ask');
+    if (stops && ready) ready.before(el('p', { class: 'rabies-block' }, el('b', {}, 'Rabies not checked. '), 'Verify before grooming, or Ready will ask you to.'));
   }
 }
 // Day grid (Dec 18, SH-8): a small 💉 on every visit not yet started whose pet's rabies isn't confirmed.
@@ -611,13 +616,13 @@ function sheetRabies(a, after) {
     });
     if (chips.length) box.replaceChildren(...chips);
     if (chips.length) db.rpc('staff_rabies_overrides', { p_appointment: a.id }).then(({ data }) => {
-      for (const o of data || []) box.append(el('small', { class: 'muted' }, '💉 Override (' + (o.stage === 'here' ? 'Here' : 'booking') + '): ' + o.reason + ' · ' + (o.by || 'staff')));
+      for (const o of data || []) box.append(el('small', { class: 'muted' }, '💉 Override (' + (o.stage === 'here' ? 'groom' : 'booking') + '): ' + o.reason + ' · ' + (o.by || 'staff')));
     });
   });
   return box;
 }
-// 🔔 Here was stopped: verify each pet on the visit, then tap Here again.
-async function rabiesStop(a) {
+// Ready (or old 🔔 Here) was stopped: verify each pet on the visit, or override with a reason and carry on.
+async function rabiesStop(a, carryOn = null) {
   const day = new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(a.starts_at));
   const items = (a.appointment_items || []).filter((i) => i.pet_id);
   const m = await rabiesStates(items.map((i) => i.pet_id), day);
@@ -627,7 +632,7 @@ async function rabiesStop(a) {
   const why = el('input', { type: 'text', maxlength: '300', placeholder: 'Why, e.g. vet confirmed by phone, paperwork to follow' });
   const msg = el('p', { class: 'error' });
   close = sheet('💉 Rabies first',
-    el('p', { class: 'line' }, 'This visit can\'t start until rabies is verified, valid through ' + ymdLabel(day) + '.'),
+    el('p', { class: 'line' }, 'Grooming can\'t go ahead until rabies is verified, valid through ' + ymdLabel(day) + '.'),
     ...todo.map((i) => el('div', { class: 'rabies-q' },
       el('strong', {}, petIcon(i.pets?.species) + ' ' + (i.pets?.name || 'Pet')), rabiesChip(m[i.pet_id]),
       el('button', { class: 'chip', onclick: () => { close(); verifyRabies({ id: i.pet_id, name: i.pets?.name || 'Pet', species: i.pets?.species, clinic: m[i.pet_id].clinic, four: m[i.pet_id].four_months }, load); } }, 'Verify'))),
@@ -638,8 +643,9 @@ async function rabiesStop(a) {
         const { data, error } = await db.rpc('staff_rabies_override', { p_appointment: a.id, p_reason: why.value });
         e.currentTarget.disabled = false;
         if (error || !data?.ok) { msg.textContent = error ? 'Could not save: ' + error.message : data.message; return; }
-        close(); toast('Override kept'); if (await visitStep(a, 'here')) load();
-      } }, 'Override and start the visit'), msg));
+        close(); toast('Override kept');
+        if (carryOn) carryOn(); else if (await visitStep(a, 'here')) load();
+      } }, 'Override and carry on'), msg));
 }
 // The verify card.
 async function verifyRabies(pet, after) {
@@ -1130,7 +1136,48 @@ function pickupChip(a) {
 }
 function lateText(a) {
   const m = minutesBetween(a.starts_at, a.arrived_at);
-  return m >= 5 ? ' (' + m + ' min late)' : m <= -10 ? ' (' + -m + ' min early)' : '';
+  return m >= 5 ? ' (' + m + ' min after booked)' : m <= -10 ? ' (' + -m + ' min early)' : '';
+}
+// 🐾 Ready (Dec 19, Option C): one question, roughly when did you start? Saves start + ready together,
+// then offers the ready text as before. The rabies stop happens here now (it used to be on 🔔 Here).
+function readyAsk(a, after) {
+  const now = new Date();
+  const booked = new Date(a.starts_at);
+  const at = (mins) => new Date(booked.getTime() + mins * 60000);
+  const picks = [[0, 'On time (' + timeFmt.format(booked) + ')'], [15, '15 min late'], [30, '30 min late']].filter(([m]) => at(m) < now);
+  let chosen = picks.length ? at(0) : null;
+  const other = el('input', { type: 'time', step: 300, value: hhmm(picks.length ? a.starts_at : new Date(now.getTime() - 5 * 60000).toISOString()) });
+  const otherBox = el('label', { class: 'mini-label', hidden: !!picks.length }, 'Started at', other);
+  const why = el('input', { type: 'text', maxlength: '300', placeholder: 'Optional, e.g. client late, finished another pet, cleanup break' });
+  const msg = el('p', { class: 'error' });
+  const seg = el('div', { class: 'note-choices' });
+  const choose = (btn, when) => {
+    for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === btn);
+    chosen = when; otherBox.hidden = when !== null;
+  };
+  seg.append(...picks.map(([m, label], n) => el('button', { type: 'button', class: 'chip' + (n === 0 ? ' on' : ''), onclick: (e) => choose(e.currentTarget, at(m)) }, label)),
+    el('button', { type: 'button', class: 'chip' + (picks.length ? '' : ' on'), onclick: (e) => choose(e.currentTarget, null) }, 'Pick a time'));
+  const hasPhone = !!(a.clients?.phone || '').replace(/\D/g, '');
+  let close;
+  const save = async (e) => {
+    msg.textContent = '';
+    const started = chosen || (other.value ? new Date(atTime(a.starts_at, other.value)) : null);
+    if (!started) { msg.textContent = 'Pick when you started.'; return; }
+    if (started >= new Date()) { msg.textContent = 'The start has to be before now.'; return; }
+    e.currentTarget.disabled = true;
+    const { error } = await db.rpc('staff_ready_start', { p_appointment: a.id, p_started: started.toISOString(), p_reason: why.value });
+    e.currentTarget.disabled = false;
+    if (error && /RABIES:/.test(error.message)) { close(); rabiesStop(a, () => readyAsk(a, after)); return; }
+    if (error) { msg.textContent = 'Could not save: ' + error.message; return; }
+    close();
+    if (hasPhone) await sendTemplate(a, 'ready');
+    after?.();
+  };
+  close = sheet('🐾 Ready',
+    el('p', { class: 'line' }, 'Roughly when did you start?'), seg, otherBox,
+    el('label', { class: 'mini-label' }, 'Reason (optional)', why),
+    el('button', { class: 'primary', onclick: save }, hasPhone ? 'Save and text owner' : 'Save'), msg,
+    el('p', { class: 'muted' }, 'You can fix the start later in ⏱ Times.'));
 }
 function stepsBox(a, after) {
   if (!canTrack(a) || !['booked', 'done'].includes(a.status)) return null;
@@ -1141,7 +1188,10 @@ function stepsBox(a, after) {
   const box = el('div', { class: 'actions steps' });
   if (!a.arrived_at && !a.ready_at) {
     if (d > today) return null;
-    if (d === today) box.append(el('button', { class: 'big here', onclick: async () => { if (await visitStep(a, 'here')) after(); } }, ico('here'), 'Here'));
+    // Dec 19 (Ellice, Option C): no start tap. Ready asks roughly when you started.
+    if (d === today) box.append(
+      el('span', { class: 'clock' }, 'Booked ' + t(a.starts_at)),
+      el('button', { class: 'big finish ready-ask', onclick: () => readyAsk(a, after) }, ico('ready'), 'Ready'));
     if (d < today || new Date(a.ends_at) < new Date()) {
       box.append(
         el('button', { class: 'secondary times-ok', onclick: async () => {
@@ -1152,13 +1202,13 @@ function stepsBox(a, after) {
     }
   } else if (!a.ready_at) {
     box.append(
-      el('span', { class: 'clock' }, '🔔 Here ' + t(a.arrived_at) + lateText(a) + ' · ' + minutesBetween(a.arrived_at, new Date()) + ' min so far'),
+      el('span', { class: 'clock' }, 'Started ' + t(a.arrived_at) + lateText(a) + ' · ' + minutesBetween(a.arrived_at, new Date()) + ' min so far'),
       el('button', { class: 'big finish', onclick: async () => { await readyNow(a); after(); } }, ico('ready'), 'Ready'),
-      el('button', { class: 'link', onclick: async () => { if (await ask('Undo 🔔 Here?')) { if (await visitStep(a, 'undo_here')) after(); } } }, 'Undo'));
+      el('button', { class: 'link', onclick: async () => { if (await ask('Undo the start?')) { if (await visitStep(a, 'undo_here')) after(); } } }, 'Undo'));
   } else {
     box.append(
       el('span', { class: 'clock' }, '🐾 Ready ' + t(a.ready_at)
-        + (a.arrived_at ? ' · ' + minutesBetween(a.arrived_at, a.ready_at) + ' min (booked ' + booked + ')' : '')
+        + (a.arrived_at ? ' · started ' + t(a.arrived_at) + (a.start_reason ? ' (' + a.start_reason + ')' : '') + ' · ' + minutesBetween(a.arrived_at, a.ready_at) + ' min (booked ' + booked + ')' : '')
         + (a.picked_up_at ? ' · 👋 picked up ' + t(a.picked_up_at) : '')),
       pickupChip(a),
       a.status === 'booked' ? el('button', { class: 'big cashout', onclick: () => { openCloseFor = a.id; openDetail(a.id); } }, ico('cashout'), 'Cash out') : null,
@@ -1906,7 +1956,7 @@ async function openDetail(id) {
   box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading...')));
   const { data: a, error } = await db.from('appointments')
     .select(`id, client_id, starts_at, ends_at, status, notes, source, cancel_reason,
-             pickup_name, pickup_phone, away_before_min, away_after_min, arrived_at, ready_at, picked_up_at, pickup_due_at,
+             pickup_name, pickup_phone, away_before_min, away_after_min, arrived_at, ready_at, picked_up_at, pickup_due_at, start_reason,
              visit_help ( staff_id, started_at, ended_at ),
              clients ( id, first_name, last_name, phone, email, address, alternate_contact, text_consent, staff_notes, text_alt_name, text_alt_phone, text_alt_on, text_alt_access ),
              appointment_items ( id, description, notes, quoted_price, final_price, planned_minutes, pet_id, service_id,
@@ -2173,6 +2223,7 @@ function atTime(dayIso, hm) {
 }
 function timesSection(a, section) {
   if (!canTrack(a)) return null;
+  const why = el('input', { type: 'text', maxlength: '300', value: a.start_reason || '', placeholder: 'Optional, e.g. client late, cleanup break' });
   const booked = minutesBetween(a.starts_at, a.ends_at);
   const missing = !a.arrived_at && !a.ready_at && new Date(a.ends_at) < new Date();
   const here = el('input', { type: 'time', step: 300, value: a.arrived_at ? hhmm(a.arrived_at) : '' });
@@ -2183,16 +2234,16 @@ function timesSection(a, section) {
   const showTook = () => {
     if (!here.value || !ready.value) { took.textContent = 'Booked for ' + booked + ' min.'; return; }
     const mins = minutesBetween(atTime(a.starts_at, here.value), atTime(a.starts_at, ready.value));
-    took.textContent = mins > 0 ? 'Door to ready: ' + mins + ' min (booked ' + booked + ').' : '';
+    took.textContent = mins > 0 ? 'Start to ready: ' + mins + ' min (booked ' + booked + ').' : '';
   };
   for (const i of [here, ready]) i.addEventListener('input', showTook);
   showTook();
   const save = async () => {
     msg.textContent = '';
-    if (ready.value && here.value && ready.value <= here.value) { msg.textContent = 'Ready has to be after Here.'; return; }
+    if (ready.value && here.value && ready.value <= here.value) { msg.textContent = 'Ready has to be after the start.'; return; }
     if (gone.value && ready.value && gone.value < ready.value) { msg.textContent = 'Picked up can\'t be before Ready.'; return; }
     const at = (v) => (v ? atTime(a.starts_at, v) : null);
-    const { error } = await db.rpc('staff_fix_visit_times', { p_appointment: a.id, p_arrived: at(here.value), p_ready: at(ready.value), p_picked_up: at(gone.value) });
+    const { error } = await db.rpc('staff_fix_visit_times', { p_appointment: a.id, p_arrived: at(here.value), p_ready: at(ready.value), p_picked_up: at(gone.value), p_reason: why.value });
     if (error) { msg.textContent = 'Could not save: ' + error.message; return; }
     openDetail(a.id); load();
   };
@@ -2200,9 +2251,10 @@ function timesSection(a, section) {
     el('p', { class: 'muted' }, '🤝 ' + ((teamList.find((m) => m.id === h.staff_id) || {}).display_name || 'Helper') + ' helped ' + minutesBetween(h.started_at, h.ended_at) + ' min'));
   return section(missing ? '⏱ Times: not recorded yet' : '⏱ Times',
     el('div', { class: 'row3' },
-      el('label', { class: 'mini-label' }, '🔔 Here', here),
+      el('label', { class: 'mini-label' }, 'Started', here),
       el('label', { class: 'mini-label' }, '🐾 Ready', ready),
       el('label', { class: 'mini-label' }, '👋 Picked up', gone)),
+    el('label', { class: 'mini-label' }, 'Why the start moved (optional)', why),
     took, ...helped,
     el('div', { class: 'rc-buttons' },
       el('button', { class: 'link', type: 'button', onclick: () => { here.value = hhmm(a.starts_at); ready.value = hhmm(a.ends_at); showTook(); } }, 'Fill in the booked times'),
