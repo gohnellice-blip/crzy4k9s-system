@@ -160,6 +160,8 @@ function showScreen(id) {
   if (id === "screen-estimate") showEstimate();
   if (id === "screen-pets") showPets();
   if (id === "screen-giftcards" && !giftCards.on) id = "screen-welcome";   // switched off (or not checked yet)
+  if (id === "screen-care" && !careProgram.on) id = "screen-welcome";   // switched off (or not checked yet)
+  if (id === "screen-care") showCare();
   if (id === "screen-giftcards") showGiftCards();
   if (id === "screen-giftcard") showGiftCard();
   if (id === "screen-addons" && !(addOns.on && addOns.ticket && returning && !returning.staff)) id = "screen-returning";
@@ -5119,11 +5121,172 @@ async function showGiftCard() {
   if (g.delivery === "physical") parts.push(line("Your physical card is waiting at the salon. Please text or call (905) 960-2142 before you come to pick it up."));
   body.replaceChildren(...parts, card, print, copyButton(), know);
 }
+
+// ---------- Care Within Reach: apply for a pet (SH-18 step 3, Dec 19) ----------
+// Hidden until staff switch applications on (site_care answers on). An application waits for staff: nothing is booked here.
+// The program form's text comes from the database, so the page and the signed version always match.
+const careProgram = { on: false, info: null };
+const CARE_TICKS = [["matting", "Matted or tangled coat"], ["nails", "Long nails"], ["bath", "Needs a bath"], ["skin", "Skin trouble"],
+  ["eyes", "Fur over the eyes"], ["senior", "Senior, or hard to handle at home"], ["other", "Something else"]];
+async function checkCareOn() {
+  let r = null;
+  try { r = await callSystem("site_care", { p_code: LINK_CODE || null }, 15000); } catch (e) { r = null; }
+  careProgram.on = !!(r && r.on); careProgram.info = r;
+  document.querySelectorAll("[data-care-door]").forEach(function (b) { b.hidden = !careProgram.on; });
+  if (careProgram.on && location.hash === "#screen-care") showScreen("screen-care");
+}
+function careGo(label, screen, cls) {
+  const b = bookEl("button", cls || "welcome-link-btn", label); b.type = "button";
+  b.addEventListener("click", function () { showScreen(screen); });
+  return b;
+}
+function careCheck(label, name, value) {
+  const l = bookEl("label", "care-check"); const i = document.createElement("input");
+  i.type = "checkbox"; i.name = name; if (value) i.value = value;
+  l.append(i, bookEl("span", null, label));
+  return l;
+}
+async function showCare() {
+  const body = document.getElementById("care-body");
+  body.replaceChildren(bookEl("p", "hint", "Loading…"));
+  let d = null;
+  try { d = await callSystem("site_care", { p_code: LINK_CODE || null }, 20000); } catch (e) { d = null; }
+  if (!d || !d.on) { body.replaceChildren(bookEl("p", "text-block", "This page isn't open right now. Please text or call us at (905) 960-2142.")); return; }
+  const form = d.form || {}, parts = [];
+  parts.push(bookEl("p", "text-block", form.intro || ""));
+  if (d.paused) {
+    parts.push(bookEl("p", "text-block", "Our list is full right now, so we aren't taking new applications. Please check back, and thank you for understanding."));
+    body.replaceChildren(...parts); return;
+  }
+  parts.push(bookEl("p", "text-block", "We never ask about your income and you never need to explain. We look at what your pet needs, and the pets who need care most are seen first."));
+  if (!d.known) {
+    parts.push(bookEl("p", "book-label", "How to apply"),
+      bookEl("p", "text-block", "Applying is done from your own client page, so we know which pet it is for."),
+      careGo("I'M A CLIENT: SIGN IN", "screen-returning", "pill"),
+      careGo("I'M NEW: ADD MY PET FIRST", "screen-pet-type"));
+    body.replaceChildren(...parts); return;
+  }
+  const open = (d.pets || []).filter(function (p) { return !p.status; }), taken = (d.pets || []).filter(function (p) { return p.status; });
+  taken.forEach(function (p) {
+    parts.push(bookEl("p", "text-block", p.status === "applied" ? "We have " + p.name + "'s application. We'll text you once we've looked at it."
+      : p.name + " is already part of Care Within Reach."));
+  });
+  if (!open.length) {
+    if (!taken.length) parts.push(bookEl("p", "text-block", "Add your pet to your page first, then come back here."));
+    body.replaceChildren(...parts); return;
+  }
+  const f = document.createElement("form"); f.className = "form";
+  const status = bookEl("p", "status"); status.hidden = true; status.setAttribute("role", "status");
+  const say = function (t) { status.textContent = t || ""; status.hidden = !t; };
+
+  const petSet = document.createElement("fieldset"); petSet.append(bookEl("legend", null, "Which pet?"));
+  const petChips = bookEl("div", "chips");
+  open.forEach(function (p, i) {
+    const l = bookEl("label", "chip"), r = document.createElement("input");
+    r.type = "radio"; r.name = "carePet"; r.value = p.id; r.required = true; r.checked = open.length === 1 && i === 0;
+    l.append(r, bookEl("span", null, p.name.toUpperCase())); petChips.append(l);
+  });
+  petSet.append(petChips);
+
+  const needSet = document.createElement("fieldset"); needSet.append(bookEl("legend", null, "What does your pet need help with?"));
+  CARE_TICKS.forEach(function (t) { needSet.append(careCheck(t[1], "careNeed", t[0])); });
+  const note = document.createElement("textarea"); note.rows = 3; note.maxLength = 1000; note.className = "book-textarea";
+  note.placeholder = "Anything you'd like us to know about your pet (optional)";
+
+  const photoBox = bookEl("div", "care-box");
+  photoBox.append(bookEl("p", "book-label", "Photos of your pet"),
+    bookEl("p", "hint", "Up to 3 photos: the coat up close, the paws and nails, and your whole pet. Photos show us what your pet needs. They are how we decide who is seen first."));
+  if (!uploadsInfo) await loadUploads();
+  const signedIn = !!(uploadsInfo && uploadsInfo.signedIn);
+  let files = null;
+  if (signedIn) { files = fileInput("image/*"); photoBox.append(files); }
+  else photoBox.append(bookEl("p", "hint", "To add photos here, sign in with your email first. You can also send your application now and text photos to (905) 960-2142."),
+    careGo("SIGN IN WITH MY EMAIL", "screen-code-login"));
+
+  const paySet = document.createElement("fieldset"); paySet.append(bookEl("legend", null, "What you would pay for a visit, plus HST"));
+  const payChips = bookEl("div", "chips");
+  const drawPay = function () {
+    const p = open.find(function (x) { return x.id === (f.querySelector("input[name=carePet]:checked") || {}).value; });
+    const picks = (d.picks || {}), big = p && p.species !== "cat" && Number(p.weight_lbs || 0) > 30;
+    payChips.replaceChildren(...((big ? picks.large : picks.small) || [0, 25, 50]).map(function (v) {
+      const l = bookEl("label", "chip"), r = document.createElement("input");
+      r.type = "radio"; r.name = "carePick"; r.value = v; r.required = true;
+      l.append(r, bookEl("span", null, "$" + v)); return l;
+    }));
+  };
+  paySet.append(payChips, bookEl("p", "hint", "Choose what fits your household. Every pet gets the same care whatever you choose, and you can change it later."));
+
+  const refLabel = bookEl("label", null, "Referred by a vet clinic or rescue? (optional)"); refLabel.htmlFor = "care-ref";
+  const ref = document.createElement("input"); ref.id = "care-ref"; ref.type = "text"; ref.maxLength = 120;
+
+  const formBox = bookEl("div", "care-box");
+  formBox.append(bookEl("p", "book-label", "The program form"), bookEl("p", "hint", "Please read this before you sign."));
+  (form.points || []).forEach(function (pt, i) {
+    const row = bookEl("p", "care-point"); row.append(bookEl("strong", null, (i + 1) + ". " + pt[0] + ". "), document.createTextNode(pt[1]));
+    formBox.append(row);
+  });
+  // Monthly care is its own section: explained separately, and only for people who opt in.
+  const monthlyBox = bookEl("div", "care-box"), mo = form.monthly;
+  if (mo) monthlyBox.append(bookEl("p", "book-label", mo.title), bookEl("p", "care-point", mo.text), careCheck(mo.tick, "careMonthly"));
+  else monthlyBox.hidden = true;
+  const honour = careCheck("Regular grooming is out of reach for my household right now.", "careHonour");
+  const agree = careCheck("I have read and agree to the Care Within Reach form above.", "careAgree");
+  const signLabel = bookEl("label", null, "Type your full name to sign"); signLabel.htmlFor = "care-sign";
+  const sign = document.createElement("input"); sign.id = "care-sign"; sign.type = "text"; sign.maxLength = 120; sign.required = true; sign.autocomplete = "name";
+  const trap = bookEl("div", "trap"); trap.setAttribute("aria-hidden", "true");
+  const web = document.createElement("input"); web.type = "text"; web.tabIndex = -1; web.autocomplete = "off"; trap.append(web);
+  const send = bookEl("button", "pill", "SEND MY APPLICATION"); send.type = "submit";
+  f.append(petSet, needSet, note, photoBox, paySet, refLabel, ref, formBox, monthlyBox, honour, agree, signLabel, sign, trap, send, status,
+    bookEl("p", "hint", "Sending this is an application, not a booking. Spots are limited each month and we'll text you once we've looked at it."));
+  f.addEventListener("change", function (e) { if (e.target && e.target.name === "carePet") drawPay(); });
+  drawPay();
+  f.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    if (web.value) return;   // spam trap
+    const pet = open.find(function (x) { return x.id === (f.querySelector("input[name=carePet]:checked") || {}).value; });
+    const pick = f.querySelector("input[name=carePick]:checked");
+    if (!pet) { say("Please choose which pet this is for."); return; }
+    if (!pick) { say("Please choose what you would pay for a visit."); return; }
+    if (!f.querySelector("input[name=careHonour]").checked) { say("Please tick the line about regular grooming being out of reach. We don't ask for anything more than that."); return; }
+    if (!f.querySelector("input[name=careAgree]").checked || !sign.value.trim()) { say("Please tick that you agree to the form, and type your name to sign."); return; }
+    send.disabled = true; say("Sending…");
+    let r;
+    try {
+      r = await callSystem("site_care_apply", { p: { code: LINK_CODE || "", pet: pet.id, pick: Number(pick.value),
+        needs: Array.from(f.querySelectorAll("input[name=careNeed]:checked")).map(function (i) { return i.value; }),
+        note: note.value, referred_by: ref.value, honour: true, agree: true, signed_as: sign.value,
+        monthly: !!(f.querySelector("input[name=careMonthly]") || {}).checked } }, 20000);
+    } catch (e) { r = { ok: false }; }
+    if (!r || !r.ok) {
+      send.disabled = false;
+      const why = { off: "This page isn't open right now. Please text or call us at (905) 960-2142.",
+        paused: "Our list is full right now, so we aren't taking new applications. Please check back.",
+        notfound: "Please open this page from your own client link, or sign in first.",
+        call: "Please text or call us at (905) 960-2142 about this.",
+        pet: "Please choose which pet this is for.", pick: "Please choose what you would pay for a visit.",
+        honour: "Please tick the line about regular grooming being out of reach.", sign: "Please tick that you agree to the form, and type your name to sign.",
+        already: "We already have an application for " + pet.name + ".",
+        busy: "We couldn't take that just now. Please text or call us at (905) 960-2142." };
+      say(why[r && r.why] || "Sorry, that didn't send. Please try again, or call us at (905) 960-2142.");
+      return;
+    }
+    let photosOk = true;
+    if (files && files.files && files.files.length) { say("Sending your photos…"); photosOk = await sendFiles(pet, files.files, "photo", "Care Within Reach application", status); }
+    body.replaceChildren(...[bookEl("p", "book-label", "Thank you. We have " + pet.name + "'s application."),
+      bookEl("p", "text-block", "We'll look at it and text you. Spots are limited each month, and pets who need care most are seen first, so there may be a wait."),
+      photosOk ? null : bookEl("p", "text-block", "Your photos didn't come through. Please text them to (905) 960-2142."),
+      !files || !files.files.length ? bookEl("p", "text-block", "Please text 3 photos of " + pet.name + " to (905) 960-2142: the coat up close, the paws and nails, and your whole pet.") : null,
+      careGo("BACK TO HOME", "screen-returning")].filter(Boolean));
+  });
+  body.replaceChildren(...parts, f);
+}
+
 checkGiftCardsOn();
+checkCareOn();
 
 // Answers are lost on refresh, so a refresh in the middle of the
 // questions starts again at the welcome screen.
-const START_SCREENS = ["screen-giftcards", "screen-giftcard", "screen-policies", "screen-profile", "screen-visits", "screen-book", "screen-checkin", "screen-welcome", "screen-pet-type", "screen-callback", "screen-feedback", "screen-returning", "screen-work", "screen-alerts", "screen-staff-login", "screen-feed", "screen-code-login"];
+const START_SCREENS = ["screen-care", "screen-giftcards", "screen-giftcard", "screen-policies", "screen-profile", "screen-visits", "screen-book", "screen-checkin", "screen-welcome", "screen-pet-type", "screen-callback", "screen-feedback", "screen-returning", "screen-work", "screen-alerts", "screen-staff-login", "screen-feed", "screen-code-login"];
 if (!LINK_CODE && !location.hash && (rememberedStaff() || rememberedClient())) {
   // Opened plainly (or from the home-screen icon) on a device that remembers them.
   location.replace(location.pathname + "?c=" + encodeURIComponent(rememberedStaff() || rememberedClient()) +

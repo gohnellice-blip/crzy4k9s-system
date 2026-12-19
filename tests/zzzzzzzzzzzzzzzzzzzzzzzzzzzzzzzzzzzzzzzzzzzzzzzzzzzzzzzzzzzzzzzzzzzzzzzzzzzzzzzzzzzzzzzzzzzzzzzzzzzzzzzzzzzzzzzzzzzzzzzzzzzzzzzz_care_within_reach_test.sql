@@ -184,13 +184,13 @@ select pg_temp.check('CWR21: an offer nobody answers in time runs out', (select 
   and (select status from public.care_offers where member_id = (select id from icc where k = 'c')) = 'expired');
 select pg_temp.check('CWR22: a late YES is told the spot has gone',
   private.care_offer_answer('10000000-0000-0000-0000-000000cc0a03', true) = 'gone');
--- YES in time holds the spot for staff.
+-- YES in time takes the spot.
 delete from public.care_offers;
 insert into public.care_offers (member_id, appointment_id, staff_id, slot_start, slot_end, reply_by)
 select (select id from icc where k = 'c'), a.id, '00000000-0000-0000-0000-00000000000e', a.starts_at, a.ends_at, now() + interval '2 hours'
   from public.appointments a where a.id = '30000000-0000-0000-0000-000000cc0b04';
-select pg_temp.check('CWR23: YES in time holds the spot, and it shows on the board for staff to book',
-  private.care_offer_answer('10000000-0000-0000-0000-000000cc0a03', true) = 'accepted');
+select pg_temp.check('CWR23: YES in time takes the spot (booked by itself since part 2), and it shows on the board',
+  private.care_offer_answer('10000000-0000-0000-0000-000000cc0a03', true) in ('accepted', 'booked'));
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
 set role authenticated;
 select pg_temp.check('CWR24: the board lists the accepted offer',
