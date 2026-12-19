@@ -12,11 +12,11 @@ select pg_temp.check('107a: à la carte prices: Then Some $59; everything but th
   and (select alacarte_price from public.services where name = 'Feline Nail Trim Extraordinaire') = 99
   and (select alacarte_price from public.services where name = 'Feline Nail Trim Extraordinaire, large cat') = 159
   and (select base_price from public.services where name = 'Nail Trim and Then Some (nails, eyes, ears)') = 32);
-select pg_temp.check('107b: cats by weight: up to 15 lb $129.99 / $159.99 / $139.99; over 15 lb $149.99 / $209.99 / $179.99, Shauntra',
+select pg_temp.check('107b: cats by weight: up to 15 lb $129.99 / $159.99 / $139.99; over 15 lb $169.99 / $209.99 / $179.99, Shauntra',
   (select max_lbs = 15 and base_price = 129.99 from public.services where name = 'Short Haired Feline Full Service')
   and (select max_lbs = 15 and base_price = 159.99 from public.services where name = 'Long Haired Feline Full Service')
   and (select max_lbs = 15 and base_price = 139.99 from public.services where name = 'Hairless Feline Full Service')
-  and (select base_price = 149.99 and max_lbs is null and coat_type = 'short_hair' from public.services where name = 'Short Haired Feline Full Service, over 15 lb')
+  and (select base_price = 169.99 and max_lbs is null and coat_type = 'short_hair' from public.services where name = 'Short Haired Feline Full Service, over 15 lb')
   and (select base_price = 209.99 from public.services where name = 'Long Haired Feline Full Service, over 15 lb')
   and (select base_price = 179.99 from public.services where name = 'Hairless Feline Full Service, over 15 lb')
   and (select count(*) = 3 from public.services s join public.service_staff ss on ss.service_id = s.id join public.staff st on st.id = ss.staff_id

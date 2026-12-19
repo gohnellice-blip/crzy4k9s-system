@@ -3,8 +3,8 @@ create or replace function pg_temp.check(label text, ok boolean) returns void la
 reset role;
 select pg_temp.check('SHC1: short hair cat up to 15 lb is $129.99 for new cats',
   (select base_price = 129.99 from public.services where name = 'Short Haired Feline Full Service'));
-select pg_temp.check('SHC2: unchanged: short hair over 15 lb $149.99, long hair $159.99 / $209.99, hairless $139.99 / $179.99',
-  (select base_price = 149.99 from public.services where name = 'Short Haired Feline Full Service, over 15 lb')
+select pg_temp.check('SHC2: short hair over 15 lb $169.99 (20261219030000); unchanged: long hair $159.99 / $209.99, hairless $139.99 / $179.99',
+  (select base_price = 169.99 from public.services where name = 'Short Haired Feline Full Service, over 15 lb')
   and (select base_price = 159.99 from public.services where name = 'Long Haired Feline Full Service')
   and (select base_price = 209.99 from public.services where name = 'Long Haired Feline Full Service, over 15 lb')
   and (select base_price = 139.99 from public.services where name = 'Hairless Feline Full Service')
@@ -55,3 +55,20 @@ select pg_temp.check('SHC8: catch-up timing still applies on top of the kept pri
     = public.round_to_99(109.99 + 109.99 * 0.22));
 select pg_temp.check('SHC9: running it twice leaves the menu at $129.99',
   (select base_price = 129.99 from public.services where name = 'Short Haired Feline Full Service'));
+
+-- Over 15 lb (20261219030000): a cat who had the large short hair service keeps $149.99; a new large cat pays $169.99.
+insert into public.pets (id, client_id, name, species, breed, weight_lbs, age_note, coat_type) values
+  ('20000000-0000-0000-0000-0000000005c6', '10000000-0000-0000-0000-0000000005c1', 'BigOld', 'cat', 'Tabby', 18, '5 years', 'short_hair'),
+  ('20000000-0000-0000-0000-0000000005c7', '10000000-0000-0000-0000-0000000005c1', 'BigNew', 'cat', 'Tabby', 18, '5 years', 'short_hair');
+set session_replication_role = replica;
+insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price)
+select '30000000-0000-0000-0000-0000000005c2', '20000000-0000-0000-0000-0000000005c6', id, name, 149.99
+  from public.services where name = 'Short Haired Feline Full Service, over 15 lb';
+set session_replication_role = origin;
+\ir ../supabase/migrations/20261219030000_short_hair_cat_large_new_client_price.sql
+select pg_temp.check('SHC10: a cat who had the over-15 lb service keeps $149.99',
+  private.price_for('20000000-0000-0000-0000-0000000005c6', (select id from public.services where name = 'Short Haired Feline Full Service, over 15 lb'), 0) = 149.99);
+select pg_temp.check('SHC11: a new cat over 15 lb pays $169.99',
+  private.price_for('20000000-0000-0000-0000-0000000005c7', (select id from public.services where name = 'Short Haired Feline Full Service, over 15 lb'), 0) = 169.99);
+select pg_temp.check('SHC12: the $109.99 kept short hair price is untouched by the over-15 lb change',
+  (select price = 109.99 from public.pet_kept_prices where pet_id = '20000000-0000-0000-0000-0000000005c1' and kind = 'groom'));
