@@ -823,7 +823,7 @@ const POSTS = [
       {
         "list": [
           "Every 3 weeks: perfect. That's one full skin cycle.",
-          "Every 4 weeks: easier to remember, once a month.",
+          "Every 4 weeks: great for most coats.",
           "Every 6 weeks: good."
         ]
       },
