@@ -245,7 +245,7 @@ async function load() {
   const from = torontoMidnight(day).toISOString();
   const to = torontoMidnight(addDays(day, 1)).toISOString();
   const { data, error } = await db.from('appointments')
-    .select(`id, client_id, starts_at, ends_at, status, notes, arrived_at, ready_at, picked_up_at,
+    .select(`id, client_id, starts_at, ends_at, status, notes, arrived_at, ready_at, picked_up_at, pickup_due_at,
              clients ( first_name, last_name, phone ),
              appointment_items ( description, quoted_price, final_price, planned_minutes, pet_id, pets ( name, species, birth_date, pet_care_notes ( kind ) ) ),
              appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) ),
@@ -398,7 +398,7 @@ let openPanelFor = null;   // { id, which }: open Move / Cancel / No-show / Late
 // "More about this visit" opens the full page (nothing was removed from it).
 async function openSheet(id) {
   const { data: a, error } = await db.from('appointments')
-    .select(`id, client_id, starts_at, ends_at, status, notes, arrived_at, ready_at, picked_up_at,
+    .select(`id, client_id, starts_at, ends_at, status, notes, arrived_at, ready_at, picked_up_at, pickup_due_at,
              clients ( id, first_name, last_name, phone ),
              appointment_items ( description, notes, quoted_price, final_price, planned_minutes, pet_id, service_id, pets ( id, name, species, pet_care_notes ( kind ) ) ),
              appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) ),
@@ -1121,6 +1121,13 @@ async function readyNow(a) {
   if (!a.ready_at && canTrack(a) && !(await visitStep(a, 'ready'))) return;
   if ((a.clients?.phone || '').replace(/\D/g, '')) await sendTemplate(a, 'ready');
 }
+// Late pickup (Dec 19): the pickup time comes from the ready text. Amber once it has passed (red stays for emergencies).
+function pickupChip(a) {
+  if (!a.pickup_due_at || a.picked_up_at || a.status !== 'booked') return null;
+  const late = minutesBetween(a.pickup_due_at, new Date());
+  return late >= 1 ? el('span', { class: 'pickup-chip late' }, '⏰ Late pickup · ' + late + ' min')
+                   : el('span', { class: 'pickup-chip' }, '⏰ Pickup by ' + timeFmt.format(new Date(a.pickup_due_at)));
+}
 function lateText(a) {
   const m = minutesBetween(a.starts_at, a.arrived_at);
   return m >= 5 ? ' (' + m + ' min late)' : m <= -10 ? ' (' + -m + ' min early)' : '';
@@ -1153,6 +1160,7 @@ function stepsBox(a, after) {
       el('span', { class: 'clock' }, '🐾 Ready ' + t(a.ready_at)
         + (a.arrived_at ? ' · ' + minutesBetween(a.arrived_at, a.ready_at) + ' min (booked ' + booked + ')' : '')
         + (a.picked_up_at ? ' · 👋 picked up ' + t(a.picked_up_at) : '')),
+      pickupChip(a),
       a.status === 'booked' ? el('button', { class: 'big cashout', onclick: () => { openCloseFor = a.id; openDetail(a.id); } }, ico('cashout'), 'Cash out') : null,
       el('button', { class: 'link', onclick: async () => { if (await ask('Undo 🐾 Ready?')) { if (await visitStep(a, 'undo_ready')) after(); } } }, 'Undo'));
   }
@@ -1898,7 +1906,7 @@ async function openDetail(id) {
   box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading...')));
   const { data: a, error } = await db.from('appointments')
     .select(`id, client_id, starts_at, ends_at, status, notes, source, cancel_reason,
-             pickup_name, pickup_phone, away_before_min, away_after_min, arrived_at, ready_at, picked_up_at,
+             pickup_name, pickup_phone, away_before_min, away_after_min, arrived_at, ready_at, picked_up_at, pickup_due_at,
              visit_help ( staff_id, started_at, ended_at ),
              clients ( id, first_name, last_name, phone, email, address, alternate_contact, text_consent, staff_notes, text_alt_name, text_alt_phone, text_alt_on, text_alt_access ),
              appointment_items ( id, description, notes, quoted_price, final_price, planned_minutes, pet_id, service_id,
@@ -2123,7 +2131,7 @@ async function bookAgain(a) {
 // as the salon's idea, so it never counts against the client (VIP, reliability).
 const changeWhen = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const SOURCE_WORD = { staff: 'by staff', client: 'by the client', daysmart: 'DaySmart copy', system: 'automatic' };
-const FEE_WORD = { cancellation_fee: 'Late-cancellation fee', no_show_fee: 'No-show fee', late_fee: 'Late fee', other: 'Fee' };
+const FEE_WORD = { cancellation_fee: 'Late-cancellation fee', no_show_fee: 'No-show fee', late_fee: 'Late fee', late_pickup_fee: 'Late pickup fee', other: 'Fee' };
 async function visitHistory(a, section) {
   const [vc, pc] = await Promise.all([
     db.from('visit_changes').select('id, kind, at, old_starts_at, new_starts_at, notice_hours, fee_kind, fee_amount, fee_status, reason, source, salon_asked')
@@ -2476,6 +2484,40 @@ function editControls(a, pets, opts = {}) {
       return { f, c, row: el('label', { class: 'd-row fee-row' }, c,
         el('span', {}, (FEE_WORD[f.kind] || 'Fee') + ' · ' + shortDayFmt.format(new Date(f.created_at))), el('strong', {}, money(f.amount))) };
     });
+    // Late pickup (Dec 19): picked up after the pickup time = the fee on this bill, ticked. Untick = "No fee this time" with a reason.
+    let lp = null, lpTick = null, lpWhen = null;
+    const lpBox = el('div', { class: 'goodwill-box pickup-box', hidden: true });
+    if (a.ready_at && a.pickup_due_at) {
+      const r = await db.rpc('staff_late_pickup_check', { p_appointment: a.id, p_picked_up: new Date().toISOString() });
+      if (!r.error && r.data && !r.data.recorded) lp = r.data;
+    }
+    if (lp) {
+      lpWhen = el('input', { type: 'time', step: 60, value: hhmm(a.picked_up_at || new Date()) });
+      const lpWhy = el('p', { class: 'line' });
+      const lpReason = el('input', { placeholder: 'Why no fee this time? (required)', maxlength: '300', hidden: true });
+      const c = el('input', { type: 'checkbox' }); c.checked = !!lp.late;
+      const amt = el('strong', {});
+      lpTick = { f: { id: null, amount: 0 }, c, lpReason, row: el('label', { class: 'd-row fee-row' }, c, el('span', {}, 'Late pickup fee · today'), amt) };
+      const show = () => {
+        lpTick.f.amount = lp.late ? Number(lp.fee) : 0;
+        amt.textContent = money(lpTick.f.amount);
+        lpTick.row.hidden = !lp.late;
+        lpWhy.textContent = lp.why || '';
+        lpReason.hidden = !lp.late || c.checked;
+      };
+      lpWhen.addEventListener('change', async () => {
+        if (!lpWhen.value) return;
+        const r = await db.rpc('staff_late_pickup_check', { p_appointment: a.id, p_picked_up: atTime(a.ready_at, lpWhen.value) });
+        if (!r.error && r.data) { const was = lp.late; lp = r.data; if (lp.late && !was) c.checked = true; show(); refresh(); }
+      });
+      c.addEventListener('change', show);
+      show();
+      lpBox.append(el('p', { class: 'line' }, '⏰ Pickup time was ' + timeFmt.format(new Date(lp.due_at)) + ' (one hour after the ready text).'),
+        el('label', { class: 'mini-label' }, '👋 Picked up at', lpWhen), lpWhy, lpTick.row,
+        el('p', { class: 'line' }, 'Untick for "No fee this time" and add why.'), lpReason);
+      lpBox.hidden = false;
+      feeTicks.push(lpTick);
+    }
     const feesOn = () => feeTicks.filter((t) => t.c.checked).reduce((x, t) => x + Number(t.f.amount), 0);
     const billNow = () => Math.round((subNow() + taxNow() + feesOn()) * 100) / 100;
     const totalCell = el('strong', {}, money(billNow()));
@@ -2511,9 +2553,10 @@ function editControls(a, pets, opts = {}) {
       fullSvc > 0 ? el('label', { class: 'check' }, gwOn, ' 🤝 Goodwill visit (free or reduced)') : null, gwBox,
       el('div', { class: 'd-row' }, el('span', {}, 'Services and products'), subCell),
       el('div', { class: 'd-row' }, el('span', {}, 'HST 13%'), taxCell),
-      ...feeTicks.map((t) => t.row),
+      lpBox,
+      ...feeTicks.filter((t) => t !== lpTick).map((t) => t.row),
       el('div', { class: 'd-row total' }, el('span', {}, 'Bill'), totalCell),
-      feeTicks.length ? el('p', { class: 'line' }, 'Ticked fees are added to this bill and cleared when you record the payment. Untick to leave a fee owing.') : null,
+      feeTicks.some((t) => t !== lpTick) ? el('p', { class: 'line' }, 'Ticked fees are added to this bill and cleared when you record the payment. Untick to leave a fee owing.') : null,
       products.length ? el('div', { class: 'add-product' }, el('p', { class: 'mini-label' }, 'Selling a take-home product?'),
         el('div', { class: 'add-product-row' }, prodSel, qty, el('button', { class: 'secondary', onclick: addProduct }, 'Add'))) : null,
       el('p', { class: 'line' }, 'Take the payment on the TD terminal first, then record it here.'),
@@ -2527,6 +2570,16 @@ function editControls(a, pets, opts = {}) {
         msg.textContent = ''; shortBox.hidden = true;
         const gcProblem = gc.problem();
         if (gcProblem) { msg.textContent = gcProblem; return; }
+        // Late pickup: save the pickup time and the fee (or "No fee this time") before the payment.
+        if (lpTick && !lpTick.saved) {
+          const reason = lpTick.lpReason.value.trim();
+          if (lp.late && !lpTick.c.checked && !reason) { msg.textContent = 'Add why there is no late pickup fee this time, or tick the fee.'; lpTick.lpReason.focus(); return; }
+          const r = await db.rpc('staff_late_pickup_fee', { p_appointment: a.id, p_picked_up: atTime(a.ready_at, lpWhen.value || hhmm(new Date())),
+            p_no_fee_reason: lp.late && !lpTick.c.checked ? reason : null });
+          if (r.error) { msg.textContent = 'Could not save the pickup: ' + (r.error.hint || r.error.message); return; }
+          lpTick.saved = true; lpTick.f.id = r.data || null;
+          if (!lpTick.f.id && lpTick.c.checked) { lpTick.c.checked = false; lpTick.f.amount = 0; refresh(); }
+        }
         const pay = { amount: Number(amount.value), method, note: note.value || null };
         if (tip.value !== '') pay.tip = Number(tip.value);
         // A tip bigger than what was paid over the bill asks first; staff can always say yes (Ellice, Dec 18).
@@ -3695,10 +3748,12 @@ async function drawReports() {
   const body = el('div', { id: 'rep-body' }, el('p', { class: 'muted' }, 'Adding up…'));
   const acctBar = isAcct() ? el('div', { class: 'acct-bar' }, el('span', {}, 'Look only. Pick the dates, then Download for the Accountant pack.'), el('button', { class: 'link', onclick: async () => { await db.auth.signOut(); location.reload(); } }, 'Sign out')) : null;
   fill(box, acctBar, chips, custom, el('p', { class: 'muted rep-range' }, rangeLabel(f, t)), tabs, body);
-  const { data, error } = await db.rpc('staff_money_report', { p_from: f, p_to: t });
+  const [{ data, error }, lpRes] = await Promise.all([db.rpc('staff_money_report', { p_from: f, p_to: t }),
+    db.rpc('staff_late_pickup_summary', { p_from: f, p_to: t })]);
   if (rep.from !== f || rep.to !== t) return;                    // a newer range was picked meanwhile
   if (error) { fill(body, el('p', { class: 'error' }, 'Could not load the report: ' + (error.hint || error.message))); return; }
   rep.data = data;
+  rep.data.late_pickup = lpRes.error ? null : lpRes.data;        // late pickup fees on their own line (Dec 19)
   drawReportBody();
 }
 function repCard(title, rows, foot, cls) {
@@ -3742,6 +3797,8 @@ function drawReportBody() {
       repCard('HST', [['On services and products (13%)', money(hstOnSales)], ['Inside fees (13/113)', money(s.hst_in_fees)], ['HST collected', money(s.hst), 'total']],
         'Your accountant decides what is remitted.'),
       repCard('Fees and free visits', [['Fees charged', money(d.fees.charged)], ['Fees waived · ' + d.fees.waived_count, money(d.fees.waived)],
+        d.late_pickup && (n(d.late_pickup.count) || n(d.late_pickup.waived_count))
+          ? ['of which late pickup · ' + n(d.late_pickup.count) + (n(d.late_pickup.waived_count) ? ' (' + d.late_pickup.waived_count + ' waived)' : ''), money(d.late_pickup.charged)] : null,
         ['Still owing now (all dates)', money(d.fees.owing_now)]]),
       repCard('🤝 Goodwill given', [['Goodwill visits · ' + d.goodwill.count, money(d.goodwill.full_value) + ' full value'],
         ['Clients paid (before HST)', money(d.goodwill.charged)], ['Value given', money(d.goodwill.given), 'total'],
@@ -3862,7 +3919,7 @@ function repSummaryRows() {
     ['Payment type', 'Amount', 'Count'], ...Object.entries(d.money_in.by_method || {}).map(([m, v]) => [METHOD_WORD[m] || m, csvAmt(v.total), v.count]), [],
     ['Groomer', 'Services before HST', 'Tips', 'Visits'], ...d.by_groomer.map((g) => [g.name, csvAmt(g.services), csvAmt(g.tips), g.visits]), [],
     ['Service type', 'Before HST'], ...Object.entries(d.by_kind || {}).map(([k, v]) => [KIND_WORD[k] || k, csvAmt(v)]), [],
-    ['Fees', 'Amount'], ['Fees charged', csvAmt(d.fees.charged)], ['Fees waived', csvAmt(d.fees.waived)], ['Still owing now (all dates)', csvAmt(d.fees.owing_now)],
+    ['Fees', 'Amount'], ['Fees charged', csvAmt(d.fees.charged)], ['Late pickup fees charged', csvAmt(d.late_pickup ? d.late_pickup.charged : 0)], ['Fees waived', csvAmt(d.fees.waived)], ['Still owing now (all dates)', csvAmt(d.fees.owing_now)],
     ['Goodwill visits (count)', d.goodwill.count], ['Goodwill visits (full value)', csvAmt(d.goodwill.full_value)],
     ['Goodwill: clients paid (before HST)', csvAmt(d.goodwill.charged)], ['Goodwill: value given', csvAmt(d.goodwill.given)],
     ['Goodwill: time given (minutes)', d.goodwill.minutes], [],
@@ -5364,7 +5421,7 @@ $('close-learn').addEventListener('click', () => closeFullScreens());
 // Reply here or in the Quo app: texts typed in Quo are saved here too (and pause the helper for 3 hours). Automatic texts go out on their own;
 // you can also type one, or tap "Ready for pickup" on an appointment.
 const TEXT_KIND = { approved: 'Booking approved', declined: 'Booking declined', moved: 'Moved', cancelled: 'Cancelled',
-  reminder_3day: '3-day reminder', reminder_1hr: '1-hour reminder', ready: 'Ready for pickup', typed: '',
+  reminder_3day: '3-day reminder', reminder_1hr: '1-hour reminder', ready: 'Ready for pickup', pickup_reminder: 'Pickup reminder', typed: '',
   request_received: 'Request received', plan_saved: 'Annual schedule booked', visit_notes: 'Visit summary', assessment_ready: 'Assessment ready', earlier: 'Earlier time offered', earlier_taken: 'Earlier time already taken',
   no_show: 'Missed appointment', closed: 'Closed today', due_visit: 'Due for a visit', after_hours: 'Auto-reply: closed',
   busy: 'Auto-reply: with pets', confirmed: 'Auto-reply: confirmed', change: 'Auto-reply: change or cancel', new_number: 'Auto-reply: new number',
@@ -5927,7 +5984,7 @@ const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return 
 const cashTotal = () => { const c = needs.cash; return c ? c.n + c.m + c.r + c.k : 0; };
 function notifCount() {
   return (needs.health || []).length + (isLead() && needs.textFailed ? 1 : 0) + (needs.notes || []).length + (needs.requests || 0)
-    + (needs.rabies ? 1 : 0) + (needs.rabiesMissing ? 1 : 0) + (needs.rabiesFour ? 1 : 0) + (cashTotal() ? 1 : 0) + (needs.addOns ? 1 : 0) + (needs.orders ? 1 : 0) + (needs.todos || []).length;
+    + (needs.rabies ? 1 : 0) + (needs.rabiesMissing ? 1 : 0) + (needs.rabiesFour ? 1 : 0) + (cashTotal() ? 1 : 0) + (needs.addOns ? 1 : 0) + (needs.orders ? 1 : 0) + (needs.pickups ? 1 : 0) + (needs.todos || []).length;
 }
 function drawNeeds() {
   if (!me) return;
@@ -5957,6 +6014,7 @@ function drawNotifs() {
   if (needs.rabies) item('act', 'verify', 'red', 'Rabies to verify', needs.rabies, (isLead() ? 'Pets' : 'Pets on your visits') + ' in the next 2 weeks', btn('Open', () => openRabiesList()));
   if (needs.requests) item('act', 'text', '', 'Client requests', needs.requests, 'Waiting for an answer', btn('Open', () => openRequests()));
   if (needs.addOns) item('act', 'book', '', 'Add-on requests', needs.addOns, 'Clients asked to add something to a visit', btn('Open', () => openAddOnAsks()));
+  if (needs.pickups) item('act', 'ready', '', 'Waiting for pickup', needs.pickups, 'Past their pickup time today', btn('Open', () => { closePages(); $('go-today').click(); }));
   if (needs.orders) item('act', 'book', '', 'Product orders', needs.orders, 'Take-home orders to get ready', btn('Open', () => openProductOrders()));
   const c = needs.cash;
   if (cashTotal()) {
@@ -6010,6 +6068,10 @@ async function drawHome(rows) {
   loadAddOnAsks();
   loadCareCount();
   loadProductOrders();
+  // Late pickup (Dec 19): pets still here after their pickup time today.
+  needs.pickups = isToday ? (rows || []).filter((a) => a.status === 'booked' && a.pickup_due_at && !a.picked_up_at
+    && new Date(a.pickup_due_at) < new Date()).length : 0;
+  drawNeeds();
   // Tomorrow peek, under the day (the day summary and Next up card were dropped, Ellice Dec 17): "Tomorrow: 5 visits · first 8:30 a.m. · 1 first visit".
   const peek = $('next-day-peek');
   const nd = addDays(day, 1);
