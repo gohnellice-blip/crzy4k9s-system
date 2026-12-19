@@ -4067,7 +4067,7 @@ async function careTry(fn, args) {
 const CARE_TICKS = { matting: 'matted or tangled coat', nails: 'long nails', bath: 'needs a bath', skin: 'skin trouble', eyes: 'fur over the eyes', senior: 'senior or hard to handle at home', other: 'something else' };
 // The visit type a YES books by itself: the services that fit this pet.
 function careServicePick(services, species, value) {
-  const sel = el('select', {}, el('option', { value: '' }, 'Not chosen yet (a YES is held for you to book)'),
+  const sel = el('select', {}, el('option', { value: '' }, 'Basic care visit, for the whole offered time'),
     ...services.filter((v) => v.category !== 'retail' && (v.species === 'any' || !species || v.species === species))
       .map((v) => el('option', { value: v.id }, v.name + ' · ' + v.planned_minutes + ' min')));
   if (value) sel.value = value;
@@ -4098,20 +4098,20 @@ async function openCare() {
   const cap = Number(s.spots_per_groomer || 2), ongoingCap = Number(s.ongoing_cap || 6);
   const dayWord = (iso) => careDayFmt.format(new Date(iso + 'T12:00:00Z'));
   const again = () => { loadCareCount(); openCare(); };
-  const memberLine = (m) => [m.client, 'pays ' + money(m.pick), m.groomer || null, m.status === 'waiting' ? (m.service || 'no visit type yet') : null, m.referred_by ? 'referred by ' + m.referred_by : null,
+  const memberLine = (m) => [m.client, 'pays ' + money(m.pick), m.groomer || null, m.status === 'waiting' && m.service ? m.service : null, m.referred_by ? 'referred by ' + m.referred_by : null,
     m.photos ? m.photos + (m.photos === 1 ? ' photo' : ' photos') : 'no photos yet', m.consent_at ? 'form signed' : 'form not signed',
     m.misses ? m.misses + (m.misses === 1 ? ' miss' : ' misses') : null,
     m.next_visit ? 'booked ' + visitWhen.format(new Date(m.next_visit.starts_at)) : null,
     m.review_due ? 'yearly review due' : null].filter(Boolean).join(' · ');
   const memberTile = (m, i) => el('button', { class: 'tile care-tile', onclick: () => openCareMember(m, d, again) },
     el('span', { class: 'tile-main' }, (i != null ? (i + 1) + '. ' : '') + petIcon(m.species) + ' ' + m.pet,
-      m.status === 'waiting' ? el('span', { class: 'care-need ' + m.need }, CARE_NEED_WORD[m.need] || m.need) : null),
+      m.status === 'waiting' || m.status === 'applied' ? el('span', { class: 'care-need ' + m.need }, CARE_NEED_WORD[m.need] || m.need) : null),
     el('span', { class: 'tile-sub' }, memberLine(m)));
   const yes = (d.offers || []).filter((o) => o.status === 'accepted' && !o.booked), booked = (d.offers || []).filter((o) => o.status === 'accepted' && o.booked), out = (d.offers || []).filter((o) => o.status === 'offered');
   let offersOn = s.auto_offer === true;
   const offerSeg = el('div', { class: 'seg' }, ...[[false, 'Off'], [true, 'On']].map(([v, t]) => el('button', { class: v === offersOn ? 'on' : '', onclick: async () => {
     if (v === offersOn) return;
-    if (v && !await ask('Switch on automatic offers?\n\nWhen a program visit is cancelled late, the next pet on the list is texted the spot straight away. YES books it when a visit type is chosen for that pet, otherwise it is held for you to book. No answer in '
+    if (v && !await ask('Switch on automatic offers?\n\nWhen a program visit is cancelled late, the next pet on the list is texted the spot straight away. YES books the visit by itself. No answer in '
       + (s.offer_reply_hours || 3) + ' hours passes it to the next pet.')) return;
     const { error: err } = await db.from('app_settings').update({ value: { ...s, auto_offer: v } }).eq('key', 'care_program');
     if (err) { toast('Not changed: ' + err.message); return; }
@@ -4128,7 +4128,7 @@ async function openCare() {
   const applied = d.applied || [];
   box.replaceChildren(el('div', { class: 'detail-card' }, head,
     applied.length ? el('section', { class: 'd-box' }, el('h3', {}, 'Applications to review · ' + applied.length),
-      el('p', { class: 'line' }, 'Sent from the client site. Look at the photos, set how urgent the need is, then put them on the list or decline kindly.'),
+      el('p', { class: 'line' }, 'Sent from the client site. The urgency shown is a first guess from what they ticked. Look at the photos, set it yourself, then put them on the list or decline kindly.'),
       ...applied.map((m) => memberTile(m))) : null,
     el('section', { class: 'd-box' }, el('h3', {}, 'Care Day'),
       el('p', { class: 'line' }, 'Next: ' + dayWord(d.care_days[0]) + ' · then ' + dayWord(d.care_days[1]) + '. Reset visits and full grooms use a spot. Nails, eyes and ears visits do not.'),

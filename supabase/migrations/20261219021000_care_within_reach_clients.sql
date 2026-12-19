@@ -122,20 +122,22 @@ end;
 $$;
 revoke all on function private.care_offer_pass(uuid) from public, anon, authenticated;
 
--- Book the offered time for the pet, with the visit type chosen for it. Null = it couldn't be booked by itself
--- (no visit type, the time no longer fits, a rabies stop): the spot is then held for staff to book.
+-- Book the offered time for the pet. With a visit type chosen for the pet it books that; with none it books a
+-- "Care Within Reach visit" for the whole offered time (her instruction, Dec 18: these are basic care, automate it).
+-- Null = it couldn't be booked by itself (the time no longer fits, a rabies stop): the spot is then held for staff.
 create or replace function private.care_book(p_offer uuid)
 returns uuid language plpgsql security definer set search_path = '' as $$
-declare o public.care_offers; m public.care_members; pet public.pets; svc public.services; ends timestamptz; appt uuid;
+declare o public.care_offers; m public.care_members; pet public.pets; svc public.services; ends timestamptz; appt uuid; mins int;
 begin
   select * into o from public.care_offers where id = p_offer;
   select * into m from public.care_members where id = o.member_id;
   select * into pet from public.pets where id = m.pet_id and status = 'active';
   select * into svc from public.services where id = m.service_id and active;
-  if o.id is null or o.staff_id is null or pet.id is null or svc.id is null then return null; end if;
-  if svc.species <> 'any' and svc.species <> pet.species then return null; end if;
+  if o.id is null or o.staff_id is null or pet.id is null then return null; end if;
+  if svc.id is not null and svc.species <> 'any' and svc.species <> pet.species then svc := null; end if;
   if private.rabies_stop_on() and private.rabies_state(pet.id, private.local_date(o.slot_start)) in ('missing', 'not_vaccinated') then return null; end if;
-  ends := o.slot_start + make_interval(mins => svc.planned_minutes);
+  mins := case when svc.id is null then greatest(15, (extract(epoch from (o.slot_end - o.slot_start)) / 60)::int) else svc.planned_minutes end;
+  ends := o.slot_start + make_interval(mins => mins);
   -- Staff offered this exact time (or it was a booked program visit), so the day-shape rules were theirs to pass,
   -- as with "Book anyway". Time off and two visits at once for one groomer are still refused.
   if exists (select 1 from public.time_off t where t.staff_id = o.staff_id and t.starts_at < ends and t.ends_at > o.slot_start) then
@@ -146,7 +148,8 @@ begin
     values (pet.client_id, o.slot_start, ends, 'booked', 'client', 'Care Within Reach: took an offered spot by text')
     returning id into appt;
     insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price, planned_minutes)
-    values (appt, pet.id, svc.id, svc.name, public.quote_price(svc.id, 0, 0), svc.planned_minutes);
+    values (appt, pet.id, svc.id, coalesce(svc.name, 'Care Within Reach visit'),
+            case when svc.id is null then 0 else public.quote_price(svc.id, 0, 0) end, mins);
     insert into public.appointment_staff (appointment_id, staff_id) values (appt, o.staff_id);
     insert into public.care_visits (appointment_id, member_id, kind, staff_id) values (appt, m.id, 'reset', o.staff_id);
   exception when others then
@@ -395,7 +398,10 @@ begin
   select value into form from public.app_settings where key = 'care_form';
   insert into public.care_members (client_id, pet_id, status, need, pick, referred_by, needs, client_note, source,
                                    consent_at, consent_name, consent_version)
-  values (c.id, pet.id, 'applied', 'overdue', v_pick, left(private.site_clean(p ->> 'referred_by'), 120), v_needs,
+  values (c.id, pet.id, 'applied',
+          -- A starting suggestion only, from what they ticked. Staff set the real level from the photos.
+          case when v_needs && array['matting', 'eyes'] then 'urgent' when v_needs && array['nails', 'bath', 'skin', 'senior'] then 'overdue' else 'maintenance' end,
+          v_pick, left(private.site_clean(p ->> 'referred_by'), 120), v_needs,
           left(private.site_clean(p ->> 'note'), 1000), 'client', now(), v_name, form ->> 'version');
   return jsonb_build_object('ok', true);
 end;

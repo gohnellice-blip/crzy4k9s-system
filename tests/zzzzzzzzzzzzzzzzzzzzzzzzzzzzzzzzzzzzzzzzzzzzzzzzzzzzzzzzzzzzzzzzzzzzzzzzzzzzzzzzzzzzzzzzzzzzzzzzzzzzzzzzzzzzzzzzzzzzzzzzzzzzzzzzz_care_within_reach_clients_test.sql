@@ -74,17 +74,19 @@ select pg_temp.check('CWC8: NO gets a reply, and Moss keeps their place on the l
   exists (select 1 from public.messages where client_id = '10000000-0000-0000-0000-000000cd0a02' and template = 'care_offer_no')
   and (select status = 'declined' from public.care_offers where member_id = (select id from icd where k = 'b'))
   and (select status = 'waiting' from public.care_members where id = (select id from icd where k = 'b')));
--- No visit type chosen: YES holds the spot for staff.
+-- No visit type chosen: YES still books, for the whole offered time.
 set role authenticated;
 insert into rcd select 'offer3', public.staff_care_offer_time('00000000-0000-0000-0000-00000000000e', (select t + interval '1 day' from wcd where k = 'slot'), 60, 'dog');
 reset role;
 reset request.jwt.claim.sub; reset role;
 select public.texts_incoming('905-555-7802', 'yes', 'care2-yes-2');
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e'; set role authenticated;
-select pg_temp.check('CWC9: with no visit type chosen, YES holds the spot for staff and says so',
-  (select count(*) = 1 from public.care_offers where member_id = (select id from icd where k = 'b') and status = 'accepted' and booked_appointment is null)
-  and exists (select 1 from public.messages where client_id = '10000000-0000-0000-0000-000000cd0a02' and template = 'care_offer_yes')
-  and not exists (select 1 from public.appointments where client_id = '10000000-0000-0000-0000-000000cd0a02'));
+select pg_temp.check('CWC9: with no visit type chosen, YES still books: a Care Within Reach visit for the whole offered time',
+  (select count(*) = 1 from public.care_offers where member_id = (select id from icd where k = 'b') and status = 'accepted' and booked_appointment is not null)
+  and (select count(*) = 1 from public.appointments a join public.appointment_items i on i.appointment_id = a.id
+        where a.client_id = '10000000-0000-0000-0000-000000cd0a02' and a.status = 'booked' and a.ends_at - a.starts_at = interval '60 minutes'
+          and i.service_id is null and i.description = 'Care Within Reach visit')
+  and not exists (select 1 from public.messages where client_id = '10000000-0000-0000-0000-000000cd0a02' and template = 'care_offer_yes'));
 
 -- Applying online. Off: nothing shows and nothing is taken.
 set role anon;
