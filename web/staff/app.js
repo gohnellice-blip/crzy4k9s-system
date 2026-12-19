@@ -4417,6 +4417,7 @@ function openCareMember(m, d, after) {
     el('p', { class: 'mini-label' }, 'What next'),
     el('div', { class: 'care-actions' },
       m.status !== 'ongoing' && !applied ? btn('Move to Monthly Care Within Reach', () => act('ongoing', null, m.pet + ' is in Monthly Care Within Reach.')) : null,
+      m.status === 'ongoing' ? btn('📅 Book the year', () => { close(); openCareYear(m, d, after); }) : null,
       m.status !== 'waiting' ? btn(applied ? 'Put on the waiting list' : closed ? 'Put back on the waiting list' : 'Back to the waiting list', () => act('waiting', null, m.pet + ' is on the list.')) : null,
       m.status === 'waiting' ? btn('Move to the bottom of the list', () => act('bottom', null, 'Moved to the bottom.')) : null,
       m.misses ? btn('Forgive one miss', () => act('forgive', null, 'One miss forgiven.')) : null,
@@ -4426,6 +4427,62 @@ function openCareMember(m, d, after) {
         m.status === 'waiting' || applied ? btn('Decline kindly', () => act('decline', why.value, 'Declined.')) : null,
         btn('End the program for ' + m.pet, async () => { if (await ask('End Care Within Reach for ' + m.pet + '?\n\nTheir regular paid visits are not affected. You can put them back any time.')) act('end', why.value, 'Ended.'); }))),
     msg);
+}
+// 📅 Book the year (Dec 19): a Monthly pet's visits every 4 weeks to the end of February, shown first, then booked.
+// Each one is a monthly program visit ($10 at Cash out). No booking texts; the usual reminders still go.
+function openCareYear(m, d, after) {
+  const msg = el('p', { class: 'error' });
+  let close = () => {};
+  const groomers = (d.spots || []).map((g) => [g.staff_id, g.name]);
+  const shauntra = groomers.find((g) => g[1] === 'Shauntra');
+  const groomer = segPick(groomers, m.staff_id || (m.species === 'cat' && shauntra ? shauntra[0] : (groomers[0] || [])[0]));
+  const fits = (d.services || []).filter((v) => v.category !== 'retail' && (v.species === 'any' || v.species === m.species));
+  const svc = el('select', {}, ...fits.map((v) => el('option', { value: v.id }, v.name + ' · ' + v.planned_minutes + ' min')));
+  const touch = fits.find((v) => /^Touch-Up Visit/.test(v.name));
+  if (touch) svc.value = touch.id;
+  const when = el('input', { type: 'datetime-local', step: 900 });
+  const list = el('div');
+  let override = false;
+  const args = () => ({ p_member: m.id, p_staff: groomer.value, p_service: svc.value, p_first: new Date(when.value).toISOString(), p_override: override });
+  const run = async (fn) => {
+    let { data, error } = await db.rpc(fn, args());
+    if (error && (CARE_LIMITS.includes(error.message) || error.message === 'care_year_booked')) {
+      if (!await ask((error.hint || 'That is over the limit.') + '\n\nGo ahead anyway?')) return { cancelled: true };
+      override = true;
+      ({ data, error } = await db.rpc(fn, args()));
+    }
+    return { data, error };
+  };
+  const book = el('button', { class: 'primary', hidden: true, onclick: async () => {
+    msg.textContent = ''; book.disabled = true;
+    const { data, error, cancelled } = await run('staff_care_year_book');
+    book.disabled = false;
+    if (cancelled) return;
+    if (error) { msg.textContent = 'Not booked: ' + (error.hint || error.message); return; }
+    close();
+    toast(data.booked + ' monthly visits booked for ' + m.pet + '.' + (data.skipped.length === 1 ? ' 1 had no free time near it: book that one by hand.' : data.skipped.length ? ' ' + data.skipped.length + ' had no free time near them: book those by hand.' : ''));
+    after();
+  } }, 'Book these visits');
+  const show = el('button', { class: 'secondary', onclick: async () => {
+    msg.textContent = ''; book.hidden = true; list.replaceChildren();
+    if (!when.value || !groomer.value || !svc.value) { msg.textContent = 'Pick the groomer, the visit, and the first day and time.'; return; }
+    const { data, error, cancelled } = await run('staff_care_year_preview');
+    if (cancelled) return;
+    if (error) { msg.textContent = 'Not shown: ' + (error.hint || error.message); return; }
+    const rows = data.visits || [];
+    const ok = rows.filter((v) => v.start).length;
+    list.replaceChildren(el('p', { class: 'line' }, ok + ' visits, every 4 weeks, to the end of February.'),
+      ...rows.map((v) => el('p', { class: 'line' }, v.start
+        ? '✓ ' + dateFmt.format(new Date(v.start)) + ', ' + timeFmt.format(new Date(v.start)) + (v.how === 'same' ? '' : ' (moved: that time was taken)')
+        : '✗ ' + dateFmt.format(new Date(v.want)) + ': no free time near it. Book this one by hand.')));
+    book.hidden = !ok;
+  } }, 'Show the visits');
+  close = sheet('📅 Book the year for ' + m.pet,
+    el('p', { class: 'line' }, 'A visit every 4 weeks to the end of February, each marked as a Monthly Care Within Reach visit ($10 at Cash out). No booking texts go out; the usual reminders do.'),
+    el('p', { class: 'mini-label' }, 'Groomer'), groomer.node,
+    el('label', { class: 'mini-label' }, 'Visit', svc),
+    el('label', { class: 'mini-label' }, 'First visit: day and time', when),
+    show, list, msg, book);
 }
 // In Edit visit: mark this booked visit as a program visit (or take that off). Shown only for clients with a pet in the program.
 function careVisitRow(a, after) {
