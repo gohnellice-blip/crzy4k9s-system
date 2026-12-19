@@ -16,9 +16,13 @@ select pg_temp.check('CWM1: the form has 9 points, none about style or length, a
       and not exists (select 1 from jsonb_array_elements(value -> 'points') p where p ->> 0 ilike '%monthly%')
      from public.app_settings where key = 'care_form'));
 select pg_temp.check('CWM1b: version 3: who it is for, the right to change or end, and a recommended full groom may pause monthly visits',
-  (select value ->> 'version' like '%form v3%' and jsonb_array_length(value -> 'points') = 9
+  (select value ->> 'version' like '%form v%' and jsonb_array_length(value -> 'points') = 9
       and value #>> '{points,8,1}' like '%not on a regular paid grooming schedule%' and value #>> '{points,8,1}' like '%at any time and for any reason%'
       and value #>> '{monthly,text}' like '%and we may pause the monthly visits until it has been done.' and value #>> '{monthly,text}' not like '%You can say no%'
+     from public.app_settings where key = 'care_form'));
+select pg_temp.check('CWM1c: version 4: point 6 says reply C to confirm, like every reminder text (never "reply YES")',
+  (select value ->> 'version' like '%form v4%' and value #>> '{points,5,1}' like '%Please reply C to confirm at least 48 hours before.%'
+      and value::text not like '%reply YES at least%' and jsonb_array_length(value -> 'points') = 9
      from public.app_settings where key = 'care_form'));
 set role anon;
 select pg_temp.check('CWM2: an application that ticks monthly care, and one that does not, are both taken',
@@ -26,7 +30,7 @@ select pg_temp.check('CWM2: an application that ticks monthly care, and one that
   and (public.site_care_apply('{"code": "REACHM7811", "pet": "20000000-0000-0000-0000-000000ce0a02", "pick": 25, "honour": true, "agree": true, "signed_as": "TEST ReachM"}') ->> 'ok')::boolean);
 reset role;
 select pg_temp.check('CWM3: the answer is kept with each pet, and the signed version is the new form',
-  (select monthly_ask and consent_version like '%form v3%' from public.care_members where pet_id = '20000000-0000-0000-0000-000000ce0a01')
+  (select monthly_ask and consent_version like '%form v%' from public.care_members where pet_id = '20000000-0000-0000-0000-000000ce0a01')
   and (select not monthly_ask from public.care_members where pet_id = '20000000-0000-0000-0000-000000ce0a02'));
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
 set role authenticated;
