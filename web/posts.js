@@ -6,6 +6,8 @@
 // image: the photo across the top of the post, e.g. "images/cat-blog.webp". Leave "" for the paw banner.
 // pinned: 1, 2, 3... keeps a main/intro post at the top of Skin and Coat School in that order (Ellice, Dec 19).
 //   New posts never need it: they go below the pinned ones, newest first. "low": true sends a post to the bottom.
+// topics: ["matting", "haircuts"] puts the post on those shelves of the front page (keys are in TOPICS, at the end
+//   of this file). Every new post needs at least one.
 // imageFull: true shows the whole banner photo instead of a cropped strip (good for before-and-afters).
 // In the body:
 //   { h: "..." }                      a small heading
@@ -25,6 +27,7 @@ const POSTS = [
   // Dec 19: cat panting post (her answers Dec 19). Sources: /mnt/project-files/drafts/cat_panting_post_draft_2026-12-19.md
   {
     "title": "When a cat pants, we stop",
+    "topics": ["bathing", "visit"],
     "date": "2026-12-19",
     "tags": [
       "Cat Grooming",
@@ -123,6 +126,7 @@ const POSTS = [
   // add images/d-bruiser.webp and remove "placeholder" on the photo below (hidden until then).
   {
     "title": "\"But they seem fine\": how {pets} hide pain",
+    "topics": ["nails", "life", "visit"],
     "date": "2026-12-18",
     "tags": [
       "Dog Grooming",
@@ -342,6 +346,7 @@ const POSTS = [
   },
   {
     "title": "Our philosophy: do no harm, pets are family",
+    "topics": ["start"],
     "date": "2026-11-27",
     "pinned": 1,
     "tags": [
@@ -390,6 +395,7 @@ const POSTS = [
   },
   {
     "title": "Fleas: why a flea bath isn't enough",
+    "topics": ["itchy"],
     "date": "2026-12-01",
     "low": true,
     "tags": [
@@ -469,6 +475,7 @@ const POSTS = [
   },
   {
     "title": "Seasonal allergies vs. food allergies",
+    "topics": ["science", "itchy"],
     "date": "2026-11-30",
     "tags": [
       "Dog Grooming",
@@ -542,6 +549,7 @@ const POSTS = [
   },
   {
     "title": "How it all started for Ellice: Scruffy's story",
+    "topics": ["start"],
     "date": "2026-11-28",
     "pinned": 3,
     "tags": [
@@ -588,6 +596,7 @@ const POSTS = [
   },
   {
     "title": "How it all started for Shauntra: how we became \"& Cats 2\"",
+    "topics": ["start"],
     "date": "2026-11-28",
     "pinned": 2,
     "tags": [
@@ -628,6 +637,7 @@ const POSTS = [
   },
   {
     "title": "Our love for grooming is skin deep",
+    "topics": ["start", "science", "products"],
     "date": "2026-11-28",
     "pinned": 4,
     "tags": [
@@ -699,6 +709,7 @@ const POSTS = [
   },
   {
     "title": "Why your {pet}'s hair matters",
+    "topics": ["science", "haircuts"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -739,6 +750,7 @@ const POSTS = [
   },
   {
     "title": "\"If you're not cutting the hair, what am I paying for?\"",
+    "topics": ["haircuts", "visit"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -799,6 +811,7 @@ const POSTS = [
   },
   {
     "title": "How often should my {pet} be groomed?",
+    "topics": ["visit"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -859,6 +872,7 @@ const POSTS = [
   },
   {
     "title": "Skin changes we watch for",
+    "topics": ["science", "itchy"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -998,6 +1012,7 @@ const POSTS = [
   },
   {
     "title": "Triple oil, a.k.a. \"Liquid gold\"",
+    "topics": ["products"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -1083,6 +1098,7 @@ const POSTS = [
   },
   {
     "title": "Hydration spray",
+    "topics": ["bathing", "products"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -1186,6 +1202,7 @@ const POSTS = [
   },
   {
     "title": "Hair in the eyes? Not on our watch",
+    "topics": ["nails"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -1272,6 +1289,7 @@ const POSTS = [
   },
   {
     "title": "Why Perle gets worked on before her bath",
+    "topics": ["haircuts", "bathing"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -1320,6 +1338,7 @@ const POSTS = [
   },
   {
     "title": "Itchy feet and orange-brown nail beds",
+    "topics": ["nails", "itchy"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -1398,6 +1417,7 @@ const POSTS = [
   },
   {
     "title": "Long nails hurt",
+    "topics": ["nails", "life"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -1500,6 +1520,7 @@ const POSTS = [
   },
   {
     "title": "Ticks don't take winter off",
+    "topics": ["itchy"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -1552,6 +1573,7 @@ const POSTS = [
   },
   {
     "title": "To do no harm, [[I|we|I]] refuse to...",
+    "topics": ["start", "visit"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -1599,6 +1621,7 @@ const POSTS = [
   },
   {
     "title": "Our cat highway",
+    "topics": ["visit"],
     "date": "2026-11-28",
     "tags": [
       "Cat Grooming"
@@ -1630,6 +1653,7 @@ const POSTS = [
   },
   {
     "title": "A day of skin science with our old crew",
+    "topics": ["start"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -1655,6 +1679,7 @@ const POSTS = [
   },
   {
     "title": "Hydro-ozone therapy: why we love it",
+    "topics": ["bathing", "products"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -1745,6 +1770,7 @@ const POSTS = [
   },
   {
     "title": "[[Most dogs don't need haircuts|Cats don't need haircuts!|Most pets don't need haircuts]]",
+    "topics": ["haircuts"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -1852,6 +1878,7 @@ const POSTS = [
   },
   {
     "title": "Matting isn't a length problem",
+    "topics": ["matting"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -1979,6 +2006,7 @@ const POSTS = [
   },
   {
     "title": "Combing over shaving, all day",
+    "topics": ["haircuts", "matting"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -2047,6 +2075,7 @@ const POSTS = [
   },
   {
     "title": "How do you stop shedding? You don't want to!",
+    "topics": ["science", "matting"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -2104,6 +2133,7 @@ const POSTS = [
   },
   {
     "title": "Short-haired dogs need baths too",
+    "topics": ["bathing"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -2133,6 +2163,7 @@ const POSTS = [
   },
   {
     "title": "Too many baths, or too few?",
+    "topics": ["science", "bathing"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -2186,6 +2217,7 @@ const POSTS = [
   },
   {
     "title": "Health first, cute second",
+    "topics": ["start", "haircuts"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -2223,6 +2255,7 @@ const POSTS = [
   },
   {
     "title": "Why we don't recommend lion cuts",
+    "topics": ["haircuts"],
     "date": "2026-11-28",
     "tags": [
       "Cat Grooming",
@@ -2267,6 +2300,7 @@ const POSTS = [
   },
   {
     "title": "Cats don't hate grooming!",
+    "topics": ["visit"],
     "date": "2026-11-28",
     "tags": [
       "Cat Grooming",
@@ -2310,6 +2344,7 @@ const POSTS = [
   },
   {
     "title": "Puppy coat to adult coat: why we wait",
+    "topics": ["matting", "life"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -2341,6 +2376,7 @@ const POSTS = [
   },
   {
     "title": "What a haircut does to the top coat",
+    "topics": ["science", "haircuts"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -2455,6 +2491,7 @@ const POSTS = [
   },
   {
     "title": "Hand stripping isn't just for show dogs",
+    "topics": ["haircuts"],
     "date": "2026-11-28",
     "tags": [
       "Dog Grooming",
@@ -2489,6 +2526,7 @@ const POSTS = [
   },
   {
     "title": "Worried about your {pet} at the groomer?",
+    "topics": ["visit"],
     "date": "2024-02-03",
     "tags": [
       "Cat Grooming",
@@ -2550,6 +2588,7 @@ const POSTS = [
   },
   {
     "title": "Cosmetic teeth cleaning for {pets}: is it safe?",
+    "topics": ["nails"],
     "date": "2024-02-03",
     "tags": [
       "Dog Grooming",
@@ -2629,6 +2668,7 @@ const POSTS = [
   },
   {
     "title": "Is professional grooming worth it for cats?",
+    "topics": ["visit"],
     "date": "2024-02-03",
     "tags": [
       "Cat Grooming",
@@ -2871,4 +2911,30 @@ const POSTS = [
     "imageAlt": "A fluffy cat relaxing above a Boston Terrier napping among toys",
     "imageKind": "any"
   }
+];
+
+// The topic shelves on the Skin and Coat School front page (Ellice OK'd the names, Dec 19).
+// A post goes on a shelf with "topics": ["key", ...]. A post can sit on more than one shelf.
+// The photo gallery has no topics: it has its own button at the bottom.
+const TOPICS = [
+  { key: "start", name: "Start here", about: "Who we are, how we work, and why we groom the way we do." },
+  { key: "science", name: "Skin and coat science", about: "How skin and hair work, and what grooming does to them." },
+  { key: "haircuts", name: "Haircuts and shaving", about: "Does your {pet} need a haircut? What cutting and shaving do to the coat." },
+  { key: "matting", name: "Matting and combing", about: "Why mats form close to the skin, combing versus shaving, and shedding." },
+  { key: "bathing", name: "Bathing, drying and spa", about: "How often to bathe, bath order, drying, and hydro-ozone." },
+  { key: "nails", name: "Nails, ears, eyes and teeth", about: "Long nails, hair near the eyes, nail beds, teeth and hidden pain." },
+  { key: "itchy", name: "Itchy skin and pests", about: "Allergies, itchy feet, skin changes, fleas and ticks." },
+  { key: "products", name: "Products we use", about: "What we put on your {pet}'s skin and coat, and why." },
+  { key: "life", name: "Puppies, kittens and seniors", about: "Coat changes as they grow, and care as they age." },
+  { key: "visit", name: "Your visit", about: "What to expect, how often to come, and how we keep your {pet} comfortable." },
+];
+
+// "Most asked" on the front page: the question, and the exact title of the post that answers it.
+// Ellice, Dec 19: "find as we go", so change these freely as real questions come in.
+const ASKED = [
+  { q: "Does my {pet} need a haircut?", post: "[[Most dogs don't need haircuts|Cats don't need haircuts!|Most pets don't need haircuts]]" },
+  { q: "How often should my {pet} be groomed?", post: "How often should my {pet} be groomed?" },
+  { q: "If you're not cutting the hair, what am I paying for?", post: "\"If you're not cutting the hair, what am I paying for?\"" },
+  { q: "Why does matting happen?", post: "Matting isn't a length problem" },
+  { q: "Worried about your {pet} at the groomer?", post: "Worried about your {pet} at the groomer?" },
 ];

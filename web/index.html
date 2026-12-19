@@ -239,7 +239,11 @@
     <!-- SCREEN: Skin and Coat School (blog / education). Open to everyone; returning clients also
          reach it from the bottom tab. Posts live in posts.js. Tap a title to open it. -->
     <section id="screen-feed" class="screen" hidden>
-      <h2 tabindex="-1">Skin and Coat School</h2>
+      <div class="feed-intro">
+        <h2 tabindex="-1">Skin and Coat School</h2>
+        <p>The questions we hear every day, answered. Written by Ellice, grounded in skin and coat science.</p>
+        <p class="feed-intro-how">Pick dogs or cats, tap a topic, or search a word like "itchy" or "matting". We don't diagnose: for health questions, your vet comes first.</p>
+      </div>
       <div class="feed-tools">
         <label for="feed-search" class="visually-hidden">Search posts</label>
         <input id="feed-search" type="search" placeholder="Search: itchy, spray, matting, nails..." autocomplete="off">
@@ -251,6 +255,25 @@
         <p id="feed-none" class="status" hidden>No posts match that yet. Try another word!</p>
       </div>
       <button type="button" id="post-back" class="post-back">‹ Home</button>
+      <!-- Front page (Dec 19): Start here row, topic shelves, Most asked, newest. Filled from posts.js. -->
+      <div id="feed-hub" class="feed-hub">
+        <h3 class="hub-head">Start here</h3>
+        <div id="hub-start" class="hub-start"></div>
+        <h3 class="hub-head">Browse by topic</h3>
+        <div id="hub-topics" class="hub-topics"></div>
+        <h3 class="hub-head">Most asked</h3>
+        <div id="hub-asked" class="hub-asked"></div>
+        <h3 class="hub-head">Newest</h3>
+        <div id="hub-new" class="hub-new"></div>
+        <button type="button" id="hub-all" class="pill hub-all">ALL POSTS</button>
+        <button type="button" id="hub-gallery" class="hub-gallery">PHOTO GALLERY</button>
+      </div>
+      <!-- One topic, all posts, or search results: a short heading over the list -->
+      <div id="feed-head" class="feed-head" hidden>
+        <button type="button" id="feed-topics-back" class="feed-topics-back">‹ All topics</button>
+        <h3 id="feed-head-title"></h3>
+        <p id="feed-head-about"></p>
+      </div>
       <div id="feed-list" class="feed"></div>
       <button type="button" class="back feed-back" data-back>Back</button>
     </section>
