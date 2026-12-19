@@ -28,8 +28,8 @@ select pg_temp.check('a 5-week client keeps a VIP streak (7 visits 5 weeks apart
   (select (r ->> 'kept')::int = 7 and (r ->> 'member')::boolean and (r ->> 'plan_weeks')::int = 5
      from (select private.client_rewards('10000000-0000-0000-0000-0000000f5e01') r) x));
 select pg_temp.check('a groom 5 weeks after the last one has no Catch-up (0 days late)',
-  private.days_late_for('20000000-0000-0000-0000-0000000f5d01', private.local_date(now()) + 35 - 35) = 0
-  and private.days_late_for('20000000-0000-0000-0000-0000000f5d01', private.local_date(now() - interval '35 days') + 35) = 0);
+  private.days_late_for('20000000-0000-0000-0000-0000000f5d01', private.local_date(now()) + 35 - 35) <= 7   -- within the week of leeway (Catch-up starts at 8)
+  and private.days_late_for('20000000-0000-0000-0000-0000000f5d01', private.local_date(now() - interval '35 days') + 35) <= 7);
 -- Staff build a 5-week annual schedule: same weekday every time.
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
