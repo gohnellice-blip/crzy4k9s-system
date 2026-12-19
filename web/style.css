@@ -2785,3 +2785,9 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .policies-read .policy-full summary { display: none; }
 .as-print-msg { color: var(--red); font-weight: 600; margin: 0.4rem 0 0; }
 .as-print-msg:empty { display: none; }
+
+/* Care Within Reach application page (SH-18 step 3) */
+.care-check { display: flex; align-items: flex-start; gap: 10px; width: 100%; max-width: 400px; margin: 6px 0; font-size: 1rem; text-align: left; }
+.care-check input { width: 22px; height: 22px; flex: none; margin-top: 2px; accent-color: var(--black); }
+.care-box { width: 100%; max-width: 400px; box-sizing: border-box; padding: 12px 1rem; margin: 0.75rem 0; border: 1px solid #ddd; border-radius: 14px; text-align: left; }
+.care-point { margin: 0 0 10px; font-size: 0.95rem; line-height: 1.45; }
