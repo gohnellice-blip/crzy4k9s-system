@@ -23,6 +23,8 @@ select pg_temp.check('CWM1b: version 3: who it is for, the right to change or en
 select pg_temp.check('CWM1c: version 4: point 6 says reply C to confirm, like every reminder text (never "reply YES")',
   (select value ->> 'version' like '%form v4%' and value #>> '{points,5,1}' like '%Please reply C to confirm at least 48 hours before.%'
       and value::text not like '%reply YES at least%' and jsonb_array_length(value -> 'points') = 9
+      and value #>> '{points,6,1}' like '%Arriving more than 10 minutes late without telling us counts as a missed visit.'
+      and value #>> '{monthly,text}' like '%Monthly visits are booked ahead for the year, like our regular clients. It is not an occasional%'
      from public.app_settings where key = 'care_form'));
 set role anon;
 select pg_temp.check('CWM2: an application that ticks monthly care, and one that does not, are both taken',
