@@ -3704,6 +3704,7 @@ $('open-giftcards').addEventListener('click', () => openGiftCards());
 $('open-care').addEventListener('click', () => openCare());
 $('open-addons').addEventListener('click', () => openAddOnAsks());
 $('open-orders').addEventListener('click', () => openProductOrders());
+$('open-fund').addEventListener('click', () => openCareFund());
 // ---------- 📊 Reports (SH-5, Dec 18): money in, sales, HST, tips, by groomer, downloads ----------
 // All the adding up happens in the database (staff_money_report), so every screen and download shows the same numbers.
 const METHOD_WORD = { debit: 'Debit', visa: 'Visa', mastercard: 'Mastercard', cash: 'Cash', etransfer: 'e-Transfer', gift_card: 'Gift card', credit: 'Credit (before Visa/Mastercard)', other: 'Other' };
@@ -4472,6 +4473,35 @@ async function loadProductOrders() {
   const badge = $('order-count');
   if (badge) { badge.hidden = !needs.orders; badge.textContent = needs.orders || ''; }
   drawNeeds();
+}
+// Pay it forward: the Community Care Fund (SH-27, Dec 19). A "Pay It Forward" line on a visit, any amount; it is paid
+// at Cash out like any line (HST included). The numbers are worked out by the system from finished visits.
+async function openCareFund() {
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  const { data, error } = await db.rpc('staff_care_fund');
+  if (error) { box.replaceChildren(el('div', { class: 'detail-card' }, el('div', { class: 'c-title' }, el('h2', {}, 'Pay it forward fund'), closeBtn()),
+    el('p', { class: 'error' }, 'Could not load: ' + (error.hint || error.message)))); return; }
+  let on = data.on === true;
+  const seg = el('div', { class: 'seg' }, ...[[false, 'Off'], [true, 'On']].map(([v, t]) => el('button', { class: v === on ? 'on' : '', onclick: async (e) => {
+    if (v === on) return;
+    if (v && !confirm('Show Pay it forward on the client site?\n\nEveryone will see the public page with these numbers, and clients can add an amount to a booked visit, straight away.')) return;
+    const { error: err } = await db.from('app_settings').upsert({ key: 'pay_it_forward', value: v });
+    if (err) { toast('Not changed: ' + err.message); return; }
+    on = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
+    toast(v ? 'Pay it forward is now on the client site.' : 'Pay it forward is hidden from the client site.');
+  } }, t)));
+  const row = (label, value) => el('div', { class: 'd-row' }, el('span', {}, label), el('strong', {}, value));
+  box.replaceChildren(el('div', { class: 'detail-card' },
+    el('div', { class: 'c-title' }, el('h2', {}, 'Pay it forward fund'), closeBtn()),
+    el('section', { class: 'd-box' }, el('p', { class: 'mini-label' }, 'Clients helping to cover Care Within Reach grooms'), seg,
+      el('p', { class: 'line' }, 'Off = clients see nothing. To add one in person: add the "Pay It Forward" line to their visit and type the amount.')),
+    el('section', { class: 'd-box' }, el('h3', {}, String(data.year)),
+      row('Care given (full value minus what families paid)', money(data.given)),
+      row('Covered by clients (' + data.gifts + (data.gifts === 1 ? ' gift)' : ' gifts)'), money(data.covered)),
+      row('Promised on visits still to come', money(data.coming)),
+      row('Pets waiting for a place', String(data.waiting)),
+      el('p', { class: 'line' }, 'These are the same numbers the public page shows. They count finished visits only.'))));
 }
 async function openProductOrders() {
   const box = $('detail');

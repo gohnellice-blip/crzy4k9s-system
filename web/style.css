@@ -2848,3 +2848,15 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .how-pop { width: min(92vw, 600px); max-height: 88vh; overflow-y: auto; border: 2px solid var(--black); border-radius: 16px; padding: 1rem; box-sizing: border-box; text-align: center; }
 .how-pop::backdrop { background: rgba(0, 0, 0, 0.5); }
 .how-pop h2 { margin: 0 0 0.5rem; }
+
+/* Pay it forward: the Community Care Fund (SH-27) */
+.fund-bar-wrap { margin: 14px 0 4px; }
+.fund-bar { height: 22px; border: 2px solid var(--black); border-radius: 12px; overflow: hidden; background: #fff; }
+.fund-bar i { display: block; height: 100%; background: var(--red, #d60613); }
+.fund-nums { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; font-size: 0.85rem; }
+.fund-nums span:last-child { text-align: right; }
+.fund-nums b { display: block; font-size: 1.15rem; }
+.fund-list { margin: 6px 0 0; padding-left: 1.1rem; font-size: 0.95rem; line-height: 1.45; text-align: left; }
+.fund-list li { margin: 4px 0; }
+.fund-chips { margin: 10px 0 6px; }
+.fund-other { width: 100%; box-sizing: border-box; margin: 4px 0 8px; padding: 10px 12px; border: 2px solid var(--black); border-radius: 12px; font: inherit; }
