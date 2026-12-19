@@ -10,7 +10,7 @@ select x.d from generate_series(current_date + 20, current_date + 50, interval '
    and not exists (select 1 from public.appointments a where private.local_date(a.starts_at) between x.d - 1 and x.d + 1)
    and not exists (select 1 from public.time_off o where private.local_date(o.starts_at) = x.d)
  order by 1 limit 1;
-create temp table svc86 as select id from public.services where name = 'Full Service, up to 20 lb';
+create temp table svc86 as select id from public.services where name = 'Haircut Coat, up to 20 lb';
 
 insert into public.clients (id, first_name, phone, email, address, alternate_contact, link_code)
 values ('10000000-0000-0000-0000-0000000086a1', 'Easy', '905-555-0186', 'e86@x.ca', '8 Main St, Holland Landing ON L9N 1A1', 'Sam, 905-555-0100', 'EASYDOG086');
@@ -22,7 +22,7 @@ values ('10000000-0000-0000-0000-0000000086a1', private.current_policy_version()
 insert into public.appointments (id, client_id, starts_at, ends_at, status)
 select '30000000-0000-0000-0000-0000000086a0', '10000000-0000-0000-0000-0000000086a1', (d - 35 + time '10:00') at time zone 'America/Toronto', (d - 35 + time '12:00') at time zone 'America/Toronto', 'done' from d86;
 insert into public.appointment_items (appointment_id, pet_id, service_id, description)
-select '30000000-0000-0000-0000-0000000086a0', '20000000-0000-0000-0000-0000000086a1', id, 'Full Service, up to 20 lb' from svc86;
+select '30000000-0000-0000-0000-0000000086a0', '20000000-0000-0000-0000-0000000086a1', id, 'Haircut Coat, up to 20 lb' from svc86;
 
 -- Shauntra works that day (a cat 10:00-11:00); Ellice is busy 10:30-13:30.
 insert into public.appointments (id, client_id, starts_at, ends_at, status)

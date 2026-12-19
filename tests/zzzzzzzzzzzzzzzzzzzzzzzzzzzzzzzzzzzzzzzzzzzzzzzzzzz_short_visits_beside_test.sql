@@ -32,7 +32,7 @@ insert into public.appointments (id, client_id, starts_at, ends_at, status)
 select '30000000-0000-0000-0000-0000000089a1', '10000000-0000-0000-0000-0000000000c5', g, g + interval '66 minutes', 'booked' from at89;
 insert into public.appointment_staff (appointment_id, staff_id) values ('30000000-0000-0000-0000-0000000089a1', '00000000-0000-0000-0000-00000000000e');
 insert into public.appointment_items (appointment_id, pet_id, service_id)
-select '30000000-0000-0000-0000-0000000089a1', '20000000-0000-0000-0000-0000000000c5', id from public.services where name = 'Full Service, up to 20 lb';
+select '30000000-0000-0000-0000-0000000089a1', '20000000-0000-0000-0000-0000000000c5', id from public.services where name = 'Haircut Coat, up to 20 lb';
 
 select pg_temp.check('89d: a nail trim within 30 min of the groom is fine (2:20)',
   pg_temp.ok((select g from at89) + interval '80 minutes', 10, 'nails'));

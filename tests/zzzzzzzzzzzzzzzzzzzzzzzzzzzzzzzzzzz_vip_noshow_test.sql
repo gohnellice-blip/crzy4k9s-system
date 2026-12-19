@@ -15,7 +15,7 @@ with v as (
   select '10000000-0000-0000-0000-0000000fe901', now() - make_interval(days => 42 * n - 10), now() - make_interval(days => 42 * n - 10) + interval '1 hour', 'done', true
     from generate_series(1, 6) n returning id)
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, final_price)
-select v.id, '20000000-0000-0000-0000-0000000fe901', s.id, s.name, 99 from v, public.services s where s.name = 'Full Service, up to 20 lb';
+select v.id, '20000000-0000-0000-0000-0000000fe901', s.id, s.name, 99 from v, public.services s where s.name = 'Haircut Coat, up to 20 lb';
 create temp table ns (who text, id uuid);
 with v as (
   insert into public.appointments (client_id, starts_at, ends_at, status, allow_overlap) values
@@ -24,7 +24,7 @@ with v as (
 insert into ns select case when client_id = '10000000-0000-0000-0000-0000000fe901' then 'vip' else 'other' end, id from v;
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price)
 select n.id, case when n.who = 'vip' then '20000000-0000-0000-0000-0000000fe901'::uuid else '20000000-0000-0000-0000-0000000fe902'::uuid end,
-       s.id, s.name, 110 from ns n, public.services s where s.name = 'Full Service, up to 20 lb';
+       s.id, s.name, 110 from ns n, public.services s where s.name = 'Haircut Coat, up to 20 lb';
 grant select on ns to authenticated;
 
 set role authenticated;
@@ -56,5 +56,5 @@ select pg_temp.check('everyone else: a no-show is the full fee',
 select pg_temp.check('115: the birthday photo + bandana is a quiet surprise (not listed); the pass wording stays; no birthday text',
   (select not exists (select 1 from jsonb_array_elements_text(value -> 'perks') t where t ilike '%bandana at their visit%')
           and not exists (select 1 from jsonb_array_elements_text(value -> 'perks') t where t like 'A birthday text%')
-          and exists (select 1 from jsonb_array_elements_text(value -> 'perks') t where t like 'A "life happens" pass once a year: one late cancellation, or one missed appointment%')
+          and exists (select 1 from jsonb_array_elements_text(value -> 'perks') t where t like 'A Life Happens Pass once a year: one late cancellation, or one missed appointment%')
      from public.app_settings where key = 'rewards'));

@@ -30,7 +30,7 @@ insert into public.pets (id, client_id, name, species) values
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
 -- 2030-03-04 is a Monday.
 create temp table b1 as select public.book_appointment('20000000-0000-0000-0000-0000000000d1',
-  pg_temp.svc('Full Service, up to 20 lb'), pg_temp.at('2030-03-04 09:00'), 2, 10) as id;
+  pg_temp.svc('Haircut Coat, up to 20 lb'), pg_temp.at('2030-03-04 09:00'), 2, 10) as id;
 select pg_temp.check('a dog is booked with Ellice',
   (select array_agg(st.display_name) from public.appointment_staff ast join public.staff st on st.id = ast.staff_id
     where ast.appointment_id = (select id from b1)) = array['Ellice']);
@@ -45,7 +45,7 @@ select pg_temp.check('matting removal books Shauntra and Ellice',
 select pg_temp.fails('no double booking for Ellice',
   $q$select public.book_appointment('20000000-0000-0000-0000-0000000000d1', pg_temp.svc('Nail Trim, single'), pg_temp.at('2030-03-04 09:30'))$q$, 'already has an appointment');
 select pg_temp.fails('full service must finish by 6 PM',
-  $q$select public.book_appointment('20000000-0000-0000-0000-0000000000d1', pg_temp.svc('Full Service, up to 20 lb'), pg_temp.at('2030-03-04 17:30'))$q$, 'finish by');
+  $q$select public.book_appointment('20000000-0000-0000-0000-0000000000d1', pg_temp.svc('Haircut Coat, up to 20 lb'), pg_temp.at('2030-03-04 17:30'))$q$, 'finish by');
 select pg_temp.check('nails can be booked in the evening',
   public.book_appointment('20000000-0000-0000-0000-0000000000d1', pg_temp.svc('Nail Trim, single'), pg_temp.at('2030-03-04 19:00')) is not null);
 select pg_temp.fails('nothing before 9 AM',
@@ -53,16 +53,16 @@ select pg_temp.fails('nothing before 9 AM',
 select pg_temp.fails('Shauntra does not work Saturdays',
   $q$select public.book_appointment('20000000-0000-0000-0000-0000000000c1', pg_temp.svc('Long Haired Feline Full Service'), pg_temp.at('2030-03-09 10:00'))$q$, 'does not work');
 select pg_temp.fails('a cat cannot get a dog service',
-  $q$select public.book_appointment('20000000-0000-0000-0000-0000000000c1', pg_temp.svc('Full Service, up to 20 lb'), pg_temp.at('2030-03-05 10:00'))$q$, 'dog service');
+  $q$select public.book_appointment('20000000-0000-0000-0000-0000000000c1', pg_temp.svc('Haircut Coat, up to 20 lb'), pg_temp.at('2030-03-05 10:00'))$q$, 'dog service');
 create temp table b3 as select public.book_appointment('20000000-0000-0000-0000-0000000000c1', pg_temp.svc('Nail Trim, single'),
   pg_temp.at('2030-03-05 15:00'), 0, 0, '00000000-0000-0000-0000-00000000000e') as id;
 select pg_temp.check('cat nails can be booked with Ellice when chosen',
   (select st.display_name from public.appointment_staff ast join public.staff st on st.id = ast.staff_id
     where ast.appointment_id = (select id from b3)) = 'Ellice');
 select pg_temp.check('available times skip the booked morning and stop full service by 6 PM',
-  not exists (select 1 from public.available_starts('20000000-0000-0000-0000-0000000000d1', pg_temp.svc('Full Service, up to 20 lb'), '2030-03-04')
+  not exists (select 1 from public.available_starts('20000000-0000-0000-0000-0000000000d1', pg_temp.svc('Haircut Coat, up to 20 lb'), '2030-03-04')
                t where t = pg_temp.at('2030-03-04 09:30') or t = pg_temp.at('2030-03-04 17:00'))
-  and exists (select 1 from public.available_starts('20000000-0000-0000-0000-0000000000d1', pg_temp.svc('Full Service, up to 20 lb'), '2030-03-04')
+  and exists (select 1 from public.available_starts('20000000-0000-0000-0000-0000000000d1', pg_temp.svc('Haircut Coat, up to 20 lb'), '2030-03-04')
                t where t = pg_temp.at('2030-03-04 10:15')));
 select public.move_appointment((select id from b1), pg_temp.at('2030-03-04 10:30'));
 select pg_temp.check('an appointment can be moved',

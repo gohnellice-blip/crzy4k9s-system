@@ -695,7 +695,7 @@ const SERVICE_ABOUT = {
   "Spa Upgrade": "Premium shampoo and conditioner, leave-in extras, finishing sprays and other extra products chosen for your pet's coat and its individual needs, a nose and paw balm application, a matching scent and breath spray.",
   "Breath Spray": "A spritz of breath spray, by request.",
   "Nose and Paw Balm Application": "A balm applied to the nose and paw pads. Already part of Spa Upgrade.",
-  "Fancy Accessory": "A dressier accessory to go home in.",
+  "Fancy Accessory": "A bow, a bandana or something fancy to go home in.",
   "Extra Deshedding": "Further undercoat removal beyond what a full service includes, for heavy or seasonal coats. With a bath or groom only. Please ask first, so we can make sure your visit has room for it.",
 };
 function serviceRow(name, price, about) {
@@ -748,12 +748,12 @@ async function showServices() {
   });
   const nails = [];
   const single = mine.find(function (s) { return s.name === "Nail Trim, single"; });
-  const four = mine.find(function (s) { return s.name === "Nail Trim, 4-week plan"; });
+  const four = mine.find(function (s) { return s.name === "Monthly Nail Trim Program"; });
   if (single) nails.push(serviceRow("Nail trim", from(single.price),
     "Shorter nails are more comfortable, and regular trims keep them that way." + (cat ? "" : " Includes a pad shave.")
-    + (four ? " On an annual schedule, every 4 weeks: " + from(four.price) + "." : "")));
+    + (four ? " Monthly Nail Trim Program, every 4 weeks on an annual schedule: " + from(four.price) + "." : "")));
   const some = mine.find(function (s) { return s.family === "then_some"; });
-  if (some) nails.push(serviceRow("Nail Trim and Then Some", from(some.alacarte != null ? some.alacarte : some.price),
+  if (some) nails.push(serviceRow("Nail Trim +", from(some.alacarte != null ? some.alacarte : some.price),
     "Nails, eyes and ears. On an annual schedule: " + from(some.price) + "."));
   // SH-25 Touch-Up Visit: flat price, so no "starting at".
   const touch = mine.find(function (s) { return /^Touch-Up Visit/.test(s.name); });
@@ -771,15 +771,15 @@ async function showServices() {
           "Monthly Everything but the bath, every 4 weeks: nail trim, eye and ear cleaning, " + (cat ? "thorough combing and deshedding" : "brushing and combing") + ", plus eye lubrication, eye trim, sanitary trim, paw tidy and small area matting removal when needed. Regular, positive visits while their coat and confidence grow.");
   });
   const consults = mine.filter(function (s) { return s.category === "consult"; }).map(function (s) {
-    return Number(s.price) ? serviceRow("Specialist consultation", money(s.price), "About 45 minutes: skin and coat assessment, your goals, a written care plan and estimate.")
-                           : serviceRow("Meet & greet", "Free", "A quick hello, up to 15 minutes.");
+    return Number(s.price) ? serviceRow("Skin and coat consultation", money(s.price), "About 45 minutes: skin and coat assessment, your goals, a written care plan and estimate.")
+                           : serviceRow("Meet & greet", "Complimentary", "A quick hello, up to 15 minutes.");
   });
   const takeHome = mine.filter(function (s) { return s.category === "retail"; }).map(function (s) {
     const n = s.name.replace(" (take home)", "");
     return serviceRow(n, n === "Hydration Spray" ? from(s.price) : money(s.price));
   });
   list.replaceChildren.apply(list, [
-    serviceSection("Full service", cat
+    serviceSection(cat ? "Full service" : "The Whole K9 Yards · Full service", cat
       ? "Everything in one visit. We assess your cat's skin and coat and hand select the right products for their needs. A warm, gentle dry, nail trim, thorough combing and deshedding to remove undercoat and dead hair (which helps prevent matting and hairballs), eye and ear cleaning, a finishing coat oil, a spritz (or scent free) and a bandana. We never trim the tertiary hairs on the legs and feet: like whiskers, they help with senses and balance. We don't express anal glands or brush teeth, as part of a visit or as an add-on. Full service grooming is pre-booked every 2, 3, 4, 5 or 6 weeks. Not for you? We also offer single services and monthly care."
       : "Everything in one visit. We assess your dog's skin and coat and hand select the right products for their needs. Then a thorough dry (with a happy hoodie and cotton-ball ear plugs to soften the noise), nail trim and pad shave, the coat work their coat type needs (a thorough deshed, a haircut, or a brush and tidy), eye and ear cleaning, a finishing coat oil, a spritz (scent free on request) and a bandana. We don't express anal glands or brush teeth, as part of a visit or as an add-on. Full service grooming is pre-booked every 2, 3, 4, 5 or 6 weeks. Not for you? We also offer single services and monthly care.", full,
       [["To do no harm, [[I|we|I]] refuse to...", "Why we don't express anal glands or brush teeth"]]),
@@ -843,7 +843,7 @@ async function showEstimate() {
   const kind = isDog ? "dog" : "cat";
   const alc = document.getElementById("est-alacarte-list"); alc.replaceChildren();
   // 107: the regular price for monthly services (à la carte), "starting at" for everything.
-  (priceList || []).filter((s) => ((s.category === "add_on" && !s.addOn) || s.name === "Nail Trim, single" || s.name === "Nail Trim and Then Some (nails, eyes, ears)")
+  (priceList || []).filter((s) => ((s.category === "add_on" && !s.addOn) || s.name === "Nail Trim, single" || s.name === "Nail Trim + (nails, eyes, ears)")
                                   && (s.species === "any" || s.species === kind))
     .forEach(function (s) { const li = document.createElement("li"); li.textContent = s.name + ": starting at " + money(s.alacarte != null ? s.alacarte : s.price) + " plus HST"; alc.append(li); });
   if (!alc.children.length) { const li = document.createElement("li"); li.textContent = "Ask us for prices"; alc.append(li); }
@@ -856,11 +856,11 @@ async function showEstimate() {
   // When a consult is REQUIRED, say so (instead of "a free consultation is available").
   const needsConsult = result.kind === "consult";
   document.getElementById("est-consult-note").textContent = needsConsult
-    ? "We recommend starting with a FREE meet & greet (up to 15 minutes), so we can give you a more accurate price."
-    : "Book a FREE meet & greet (up to 15 minutes) for a more accurate price estimate for your pet.";
+    ? "We recommend starting with a complimentary meet & greet (up to 15 minutes), so we can give you a more accurate price."
+    : "Book a complimentary meet & greet (up to 15 minutes) for a more accurate price estimate for your pet.";
   document.getElementById("ack-price-text").textContent = needsConsult
-    ? "I understand my pet's price may be higher than this estimate, and that a FREE meet & greet is available before booking."
-    : "I understand my pet's price may be higher than this estimate, and that a FREE meet & greet is available for a more accurate estimate before booking.";
+    ? "I understand my pet's price may be higher than this estimate, and that a complimentary meet & greet is available before booking."
+    : "I understand my pet's price may be higher than this estimate, and that a complimentary meet & greet is available for a more accurate estimate before booking.";
 }
 
 // One line for your sheet describing the recommendation.
@@ -1906,7 +1906,7 @@ const OLD_LAST_GROOM = { under2: "Under 2 months ago", "2to4": "2 to 4 months ag
 // The honesty note on the "Anything new?" step (wording waiting for Ellice's OK).
 const HONESTY_NOTE = "Please tell us everything, even if it seems small. It helps us plan the right time, care and products for {pet}. If we find something on the day that wasn't mentioned, like matting, skin trouble or nerves, we may need to change the plan or the estimate, or rebook, to keep {pet} safe and comfortable.";
 // New-to-us pets booking a groom (paste-in 104; Ellice OK'd Dec 12 with a warmer middle line).
-const NEW_PET_NOTE = "We haven't met {pet} yet, so the price shown is an estimate. It may be more depending on {pet}'s coat and condition on the day. We'll save you the last spot of the day, so {pet} can take all the time they need. Prefer to meet first? A FREE meet & greet (up to 15 minutes) is always an option.";
+const NEW_PET_NOTE = "We haven't met {pet} yet, so the price shown is an estimate. It may be more depending on {pet}'s coat and condition on the day. We'll save you the last spot of the day, so {pet} can take all the time they need. Prefer to meet first? A complimentary meet & greet (up to 15 minutes) is always an option.";
 const FLAG_TEXT = {
   matting: "Tangles or matting: we'll take a hands-on look first and plan the gentlest, safest way through it. Matting takes extra time and care, so the price will likely be higher than the estimate",
   skin: "The skin concern (we may suggest checking with your vet)",
@@ -2027,12 +2027,12 @@ async function showBooking() {
   if (!book.trail.length) book.trail = ["pet"];
   drawStep();
 }
-// ---------- VIP complimentary visit: nails, eyes & ears, straight to the times ----------
+// ---------- VIP complimentary Touch-Up Visit: nails, eyes & ears, straight to the times ----------
 function showVipVisit() {
   const box = document.getElementById("book-step");
   const pet = book.options.pets.find((p) => p.id === book.vip.pet);
   if (!pet) { book.vip = null; location.hash = "screen-returning"; return; }
-  book.pet = pet; book.service = book.vip.service; book.serviceName = "VIP complimentary visit: nails, eyes & ears"; book.flags = []; book.instant = null;
+  book.pet = pet; book.service = book.vip.service; book.serviceName = "VIP complimentary Touch-Up Visit (nails, eyes, ears)"; book.flags = []; book.instant = null;
   box.replaceChildren(stepTitle(pet.name + "'s complimentary VIP visit"),
     bookEl("p", "text-block", "Nail trim and eye and ear cleaning, on us. Extras are at their regular price. It's our thank-you for keeping " + pet.name + "'s visits on schedule. Pick a time that suits you below."));
   showTimes();
@@ -2083,7 +2083,7 @@ function moveFeeText(m) {
   const hours = m.notice === "under24" ? "24" : "48";
   if (m.courtesy) return "This is less than " + hours + " hours' notice. As a one-time courtesy, the " + m.feePercent + "% short-notice fee (" + dollars(m.feeFull) + ") is waived this time. Another short-notice change in the next 12 months carries the full fee.";
   return m.pass
-    ? "This is less than " + hours + " hours' notice. Your VIP life happens pass covers the " + m.feePercent + "% short-notice fee (" + dollars(m.feeFull) + "), so there's nothing to pay. Using it now means it isn't available again this year."
+    ? "This is less than " + hours + " hours' notice. Your Life Happens Pass covers the " + m.feePercent + "% short-notice fee (" + dollars(m.feeFull) + "), so there's nothing to pay. Using it now means it isn't available again this year."
     : "This is less than " + hours + " hours' notice, so our cancellation policy's " + m.feePercent + "% short-notice fee applies: " + dollars(m.fee) + " (" + m.feePercent + "% of the visit, plus HST). It's added to your account.";
 }
 function goStep(step) { book.trail.push(step); rememberBooking(); drawStep(); window.scrollTo(0, 0); }
@@ -2303,10 +2303,10 @@ async function drawResult(box) {
       note.append(bookEl("p", null, "Thanks for letting us know. We'll take a close look at:"));
       const ul = bookEl("ul", "book-reasons");
       book.flags.forEach((f) => ul.append(bookEl("li", null, FLAG_TEXT[f])));
-      note.append(ul, bookEl("p", null, "You can still pick a time below. It's sent to us as a request, and we'll confirm it with you before it's booked. Or start with a FREE meet & greet (up to 15 minutes) for a more accurate estimate."));
+      note.append(ul, bookEl("p", null, "You can still pick a time below. It's sent to us as a request, and we'll confirm it with you before it's booked. Or start with a complimentary meet & greet (up to 15 minutes) for a more accurate estimate."));
       const opts = bookEl("div", "button-stack");
       if (r.consult) {
-        const c = bookEl("button", "skip", "BOOK A FREE MEET & GREET INSTEAD"); c.type = "button";
+        const c = bookEl("button", "skip", "BOOK A COMPLIMENTARY MEET & GREET INSTEAD"); c.type = "button";
         c.addEventListener("click", function () { book.service = r.consult.id; book.serviceName = r.consult.name; book.flags = []; book.instant = true; goStep("times"); });
         opts.append(c);
       }
@@ -2318,7 +2318,7 @@ async function drawResult(box) {
       const note = bookEl("div", "notice-box");
       note.append(bookEl("p", null, NEW_PET_NOTE.replaceAll("{pet}", book.pet.name)));
       if (r.consult) {
-        const c = bookEl("button", "skip", "BOOK A FREE MEET & GREET INSTEAD"); c.type = "button";
+        const c = bookEl("button", "skip", "BOOK A COMPLIMENTARY MEET & GREET INSTEAD"); c.type = "button";
         c.addEventListener("click", function () { book.service = r.consult.id; book.serviceName = r.consult.name; book.flags = []; book.instant = true; goStep("times"); });
         note.append(c);
       }
@@ -2362,9 +2362,9 @@ async function drawResult(box) {
     return [c, bookEl("p", "hint", hint)];
   };
   const specialistFirst = (r.reasons || []).some(function (k) { return k === "matting" || k === "matted_cat" || k === "coat" || k === "long_time" || k === "long_new"; });
-  const free = r.consult ? pick(r.consult, "BOOK A FREE MEET & GREET", specialistFirst ? "skip" : "pill",
+  const free = r.consult ? pick(r.consult, "BOOK A COMPLIMENTARY MEET & GREET", specialistFirst ? "skip" : "pill",
     "Up to 15 minutes, free: a quick hello, a look at " + book.pet.name + "'s coat, and your questions answered.") : [];
-  const spec = r.specialist ? pick(r.specialist, "BOOK A SPECIALIST CONSULTATION", specialistFirst ? "pill" : "skip",
+  const spec = r.specialist ? pick(r.specialist, "BOOK A SKIN AND COAT CONSULTATION", specialistFirst ? "pill" : "skip",
     "About " + r.specialist.minutes + " minutes, " + dollars(r.specialist.price) + " plus HST: we assess skin and coat, talk through your goals and what's realistic, and you leave with a written care plan and estimate. It's its own service, separate from the groom.") : [];
   (specialistFirst ? spec.concat(free) : free.concat(spec)).forEach(function (n) { stack.append(n); });
   stack.append(callMeButton());
@@ -2510,7 +2510,7 @@ function pickBookTime(day, t, button) {
     const above = asked && worried ? "the concerns and request above may limit or change what can be safely done on the day"
       : asked ? "my request above may limit or change what can be done on the day"
       : "the concerns above may limit what can be safely done on the day";
-    ackLabel.append(ack, bookEl("span", null, "I understand my pet's price may be higher than this estimate, and that " + above + ". A FREE meet & greet is available first if I'd prefer."));
+    ackLabel.append(ack, bookEl("span", null, "I understand my pet's price may be higher than this estimate, and that " + above + ". A complimentary meet & greet is available first if I'd prefer."));
   }
   // Fees owing (paste-in 103): shown and ticked before booking. 2 or more = we look at it first.
   let feeBox = null, feeAck = null;
@@ -2568,7 +2568,7 @@ function pickBookTime(day, t, button) {
         : r.error === "blocked" ? BLOCKED_NOTE
         : r.error === "noshow_fee" ? "There's a missed-appointment fee to pay before booking. Please text or call us at (905) 960-2142."
         : r.error === "fees" ? "Your fees owing just changed. Please go back and pick the time again."
-        : r.error === "vip" ? "This complimentary visit has already been booked or used. The next one opens after the next groom."
+        : r.error === "vip" ? "This complimentary Touch-Up Visit has already been booked or used. The next one opens after the next groom."
         : r.error === "touch_up" ? (r.status === "used" ? "A Touch-Up Visit is already booked or done for this grooming cycle. The next one opens after the next groom."
             : "Touch-Up Visits are for pets on a full-service annual schedule. Please text us if you have questions: (905) 960-2142.")
         : r.error === "timing" ? "The estimate for this time includes " + (r.timing || "Catch-up") + " pricing (starting at " + dollars(r.estimate) + " plus HST). Please pick the time again to see it and tick the box."
@@ -2609,7 +2609,7 @@ function pickMoveTime(day, t) {
   if (m.feePercent > 0) {
     const label = bookEl("label", "tick ack-tick"); ack = document.createElement("input"); ack.type = "checkbox";
     label.append(ack, bookEl("span", null, m.courtesy ? "I understand this is a one-time courtesy."
-      : m.pass ? "I understand my VIP life happens pass is used for this move."
+      : m.pass ? "I understand my Life Happens Pass is used for this move."
       : "I agree to the " + dollars(m.fee) + " short-notice fee being added to my account."));
     parts.push(label);   // the full notice is shown above the times
   }
@@ -2635,7 +2635,7 @@ function pickMoveTime(day, t) {
     finishBooking([bookEl("p", "book-confirm-title", "✓ Moved!"),
       bookEl("p", null, r.pet + " · " + r.service + ", now " + r.when + "."),
       bookEl("p", null, r.courtesy ? "As a one-time courtesy, the short-notice fee was waived this time."
-        : r.pass ? "Your VIP life happens pass covered the short-notice fee."
+        : r.pass ? "Your Life Happens Pass covered the short-notice fee."
         : r.fee > 0 ? "The " + dollars(r.fee) + " short-notice fee is on your account." : "Your page shows the new time.")]);
   });
 }
@@ -3544,15 +3544,15 @@ async function showRewards() {
     card.append(top, body);
     body.append(paws, bookEl("p", "vip-lead", "Thank you for being such a wonderful part of our salon family."));
     // The complimentary nails, eyes & ears visit: one between grooms, for each pet (Ellice, Dec 14: "complimentary", not "free").
-    if ((r.pets || []).some((p) => p.free_visit === "ok") && r.service) body.append(bookEl("p", "vip-perk-line", "Your complimentary visit: nail trim and eye and ear cleaning, on us."));
+    if ((r.pets || []).some((p) => p.free_visit === "ok") && r.service) body.append(bookEl("p", "vip-perk-line", "Your complimentary Touch-Up Visit: nail trim and eye and ear cleaning, on us."));
     (r.pets || []).forEach(function (p) {
       if (p.free_visit === "ok" && r.service) {
-        const b = bookEl("button", "pill rewards-free", "BOOK " + p.name.toUpperCase() + "'S COMPLIMENTARY VISIT");
+        const b = bookEl("button", "pill rewards-free", "BOOK " + p.name.toUpperCase() + "'S COMPLIMENTARY TOUCH-UP VISIT");
         b.type = "button";
         b.addEventListener("click", function () { book.move = null; book.vip = { pet: p.id, service: r.service }; book.options = null; location.hash = "screen-book"; });
         body.append(b);
       } else if (p.free_visit === "used") {
-        body.append(bookEl("p", "hint", p.name + "'s complimentary visit is booked or used. The next one opens after " + p.name + "'s next groom."));
+        body.append(bookEl("p", "hint", p.name + "'s complimentary Touch-Up Visit is booked or used. The next one opens after " + p.name + "'s next groom."));
       }
     });
   } else {
@@ -3574,7 +3574,7 @@ async function showRewards() {
     "Keep each visit within a week of its planned date (every " + r.plan_weeks + " weeks for you).",
     "Moving a visit with 48 hours' notice is fine, as long as the new date is within a week of the planned one.",
     "A missed appointment, or a visit more than a week late, starts the count again. You can always earn it back the same way.",
-    "Life happens: once a year, a VIP's late cancellation is forgiven automatically, or one missed appointment if you get back to us the same day. No fee, and your rebooked visit gets an extra week so your streak stays safe.",
+    "Life Happens Pass: once a year, a VIP's late cancellation is forgiven automatically, or one missed appointment if you get back to us the same day. No fee, and your rebooked visit gets an extra week so your streak stays safe.",
     "Your complimentary nails, eyes & ears visit opens again after each groom.",
     "VIP status is our thank-you for helping us keep your pet's skin and coat on track."
   ].forEach((t) => how.append(bookEl("p", null, t)));
@@ -3663,7 +3663,7 @@ function requestCard(note) {
     const on = when ? " on " + when : "";
     if (note.state === "approved") {
       parts.push(title("Cancellation confirmed"), line("Your cancellation for " + visit + on + " is confirmed."));
-      if (note.vip_pass) parts.push(line("Your VIP \"life happens\" pass covers the late-cancellation fee this time."));
+      if (note.vip_pass) parts.push(line("Your Life Happens Pass covers the late-cancellation fee this time."));
       else if (Number(note.fee) > 0) parts.push(line("A late-cancellation fee of " + dollars(note.fee) + " is added to your next visit."));
       if (fromUs) parts.push(fromUs);
     } else if (note.state === "denied") {
@@ -3866,8 +3866,8 @@ async function showCancel() {
       + " late-cancellation fee is waived this time. Another short-notice change in the next 12 months carries the full fee.";
     ackText.textContent = "I understand this is a one-time courtesy.";
   } else if (r.pass) {
-    note.textContent = "You're giving less than 48 hours' notice. Your VIP \"life happens\" pass covers the " + dollars(r.full_fee) + " late-cancellation fee this time, so there's no fee.";
-    ackText.textContent = "I understand, and I'd like to use my VIP pass.";
+    note.textContent = "You're giving less than 48 hours' notice. Your Life Happens Pass covers the " + dollars(r.full_fee) + " late-cancellation fee this time, so there's no fee.";
+    ackText.textContent = "I understand, and I'd like to use my Life Happens Pass.";
   } else if (Number(r.earlier) > 0 && r.percent > 0 && cancelFee > 0) {
     // Fees on one visit never total more than the visit (Ellice, Dec 18): an earlier fee counts toward this one.
     note.textContent = "You're giving less than " + (r.percent >= 100 ? "24" : "48") + " hours' notice, so a late-cancellation fee applies. The "
@@ -5037,7 +5037,7 @@ checkShopOn();
 const GIFT_TOKEN = (new URLSearchParams(location.search).get("g") || "").trim().toLowerCase();
 const GIFT_KEY = "crzy4k9s-gift-link";
 const GIFT_EMAIL = "crzy4k9s@gmail.com";
-const GIFT_COVERS = ["Nail Trim, single", "Full Service, up to 20 lb", "Short Haired Feline Full Service", "Spa Upgrade"];
+const GIFT_COVERS = ["Nail Trim, single", "Haircut Coat, up to 20 lb", "Short Haired Feline Full Service", "Spa Upgrade"];
 const giftCards = { on: false, token: GIFT_TOKEN };
 function giftRemembered() { try { return localStorage.getItem(GIFT_KEY) || ""; } catch (e) { return ""; } }
 function giftLink(token) { return location.origin + location.pathname + "?g=" + token + "#screen-giftcard"; }
@@ -5292,7 +5292,7 @@ async function showCare() {
     const row = bookEl("p", "care-point"); row.append(bookEl("strong", null, (i + 1) + ". " + pt[0] + ". "), document.createTextNode(pt[1]));
     formBox.append(row);
   });
-  // Monthly care is its own section: explained separately, and only for people who opt in.
+  // Monthly Care Within Reach is its own section: explained separately, and only for people who opt in.
   const monthlyBox = bookEl("div", "care-box"), mo = form.monthly;
   if (mo) monthlyBox.append(bookEl("p", "book-label", mo.title), bookEl("p", "care-point", mo.text), careCheck(mo.tick, "careMonthly"));
   else monthlyBox.hidden = true;

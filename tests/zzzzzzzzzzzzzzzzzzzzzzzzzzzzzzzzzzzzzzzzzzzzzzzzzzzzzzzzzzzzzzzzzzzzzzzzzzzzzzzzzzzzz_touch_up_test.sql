@@ -25,27 +25,27 @@ with v as (
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, final_price)
 select v.id, case when v.client_id = '10000000-0000-0000-0000-000000025a01' then '20000000-0000-0000-0000-000000025a01'::uuid
                   else '20000000-0000-0000-0000-000000025a02'::uuid end, s.id, s.name, 99
-  from v, public.services s where s.name = 'Full Service, up to 20 lb';
+  from v, public.services s where s.name = 'Haircut Coat, up to 20 lb';
 
 select pg_temp.check('the Touch-Up Visit is on the menu at $25, bookable online, with a groomer for dogs and cats',
   (select base_price = 25 and online_bookable and active and category = 'nails' from public.services where id = private.touch_up_service())
   and exists (select 1 from private.groomers_for(private.touch_up_service(), 'dog'))
   and exists (select 1 from private.groomers_for(private.touch_up_service(), 'cat')));
 select pg_temp.check('Then Some is unchanged ($32 / $59)',
-  (select base_price = 32 and alacarte_price = 59 from public.services where name ilike 'Nail Trim and Then Some%'));
+  (select base_price = 32 and alacarte_price = 59 from public.services where name ilike 'Nail Trim +%'));
 select pg_temp.check('no full-service schedule: not eligible',
   private.touch_up_status('20000000-0000-0000-0000-000000025a01') = 'no_schedule');
 
 -- Tara's 6-week full-service schedule (approved, still running).
 insert into public.schedule_plans (id, client_id, pet_id, service_id, interval_weeks, status)
 select '40000000-0000-0000-0000-000000025c01', '10000000-0000-0000-0000-000000025a01', '20000000-0000-0000-0000-000000025a01', s.id, 6, 'approved'
-  from public.services s where s.name = 'Full Service, up to 20 lb';
+  from public.services s where s.name = 'Haircut Coat, up to 20 lb';
 insert into public.schedule_plan_items (plan_id, starts_at)
 select '40000000-0000-0000-0000-000000025c01', now() + make_interval(days => 28 + 42 * k) from generate_series(0, 6) k;
 -- Ned has a nail plan only (not full service): still not eligible.
 insert into public.schedule_plans (client_id, pet_id, service_id, interval_weeks, status)
 select '10000000-0000-0000-0000-000000025a02', '20000000-0000-0000-0000-000000025a02', s.id, 4, 'approved'
-  from public.services s where s.name = 'Nail Trim, 4-week plan';
+  from public.services s where s.name = 'Monthly Nail Trim Program';
 insert into public.schedule_plan_items (plan_id, starts_at)
 select pl.id, now() + interval '10 days' from public.schedule_plans pl where pl.pet_id = '20000000-0000-0000-0000-000000025a02';
 
@@ -91,7 +91,7 @@ with v as (
   insert into public.appointments (client_id, starts_at, ends_at, status, allow_overlap)
   values ('10000000-0000-0000-0000-000000025a01', now() - interval '1 hour', now() - interval '10 minutes', 'done', true) returning id)
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, final_price)
-select v.id, '20000000-0000-0000-0000-000000025a01', s.id, s.name, 99 from v, public.services s where s.name = 'Full Service, up to 20 lb';
+select v.id, '20000000-0000-0000-0000-000000025a01', s.id, s.name, 99 from v, public.services s where s.name = 'Haircut Coat, up to 20 lb';
 select pg_temp.check('after the next groom, a new Touch-Up opens',
   private.touch_up_status('20000000-0000-0000-0000-000000025a01') = 'ok');
 select pg_temp.check('Breath Spray is dogs only, with no cat groomer',

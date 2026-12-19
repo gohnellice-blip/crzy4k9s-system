@@ -7,7 +7,7 @@ insert into public.clients (id, first_name, phone, email, address, alternate_con
 values ('10000000-0000-0000-0000-0000000000c5', 'Planner', '905-555-0195', 'pl@x.ca', '6 Main St, Holland Landing ON L9N 1A1', 'Sam, 905-555-0100', 'PLANNER234');
 insert into public.pets (id, client_id, name, species, breed, weight_lbs, age_note) values
   ('20000000-0000-0000-0000-0000000000c5', '10000000-0000-0000-0000-0000000000c5', 'Biscuit', 'dog', 'Bichon', 15, '4 years');
-create temp table svc as select id from public.services where name = 'Full Service, up to 20 lb';
+create temp table svc as select id from public.services where name = 'Haircut Coat, up to 20 lb';
 create temp table grm as select staff_id as id from private.groomers_for((select id from svc), 'dog') where role = 'lead' limit 1;
 -- First visit: a Tuesday at 10:00, about 3 weeks out.
 create temp table first as select ((current_date + 21 + ((2 - extract(dow from current_date + 21)::integer + 7) % 7))::timestamp + time '10:00') at time zone 'America/Toronto' as t;
@@ -77,7 +77,7 @@ select pg_temp.check('a listed Saturday opens only inside its times',
   (select count(*) > 0 and bool_and(private.local_time(t) >= '10:00' and private.local_time(t) < '13:00')
      from sat, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (select d from sat)) t));
 select pg_temp.check('no full service on Saturdays, even a listed one',
-  (select count(*) = 0 from sat, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Full Service, up to 20 lb'), (select d from sat)) t));
+  (select count(*) = 0 from sat, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Haircut Coat, up to 20 lb'), (select d from sat)) t));
 update public.app_settings set value = '[]'::jsonb where key = 'open_saturdays';
 
 -- Step 28: 50-60 lb dogs book online, over 60 consult; flags need the tick; groomer told about new clients.
@@ -99,7 +99,7 @@ select pg_temp.check('a 70 lb dog needs a consult first',
   (select r ->> 'outcome' = 'look' and r -> 'reasons' ? 'big'
      from (select public.site_recommend('{"code":"PLANNER234","pet":"20000000-0000-0000-0000-0000000000c7","want":"full","coat":"short","lastGroom":"under2"}') r) x));
 select pg_temp.check('a flagged result also offers the free consultation',
-  (select r -> 'consult' ->> 'name' = 'FREE Meet & Greet'
+  (select r -> 'consult' ->> 'name' = 'Meet & Greet, complimentary'
      from (select public.site_recommend('{"code":"PLANNER234","pet":"20000000-0000-0000-0000-0000000000c6","want":"full","coat":"short","lastGroom":"under2","concerns":["matting"]}') r) x));
 create temp table mo as select public.site_recommend('{"code":"PLANNER234","pet":"20000000-0000-0000-0000-0000000000c6","want":"nails"}') r;
 create temp table mslot as select d -> 'times' ->> 0 as t
@@ -134,7 +134,7 @@ select pg_temp.check('a Saturday with nail trims booked opens for nails, inside 
   (select count(*) > 0 and bool_and(private.local_time(t) >= '10:00' and private.local_time(t) < '16:00')
      from sat, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (select d from sat)) t));
 select pg_temp.check('…but still no full service that day',
-  (select count(*) = 0 from sat, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Full Service, up to 20 lb'), (select d from sat)) t));
+  (select count(*) = 0 from sat, private.starts_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Haircut Coat, up to 20 lb'), (select d from sat)) t));
 
 -- Step 30: minimum notice and same-day booking.
 reset role;
@@ -143,7 +143,7 @@ select pg_temp.check('no client time is sooner than the notice (3 h nails)',
      from private.client_starts('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), (now() at time zone 'America/Toronto')::date) t));
 select pg_temp.check('full service needs 24 hours'' notice',
   (select coalesce(bool_and(t >= now() + interval '24 hours'), true)
-     from private.client_starts('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Full Service, up to 20 lb'), (now() at time zone 'America/Toronto')::date + 1) t));
+     from private.client_starts('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Haircut Coat, up to 20 lb'), (now() at time zone 'America/Toronto')::date + 1) t));
 create temp table nsvc as select id from public.services where name = 'Nail Trim, single';
 grant select on nsvc to anon;
 set role anon;
@@ -157,17 +157,17 @@ reset role;
 insert into public.pet_kept_prices (pet_id, kind, price) values ('20000000-0000-0000-0000-0000000000c5', 'groom', 99), ('20000000-0000-0000-0000-0000000000c5', 'bath_tidy', 88)
 on conflict (pet_id, kind) do update set price = excluded.price;
 select pg_temp.check('kept price replaces the menu price (Biscuit: $99 full groom, $88 bath & tidy)',
-  private.price_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Full Service, up to 20 lb'), 0) = 99
+  private.price_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Haircut Coat, up to 20 lb'), 0) = 99
   and private.price_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Bath and Tidy, up to 20 lb'), 0) = 88);
 select pg_temp.check('catch-up timing still adds on top of a kept price',
-  private.price_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Full Service, up to 20 lb'), 14) > 99);
+  private.price_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Haircut Coat, up to 20 lb'), 14) > 99);
 select pg_temp.check('nails are not affected by kept prices',
   private.price_for('20000000-0000-0000-0000-0000000000c5', (select id from public.services where name = 'Nail Trim, single'), 0)
   = public.quote_price((select id from public.services where name = 'Nail Trim, single'), 0, 0));
 insert into public.appointments (id, client_id, starts_at, ends_at, status)
 values ('30000000-0000-0000-0000-0000000000c8', '10000000-0000-0000-0000-0000000000c5', now() + interval '30 days', now() + interval '31 days', 'requested');
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price)
-select '30000000-0000-0000-0000-0000000000c8', '20000000-0000-0000-0000-0000000000c5', id, name, base_price from public.services where name = 'Full Service, up to 20 lb';
+select '30000000-0000-0000-0000-0000000000c8', '20000000-0000-0000-0000-0000000000c5', id, name, base_price from public.services where name = 'Haircut Coat, up to 20 lb';
 select pg_temp.check('a newly booked full groom line uses the kept price',
-  (select quoted_price between 99 and 200 and quoted_price <> (select base_price from public.services where name = 'Full Service, up to 20 lb')
+  (select quoted_price between 99 and 200 and quoted_price <> (select base_price from public.services where name = 'Haircut Coat, up to 20 lb')
      from public.appointment_items where appointment_id = '30000000-0000-0000-0000-0000000000c8'));

@@ -34,12 +34,12 @@ with v as (
   select '10000000-0000-0000-0000-0000000fa001', now() - make_interval(days => 42 * n - 10), now() - make_interval(days => 42 * n - 10) + interval '1 hour', 'done', true
     from generate_series(1, 6) n returning id)
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, final_price)
-select v.id, '20000000-0000-0000-0000-0000000fa001', s.id, s.name, 99 from v, public.services s where s.name = 'Full Service, up to 20 lb';
+select v.id, '20000000-0000-0000-0000-0000000fa001', s.id, s.name, 99 from v, public.services s where s.name = 'Haircut Coat, up to 20 lb';
 with v as (
   insert into public.appointments (client_id, starts_at, ends_at, status, allow_overlap)
   values ('10000000-0000-0000-0000-0000000fa002', now() - interval '20 days', now() - interval '20 days' + interval '1 hour', 'done', true) returning id)
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, final_price)
-select v.id, '20000000-0000-0000-0000-0000000fa002', s.id, s.name, 99 from v, public.services s where s.name = 'Full Service, up to 20 lb';
+select v.id, '20000000-0000-0000-0000-0000000fa002', s.id, s.name, 99 from v, public.services s where s.name = 'Haircut Coat, up to 20 lb';
 
 set role anon;
 select pg_temp.check('a VIP sees the new name, 5 perks (115) with the gift choice, and a free visit ready for each pet',
@@ -62,7 +62,7 @@ select pg_temp.check('a non-member cannot book a free visit',
      'service', svc, 'vip', true, 'start', to_char(starts at time zone 'America/Toronto', 'YYYY-MM-DD"T"HH24:MI'))) r
      from (select * from vip_slot limit 1) s) x));
 select pg_temp.check('a VIP books the free visit online at $0',
-  (select r ->> 'ok' = 'true' and (r ->> 'estimate')::numeric = 0 and r ->> 'service' = 'VIP complimentary visit: nails, eyes & ears'
+  (select r ->> 'ok' = 'true' and (r ->> 'estimate')::numeric = 0 and r ->> 'service' = 'VIP complimentary Touch-Up Visit (nails, eyes, ears)'
      from (select public.site_book(jsonb_build_object('code', 'VERAVERAV2', 'pet', '20000000-0000-0000-0000-0000000fa001',
      'service', svc, 'vip', true, 'start', to_char(starts at time zone 'America/Toronto', 'YYYY-MM-DD"T"HH24:MI'))) r
      from (select * from vip_slot limit 1) s) x));
@@ -98,7 +98,7 @@ select pg_temp.check('VIP pass: recorded as a waived fee, and the cancel text sa
   exists (select 1 from public.balances where appointment_id = (select id from vip_appt) and status = 'waived' and amount = 56.50 and reason like 'VIP life happens pass%')
   and not exists (select 1 from public.balances where appointment_id = (select id from vip_appt) and status = 'open')
   and exists (select 1 from public.messages where appointment_id = (select id from vip_appt) and template = 'cancelled'
-              and body like '%VIP "life happens" pass covers the late-cancellation fee%'));
+              and body like '%Your Life Happens Pass covers the late-cancellation fee%'));
 select pg_temp.check('VIP pass: used, so it is not ready again for a year',
   not (private.client_rewards('10000000-0000-0000-0000-0000000fa001') ->> 'pass_ready')::boolean);
 

@@ -15,7 +15,7 @@ insert into public.appointments (id, client_id, starts_at, ends_at, status, allo
   ('30000000-0000-0000-0000-000000990b02', '10000000-0000-0000-0000-000000990a01', now() + interval '20 hours', now() + interval '21 hours', 'booked', true, 44),
   ('30000000-0000-0000-0000-000000990b03', '10000000-0000-0000-0000-000000990a01', now() - interval '2 hours', now() - interval '1 hours', 'booked', true, 44);
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price) values
-  ('30000000-0000-0000-0000-000000990b01', '20000000-0000-0000-0000-000000990a01', pg_temp.svc('Full Service, up to 20 lb'), 'Full Service, up to 20 lb', 109.99),
+  ('30000000-0000-0000-0000-000000990b01', '20000000-0000-0000-0000-000000990a01', pg_temp.svc('Haircut Coat, up to 20 lb'), 'Haircut Coat, up to 20 lb', 109.99),
   ('30000000-0000-0000-0000-000000990b02', '20000000-0000-0000-0000-000000990a02', pg_temp.svc('Nail Trim, single'), 'Nail Trim, single', 44),
   ('30000000-0000-0000-0000-000000990b03', '20000000-0000-0000-0000-000000990a01', pg_temp.svc('Nail Trim, single'), 'Nail Trim, single', 44);
 insert into public.appointment_staff (appointment_id, staff_id) values

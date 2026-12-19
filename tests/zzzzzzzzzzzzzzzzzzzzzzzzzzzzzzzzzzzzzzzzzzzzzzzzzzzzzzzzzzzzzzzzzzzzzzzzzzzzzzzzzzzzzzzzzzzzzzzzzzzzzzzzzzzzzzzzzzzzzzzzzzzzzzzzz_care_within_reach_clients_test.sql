@@ -27,7 +27,7 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
 set role authenticated;
 insert into icd select 'a', public.staff_care_save(jsonb_build_object('pet', '20000000-0000-0000-0000-000000cd0a01', 'need', 'urgent', 'pick', 25,
   'staff', '00000000-0000-0000-0000-00000000000e',
-  'service', (select id from public.services where name = 'Nail Trim and Then Some (nails, eyes, ears)')));
+  'service', (select id from public.services where name = 'Nail Trim + (nails, eyes, ears)')));
 insert into icd select 'b', public.staff_care_save('{"pet": "20000000-0000-0000-0000-000000cd0a02", "need": "overdue", "pick": 0}');
 select pg_temp.check('CWC1: the visit type to book is saved with the pet',
   (select service_id is not null from public.care_members where id = (select id from icd where k = 'a')));
@@ -53,7 +53,7 @@ select pg_temp.check('CWC5: YES books the visit right then: that time, that groo
   (select count(*) = 1 from public.appointments a join public.care_visits v on v.appointment_id = a.id
     join public.appointment_items i on i.appointment_id = a.id join public.appointment_staff x on x.appointment_id = a.id
     where a.client_id = '10000000-0000-0000-0000-000000cd0a01' and a.status = 'booked' and a.starts_at = (select t from wcd where k = 'slot')
-      and v.kind = 'reset' and i.description like 'Nail Trim and Then Some%' and x.staff_id = '00000000-0000-0000-0000-00000000000e')
+      and v.kind = 'reset' and i.description like 'Nail Trim +%' and x.staff_id = '00000000-0000-0000-0000-00000000000e')
   and (select status = 'accepted' and booked_appointment is not null from public.care_offers where member_id = (select id from icd where k = 'a')));
 select pg_temp.check('CWC6: they get the usual "is booked" text, not a "holding" one',
   exists (select 1 from public.messages where client_id = '10000000-0000-0000-0000-000000cd0a01' and template = 'approved')

@@ -10,7 +10,7 @@ insert into public.pets (id, client_id, name, species, weight_lbs) values
   ('20000000-0000-0000-0000-000000108a03', '10000000-0000-0000-0000-000000108a01', 'Asked', 'dog', 20),
   ('20000000-0000-0000-0000-000000108a04', '10000000-0000-0000-0000-000000108a01', 'Kept2', 'dog', 20);
 create temp table s108 as select
-  (select id from public.services where name = 'Nail Trim and Then Some (nails, eyes, ears)') ts,
+  (select id from public.services where name = 'Nail Trim + (nails, eyes, ears)') ts,
   (select id from public.services where name = 'Everything but the bath, dog up to 40 lb') ebb,
   (current_date + 40) d;
 
@@ -29,8 +29,8 @@ select '30000000-0000-0000-0000-000000108c01', '20000000-0000-0000-0000-00000010
 select pg_temp.check('108c: booking a kept-price pet saves the kept price ($110)',
   (select quoted_price = 110 and price_rule = 'kept' from public.appointment_items where appointment_id = '30000000-0000-0000-0000-000000108c01'));
 insert into public.pet_kept_prices (pet_id, kind, price, source) values ('20000000-0000-0000-0000-000000108a04', 'nails', 50, 'daysmart');
-select pg_temp.check('108d: a kept nail price keeps the program line name ("Nail Trim, 4-week plan") at the pet''s price',
-  (select private.program_pick('20000000-0000-0000-0000-000000108a04', (select id from public.services where name = 'Nail Trim, single'), d) ->> 'name' = 'Nail Trim, 4-week plan'
+select pg_temp.check('108d: a kept nail price keeps the program line name ("Monthly Nail Trim Program") at the pet''s price',
+  (select private.program_pick('20000000-0000-0000-0000-000000108a04', (select id from public.services where name = 'Nail Trim, single'), d) ->> 'name' = 'Monthly Nail Trim Program'
       and (private.program_pick('20000000-0000-0000-0000-000000108a04', (select id from public.services where name = 'Nail Trim, single'), d) ->> 'price')::numeric = 50 from s108));
 
 -- ---- No silent increases ----
@@ -56,7 +56,7 @@ select ('30000000-0000-0000-0000-000000108e0' || n)::uuid, '10000000-0000-0000-0
   from s108, generate_series(2, 3) n;
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price)
 select ('30000000-0000-0000-0000-000000108e0' || n)::uuid, ('20000000-0000-0000-0000-000000108a0' || n)::uuid, (select ts from s108),
-       'Nail Trim and Then Some (nails, eyes, ears)', 1
+       'Nail Trim + (nails, eyes, ears)', 1
   from generate_series(2, 3) n;
 select pg_temp.check('108e set-up: both visits start at the program price $32',
   (select bool_and(quoted_price = 32) from public.appointment_items where appointment_id::text like '30000000-0000-0000-0000-000000108e0%'));

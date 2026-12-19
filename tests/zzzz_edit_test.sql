@@ -17,7 +17,7 @@ insert into public.pets (id, client_id, name, species) values
   ('20000000-0000-0000-0000-0000000000e1', '10000000-0000-0000-0000-0000000000e1', 'Ed', 'dog'),
   ('20000000-0000-0000-0000-0000000000e2', '10000000-0000-0000-0000-0000000000e1', 'Edna', 'dog');
 create temp table t as select public.book_appointment('20000000-0000-0000-0000-0000000000e1',
-  pg_temp.svc('Full Service, up to 20 lb'), ('2030-03-12 09:00'::timestamp) at time zone 'America/Toronto') as a;
+  pg_temp.svc('Haircut Coat, up to 20 lb'), ('2030-03-12 09:00'::timestamp) at time zone 'America/Toronto') as a;
 create temp table it as select id from public.appointment_items where appointment_id = (select a from t);
 
 select pg_temp.fails('a price change needs a reason',
@@ -39,7 +39,7 @@ select public.set_appointment_length((select a from t), 150);
 select pg_temp.check('length changed',
   (select ends_at - starts_at = interval '150 minutes' from public.appointments where id = (select a from t)));
 
-select public.add_item((select a from t), '20000000-0000-0000-0000-0000000000e2', pg_temp.svc('Full Service, up to 20 lb'));
+select public.add_item((select a from t), '20000000-0000-0000-0000-0000000000e2', pg_temp.svc('Haircut Coat, up to 20 lb'));
 select pg_temp.check('second pet added and the appointment got longer',
   (select count(*) = 2 from public.appointment_items where appointment_id = (select a from t))
   and (select ends_at - starts_at > interval '150 minutes' from public.appointments where id = (select a from t)));
