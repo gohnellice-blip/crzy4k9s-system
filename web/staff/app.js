@@ -475,6 +475,7 @@ async function openEditSheet(id, said) {
       + ' · ' + a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean).join(' + ')),
     said ? el('p', { class: 'edit-saved', role: 'status' }, '✓ ' + said) : null,
     editControls(a, pets, { after: again, sheet: true, move: () => { close(); openReschedule(a.id); } }),
+    careVisitRow(a, again),
     el('p', { class: 'd-row total edit-total' }, el('span', {}, 'Total before HST'), el('strong', {}, money(total))),
     el('button', { class: 'd-btn sheet-full', onclick: () => { close(); openSheet(a.id); } }, 'Done'));
 }
@@ -2493,6 +2494,14 @@ function editControls(a, pets, opts = {}) {
     tip.addEventListener('input', refresh);
     gwOn.addEventListener('change', () => { gwBox.hidden = !gwOn.checked; refresh(); });
     gwPrice.addEventListener('input', refresh);
+    // A Care Within Reach visit opens with Goodwill ticked, the program reason, and their price already in.
+    const careVisit = (await db.rpc('staff_care_for', { p_client: a.client_id, p_appointment: a.id })).data?.visit;
+    if (careVisit && fullSvc > 0) {
+      gwOn.checked = true; gwReason.value = 'program'; gwPrice.value = Math.min(Number(careVisit.price || 0), fullSvc).toFixed(2);
+      gwBox.hidden = false;
+      gwBox.prepend(el('p', { class: 'line' }, '🤝 Care Within Reach: ' + (CARE_KIND_WORD[careVisit.kind] || careVisit.kind) + ' for ' + careVisit.pet + '. Change the price if they chose differently today.'));
+      refresh();
+    }
     let method = 'debit';
     const seg = el('div', { class: 'seg' }, ...PAY_METHODS.map(([v, t]) =>
       el('button', { 'data-v': v, class: v === method ? 'on' : '', onclick: (e) => { method = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget); } }, t)));
@@ -3639,6 +3648,7 @@ $('open-blocked').addEventListener('click', () => showBlocked());
 $('open-reports').addEventListener('click', () => showMore('reports'));
 $('open-sell').addEventListener('click', () => openSell(null));
 $('open-giftcards').addEventListener('click', () => openGiftCards());
+$('open-care').addEventListener('click', () => openCare());
 $('open-addons').addEventListener('click', () => openAddOnAsks());
 $('open-orders').addEventListener('click', () => openProductOrders());
 // ---------- 📊 Reports (SH-5, Dec 18): money in, sales, HST, tips, by groomer, downloads ----------
@@ -4034,6 +4044,247 @@ async function openGiftCards(focusCode) {
     el('section', { class: 'd-box' }, el('h3', {}, 'Look up a card'), q, list)));
   if (focusCode) q.value = focusCode;
   load();
+}
+// 🤝 Care Within Reach (SH-18 step 2, Dec 19): the goodwill program's waiting list, Care Day spots, ongoing pets
+// and offers. The rules (worst need first, spots a month, misses, offers) live in the database; this screen shows
+// them and lets staff decide. Every limit is a warning staff can pass.
+const CARE_NEED = [['urgent', 'Urgent'], ['overdue', 'Overdue'], ['maintenance', 'Maintenance']];
+const CARE_NEED_WORD = Object.fromEntries(CARE_NEED);
+const CARE_KIND = [['reset', 'Reset visit'], ['maintenance', 'Nails, eyes and ears'], ['full', 'Full groom']];
+const CARE_KIND_WORD = Object.fromEntries(CARE_KIND);
+const careName = (c) => [c.first_name, c.last_name].filter(Boolean).join(' ');
+const CARE_LIMITS = ['care_spots_full', 'care_fulls_used', 'care_ongoing_full'];
+const careDayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
+// Runs a program action; when a limit is reached it asks, and "Yes" goes ahead anyway.
+async function careTry(fn, args) {
+  let { data, error } = await db.rpc(fn, args);
+  if (error && CARE_LIMITS.includes(error.message)) {
+    if (!await ask((error.hint || 'That is over the limit.') + '\n\nGo ahead anyway?')) return { cancelled: true };
+    ({ data, error } = await db.rpc(fn, { ...args, p_override: true }));
+  }
+  return { data, error };
+}
+async function loadCareCount() {
+  if (!me || isAcct()) return;
+  const badge = $('care-count');
+  if (!badge) return;
+  const { data, error } = await db.rpc('staff_care_board');
+  const n = error ? 0 : (data.offers || []).filter((o) => o.status === 'accepted').length
+    + [...(data.waiting || []), ...(data.ongoing || [])].filter((m) => m.review_due).length;
+  badge.hidden = !n; badge.textContent = n || '';
+}
+function carePicks(settings, m) {
+  const p = (settings && settings.picks) || {};
+  const big = m.species !== 'cat' && Number(m.weight_lbs || 0) > 30;
+  return (big ? p.large : p.small) || [0, 25, 50];
+}
+async function openCare() {
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  const head = el('div', { class: 'c-title' }, el('h2', {}, '🤝 Care Within Reach'), closeBtn());
+  const { data: d, error } = await db.rpc('staff_care_board');
+  if (error) { box.replaceChildren(el('div', { class: 'detail-card' }, head, el('p', { class: 'error' }, 'Could not load: ' + (error.hint || error.message)))); return; }
+  const s = d.settings || {};
+  const cap = Number(s.spots_per_groomer || 2), ongoingCap = Number(s.ongoing_cap || 6);
+  const dayWord = (iso) => careDayFmt.format(new Date(iso + 'T12:00:00Z'));
+  const again = () => { loadCareCount(); openCare(); };
+  const memberLine = (m) => [m.client, 'pays ' + money(m.pick), m.groomer || null, m.referred_by ? 'referred by ' + m.referred_by : null,
+    m.photos ? m.photos + (m.photos === 1 ? ' photo' : ' photos') : 'no photos yet', m.consent_at ? 'form signed' : 'form not signed',
+    m.misses ? m.misses + (m.misses === 1 ? ' miss' : ' misses') : null,
+    m.next_visit ? 'booked ' + visitWhen.format(new Date(m.next_visit.starts_at)) : null,
+    m.review_due ? 'yearly review due' : null].filter(Boolean).join(' · ');
+  const memberTile = (m, i) => el('button', { class: 'tile care-tile', onclick: () => openCareMember(m, d, again) },
+    el('span', { class: 'tile-main' }, (i != null ? (i + 1) + '. ' : '') + petIcon(m.species) + ' ' + m.pet,
+      m.status === 'waiting' ? el('span', { class: 'care-need ' + m.need }, CARE_NEED_WORD[m.need] || m.need) : null),
+    el('span', { class: 'tile-sub' }, memberLine(m)));
+  const yes = (d.offers || []).filter((o) => o.status === 'accepted'), out = (d.offers || []).filter((o) => o.status === 'offered');
+  let offersOn = s.auto_offer === true;
+  const offerSeg = el('div', { class: 'seg' }, ...[[false, 'Off'], [true, 'On']].map(([v, t]) => el('button', { class: v === offersOn ? 'on' : '', onclick: async () => {
+    if (v === offersOn) return;
+    if (v && !await ask('Switch on automatic offers?\n\nWhen a program visit is cancelled late, the next pet on the list is texted the spot straight away. YES holds it for you to book. No answer in '
+      + (s.offer_reply_hours || 3) + ' hours passes it to the next pet.')) return;
+    const { error: err } = await db.from('app_settings').update({ value: { ...s, auto_offer: v } }).eq('key', 'care_program');
+    if (err) { toast('Not changed: ' + err.message); return; }
+    again();
+  } }, t)));
+  box.replaceChildren(el('div', { class: 'detail-card' }, head,
+    el('section', { class: 'd-box' }, el('h3', {}, 'Care Day'),
+      el('p', { class: 'line' }, 'Next: ' + dayWord(d.care_days[0]) + ' · then ' + dayWord(d.care_days[1]) + '. Reset visits and full grooms use a spot. Nails, eyes and ears visits do not.'),
+      ...(d.spots || []).map((g) => el('div', { class: 'd-row' },
+        el('strong', {}, g.name),
+        el('span', {}, g.this + ' of ' + cap + ' spots · next month ' + g.next + ' of ' + cap + ' · ongoing ' + g.ongoing + ' of ' + ongoingCap)))),
+    yes.length || out.length ? el('section', { class: 'd-box' }, el('h3', {}, 'Offered spots'),
+      ...yes.map((o) => el('div', { class: 'care-offer' },
+        el('p', {}, el('strong', {}, '✓ ' + o.pet + ' said YES'), ' · ' + visitWhen.format(new Date(o.slot_start)) + ' · ' + o.client),
+        el('p', { class: 'line' }, 'Book the visit for that time, then mark it as a Care Within Reach visit in Edit visit.'),
+        el('div', { class: 'gc-actions' }, el('button', { class: 'primary', onclick: () => { closeDetail(); openClient(o.client_id); } }, 'Open ' + o.client),
+          el('button', { class: 'secondary', onclick: async () => { await db.rpc('staff_care_offer_close', { p_offer: o.id }); again(); } }, 'Done')))),
+      ...out.map((o) => el('p', { class: 'line' }, 'Waiting for ' + o.client + ' (' + o.pet + ') · ' + visitWhen.format(new Date(o.slot_start))
+        + ' · answer by ' + timeFmt.format(new Date(o.reply_by))))) : null,
+    el('section', { class: 'd-box' }, el('h3', {}, 'Waiting list · ' + d.waiting.length),
+      el('p', { class: 'line' }, 'Worst need first, then the order they joined. A missed visit sends a pet to the bottom.'),
+      ...(d.waiting.length ? d.waiting.map((m, i) => memberTile(m, i)) : [el('p', { class: 'muted' }, 'Nobody is waiting.')]),
+      el('button', { class: 'primary', onclick: () => openCareAdd(d, again) }, '+ Add a pet to the list')),
+    el('section', { class: 'd-box' }, el('h3', {}, 'Ongoing · ' + d.ongoing.length),
+      el('p', { class: 'line' }, 'Nails, eyes and ears every 4 weeks for ' + money(s.maintenance_fee || 10) + ' plus HST. A full groom only when you say the coat needs one.'),
+      ...(d.ongoing.length ? d.ongoing.map((m) => memberTile(m)) : [el('p', { class: 'muted' }, 'No ongoing pets yet.')])),
+    d.served.length ? el('section', { class: 'd-box' }, el('h3', {}, 'Reset visit done · ' + d.served.length),
+      el('p', { class: 'line' }, 'Move a pet to Ongoing, back to the list, or end it here.'),
+      ...d.served.map((m) => memberTile(m))) : null,
+    d.closed.length ? el('details', { class: 'd-box' }, el('summary', {}, 'Ended or declined · ' + d.closed.length),
+      ...d.closed.map((m) => el('button', { class: 'tile care-tile', onclick: () => openCareMember(m, d, again) },
+        el('span', { class: 'tile-main' }, petIcon(m.species) + ' ' + m.pet),
+        el('span', { class: 'tile-sub' }, [m.client, m.ended_reason, m.ended_at ? shortDate.format(new Date(m.ended_at)) : null].filter(Boolean).join(' · '))))) : null,
+    el('section', { class: 'd-box' }, el('h3', {}, 'Automatic offers'),
+      el('p', { class: 'line' }, 'When a program visit is cancelled with under 48 hours\' notice, text the spot to the next pet on the list. Off until the wording is approved.'),
+      offerSeg)));
+}
+// Add a pet: find the client, pick the pet, how urgent, what they chose to pay.
+function openCareAdd(d, after) {
+  const msg = el('p', { class: 'error' });
+  const q = el('input', { type: 'search', placeholder: 'Client or pet name, or phone', autocomplete: 'off' });
+  const hits = el('div', { class: 'pick-list' });
+  const rest = el('div');
+  let pet = null, timer = null, close = () => {};
+  const need = segPick(CARE_NEED, 'overdue');
+  const pick = el('input', { type: 'number', step: '1', min: '0', max: '500', value: '0' });
+  const quick = el('div', { class: 'seg' });
+  const groomers = (d.spots || []).map((g) => [g.staff_id, g.name]);
+  const groomer = segPick(groomers, null);
+  const ref = el('input', { placeholder: 'Referred by (clinic, rescue; optional)', maxlength: '120' });
+  const note = el('textarea', { rows: '2', placeholder: 'Staff-only note (optional)', maxlength: '600' });
+  const choose = (p, c) => {
+    pet = p;
+    hits.replaceChildren(el('p', {}, el('strong', {}, petIcon(p.species) + ' ' + p.name), ' · ' + careName(c)));
+    quick.replaceChildren(...carePicks(d.settings, p).map((v) => el('button', { type: 'button', onclick: () => { pick.value = v; } }, money(v))));
+    const g = groomers.find(([, n]) => n === (p.species === 'cat' ? 'Shauntra' : 'Ellice'));
+    if (g) groomer.value = g[0];
+    rest.hidden = false;
+  };
+  const find = async () => {
+    const text = q.value.trim().replace(/[%,()]/g, '');
+    if (text.length < 2) { hits.replaceChildren(); return; }
+    const digits = text.replace(/\D/g, '');
+    const [c, p] = await Promise.all([
+      db.from('clients').select('id, first_name, last_name, pets ( id, name, species, status, weight_lbs )').limit(8)
+        .or(digits.length >= 3 ? `phone.ilike.%${digits.slice(-4)}%` : `first_name.ilike.%${text}%,last_name.ilike.%${text}%`),
+      digits.length >= 3 ? Promise.resolve({ data: [] })
+        : db.from('pets').select('id, name, species, status, weight_lbs, clients!inner ( id, first_name, last_name )').ilike('name', `%${text}%`).limit(8)]);
+    const rows = new Map();
+    for (const cl of c.data || []) for (const pt of cl.pets || []) if (pt.status === 'active') rows.set(pt.id, [pt, cl]);
+    for (const pt of p.data || []) if (pt.status === 'active' && pt.clients) rows.set(pt.id, [pt, pt.clients]);
+    hits.replaceChildren(...(rows.size ? [...rows.values()].map(([pt, cl]) => el('button', { type: 'button', class: 'pick-row', onclick: () => choose(pt, cl) },
+      el('span', { class: 'pick-name' }, petIcon(pt.species) + ' ' + pt.name), el('span', { class: 'pick-sub' }, careName(cl))))
+      : [el('p', { class: 'muted' }, 'Nobody matches "' + text + '". New people are added as a client first.')]));
+  };
+  q.addEventListener('input', () => { pet = null; rest.hidden = true; clearTimeout(timer); timer = setTimeout(find, 250); });
+  const save = el('button', { class: 'primary', onclick: async () => {
+    msg.textContent = '';
+    if (!pet) { msg.textContent = 'Pick the pet first.'; return; }
+    save.disabled = true;
+    const { error } = await db.rpc('staff_care_save', { p: { pet: pet.id, need: need.value, pick: Number(pick.value || 0),
+      staff: groomer.value || null, referred_by: ref.value.trim() || null, note: note.value.trim() || null } });
+    save.disabled = false;
+    if (error) { msg.textContent = 'Not added: ' + (error.hint || error.message); return; }
+    close(); toast(pet.name + ' is on the list.'); after();
+  } }, 'Add to the list');
+  rest.hidden = true;
+  rest.append(el('p', { class: 'mini-label' }, 'How urgent is the pet\'s need? (from their photos)'), need.node,
+    el('label', { class: 'mini-label' }, 'What they chose to pay, before HST', pick), quick,
+    el('p', { class: 'mini-label' }, 'Groomer'), groomer.node, ref, note, msg, save);
+  close = sheet('Add a pet to the list', el('div', { class: 'pick' }, q, hits), rest);
+  q.focus();
+}
+// One pet in the program: details, the signed form, and what happens next.
+function openCareMember(m, d, after) {
+  const msg = el('p', { class: 'error' });
+  let close = () => {};
+  const closed = m.status === 'ended' || m.status === 'declined';
+  const act = async (action, text, okWord) => {
+    msg.textContent = '';
+    const { error, cancelled } = await careTry('staff_care_action', { p_member: m.id, p_action: action, p_text: text || null });
+    if (cancelled) return;
+    if (error) { msg.textContent = 'Not saved: ' + (error.hint || error.message); return; }
+    close(); toast(okWord || 'Saved.'); after();
+  };
+  const need = segPick(CARE_NEED, m.need);
+  const pick = el('input', { type: 'number', step: '1', min: '0', max: '500', value: String(Number(m.pick || 0)) });
+  const quick = el('div', { class: 'seg' }, ...carePicks(d.settings, m).map((v) => el('button', { type: 'button', onclick: () => { pick.value = v; } }, money(v))));
+  const groomer = segPick((d.spots || []).map((g) => [g.staff_id, g.name]), m.staff_id);
+  const ref = el('input', { placeholder: 'Referred by (optional)', maxlength: '120', value: m.referred_by || '' });
+  const note = el('textarea', { rows: '2', placeholder: 'Staff-only note (optional)', maxlength: '600' }); note.value = m.note || '';
+  const signer = el('input', { placeholder: 'Name of the person who signed', maxlength: '120' });
+  const why = el('input', { placeholder: 'Reason (staff only, the client never sees it)', maxlength: '300' });
+  const btn = (label, fn, cls) => el('button', { class: cls || 'secondary', onclick: fn }, label);
+  close = sheet(petIcon(m.species) + ' ' + m.pet,
+    el('p', { class: 'sheet-when' }, [m.client, { waiting: 'On the waiting list', served: 'Reset visit done', ongoing: 'Ongoing', ended: 'Ended', declined: 'Declined' }[m.status],
+      m.misses ? m.misses + (m.misses === 1 ? ' miss' : ' misses') : null, 'yearly review ' + shortDate.format(new Date(m.review_on + 'T12:00:00'))].filter(Boolean).join(' · ')),
+    closed && m.ended_reason ? el('p', { class: 'line' }, m.ended_reason) : null,
+    el('button', { class: 'secondary', onclick: () => { close(); closeDetail(); openClient(m.client_id); } }, 'Open ' + m.client + ' (photos, visits, booking)'),
+    el('p', { class: 'mini-label' }, 'Need'), need.node,
+    el('label', { class: 'mini-label' }, 'What they chose to pay, before HST', pick), quick,
+    el('p', { class: 'mini-label' }, 'Groomer'), groomer.node, ref, note,
+    btn('Save details', async () => {
+      msg.textContent = '';
+      const { error } = await db.rpc('staff_care_save', { p: { id: m.id, need: need.value, pick: Number(pick.value || 0), staff: groomer.value || null,
+        referred_by: ref.value.trim() || null, note: note.value.trim() || null } });
+      if (error) { msg.textContent = 'Not saved: ' + (error.hint || error.message); return; }
+      close(); toast('Saved.'); after();
+    }, 'primary'),
+    el('p', { class: 'mini-label' }, 'Program form'),
+    m.consent_at ? el('p', { class: 'line' }, '✓ Signed by ' + (m.consent_name || '') + ' on ' + shortDate.format(new Date(m.consent_at)))
+      : el('p', { class: 'line' }, 'Not signed yet. Record it here once they have signed the Care Within Reach form.'),
+    m.consent_at ? btn('Take the signature off', () => act('consent_off', null, 'Signature removed.'))
+      : el('div', {}, signer, btn('Record the signed form', () => act('consent', signer.value, 'Form recorded.'))),
+    el('p', { class: 'mini-label' }, 'What next'),
+    el('div', { class: 'care-actions' },
+      m.status !== 'ongoing' ? btn('Move to Ongoing', () => act('ongoing', null, m.pet + ' is ongoing.')) : null,
+      m.status !== 'waiting' ? btn(closed ? 'Put back on the waiting list' : 'Back to the waiting list', () => act('waiting', null, m.pet + ' is on the list.')) : null,
+      m.status === 'waiting' ? btn('Move to the bottom of the list', () => act('bottom', null, 'Moved to the bottom.')) : null,
+      m.misses ? btn('Forgive one miss', () => act('forgive', null, 'One miss forgiven.')) : null,
+      m.review_due ? btn('Yearly review done', () => act('reviewed', null, 'Review recorded.')) : null),
+    closed ? null : el('div', {}, why,
+      el('div', { class: 'care-actions' },
+        m.status === 'waiting' ? btn('Decline kindly', () => act('decline', why.value, 'Declined.')) : null,
+        btn('End the program for ' + m.pet, async () => { if (await ask('End Care Within Reach for ' + m.pet + '?\n\nTheir regular paid visits are not affected. You can put them back any time.')) act('end', why.value, 'Ended.'); }))),
+    msg);
+}
+// In Edit visit: mark this booked visit as a program visit (or take that off). Shown only for clients with a pet in the program.
+function careVisitRow(a, after) {
+  const row = el('div', { class: 'care-row' });
+  db.rpc('staff_care_for', { p_client: a.client_id, p_appointment: a.id }).then(({ data }) => {
+    if (!data) return;
+    const members = data.members || [];
+    if (data.visit) {
+      row.append(el('p', { class: 'line' }, '🤝 Care Within Reach: ' + (CARE_KIND_WORD[data.visit.kind] || data.visit.kind) + ' for ' + data.visit.pet
+          + ' · Cash out will open at ' + money(data.visit.price) + ' plus HST' + (data.visit.consent ? '' : ' · program form not signed yet')),
+        el('button', { class: 'secondary', onclick: async () => {
+          const { error } = await db.rpc('staff_care_untag', { p_appointment: a.id });
+          if (error) { toast('Not changed: ' + (error.hint || error.message)); return; }
+          after('No longer a Care Within Reach visit.');
+        } }, 'Not a program visit'));
+      return;
+    }
+    if (!members.length) return;
+    row.append(el('button', { class: 'secondary', onclick: () => {
+      const msg = el('p', { class: 'error' });
+      const who = segPick(members.map((m) => [m.id, m.pet]), members[0].id);
+      const kind = segPick(CARE_KIND, members[0].status === 'ongoing' ? 'maintenance' : 'reset');
+      let close = () => {};
+      close = sheet('Care Within Reach visit',
+        members.length > 1 ? el('p', { class: 'mini-label' }, 'Which pet') : null, members.length > 1 ? who.node : null,
+        el('p', { class: 'mini-label' }, 'Kind of visit'), kind.node,
+        el('p', { class: 'line' }, 'Reset visits and full grooms use one of the month\'s spots. The visit keeps its full price; Cash out opens with Goodwill ticked and their price in.'),
+        msg,
+        el('button', { class: 'primary', onclick: async () => {
+          const { error, cancelled } = await careTry('staff_care_tag', { p_appointment: a.id, p_member: who.value, p_kind: kind.value });
+          if (cancelled) return;
+          if (error) { msg.textContent = 'Not saved: ' + (error.hint || error.message); return; }
+          close(); after('Marked as a Care Within Reach visit.');
+        } }, 'Save'));
+    } }, '🤝 Make this a Care Within Reach visit'));
+  });
+  return row;
 }
 // ➕ Add-ons clients choose (SH-27 step 2, Dec 18). "Add now" items go straight onto the visit (they show as lines
 // on it). "Ask first" items wait here: Yes puts the line on the visit at the menu price; "Not this visit" changes
@@ -5689,6 +5940,7 @@ async function drawHome(rows) {
   const isToday = day === todayInToronto();
   loadTodos();
   loadAddOnAsks();
+  loadCareCount();
   loadProductOrders();
   // Tomorrow peek, under the day (the day summary and Next up card were dropped, Ellice Dec 17): "Tomorrow: 5 visits · first 8:30 a.m. · 1 first visit".
   const peek = $('next-day-peek');
