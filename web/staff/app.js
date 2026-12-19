@@ -1453,66 +1453,108 @@ const localInput = (iso) => {
 };
 async function openPlanYear(a, pets, slot) {
   if (slot.childElementCount) { slot.replaceChildren(); return; }
-  const item = a.appointment_items.find((i) => i.service_id && i.pet_id) || a.appointment_items[0];
-  let pet = pets.find((p) => p.id === item?.pet_id) || pets[0];
-  const { data: svcs } = await db.from('services').select('id, name, species, category, program_family').eq('active', true)
-    .in('category', ['groom', 'bath_tidy', 'nails', 'program']).order('sort_order');
-  const petSel = el('select', {}, ...pets.map((p) => el('option', { value: p.id }, p.name)));
-  const svcSel = el('select');
-  const fillSvcs = () => {
-    svcSel.replaceChildren(...(svcs || []).filter((x) => x.species === 'any' || x.species === pet.species)
+  // Pets on this visit start ticked (two dogs groomed together are planned together, back to back).
+  const onVisit = new Map(a.appointment_items.filter((i) => i.pet_id).map((i) => [i.pet_id, i.service_id]));
+  if (!onVisit.size && pets[0]) onVisit.set(pets[0].id, null);
+  const [{ data: svcs }, { data: pref }] = await Promise.all([
+    db.from('services').select('id, name, species, category, program_family, planned_minutes').eq('active', true)
+      .in('category', ['groom', 'bath_tidy', 'nails', 'program']).order('sort_order'),
+    db.from('client_preferences').select('how_often').eq('client_id', a.client_id).maybeSingle()]);
+  const rows = pets.map((pet) => {
+    const tick = el('input', { type: 'checkbox' }); tick.checked = onVisit.has(pet.id);
+    const svcSel = el('select', {}, ...(svcs || []).filter((x) => x.species === 'any' || x.species === pet.species)
       .map((x) => el('option', { value: x.id }, x.name)));
-    if (item?.service_id && (svcs || []).some((x) => x.id === item.service_id)) svcSel.value = item.service_id;
-  };
-  petSel.value = pet.id; fillSvcs();
-  petSel.addEventListener('change', () => { pet = pets.find((p) => p.id === petSel.value); fillSvcs(); });
+    const had = onVisit.get(pet.id);
+    if (had && [...svcSel.options].some((o) => o.value === had)) svcSel.value = had;
+    return { pet, tick, svcSel };
+  });
+  const chosen = () => rows.filter((r) => r.tick.checked);
   const weeks = el('select');
   const fillWeeks = () => {
-    const k = rebookKind((svcs || []).find((x) => x.id === svcSel.value));
-    weeks.replaceChildren(...(k.max === 4 ? [4] : [2, 3, 4, 5, 6]).map((w) => el('option', { value: w }, 'Every ' + w + ' weeks')));
-    weeks.value = String(k.usual);
+    const was = Number(weeks.value) || null;
+    const four = chosen().some((r) => rebookKind((svcs || []).find((x) => x.id === r.svcSel.value)).max === 4);
+    const opts = four ? [4] : [2, 3, 4, 5, 6];
+    weeks.replaceChildren(...opts.map((w) => el('option', { value: w }, 'Every ' + w + ' weeks')));
+    const want = [was, Number(pref?.how_often)].find((w) => opts.includes(w));
+    weeks.value = String(want || opts[opts.length - 1]);
   };
+  rows.forEach((r) => { r.tick.addEventListener('change', fillWeeks); r.svcSel.addEventListener('change', fillWeeks); });
   fillWeeks();
-  svcSel.addEventListener('change', fillWeeks);
-  petSel.addEventListener('change', fillWeeks);
+  // The business year runs March 1 to the end of February (Ellice, Dec 18).
+  const firstDay = () => new Date(new Date(a.starts_at).getTime() + Number(weeks.value) * 7 * 86400000);
+  const febEnd = (y) => new Date(Date.UTC(y, 2, 1) - 86400000).toISOString().slice(0, 10);
+  const until = el('select');
+  const fillUntil = () => {
+    const f = firstDay(); const later = new Date(f.getTime() + 120 * 86400000);
+    const y = later.getUTCFullYear() + (later.getUTCMonth() >= 2 ? 1 : 0);
+    const pickOpt = (d) => el('option', { value: d }, 'To the end of February ' + d.slice(0, 4));
+    until.replaceChildren(pickOpt(febEnd(y - 1)), pickOpt(febEnd(y)), pickOpt(febEnd(y + 1)));
+    if (until.options[0].value < f.toISOString().slice(0, 10)) until.options[0].remove();
+    until.value = febEnd(y);
+  };
+  fillUntil();
+  weeks.addEventListener('change', fillUntil);
+  const preferWorking = el('input', { type: 'checkbox' }); preferWorking.checked = true;
   const staffId = a.appointment_staff[0]?.staff_id || null;
   const list = el('div', { class: 'plan-list' });
   const msg = el('p', { class: 'error' });
+  let planned = [];   // [{ pet, svc }] in the order they go
   const preview = async () => {
+    planned = chosen().map((r) => ({ pet: r.pet, svc: r.svcSel.value }));
+    if (!planned.length) { msg.textContent = 'Tick at least one pet.'; return; }
     msg.textContent = ''; list.replaceChildren(el('p', { class: 'muted' }, 'Finding the times... (this checks every rule, give it a few seconds)'));
-    const w = Number(weeks.value);
-    const first = new Date(new Date(a.starts_at).getTime() + w * 7 * 86400000).toISOString();
-    const { data, error } = await db.rpc('plan_year_preview', { p_pet: pet.id, p_service: svcSel.value, p_staff: staffId,
-      p_first: first, p_weeks: w, p_count: Math.round(52 / w) });
+    const { data, error } = await db.rpc('plan_year_preview_many', {
+      p_items: planned.map((x) => ({ pet: x.pet.id, service: x.svc })), p_staff: staffId,
+      p_first: firstDay().toISOString(), p_weeks: Number(weeks.value), p_until: until.value, p_prefer_working: preferWorking.checked });
     if (error) { list.replaceChildren(); msg.textContent = error.message; return; }
-    list.replaceChildren(...data.map((v, i) => el('div', { class: 'plan-row' },
-      el('span', { class: 'mini-label' }, 'Visit ' + (i + 1)),
-      (() => { const inp = el('input', { type: 'datetime-local', class: 'plan-time' }); if (v.proposed) inp.value = localInput(v.proposed); return inp; })(),
-      v.note ? el('small', { class: v.proposed ? 'muted' : 'error' }, v.note) : null,
-      el('button', { class: 'link', type: 'button', onclick: (e) => e.target.closest('.plan-row').remove() }, 'Remove'))));
-    list.append(el('div', { class: 'rc-buttons' },
-      el('button', { class: 'big start', type: 'button', onclick: () => save(false) }, 'Send to client to approve'),
-      el('button', { class: 'd-btn', type: 'button', onclick: () => save(true) }, 'Book them all now')));
+    const warn = (data.existing || []).map((x) => el('p', { class: 'error' },
+      x.pet + ' already has an annual schedule (every ' + x.weeks + ' weeks, ' + (x.status === 'sent' ? 'waiting for the client' : x.visitsAhead + ' visits ahead') + '). Booking this adds a second one.'));
+    const after = planned.length > 1 ? (v, i) => planned.slice(1).map((x, j) => x.pet.name + ' ' + timeFmt.format(new Date(v.starts[j + 1]))).join(', ') : null;
+    list.replaceChildren(...warn, ...data.visits.map((v, i) => {
+      const inp = el('input', { type: 'datetime-local', class: 'plan-time' }); if (v.proposed) inp.value = localInput(v.proposed);
+      // Minutes after the first pet's start, so an edited time moves every pet together.
+      inp.dataset.offsets = JSON.stringify((v.starts || [v.proposed]).map((t) => t && v.proposed ? (Date.parse(t) - Date.parse(v.proposed)) / 60000 : 0));
+      const dayChip = v.day ? el('span', { class: 'badge-chip' + (v.day === 'new' ? ' new' : '') }, v.day === 'new' ? 'New day' : 'Working day') : null;
+      return el('div', { class: 'plan-row' },
+        el('span', { class: 'mini-label' }, 'Visit ' + (i + 1)), inp,
+        el('button', { class: 'link', type: 'button', onclick: (e) => e.target.closest('.plan-row').remove() }, 'Remove'),
+        el('small', { class: v.proposed ? 'muted' : 'error' }, dayChip, dayChip ? ' ' : '',
+          planned.length > 1 && v.proposed ? planned[0].pet.name + ' first, then ' + after(v, i) + '. ' : '', v.note || ''));
+    }));
+    list.append(
+      el('p', { class: 'muted' }, data.visits.length + ' visits to ' + shortDayFmt.format(new Date(data.until + 'T12:00:00Z')) + '. "New day" means nothing else is booked that day yet.'),
+      el('div', { class: 'rc-buttons' },
+        el('button', { class: 'big start', type: 'button', onclick: () => save(false) }, 'Send to client to approve'),
+        el('button', { class: 'd-btn', type: 'button', onclick: () => save(true) }, 'Book them all now')));
   };
   const save = async (bookNow) => {
-    const times = [...list.querySelectorAll('.plan-time')].map((i) => i.value).filter(Boolean).map((v) => new Date(v).toISOString());
-    if (!times.length) { msg.textContent = 'Add at least one visit.'; return; }
+    const inputs = [...list.querySelectorAll('.plan-time')].filter((i) => i.value);
+    if (!inputs.length) { msg.textContent = 'Add at least one visit.'; return; }
     msg.textContent = '';
-    const { data, error } = await db.rpc('plan_year_save', { p_pet: pet.id, p_service: svcSel.value, p_staff: staffId,
-      p_weeks: Number(weeks.value), p_times: times, p_book_now: bookNow });
-    if (error) { msg.textContent = error.message; return; }
+    let booked = 0, missed = 0;
+    for (const [n, x] of planned.entries()) {
+      const times = inputs.map((i) => new Date(new Date(i.value).getTime() + (JSON.parse(i.dataset.offsets || '[]')[n] || 0) * 60000).toISOString());
+      const { data, error } = await db.rpc('plan_year_save', { p_pet: x.pet.id, p_service: x.svc, p_staff: staffId,
+        p_weeks: Number(weeks.value), p_times: times, p_book_now: bookNow });
+      if (error) { msg.textContent = x.pet.name + ': ' + error.message; return; }
+      const m = (data.visits || []).filter((v) => !v.booked).length;
+      booked += times.length - m; missed += m;
+    }
+    const names = planned.map((x) => x.pet.name).join(' and ');
     if (bookNow) {
-      const missed = (data.visits || []).filter((v) => !v.booked).length;
-      slot.replaceChildren(el('p', { class: 'ok' }, '✓ Booked ' + (times.length - missed) + ' visits.' + (missed ? ' ' + missed + ' had no open time nearby: book those by hand.' : '')));
+      slot.replaceChildren(el('p', { class: 'ok' }, '✓ Booked ' + booked + ' visits for ' + names + '.' + (missed ? ' ' + missed + ' had no open time nearby: book those by hand.' : '')));
       load();
     } else {
-      slot.replaceChildren(el('p', { class: 'ok' }, '✓ Sent. ' + pet.name + "'s owner will see the list on their page to approve."));
+      slot.replaceChildren(el('p', { class: 'ok' }, '✓ Sent. ' + names + "'s owner will see the list on their page to approve."));
     }
   };
   slot.replaceChildren(el('div', { class: 'rc-card' },
-    el('div', { class: 'mini-label' }, 'Pet'), petSel, el('div', { class: 'mini-label' }, 'Service'), svcSel,
+    el('div', { class: 'mini-label' }, pets.length > 1 ? 'Pets (ticked pets go back to back)' : 'Pet'),
+    ...rows.map((r) => el('div', { class: 'plan-pet' }, el('label', { class: 'check' }, el('span', {}, r.pet.name), r.tick), r.svcSel)),
     el('div', { class: 'mini-label' }, 'How often'), weeks,
-    el('p', { class: 'muted' }, 'Same groomer, weekday and time as this visit, for the next year. Every date is checked against the booking rules.'),
+    el('div', { class: 'mini-label' }, 'Until'), until,
+    el('label', { class: 'check' }, el('span', {}, 'Prefer days already being worked (up to 3 days either side)'), preferWorking),
+    el('p', { class: 'muted' }, 'Same groomer, weekday and time as this visit. Every date is checked against the booking rules.'),
     el('button', { class: 'd-btn', type: 'button', onclick: preview }, 'Show the dates'), list, msg));
 }
 
