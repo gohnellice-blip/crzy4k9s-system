@@ -2494,9 +2494,41 @@ details.pricing-notice summary { cursor: pointer; font-weight: 700; }
 
 /* About us story rewrite (Dec 12): hero photo, tagline, prose cards */
 .about-hero { margin: 0; width: 100%; max-width: 400px; }
-.about-hero img { display: block; width: 100%; aspect-ratio: 5 / 2; object-fit: cover; object-position: center 30%; border: 2px solid var(--black); border-radius: 16px; box-shadow: 0 4px 0 var(--black); }
+.about-hero img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 2; object-fit: cover; object-position: center 30%; border: 2px solid var(--black); border-radius: 16px; box-shadow: 0 4px 0 var(--black); }
 .about-story { gap: 10px; }
 .about-story p { font-size: 0.95rem; line-height: 1.5; }
+
+/* About us tabs (Dec 19): every part on one row of sticker tabs; Meet us first so Shauntra and Ellice sit at the top.
+   Chosen tab = red fill with the black sticker edge (same as the red pill buttons). */
+.about-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; max-width: 400px; }
+.about-tabs [role=tab] {
+  min-height: 46px; padding: 6px 8px; border: 2px solid var(--black); border-radius: 14px; box-shadow: 0 3px 0 var(--black);
+  background: var(--white); color: var(--black); cursor: pointer; line-height: 1.15;
+  font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 700; font-size: 0.98rem; letter-spacing: 0.02em;
+}
+.about-tabs [role=tab]:hover, .about-tabs [role=tab]:focus-visible { color: var(--red); border-color: var(--red); box-shadow: 0 3px 0 var(--red); }
+.about-tabs [role=tab][aria-selected="true"] { background: var(--red); color: var(--white); border-color: var(--black); box-shadow: 0 3px 0 var(--black); }
+.about-tabs [role=tab]:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--black); }
+@media (min-width: 520px) { .about-tabs { grid-template-columns: repeat(4, 1fr); max-width: 560px; } .about-tabs [role=tab] { font-size: 0.9rem; } }
+.about-panel { display: flex; flex-direction: column; align-items: center; gap: 1rem; width: 100%; max-width: 400px; }
+.about-panel[hidden] { display: none; }
+.about-panel .about-team-title { margin: 0 0 -0.3rem; }
+/* Compact person card: small photo beside the name, blurb right under it, so both fit near the top */
+.about-head { display: flex; align-items: center; gap: 12px; padding: 12px 1rem 0; }
+.about-head .about-photo {
+  flex: 0 0 104px; width: 104px; height: 104px; aspect-ratio: auto; overflow: hidden;
+  border: 2px solid var(--black); border-radius: 16px; box-shadow: 0 3px 0 var(--red);
+}
+.about-head .about-photo::before { width: 44px; height: 44px; border-width: 3px; }
+/* Shauntra red, Ellice purple (RULES §2), same purple as the staff calendar */
+.about-ellice .about-head .about-photo { box-shadow: 0 3px 0 #6d28d9; }
+.about-who { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.about-who .about-name, .about-who .about-role { text-align: left; margin: 0 !important; }
+.about-who .about-name { font-size: 1.55rem !important; }
+.about-person .about-body { padding-top: 10px; }
+.about-post-list { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.about-post-btn, .about-post-all { width: 100%; text-align: left; padding: 10px 14px; letter-spacing: 0.01em; font-size: 0.95rem; }
+.about-post-all { text-align: center; }
 
 /* Offer texts box (paste-in 95): new-client consent, setup step, Me tab. Sticker card, white body,
    black text (red only for the tick). Never pre-ticked. */
