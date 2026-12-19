@@ -658,7 +658,7 @@ function fillMenuPrices() {
 let servicesPet = "dog";
 const SERVICE_ABOUT = {
   "Brushing / Combing": "Brushing and combing to lift loose undercoat and keep tangles from forming. No bath, no haircut.",
-  "Feline Brushing / Combing": "Thorough combing to remove loose undercoat, which helps prevent matting and hairballs. No bath.",
+  "Feline Combing and Deshedding": "Thorough combing and deshedding to remove loose undercoat, which helps prevent matting and hairballs. No bath.",
   "Small Area Matting Removal": "One small area. Matting pulls on the skin and holds moisture against it, so if there's more than one small area, full service is the more appropriate choice.",
   "Feline Small Area Matting Removal": "One small area. Matting pulls on the skin and holds moisture against it, so if there's more than one small area, full service is the more appropriate choice.",
   "Ear Cleaning": "A gentle cleaning of the outer ear. Ears vary greatly, so the price does too: from a quick wipe up to $30, depending on ear condition. If we notice redness, odour or discharge, we'll let you know so you can check with your vet.",
@@ -736,16 +736,16 @@ async function showServices() {
   const touch = mine.find(function (s) { return /^Touch-Up Visit/.test(s.name); });
   if (touch) nails.push(serviceRow("Touch-Up Visit", money(touch.price) + " plus HST",
     "Nail trim and eye and ear cleaning between grooms, at a reduced price" + (some ? " (normally " + from(some.alacarte != null ? some.alacarte : some.price) + ")" : "")
-    + ", and complimentary for VIPs. For pets on a full-service annual schedule: one per grooming cycle. Extras such as brushing and combing are charged at their regular price."));
+    + ", and complimentary for VIPs. For pets on a full-service annual schedule: one per grooming cycle. Extras such as " + (cat ? "combing and deshedding" : "brushing and combing") + " are charged at their regular price."));
   const rowOf = function (s) { return serviceRow(s.name.replace(/^Feline /, "").replace(" (take home)", ""), from(s.price), SERVICE_ABOUT[s.name]); };
   const singles = mine.filter(function (s) { return s.category === "add_on" && !s.addOn; }).map(rowOf);
   const addOns = mine.filter(function (s) { return s.addOn; }).map(rowOf);
   const young = mine.filter(function (s) { return s.category === "program"; }).map(function (s) {
     return /5 months/.test(s.name)
       ? serviceRow("Up to 5 months", Number(s.price) ? from(s.price) : "Complimentary",
-          "Once your " + (cat ? "kitten" : "puppy") + " has had their first set of vaccines (all we need is your vet clinic and that confirmation): a meet & greet, nail trim, eye and ear cleaning, about 10 minutes of brushing and combing, eye tidy, sanitary trim, and more based on their needs. A short, positive first visit to build on.")
+          "Once your " + (cat ? "kitten" : "puppy") + " has had their first set of vaccines (all we need is your vet clinic and that confirmation): a meet & greet, nail trim, eye and ear cleaning, about 10 minutes of " + (cat ? "combing" : "brushing and combing") + ", eye tidy, sanitary trim, and more based on their needs. A short, positive first visit to build on.")
       : serviceRow("Up to 8 months", Number(s.price) ? from(s.price) : "Complimentary",
-          "Monthly Everything but the bath, every 4 weeks: nail trim, eye and ear cleaning, brushing and combing, plus eye lubrication, eye trim, sanitary trim, paw tidy and small area matting removal when needed. Regular, positive visits while their coat and confidence grow.");
+          "Monthly Everything but the bath, every 4 weeks: nail trim, eye and ear cleaning, " + (cat ? "thorough combing and deshedding" : "brushing and combing") + ", plus eye lubrication, eye trim, sanitary trim, paw tidy and small area matting removal when needed. Regular, positive visits while their coat and confidence grow.");
   });
   const consults = mine.filter(function (s) { return s.category === "consult"; }).map(function (s) {
     return Number(s.price) ? serviceRow("Specialist consultation", money(s.price), "About 45 minutes: skin and coat assessment, your goals, a written care plan and estimate.")
@@ -761,7 +761,7 @@ async function showServices() {
       : "Everything in one visit. We assess your dog's skin and coat and hand select the right products for their needs. Then a thorough dry (with a happy hoodie and cotton-ball ear plugs to soften the noise), nail trim and pad shave, the coat work their coat type needs (a thorough deshed, a haircut, or a brush and tidy), eye and ear cleaning, a finishing coat oil, a spritz (scent free on request) and a bandana. We don't express anal glands or brush teeth, as part of a visit or as an add-on. Full service grooming is pre-booked every 2, 3, 4, 5 or 6 weeks. Not for you? We also offer single services and monthly care.", full,
       [["To do no harm, [[I|we|I]] refuse to...", "Why we don't express anal glands or brush teeth"]]),
     serviceSection("Bath and tidy", "Everything in a full service except the body haircut.", bath.length ? [serviceRow("Dogs", from(lowest(bath)))] : []),
-    serviceSection("Everything but the bath", "The essentials, with no bath and no haircut: nail trim, eye and ear cleaning, brushing and combing, plus eye lubrication, eye trim, sanitary trim, paw tidy and small area matting removal when needed."
+    serviceSection("Everything but the bath", "The essentials, with no bath and no haircut: nail trim, eye and ear cleaning, " + (cat ? "thorough combing and deshedding" : "brushing and combing") + ", plus eye lubrication, eye trim, sanitary trim, paw tidy and small area matting removal when needed."
       + (cat ? "" : " Sometimes a dry shampoo.") + " Regular visits put expert eyes on your pet's skin and coat between grooms, so changes get noticed early. Pets with higher skin or coat needs may need more than this, but it can support their routine.", monthly),
     serviceSection("Nails", null, nails),
     serviceSection("Single services", "Booked on their own. Sign in to book online, or text us.", singles),
@@ -1943,7 +1943,7 @@ function answersText() {
   const species = pet && pet.species === "cat" ? "cat" : "dog";
   return [
     a.want === "same" && "Wants: Same as last time (" + (pet && pet.lastService) + ")",
-    a.want && a.want !== "same" && "Wants: " + (isPuppy(pet) && a.want === "full" ? "Puppies & Kittens 2" : WANTS[a.want].label),
+    a.want && a.want !== "same" && "Wants: " + (isPuppy(pet) && a.want === "full" ? "Puppies & Kittens 2" : species === "cat" && a.want === "brush" ? "Combing and deshedding" : WANTS[a.want].label),
     a.help && "Help: " + HELPS[a.help],
     a.coat && "Coat: " + ((COATS[species][a.coat] || {}).label || a.coat),
     a.concernsDone && "Anything new: " + ((a.concerns || []).map((c) => CONCERNS[c] || c).join(", ") || "Nothing new"),
@@ -2160,7 +2160,8 @@ function drawStep() {
     const items = {};
     ((VISIT_OPTIONS[kind] || {})[pet.species === "cat" ? "cat" : "dog"] || []).forEach(function (k) {
       items[k] = Object.assign({}, WANTS[k]);
-      if (k === "brush" && pet.species === "cat") items[k].label = "Combing";
+      if (k === "brush" && pet.species === "cat") Object.assign(items[k], { label: "Combing and deshedding", sub: "Thorough combing and deshedding on its own. Not a groom: no bath, no haircut." });
+      if (k === "ebb" && pet.species === "cat") items[k].sub = "Nails, thorough combing and deshedding, sanitary trim, eye and ear care, and more";
     });
     box.append(choiceButtons(items, function (key) {
       book.a = { visit: kind, want: key };
@@ -2194,7 +2195,7 @@ function drawStep() {
     const ticks = bookEl("div", "book-ticks");
     const chosen = (book.a.concerns || []).filter((k) => CONCERNS[k]);
     const alaCarte = SINGLE_WANTS.indexOf(effectiveWant()) !== -1 || (book.a.want === "same" && /brushing|combing|matting removal|cleaning|eye and ear|eye trim|paw tidy|sanitary/i.test(book.pet.lastService || ""));
-    const nailsOnly = ["nails", "nails_plus"].indexOf(effectiveWant()) !== -1 || (book.a.want === "same" && /nail/i.test(book.pet.lastService || "") && !/extraordinaire/i.test(book.pet.lastService || ""));
+    const nailsOnly = ["nails", "nails_plus"].indexOf(effectiveWant()) !== -1 || (book.a.want === "same" && /nail/i.test(book.pet.lastService || "") && !/extraordinaire|everything but the bath/i.test(book.pet.lastService || ""));
     Object.keys(CONCERNS).filter((k) => !(nailsOnly && k === "matting")).forEach(function (key) {
       const label = bookEl("label", "tick");
       const input = document.createElement("input");

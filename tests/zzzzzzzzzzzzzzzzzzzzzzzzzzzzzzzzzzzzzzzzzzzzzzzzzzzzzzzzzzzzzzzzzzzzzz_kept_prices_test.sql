@@ -11,7 +11,7 @@ insert into public.pets (id, client_id, name, species, weight_lbs) values
   ('20000000-0000-0000-0000-000000108a04', '10000000-0000-0000-0000-000000108a01', 'Kept2', 'dog', 20);
 create temp table s108 as select
   (select id from public.services where name = 'Nail Trim and Then Some (nails, eyes, ears)') ts,
-  (select id from public.services where name = 'Nail Trim Extraordinaire, dog up to 40 lb') ebb,
+  (select id from public.services where name = 'Everything but the bath, dog up to 40 lb') ebb,
   (current_date + 40) d;
 
 -- ---- Kept prices ----
