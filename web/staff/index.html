@@ -22,7 +22,13 @@
       <label>Email <input type="email" id="email" autocomplete="username" required></label>
       <label>Password <input type="password" id="password" autocomplete="current-password" required></label>
       <button type="submit" class="primary">Sign in</button>
+      <p class="line center">No password? <button type="button" id="email-code" class="link">Email me a sign-in code</button></p>
       <p id="login-error" class="error" hidden></p>
+    </form>
+    <form id="code-form" hidden>
+      <p id="code-sent" class="line"></p>
+      <label>Code <input id="login-code" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label>
+      <button type="submit" class="primary">Sign in with the code</button>
     </form>
   </main>
 
