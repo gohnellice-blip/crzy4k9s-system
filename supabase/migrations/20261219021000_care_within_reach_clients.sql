@@ -32,9 +32,9 @@ insert into public.app_settings (key, value) values ('care_form', jsonb_build_ob
     jsonb_build_array('Matted coats', 'Skin under matting is often red, dry or irritated, and we can only see it once the coat comes off. Clipping a matted coat carries a higher chance of nicks and irritation. We work at your pet''s pace and will pause or stop if a visit becomes unsafe or too stressful for them.'),
     jsonb_build_array('Health', 'We are groomers, not veterinarians, and we don''t diagnose. If we see something that should be checked, we will tell you, and we may ask that your pet sees a vet before we continue. Our vaccination and vet-clinic requirements are the same as for every client.'),
     jsonb_build_array('What you pay', 'You pay the amount you chose, plus HST, at each visit. You can change your choice at any time, no questions asked. Monthly nails, eyes and ears visits are $10 plus HST.'),
-    jsonb_build_array('Keeping your spot', 'We text a reminder before your visit. Please reply YES at least 48 hours before. If you can''t come, tell us 48 hours or more ahead and we will rebook you with no change to your place.'),
+    jsonb_build_array('Keeping your spot', 'We text a reminder before your visit. Please reply YES at least 48 hours before. If you can''t come, tell us at least 48 hours ahead. That is not counted as a missed visit, and we will book you into the next spot that opens.'),
     jsonb_build_array('Missed visits', 'Spots are few and another pet is always waiting. A missed visit, or a cancellation with less than 48 hours'' notice, moves you to the bottom of the waiting list and your spot is offered to the next pet. If it happens a second time, your pet''s place in the program ends.'),
-    jsonb_build_array('Monthly care is a commitment', 'After the first visit we may offer your pet a monthly nails, eyes and ears visit, every 4 weeks. It is for pets who need it and come every month. It is not an occasional or drop-in visit: if the monthly visits aren''t kept, the place goes to the next pet waiting. If your pet''s coat needs a full groom again, we''ll let you know and book it with you.'),
+    jsonb_build_array('Monthly care is a commitment', 'After the first visit we may offer your pet a monthly nails, eyes and ears visit, every 4 weeks. It is for pets who need it and come every month. It is not an occasional or drop-in visit: if the monthly visits aren''t kept, the place goes to the next pet waiting. If your pet''s coat needs a full groom again, we''ll let you know and book it with you. You can say no. If the coat becomes uncomfortable for your pet, we may need to pause the monthly visits until it has been cared for.'),
     jsonb_build_array('Photos', 'The photos you send are used only to understand what your pet needs. We will not share them, or your pet''s story, without asking you first.'),
     jsonb_build_array('Limited spots', 'Because spots are limited, we choose which pets are offered one, when, and what care is given, and a place may be paused or ended. We will always tell you kindly and clearly. Our regular salon policies also apply.'))))
 on conflict (key) do nothing;
@@ -46,6 +46,9 @@ update public.app_settings set value = value
        else '{}'::jsonb end
   || case when value ->> 'care_offer_yes' is null or value ->> 'care_offer_yes' like 'Wonderful, {first}! We''re holding that spot for you and will confirm the details shortly.%'
        then jsonb_build_object('care_offer_yes', 'Wonderful, {first}! That spot is yours. We''re setting up the visit now and will text you the details today. - Crzy4k9s & Cats 2')
+       else '{}'::jsonb end
+  || case when value ->> 'care_offer_gone' is null or value ->> 'care_offer_gone' like 'Thanks {first}! That spot has already gone%'
+       then jsonb_build_object('care_offer_gone', 'Sorry {first}, that spot has already gone to the next pet on the list. You keep your place, and we''ll text when another opens. Thank you for getting back to us! - Crzy4k9s & Cats 2')
        else '{}'::jsonb end
   || case when value ? 'care_offer_no' then '{}'::jsonb
        else jsonb_build_object('care_offer_no', 'No problem, {first}. You keep your place on the list and we''ll text when the next spot opens. - Crzy4k9s & Cats 2') end
