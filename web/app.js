@@ -5209,6 +5209,10 @@ async function showCare() {
     const row = bookEl("p", "care-point"); row.append(bookEl("strong", null, (i + 1) + ". " + pt[0] + ". "), document.createTextNode(pt[1]));
     formBox.append(row);
   });
+  // Monthly care is its own section: explained separately, and only for people who opt in.
+  const monthlyBox = bookEl("div", "care-box"), mo = form.monthly;
+  if (mo) monthlyBox.append(bookEl("p", "book-label", mo.title), bookEl("p", "care-point", mo.text), careCheck(mo.tick, "careMonthly"));
+  else monthlyBox.hidden = true;
   const honour = careCheck("Regular grooming is out of reach for my household right now.", "careHonour");
   const agree = careCheck("I have read and agree to the Care Within Reach form above.", "careAgree");
   const signLabel = bookEl("label", null, "Type your full name to sign"); signLabel.htmlFor = "care-sign";
@@ -5216,7 +5220,7 @@ async function showCare() {
   const trap = bookEl("div", "trap"); trap.setAttribute("aria-hidden", "true");
   const web = document.createElement("input"); web.type = "text"; web.tabIndex = -1; web.autocomplete = "off"; trap.append(web);
   const send = bookEl("button", "pill", "SEND MY APPLICATION"); send.type = "submit";
-  f.append(petSet, needSet, note, photoBox, paySet, refLabel, ref, formBox, honour, agree, signLabel, sign, trap, send, status,
+  f.append(petSet, needSet, note, photoBox, paySet, refLabel, ref, formBox, monthlyBox, honour, agree, signLabel, sign, trap, send, status,
     bookEl("p", "hint", "Sending this is an application, not a booking. Spots are limited each month and we'll text you once we've looked at it."));
   f.addEventListener("change", function (e) { if (e.target && e.target.name === "carePet") drawPay(); });
   drawPay();
@@ -5234,7 +5238,8 @@ async function showCare() {
     try {
       r = await callSystem("site_care_apply", { p: { code: LINK_CODE || "", pet: pet.id, pick: Number(pick.value),
         needs: Array.from(f.querySelectorAll("input[name=careNeed]:checked")).map(function (i) { return i.value; }),
-        note: note.value, referred_by: ref.value, honour: true, agree: true, signed_as: sign.value } }, 20000);
+        note: note.value, referred_by: ref.value, honour: true, agree: true, signed_as: sign.value,
+        monthly: !!(f.querySelector("input[name=careMonthly]") || {}).checked } }, 20000);
     } catch (e) { r = { ok: false }; }
     if (!r || !r.ok) {
       send.disabled = false;

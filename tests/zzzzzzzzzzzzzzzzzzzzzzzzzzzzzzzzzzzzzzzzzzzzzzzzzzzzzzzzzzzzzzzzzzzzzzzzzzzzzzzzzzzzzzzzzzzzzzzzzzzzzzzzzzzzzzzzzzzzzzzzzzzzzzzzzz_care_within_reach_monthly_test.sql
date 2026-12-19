@@ -1,0 +1,33 @@
+-- Tests: Care Within Reach monthly care is its own opt-in section of the form (Dec 19). Pretend (TEST) household only.
+create or replace function pg_temp.check(label text, ok boolean) returns void language plpgsql as
+  $$ begin raise notice '% %', case when ok then 'PASS' else 'FAIL' end, label; end $$;
+reset role;
+insert into public.clients (id, first_name, phone, link_code) values
+  ('10000000-0000-0000-0000-000000ce0a01', 'TEST ReachM', '905-555-7811', 'REACHM7811');
+insert into public.pets (id, client_id, name, species, weight_lbs) values
+  ('20000000-0000-0000-0000-000000ce0a01', '10000000-0000-0000-0000-000000ce0a01', 'TEST Ivy', 'dog', 12),
+  ('20000000-0000-0000-0000-000000ce0a02', '10000000-0000-0000-0000-000000ce0a01', 'TEST Oak', 'dog', 14);
+create temp table keepce as select key, value from public.app_settings where key = 'care_program';
+update public.app_settings set value = value || '{"applications": "on"}' where key = 'care_program';
+
+select pg_temp.check('CWM1: the form has 9 points, none about style or length, and monthly care is its own section with its own tick',
+  (select jsonb_array_length(value -> 'points') = 9 and value::text not like '%style or a length%'
+      and value #>> '{monthly,title}' = 'Monthly care (optional)' and value #>> '{monthly,tick}' is not null
+      and not exists (select 1 from jsonb_array_elements(value -> 'points') p where p ->> 0 ilike '%monthly%')
+     from public.app_settings where key = 'care_form'));
+set role anon;
+select pg_temp.check('CWM2: an application that ticks monthly care, and one that does not, are both taken',
+  (public.site_care_apply('{"code": "REACHM7811", "pet": "20000000-0000-0000-0000-000000ce0a01", "pick": 25, "honour": true, "agree": true, "signed_as": "TEST ReachM", "monthly": true}') ->> 'ok')::boolean
+  and (public.site_care_apply('{"code": "REACHM7811", "pet": "20000000-0000-0000-0000-000000ce0a02", "pick": 25, "honour": true, "agree": true, "signed_as": "TEST ReachM"}') ->> 'ok')::boolean);
+reset role;
+select pg_temp.check('CWM3: the answer is kept with each pet, and the signed version is the new form',
+  (select monthly_ask and consent_version like '%form v2%' from public.care_members where pet_id = '20000000-0000-0000-0000-000000ce0a01')
+  and (select not monthly_ask from public.care_members where pet_id = '20000000-0000-0000-0000-000000ce0a02'));
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+set role authenticated;
+select pg_temp.check('CWM4: staff see who asked for monthly care on the application',
+  (select count(*) = 1 from jsonb_array_elements(public.staff_care_board() -> 'applied') x where (x ->> 'monthly_ask')::boolean and x ->> 'pet' = 'TEST Ivy'));
+reset role;
+reset request.jwt.claim.sub;
+update public.app_settings a set value = k.value from keepce k where k.key = a.key;
+delete from public.care_members where client_id = '10000000-0000-0000-0000-000000ce0a01';

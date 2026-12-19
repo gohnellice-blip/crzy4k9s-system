@@ -97,7 +97,7 @@ reset role;
 update public.app_settings set value = value || '{"applications": "on"}' where key = 'care_program';
 set role anon;
 select pg_temp.check('CWC11: on: the page gets the form, the amounts to choose from and the client''s own pets',
-  (select (r ->> 'on')::boolean and jsonb_array_length(r #> '{form,points}') = 10 and r #> '{picks,small}' = '[0, 25, 50]'::jsonb
+  (select (r ->> 'on')::boolean and jsonb_array_length(r #> '{form,points}') = 9 and r #> '{picks,small}' = '[0, 25, 50]'::jsonb
       and jsonb_array_length(r -> 'pets') = 2 and (r ->> 'known')::boolean from (select public.site_care('REACHC7803') as r) x)
   and (select jsonb_array_length(r -> 'pets') = 0 and not (r ->> 'known')::boolean from (select public.site_care(null) as r) x));
 select pg_temp.check('CWC12: the honour line and a signature are both needed',
@@ -111,7 +111,7 @@ reset role;
 select pg_temp.check('CWC13: an application is saved as "applied" with what they ticked, their amount and the signed form; a second one is refused',
   (select (r ->> 'ok')::boolean from rcd where k = 'apply') and (select r ->> 'why' = 'already' from rcd where k = 'again')
   and (select status = 'applied' and source = 'client' and pick = 40 and needs = array['matting', 'nails'] and consent_at is not null
-          and consent_name = 'TEST ReachC' and consent_version like 'Care Within Reach form v1%' and referred_by = 'TEST clinic'
+          and consent_name = 'TEST ReachC' and consent_version like 'Care Within Reach form v%' and referred_by = 'TEST clinic'
      from public.care_members where pet_id = '20000000-0000-0000-0000-000000cd0a03'));
 set role authenticated;
 select pg_temp.check('CWC14: staff see it under applications, not on the waiting list',
