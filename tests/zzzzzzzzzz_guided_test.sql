@@ -38,7 +38,7 @@ select pg_temp.check('check-in complete: booking opens',
 create or replace function pg_temp.rec(extra jsonb) returns jsonb language sql as
   $$ select public.site_recommend(jsonb_build_object('code', 'GUIDED2345') || extra) $$;
 select pg_temp.check('full groom, haircut coat, 14 lb → Full Service up to 20 lb',
-  (select r -> 'service' ->> 'name' = 'Full Service, up to 20 lb'
+  (select r -> 'service' ->> 'name' = 'Haircut Coat, up to 20 lb'
      from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"full","coat":"full","lastGroom":"under2"}') r));
 reset role;
 select pg_temp.check('the coat answer is remembered on the pet',
@@ -72,7 +72,7 @@ select pg_temp.check('over 13 years → bookable, flagged senior',
 select pg_temp.check('104: new to us, last groom over 4 months → consult first',
   (select r ->> 'outcome' = 'look' and r -> 'reasons' ? 'long_new' from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"full","coat":"full","lastGroom":"over4"}') r));
 select pg_temp.check('"I''d rather talk to someone" → look first, free meet & greet and the $95 specialist consultation',
-  (select r -> 'reasons' ? 'talk' and r -> 'consult' ->> 'name' = 'FREE Meet & Greet' and (r -> 'specialist' ->> 'price')::numeric = 95 and (r -> 'specialist' ->> 'minutes')::int = 45 from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"unsure","help":"talk"}') r));
+  (select r -> 'reasons' ? 'talk' and r -> 'consult' ->> 'name' = 'Meet & Greet, complimentary' and (r -> 'specialist' ->> 'price')::numeric = 95 and (r -> 'specialist' ->> 'minutes')::int = 45 from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"unsure","help":"talk"}') r));
 select pg_temp.check('another household''s pet gets nothing',
   (select pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000b7","want":"nails"}') ->> 'error') = 'pet');
 

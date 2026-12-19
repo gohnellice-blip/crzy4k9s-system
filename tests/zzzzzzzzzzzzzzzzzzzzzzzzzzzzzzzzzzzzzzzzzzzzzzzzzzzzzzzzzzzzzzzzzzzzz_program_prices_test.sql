@@ -6,12 +6,12 @@ update public.booking_rules set active = false where key in ('short_visits_besid
 
 -- ---- Menu ----
 select pg_temp.check('107a: à la carte prices: Then Some $59; everything but the bath $99 / $119 / cat $99 / large cat $159',
-  (select alacarte_price from public.services where name = 'Nail Trim and Then Some (nails, eyes, ears)') = 59
+  (select alacarte_price from public.services where name = 'Nail Trim + (nails, eyes, ears)') = 59
   and (select alacarte_price from public.services where name = 'Everything but the bath, dog up to 40 lb') = 99
   and (select alacarte_price from public.services where name = 'Everything but the bath, dog over 40 lb') = 119
   and (select alacarte_price from public.services where name = 'Feline Everything but the bath') = 99
   and (select alacarte_price from public.services where name = 'Feline Everything but the bath, large cat') = 159
-  and (select base_price from public.services where name = 'Nail Trim and Then Some (nails, eyes, ears)') = 32);
+  and (select base_price from public.services where name = 'Nail Trim + (nails, eyes, ears)') = 32);
 select pg_temp.check('107b: cats by weight: up to 15 lb $129.99 / $159.99 / $139.99; over 15 lb $149.99 / $209.99 / $179.99, Shauntra',
   (select max_lbs = 15 and base_price = 129.99 from public.services where name = 'Short Haired Feline Full Service')
   and (select max_lbs = 15 and base_price = 159.99 from public.services where name = 'Long Haired Feline Full Service')
@@ -37,7 +37,7 @@ set role anon;
 create temp table pl107 as select public.site_price_list() r;
 reset role;
 select pg_temp.check('107e: the public menu shows both prices for monthly services, and nothing archived',
-  (select (e ->> 'alacarte')::numeric = 59 from pl107, jsonb_array_elements(r) e where e ->> 'name' = 'Nail Trim and Then Some (nails, eyes, ears)')
+  (select (e ->> 'alacarte')::numeric = 59 from pl107, jsonb_array_elements(r) e where e ->> 'name' = 'Nail Trim + (nails, eyes, ears)')
   and not exists (select 1 from pl107, jsonb_array_elements(r) e where e ->> 'name' in ('Brushing, per 10 minutes', 'Brushing / Combing, heavy')));
 
 -- ---- The rule ----
@@ -50,9 +50,9 @@ insert into public.pets (id, client_id, name, species, weight_lbs) values
   ('20000000-0000-0000-0000-000000107a03', '10000000-0000-0000-0000-000000107a01', 'NailPlan', 'dog', 20),
   ('20000000-0000-0000-0000-000000107a04', '10000000-0000-0000-0000-000000107a01', 'OldClient', 'dog', 20);
 create temp table s107 as select
-  (select id from public.services where name = 'Nail Trim and Then Some (nails, eyes, ears)') ts,
+  (select id from public.services where name = 'Nail Trim + (nails, eyes, ears)') ts,
   (select id from public.services where name = 'Nail Trim, single') single,
-  (select id from public.services where name = 'Nail Trim, 4-week plan') four,
+  (select id from public.services where name = 'Monthly Nail Trim Program') four,
   (select id from public.services where name = 'Nail Trim, up to 8-week plan') eight,
   (current_date + 30) d;
 -- History: every pet had a Then Some / nail visit 20 days before day d (and NoPlan too).
@@ -114,15 +114,15 @@ select ('30000000-0000-0000-0000-000000107d0' || n)::uuid, '10000000-0000-0000-0
        'booked', case when n = 4 then 'daysmart' else 'staff' end, true
   from generate_series(1, 4) n;
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price) values
-  ('30000000-0000-0000-0000-000000107d01', '20000000-0000-0000-0000-000000107a01', (select ts from s107), 'Nail Trim and Then Some (nails, eyes, ears)', 1),
-  ('30000000-0000-0000-0000-000000107d02', '20000000-0000-0000-0000-000000107a02', (select ts from s107), 'Nail Trim and Then Some (nails, eyes, ears)', 1),
+  ('30000000-0000-0000-0000-000000107d01', '20000000-0000-0000-0000-000000107a01', (select ts from s107), 'Nail Trim + (nails, eyes, ears)', 1),
+  ('30000000-0000-0000-0000-000000107d02', '20000000-0000-0000-0000-000000107a02', (select ts from s107), 'Nail Trim + (nails, eyes, ears)', 1),
   ('30000000-0000-0000-0000-000000107d03', '20000000-0000-0000-0000-000000107a03', (select single from s107), 'Nail Trim, single', 1),
   ('30000000-0000-0000-0000-000000107d04', '20000000-0000-0000-0000-000000107a02', (select ts from s107), 'Imported', 32);
 select pg_temp.check('107m: a new line gets the rule price: on plan $32 (program), no plan $59 (regular)',
   (select quoted_price = 32 and price_rule = 'program' from public.appointment_items where appointment_id = '30000000-0000-0000-0000-000000107d01')
   and (select quoted_price = 59 and price_rule = 'regular' from public.appointment_items where appointment_id = '30000000-0000-0000-0000-000000107d02'));
-select pg_temp.check('107n: nails on a plan: the line becomes "Nail Trim, 4-week plan" at $25',
-  (select service_id = (select four from s107) and description = 'Nail Trim, 4-week plan' and quoted_price = 25
+select pg_temp.check('107n: nails on a plan: the line becomes "Monthly Nail Trim Program" at $25',
+  (select service_id = (select four from s107) and description = 'Monthly Nail Trim Program' and quoted_price = 25
      from public.appointment_items where appointment_id = '30000000-0000-0000-0000-000000107d03'));
 select pg_temp.check('107o: DaySmart imports keep their price and are never re-priced',
   (select quoted_price = 32 and price_rule is null from public.appointment_items where appointment_id = '30000000-0000-0000-0000-000000107d04'));
@@ -161,7 +161,7 @@ set role anon;
 create temp table pc107 as select public.site_plans('CARDYY1075') r;
 reset role;
 select pg_temp.check('107u: the plan card shows the program price and the regular price (Then Some $32 / $59; nails every 4 weeks $25 / $44)',
-  (select bool_and(case when e ->> 'service' like 'Nail Trim and Then Some%' then (e ->> 'estimate')::numeric = 32 and (e ->> 'regular')::numeric = 59
+  (select bool_and(case when e ->> 'service' like 'Nail Trim +%' then (e ->> 'estimate')::numeric = 32 and (e ->> 'regular')::numeric = 59
                         else (e ->> 'estimate')::numeric = 25 and (e ->> 'regular')::numeric = 44 end) and count(*) = 2
      from pc107, jsonb_array_elements(r -> 'plans') e));
 update public.app_settings set value = '{"visitsBefore": "2026-12-13", "until": null}' where key = 'program_grace';
@@ -189,8 +189,8 @@ reset role;
 select pg_temp.check('107v: booking screen: no plan = Then Some starting at $59 (program price $32 shown for the hint)',
   (select (noplan -> 'service' ->> 'price')::numeric = 59 and noplan -> 'service' ->> 'priceRule' = 'regular'
           and (noplan -> 'service' ->> 'programPrice')::numeric = 32 from r107));
-select pg_temp.check('107w: booking screen: nails on a year plan, 20 days since the last visit = Nail Trim, 4-week plan at $25',
-  (select nailplan -> 'service' ->> 'name' = 'Nail Trim, 4-week plan' and (nailplan -> 'service' ->> 'price')::numeric = 25
+select pg_temp.check('107w: booking screen: nails on a year plan, 20 days since the last visit = Monthly Nail Trim Program at $25',
+  (select nailplan -> 'service' ->> 'name' = 'Monthly Nail Trim Program' and (nailplan -> 'service' ->> 'price')::numeric = 25
           and nailplan -> 'service' ->> 'priceRule' = 'program' from r107));
 update public.app_settings set value = '{"visitsBefore": "2026-12-13", "until": null}' where key = 'program_grace';
 

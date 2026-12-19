@@ -22,7 +22,7 @@ select ('30000000-0000-0000-0000-000000f5a0' || lpad(g::text, 2, '0'))::uuid, '1
   from generate_series(1, 7) g;
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price)
 select ('30000000-0000-0000-0000-000000f5a0' || lpad(g::text, 2, '0'))::uuid, '20000000-0000-0000-0000-0000000f5d01',
-       (select id from public.services where name = 'Full Service, up to 20 lb'), 'Full Service, up to 20 lb', 109.99
+       (select id from public.services where name = 'Haircut Coat, up to 20 lb'), 'Haircut Coat, up to 20 lb', 109.99
   from generate_series(1, 7) g;
 select pg_temp.check('a 5-week client keeps a VIP streak (7 visits 5 weeks apart = member)',
   (select (r ->> 'kept')::int = 7 and (r ->> 'member')::boolean and (r ->> 'plan_weeks')::int = 5
@@ -34,7 +34,7 @@ select pg_temp.check('a groom 5 weeks after the last one has no Catch-up (0 days
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
 create temp table f5 as select public.plan_year_preview('20000000-0000-0000-0000-0000000f5d01',
-  (select id from public.services where name = 'Full Service, up to 20 lb'), '00000000-0000-0000-0000-00000000000e',
+  (select id from public.services where name = 'Haircut Coat, up to 20 lb'), '00000000-0000-0000-0000-00000000000e',
   ((current_date + 60 + ((3 - extract(dow from current_date + 60)::integer + 7) % 7))::timestamp + time '10:00') at time zone 'America/Toronto', 5, 10) r;
 select pg_temp.check('a 5-week schedule: 10 visits, 35 days apart as wanted, same weekday',
   (select count(*) = 10 and count(distinct extract(dow from ((e ->> 'wanted')::timestamptz at time zone 'America/Toronto'))) = 1

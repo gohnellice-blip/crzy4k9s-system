@@ -10,8 +10,8 @@ insert into public.pets (id, client_id, name, species) values
   ('20000000-0000-0000-0000-0000000000a9', '10000000-0000-0000-0000-0000000000a9', 'Rex', 'dog'),
   ('20000000-0000-0000-0000-0000000000a8', '10000000-0000-0000-0000-0000000000a9', 'Pip', 'dog');
 -- 2030-04-02 (Tuesday): full grooms 9:00 and 1:00 for Ellice.
-select public.book_appointment('20000000-0000-0000-0000-0000000000a9', pg_temp.svc('Full Service, up to 20 lb'), pg_temp.at('2030-04-02 09:00'));
-select public.book_appointment('20000000-0000-0000-0000-0000000000a9', pg_temp.svc('Full Service, up to 20 lb'), pg_temp.at('2030-04-02 13:00'));
+select public.book_appointment('20000000-0000-0000-0000-0000000000a9', pg_temp.svc('Haircut Coat, up to 20 lb'), pg_temp.at('2030-04-02 09:00'));
+select public.book_appointment('20000000-0000-0000-0000-0000000000a9', pg_temp.svc('Haircut Coat, up to 20 lb'), pg_temp.at('2030-04-02 13:00'));
 create temp table t as select * from public.available_starts('20000000-0000-0000-0000-0000000000a8', pg_temp.svc('Nail Trim, single'), '2030-04-02') s;
 select pg_temp.check('no nail trim offered between the two full grooms',
   not exists (select 1 from t where s >= pg_temp.at('2030-04-02 11:00') and s < pg_temp.at('2030-04-02 13:00')));

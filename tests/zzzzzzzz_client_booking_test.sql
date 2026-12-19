@@ -13,9 +13,9 @@ set session_replication_role = replica;
 insert into public.appointments (id, client_id, starts_at, ends_at, status) values
   ('30000000-0000-0000-0000-0000000000b7', '10000000-0000-0000-0000-0000000000b7', now() - interval '30 days', now() - interval '30 days' + interval '1 hour', 'done');
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price)
-select '30000000-0000-0000-0000-0000000000b7', '20000000-0000-0000-0000-0000000000b7', id, name, base_price from public.services where name = 'Full Service, up to 20 lb';
+select '30000000-0000-0000-0000-0000000000b7', '20000000-0000-0000-0000-0000000000b7', id, name, base_price from public.services where name = 'Haircut Coat, up to 20 lb';
 set session_replication_role = origin;
-create temp table svc as select id from public.services where name = 'Full Service, up to 20 lb';
+create temp table svc as select id from public.services where name = 'Haircut Coat, up to 20 lb';
 update public.services set online_bookable = true where id = (select id from svc);
 reset role;
 update public.booking_rules set active = false where key = 'condense_days';  -- (paste-in 85; back on at the end)
@@ -25,7 +25,7 @@ select pg_temp.check('booking waits until policies are agreed',
   (select public.site_booking_options('BOOKER2345') ->> 'error') = 'checkin');
 select public.site_checkin('{"code":"BOOKER2345","kind":"agree","policies":["Pricing","Cancellation","Late arrival","Grooming and handling","Disclosure of concerns","Emergency veterinary care","Veterinary contact"],"signedAs":"Booker","privacy":true}');
 select pg_temp.check('the dog gets dog services that fit its weight',
-  (select exists (select 1 from jsonb_array_elements(public.site_booking_options('BOOKER2345') -> 'pets' -> 0 -> 'services') s where s ->> 'name' = 'Full Service, up to 20 lb')));
+  (select exists (select 1 from jsonb_array_elements(public.site_booking_options('BOOKER2345') -> 'pets' -> 0 -> 'services') s where s ->> 'name' = 'Haircut Coat, up to 20 lb')));
 grant select on svc to anon;
 create temp table days as select public.site_available('BOOKER2345', '20000000-0000-0000-0000-0000000000b7', (select id from svc), current_date + 1, 7) r;
 select pg_temp.check('open times come back day by day',

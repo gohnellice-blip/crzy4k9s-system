@@ -1659,14 +1659,14 @@ async function openReportCard(a, pet, slot) {
       el('button', { class: 'big start', type: 'button', onclick: () => save(true) }, 'Send to client'))));
 }
 
-// ---------- skin and coat assessment (SH-16, Dec 18): the written plan the paid Specialist consultation promises ----------
+// ---------- skin and coat assessment (SH-16, Dec 18): the written plan the paid Skin and Coat Consultation promises ----------
 // Saved like a visit summary (kind 'report_card') with checks.form = ['assessment']; the shared
 // ../assessment.js holds the chip lists, the pet outline and the client/print layout.
 async function isPaidConsult(a, pet) {
   const svcs = await ensureServices();
   return a.appointment_items.some((i) => i.pet_id === pet.id && (svcs.find((s) => s.id === i.service_id) || {}).category === 'consult'
     && Number((svcs.find((s) => s.id === i.service_id) || {}).base_price) > 0)
-    || a.appointment_items.some((i) => i.pet_id === pet.id && /specialist consult|assessment/i.test(i.description || ''));
+    || a.appointment_items.some((i) => i.pet_id === pet.id && /specialist consult|skin and coat consult|assessment/i.test(i.description || ''));
 }
 async function openAssessment(a, pet, slot) {
   if (slot.childElementCount) { slot.replaceChildren(); return; }  // tap again to close
@@ -2006,7 +2006,7 @@ async function openDetail(id) {
     const rcSlot = el('div', { class: 'rc-slot' });
     const rcBtn = ['booked', 'done'].includes(a.status)
       ? el('button', { class: 'd-btn rc-open', onclick: () => openReportCard(a, p, rcSlot) }, 'Visit summary for the client') : null;
-    // A paid Specialist consultation gets the written skin and coat assessment instead (SH-16).
+    // A paid Skin and Coat Consultation gets the written skin and coat assessment instead (SH-16).
     if (rcBtn) isPaidConsult(a, p).then((yes) => { if (yes) rcBtn.replaceWith(el('button', { class: 'd-btn rc-open as-open', onclick: () => openAssessment(a, p, rcSlot) }, 'Skin and coat assessment for the client')); });
     const sub = [p.breed, p.weight_lbs ? p.weight_lbs + ' lb' : null].filter(Boolean).join(' · ');
     return section(el('span', {}, p.name, sub ? el('small', {}, sub) : null),
@@ -2107,7 +2107,7 @@ async function bookAgain(a) {
   const norm = (t) => (t || '').toLowerCase().replace(/\s+/g, ' ').trim();
   const byName = (n) => bk.services.find((x) => norm(x.name) === n)?.id;
   let svc = item.service_id && [...$('service').options].some((o) => o.value === item.service_id) ? item.service_id : null;
-  svc = svc || byName(norm(item.description)) || (/^nail trim( program|, up to 8-week plan)?$/.test(norm(item.description)) ? byName('nail trim, 4-week plan') : null);
+  svc = svc || byName(norm(item.description)) || (/^nail trim( program|, up to 8-week plan)?$/.test(norm(item.description)) ? byName('monthly nail trim program') : null);
   if (svc && ![...$('service').options].some((o) => o.value === svc)) svc = null;
   if (svc) $('service').value = svc;
   const last = dayOf(a.starts_at);
@@ -2925,7 +2925,7 @@ function manageControls(a) {
       Number(p.fee_amount) > 0 ? el('p', { class: 'muted' }, 'The fee is added to the client\'s next visit.') : null,
       reason,
       el('button', { class: 'secondary', onclick: () => go(true) },
-        p.pass_available ? (/one-time courtesy/.test(p.reason || '') ? 'Confirm cancel: one-time courtesy, no fee' : 'Confirm cancel: VIP pass, no fee') : 'Confirm cancel' + (Number(p.fee_amount) > 0 ? ': ' + money(p.fee_amount) + ' fee' : '')),
+        p.pass_available ? (/one-time courtesy/.test(p.reason || '') ? 'Confirm cancel: one-time courtesy, no fee' : 'Confirm cancel: Life Happens Pass, no fee') : 'Confirm cancel' + (Number(p.fee_amount) > 0 ? ': ' + money(p.fee_amount) + ' fee' : '')),
       // "Charge the fee instead" (Ellice, Dec 11): keep the client's once-a-year pass for something bigger.
       p.pass_available ? el('button', { class: 'link', onclick: () => go(false) }, 'Charge the fee instead (' + money(p.full_fee) + ')') : null,
       // Ellice, Dec 18: an easy, recorded way to be kind, and a way to say the salon is the one cancelling.
@@ -2943,7 +2943,7 @@ function manageControls(a) {
     panel.replaceChildren(el('div', { class: 'confirm' },
       el('strong', {}, 'No fee this time'),
       el('p', { class: 'muted' }, kind === 'cancel'
-        ? 'The visit is cancelled with no fee. The reason is saved on the client\'s file. A VIP pass is not used up.'
+        ? 'The visit is cancelled with no fee. The reason is saved on the client\'s file. A Life Happens Pass is not used up.'
         : 'The visit is marked as a no-show with no fee. The reason is saved on the client\'s file. No text is sent.'),
       pick.node, more,
       el('button', { class: 'secondary', onclick: async () => {
@@ -2992,7 +2992,7 @@ function manageControls(a) {
       el('p', {}, 'Late arrival. No fee if they let us know before their time and arrived within 20 minutes.'),
       el('button', { class: 'secondary', onclick: () => run(true) }, 'We fit them in: $20 + HST late fee ($22.60)'),
       el('button', { class: 'secondary', onclick: () => run(false) }, 'Over 20 min, couldn\'t fit: cancel, 50% + HST fee'),
-      el('p', { class: 'muted' }, 'Fees are plus HST and go on their next visit. An unused VIP "life happens" pass covers the 50% late cancellation.'),
+      el('p', { class: 'muted' }, 'Fees are plus HST and go on their next visit. An unused Life Happens Pass covers the 50% late cancellation.'),
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'), msg));
   }
   async function showNoShow() {
@@ -3013,8 +3013,8 @@ function manageControls(a) {
         const r = await db.rpc('mark_no_show', { p_appointment: a.id, p_vip_pass: true });
         if (r.error) { msg.textContent = r.error.message; return; }
         closeDetail(); load();
-      } }, '⭐ They got back to us today: use the VIP pass, no fee') : null,
-      passReady ? el('p', { class: 'muted' }, 'VIP pass: once a year, one late cancellation OR one no-show where they get back to us the same day.') : null,
+      } }, '⭐ They got back to us today: use the Life Happens Pass, no fee') : null,
+      passReady ? el('p', { class: 'muted' }, 'Life Happens Pass: once a year, one late cancellation OR one no-show where they get back to us the same day.') : null,
       // Clean history and they got back to us the same day: the one-time courtesy (Ellice, Dec 18). No text is sent.
       /one-time courtesy can cover/.test(why || '') ? el('button', { class: 'secondary', onclick: async () => {
         const r = await db.rpc('staff_no_show_courtesy', { p_appointment: a.id });
@@ -4107,7 +4107,7 @@ async function openGiftCards(focusCode) {
 // them and lets staff decide. Every limit is a warning staff can pass.
 const CARE_NEED = [['urgent', 'Urgent'], ['overdue', 'Overdue'], ['maintenance', 'Maintenance']];
 const CARE_NEED_WORD = Object.fromEntries(CARE_NEED);
-const CARE_KIND = [['reset', 'Reset visit'], ['maintenance', 'Nails, eyes and ears'], ['full', 'Full groom']];
+const CARE_KIND = [['reset', 'Care Day Visit'], ['maintenance', 'Nails, eyes and ears'], ['full', 'Full groom']];
 const CARE_KIND_WORD = Object.fromEntries(CARE_KIND);
 const careName = (c) => [c.first_name, c.last_name].filter(Boolean).join(' ');
 const CARE_LIMITS = ['care_spots_full', 'care_fulls_used', 'care_ongoing_full'];
@@ -4156,7 +4156,7 @@ async function openCare() {
   const dayWord = (iso) => careDayFmt.format(new Date(iso + 'T12:00:00Z'));
   const again = () => { loadCareCount(); openCare(); };
   const memberLine = (m) => [m.client, 'pays ' + money(m.pick), m.groomer || null, m.status === 'waiting' && m.service ? m.service : null, m.referred_by ? 'referred by ' + m.referred_by : null,
-    m.photos ? m.photos + (m.photos === 1 ? ' photo' : ' photos') : 'no photos yet', m.monthly_ask && m.status !== 'ongoing' ? 'asked for monthly care' : null, m.status === 'applied' && m.paid_visits ? '⚠ ' + m.paid_visits + ' regular visits this year' : null, m.consent_at ? 'form signed' : 'form not signed',
+    m.photos ? m.photos + (m.photos === 1 ? ' photo' : ' photos') : 'no photos yet', m.monthly_ask && m.status !== 'ongoing' ? 'asked for Monthly Care Within Reach' : null, m.status === 'applied' && m.paid_visits ? '⚠ ' + m.paid_visits + ' regular visits this year' : null, m.consent_at ? 'form signed' : 'form not signed',
     m.misses ? m.misses + (m.misses === 1 ? ' miss' : ' misses') : null,
     m.next_visit ? 'booked ' + visitWhen.format(new Date(m.next_visit.starts_at)) : null,
     m.review_due ? 'yearly review due' : null].filter(Boolean).join(' · ');
@@ -4188,10 +4188,10 @@ async function openCare() {
       el('p', { class: 'line' }, 'Sent from the client site. The urgency shown is a first guess from what they ticked. Look at the photos, set it yourself, then put them on the list or decline kindly.'),
       ...applied.map((m) => memberTile(m))) : null,
     el('section', { class: 'd-box' }, el('h3', {}, 'Care Day'),
-      el('p', { class: 'line' }, 'Next: ' + dayWord(d.care_days[0]) + ' · then ' + dayWord(d.care_days[1]) + '. Reset visits and full grooms use a spot. Nails, eyes and ears visits do not.'),
+      el('p', { class: 'line' }, 'Next: ' + dayWord(d.care_days[0]) + ' · then ' + dayWord(d.care_days[1]) + '. Care Day Visits and full grooms use a spot. Nails, eyes and ears visits do not.'),
       ...(d.spots || []).map((g) => el('div', { class: 'd-row' },
         el('strong', {}, g.name),
-        el('span', {}, g.this + ' of ' + cap + ' spots · next month ' + g.next + ' of ' + cap + ' · ongoing ' + g.ongoing + ' of ' + ongoingCap)))),
+        el('span', {}, g.this + ' of ' + cap + ' spots · next month ' + g.next + ' of ' + cap + ' · monthly ' + g.ongoing + ' of ' + ongoingCap)))),
     yes.length || out.length || booked.length ? el('section', { class: 'd-box' }, el('h3', {}, 'Offered spots'),
       ...booked.map((o) => el('div', { class: 'care-offer' },
         el('p', {}, el('strong', {}, '✓ ' + o.pet + ' said YES and is booked'), ' · ' + visitWhen.format(new Date(o.slot_start)) + ' · ' + o.client),
@@ -4207,11 +4207,11 @@ async function openCare() {
       el('p', { class: 'line' }, 'Worst need first, then the order they joined. A missed visit sends a pet to the bottom.'),
       ...(d.waiting.length ? d.waiting.map((m, i) => memberTile(m, i)) : [el('p', { class: 'muted' }, 'Nobody is waiting.')]),
       el('button', { class: 'primary', onclick: () => openCareAdd(d, again) }, '+ Add a pet to the list')),
-    el('section', { class: 'd-box' }, el('h3', {}, 'Ongoing · ' + d.ongoing.length),
+    el('section', { class: 'd-box' }, el('h3', {}, 'Monthly Care Within Reach · ' + d.ongoing.length),
       el('p', { class: 'line' }, 'Nails, eyes and ears every 4 weeks for ' + money(s.maintenance_fee || 10) + ' plus HST. A full groom only when you say the coat needs one.'),
-      ...(d.ongoing.length ? d.ongoing.map((m) => memberTile(m)) : [el('p', { class: 'muted' }, 'No ongoing pets yet.')])),
-    d.served.length ? el('section', { class: 'd-box' }, el('h3', {}, 'Reset visit done · ' + d.served.length),
-      el('p', { class: 'line' }, 'Move a pet to Ongoing, back to the list, or end it here.'),
+      ...(d.ongoing.length ? d.ongoing.map((m) => memberTile(m)) : [el('p', { class: 'muted' }, 'No monthly pets yet.')])),
+    d.served.length ? el('section', { class: 'd-box' }, el('h3', {}, 'Care Day Visit done · ' + d.served.length),
+      el('p', { class: 'line' }, 'Move a pet to Monthly Care Within Reach, back to the list, or end it here.'),
       ...d.served.map((m) => memberTile(m))) : null,
     d.closed.length ? el('details', { class: 'd-box' }, el('summary', {}, 'Ended or declined · ' + d.closed.length),
       ...d.closed.map((m) => el('button', { class: 'tile care-tile', onclick: () => openCareMember(m, d, again) },
@@ -4334,7 +4334,7 @@ function openCareMember(m, d, after) {
   const why = el('input', { placeholder: 'Reason (staff only, the client never sees it)', maxlength: '300' });
   const btn = (label, fn, cls) => el('button', { class: cls || 'secondary', onclick: fn }, label);
   close = sheet(petIcon(m.species) + ' ' + m.pet,
-    el('p', { class: 'sheet-when' }, [m.client, { applied: 'Applied on the client site', waiting: 'On the waiting list', served: 'Reset visit done', ongoing: 'Ongoing', ended: 'Ended', declined: 'Declined' }[m.status],
+    el('p', { class: 'sheet-when' }, [m.client, { applied: 'Applied on the client site', waiting: 'On the waiting list', served: 'Care Day Visit done', ongoing: 'Monthly Care Within Reach', ended: 'Ended', declined: 'Declined' }[m.status],
       m.misses ? m.misses + (m.misses === 1 ? ' miss' : ' misses') : null, 'yearly review ' + shortDate.format(new Date(m.review_on + 'T12:00:00'))].filter(Boolean).join(' · ')),
     closed && m.ended_reason ? el('p', { class: 'line' }, m.ended_reason) : null,
     el('button', { class: 'secondary', onclick: () => { close(); closeDetail(); openClient(m.client_id); } }, 'Open ' + m.client + ' (photos, visits, booking)'),
@@ -4342,7 +4342,7 @@ function openCareMember(m, d, after) {
       el('p', {}, el('strong', {}, 'What they told us')),
       el('p', { class: 'line' }, (m.needs || []).length ? (m.needs || []).map((k) => CARE_TICKS[k] || k).join(', ') : 'Nothing ticked.'),
       m.client_note ? el('p', { class: 'line' }, '"' + m.client_note + '"') : null,
-      el('p', { class: 'line' }, m.monthly_ask ? 'Asked to be considered for monthly care.' : 'Did not ask for monthly care.'),
+      el('p', { class: 'line' }, m.monthly_ask ? 'Asked to be considered for Monthly Care Within Reach.' : 'Did not ask for Monthly Care Within Reach.'),
       m.paid_visits ? el('p', { class: 'line' }, el('strong', {}, '⚠ ' + m.paid_visits + (m.paid_visits === 1 ? ' regular visit' : ' regular visits') + ' in the last 12 months.'), ' The program is for pets who are not on a paid schedule.') : null,
       el('p', { class: 'line' }, m.photos ? m.photos + (m.photos === 1 ? ' photo' : ' photos') + ' on the pet\'s page.' : 'No photos yet. Ask for them before deciding.')) : null,
     el('p', { class: 'mini-label' }, 'Need'), need.node,
@@ -4363,7 +4363,7 @@ function openCareMember(m, d, after) {
       : el('div', {}, signer, btn('Record the signed form', () => act('consent', signer.value, 'Form recorded.'))),
     el('p', { class: 'mini-label' }, 'What next'),
     el('div', { class: 'care-actions' },
-      m.status !== 'ongoing' && !applied ? btn('Move to Ongoing', () => act('ongoing', null, m.pet + ' is ongoing.')) : null,
+      m.status !== 'ongoing' && !applied ? btn('Move to Monthly Care Within Reach', () => act('ongoing', null, m.pet + ' is in Monthly Care Within Reach.')) : null,
       m.status !== 'waiting' ? btn(applied ? 'Put on the waiting list' : closed ? 'Put back on the waiting list' : 'Back to the waiting list', () => act('waiting', null, m.pet + ' is on the list.')) : null,
       m.status === 'waiting' ? btn('Move to the bottom of the list', () => act('bottom', null, 'Moved to the bottom.')) : null,
       m.misses ? btn('Forgive one miss', () => act('forgive', null, 'One miss forgiven.')) : null,
@@ -4399,7 +4399,7 @@ function careVisitRow(a, after) {
       close = sheet('Care Within Reach visit',
         members.length > 1 ? el('p', { class: 'mini-label' }, 'Which pet') : null, members.length > 1 ? who.node : null,
         el('p', { class: 'mini-label' }, 'Kind of visit'), kind.node,
-        el('p', { class: 'line' }, 'Reset visits and full grooms use one of the month\'s spots. The visit keeps its full price; Cash out opens with Goodwill ticked and their price in.'),
+        el('p', { class: 'line' }, 'Care Day Visits and full grooms use one of the month\'s spots. The visit keeps its full price; Cash out opens with Goodwill ticked and their price in.'),
         msg,
         el('button', { class: 'primary', onclick: async () => {
           const { error, cancelled } = await careTry('staff_care_tag', { p_appointment: a.id, p_member: who.value, p_kind: kind.value });

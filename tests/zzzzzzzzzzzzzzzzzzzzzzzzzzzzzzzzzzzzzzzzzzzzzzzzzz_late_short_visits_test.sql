@@ -20,7 +20,7 @@ select '30000000-0000-0000-0000-0000000088a1', '10000000-0000-0000-0000-00000000
        (d + time '16:30') at time zone 'America/Toronto', (d + time '18:00') at time zone 'America/Toronto', 'booked' from d88;
 insert into public.appointment_staff (appointment_id, staff_id) values ('30000000-0000-0000-0000-0000000088a1', '00000000-0000-0000-0000-00000000000e');
 insert into public.appointment_items (appointment_id, pet_id, service_id)
-select '30000000-0000-0000-0000-0000000088a1', '20000000-0000-0000-0000-0000000000c5', id from public.services where name = 'Full Service, up to 20 lb';
+select '30000000-0000-0000-0000-0000000088a1', '20000000-0000-0000-0000-0000000000c5', id from public.services where name = 'Haircut Coat, up to 20 lb';
 
 select pg_temp.check('88a: a nail trim right after the last groom (ends 6:10) is offered online',
   exists (select 1 from d88, n88, private.client_starts('20000000-0000-0000-0000-0000000000c5', n88.id, d88.d) t

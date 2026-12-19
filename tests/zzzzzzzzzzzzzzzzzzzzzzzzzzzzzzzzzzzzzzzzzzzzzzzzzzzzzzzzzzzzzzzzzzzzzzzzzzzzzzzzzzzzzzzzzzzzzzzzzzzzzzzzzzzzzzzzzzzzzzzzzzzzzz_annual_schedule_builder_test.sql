@@ -16,9 +16,9 @@ on conflict (pet_id) do nothing;
 insert into public.agreements (client_id, policy_version, policies, signed_as, privacy_consent)
 values ('10000000-0000-0000-0000-0000000a5e01', private.current_policy_version(), private.required_policies(), 'Household', true);
 create temp table hh as select
-  jsonb_build_array(jsonb_build_object('pet', '20000000-0000-0000-0000-0000000a5d01', 'service', (select id from public.services where name = 'Full Service, up to 20 lb')),
-                    jsonb_build_object('pet', '20000000-0000-0000-0000-0000000a5d02', 'service', (select id from public.services where name = 'Full Service, up to 30 lb'))) items,
-  (select planned_minutes from public.services where name = 'Full Service, up to 20 lb') m1;
+  jsonb_build_array(jsonb_build_object('pet', '20000000-0000-0000-0000-0000000a5d01', 'service', (select id from public.services where name = 'Haircut Coat, up to 20 lb')),
+                    jsonb_build_object('pet', '20000000-0000-0000-0000-0000000a5d02', 'service', (select id from public.services where name = 'Haircut Coat, up to 30 lb'))) items,
+  (select planned_minutes from public.services where name = 'Haircut Coat, up to 20 lb') m1;
 -- Ellice is off all day on the 3rd wanted date (Wed Apr 18, 2029).
 insert into public.time_off (staff_id, starts_at, ends_at, reason)
 values ('00000000-0000-0000-0000-00000000000e', '2029-04-18 09:00 America/Toronto', '2029-04-18 20:00 America/Toronto', 'Test day off');

@@ -14,12 +14,12 @@ select ('30000000-0000-0000-0000-000000c5a0' || lpad(g::text, 2, '0'))::uuid, '1
   from generate_series(1, 7) g;
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price)
 select ('30000000-0000-0000-0000-000000c5a0' || lpad(g::text, 2, '0'))::uuid, '20000000-0000-0000-0000-0000000c5d01',
-       (select id from public.services where name = 'Full Service, up to 20 lb'), 'Full Service, up to 20 lb', 109.99
+       (select id from public.services where name = 'Haircut Coat, up to 20 lb'), 'Haircut Coat, up to 20 lb', 109.99
   from generate_series(1, 7) g;
 select pg_temp.check('no schedule: "How often" (2 weeks) still decides, so 5-week gaps are late',
   (select not (r ->> 'member')::boolean and (r ->> 'plan_weeks')::int = 2 from (select private.client_rewards('10000000-0000-0000-0000-0000000c5e01') r) x));
 insert into public.schedule_plans (client_id, pet_id, service_id, staff_id, interval_weeks, status)
-values ('10000000-0000-0000-0000-0000000c5e01', '20000000-0000-0000-0000-0000000c5d01', (select id from public.services where name = 'Full Service, up to 20 lb'),
+values ('10000000-0000-0000-0000-0000000c5e01', '20000000-0000-0000-0000-0000000c5d01', (select id from public.services where name = 'Haircut Coat, up to 20 lb'),
         '00000000-0000-0000-0000-00000000000e', 5, 'approved');
 select pg_temp.check('on a 5-week annual schedule, 7 visits 5 weeks apart = VIP (on time = up to 6 weeks)',
   (select (r ->> 'member')::boolean and (r ->> 'kept')::int = 7 and (r ->> 'plan_weeks')::int = 5 from (select private.client_rewards('10000000-0000-0000-0000-0000000c5e01') r) x));

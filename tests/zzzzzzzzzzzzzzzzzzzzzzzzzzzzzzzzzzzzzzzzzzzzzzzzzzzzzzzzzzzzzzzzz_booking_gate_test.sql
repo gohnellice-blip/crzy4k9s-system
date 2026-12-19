@@ -9,7 +9,7 @@ insert into public.pets (id, client_id, name, species, breed, weight_lbs, age_no
 insert into public.pet_health (pet_id, vet_clinic, rabies_status) values ('20000000-0000-0000-0000-000000103a01', 'HLAH', 'vaccinated');
 insert into public.agreements (client_id, policy_version, policies, signed_as, privacy_consent)
 values ('10000000-0000-0000-0000-000000103a01', private.current_policy_version(), private.required_policies(), 'Test', true);
-create temp table svc103 as select id from public.services where name = 'Full Service, up to 20 lb';
+create temp table svc103 as select id from public.services where name = 'Haircut Coat, up to 20 lb';
 update public.services set online_bookable = true where id = (select id from svc103);
 update public.booking_rules set active = false where key = 'condense_days';
 update public.app_settings set value = to_jsonb('instant'::text) where key = 'client_booking';

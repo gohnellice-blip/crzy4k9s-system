@@ -1,4 +1,4 @@
-// Skin and coat assessment (SH-16, Dec 18): the written plan the paid Specialist consultation promises.
+// Skin and coat assessment (SH-16, Dec 18): the written plan the paid Skin and Coat Consultation promises.
 // Shared by the staff screen (builder) and the client site (their copy + print or save as PDF).
 // Saved as a visit summary (client_reports, kind 'report_card') with checks.form = ['assessment'],
 // so no database change was needed. Every answer is a list of words in `checks`.

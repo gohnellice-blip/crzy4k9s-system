@@ -16,7 +16,7 @@ select x.d from generate_series(current_date + 20, current_date + 45, interval '
 select pg_temp.check('87 set-up: found a quiet day', (select count(*) = 1 from d87));
 create temp table nail87 as select id from public.services where name = 'Nail Trim, single';
 create temp table pp87 as select id from public.services where name = 'Puppies & Kittens 2, up to 5 months';
-create temp table g87 as select id, planned_minutes m from public.services where name = 'Full Service, up to 20 lb';
+create temp table g87 as select id, planned_minutes m from public.services where name = 'Haircut Coat, up to 20 lb';
 grant select on nail87, d87, g87, pp87 to authenticated, anon;
 
 -- Ellice: a groom 16:30-18:00. A nail trim at 18:00 would end 18:15: past 6 pm and later than her day runs.
@@ -92,9 +92,9 @@ insert into public.pets (id, client_id, name, species, weight_lbs) values ('2000
 insert into public.appointments (id, client_id, starts_at, ends_at, status)
 values ('30000000-0000-0000-0000-0000000087b1', '10000000-0000-0000-0000-0000000087b1', now() - interval '30 days', now() - interval '30 days' + interval '1 hour', 'done');
 insert into public.appointment_items (appointment_id, pet_id, service_id)
-select '30000000-0000-0000-0000-0000000087b1', '20000000-0000-0000-0000-0000000087b1', id from public.services where name = 'Full Service, up to 20 lb';
+select '30000000-0000-0000-0000-0000000087b1', '20000000-0000-0000-0000-0000000087b1', id from public.services where name = 'Haircut Coat, up to 20 lb';
 insert into public.pet_care_notes (pet_id, kind, body) values ('20000000-0000-0000-0000-0000000087b1', 'temperament', 'A bit wiggly');
-create temp table fs87 as select id from public.services where name = 'Full Service, up to 20 lb';
+create temp table fs87 as select id from public.services where name = 'Haircut Coat, up to 20 lb';
 select pg_temp.check('87l: automatic: a temperament note keeps the dog with Ellice',
   private.easy_dog_groomer('20000000-0000-0000-0000-0000000087b1', (select id from fs87), current_date + 7) is null);
 update public.pets set shauntra_ok = true where id = '20000000-0000-0000-0000-0000000087b1';

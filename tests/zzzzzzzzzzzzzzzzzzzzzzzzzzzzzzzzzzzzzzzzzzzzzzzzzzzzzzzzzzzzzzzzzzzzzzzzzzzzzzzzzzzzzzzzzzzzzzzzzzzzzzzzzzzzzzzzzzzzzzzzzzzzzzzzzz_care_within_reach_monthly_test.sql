@@ -12,7 +12,7 @@ update public.app_settings set value = value || '{"applications": "on"}' where k
 
 select pg_temp.check('CWM1: the form has 9 points, none about style or length, and monthly care is its own section with its own tick',
   (select jsonb_array_length(value -> 'points') = 9 and value::text not like '%style or a length%'
-      and value #>> '{monthly,title}' = 'Monthly care (optional)' and value #>> '{monthly,tick}' is not null
+      and value #>> '{monthly,title}' = 'Monthly Care Within Reach (optional)' and value #>> '{monthly,tick}' is not null
       and not exists (select 1 from jsonb_array_elements(value -> 'points') p where p ->> 0 ilike '%monthly%')
      from public.app_settings where key = 'care_form'));
 select pg_temp.check('CWM1b: version 3: who it is for, the right to change or end, and a recommended full groom may pause monthly visits',

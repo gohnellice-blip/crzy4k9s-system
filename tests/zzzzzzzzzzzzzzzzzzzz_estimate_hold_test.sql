@@ -15,7 +15,7 @@ values ('10000000-0000-0000-0000-00000000eb01', private.current_policy_version()
 insert into public.appointments (id, client_id, starts_at, ends_at, status) values
   ('30000000-0000-0000-0000-00000000eb01', '10000000-0000-0000-0000-00000000eb01', now() - interval '20 days', now() - interval '20 days' + interval '1 hour', 'done');
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, final_price)
-select '30000000-0000-0000-0000-00000000eb01', '20000000-0000-0000-0000-00000000eb01', id, name, 99 from public.services where name = 'Full Service, up to 20 lb';
+select '30000000-0000-0000-0000-00000000eb01', '20000000-0000-0000-0000-00000000eb01', id, name, 99 from public.services where name = 'Haircut Coat, up to 20 lb';
 insert into public.pet_kept_prices (pet_id, kind, price) values ('20000000-0000-0000-0000-00000000eb01', 'groom', 99);
 
 set role service_role;
@@ -23,7 +23,7 @@ select public.texts_incoming('+19055550192', 'how much for Rex?', 'AC-e-1');
 reset role;
 select pg_temp.check('on time: the price text says when it is good until, and that estimates can change',
   exists (select 1 from public.messages where phone = '+19055550192' and template = 'helper_price'
-          and body like '%Rex''s Full Service, up to 20 lb estimate is $99% + HST if Rex comes in by %; catch-up pricing after that. Estimates are subject to change based on condition.%'));
+          and body like '%Rex''s Haircut Coat, up to 20 lb estimate is $99% + HST if Rex comes in by %; catch-up pricing after that. Estimates are subject to change based on condition.%'));
 
 update public.appointments set starts_at = now() - interval '60 days', ends_at = now() - interval '60 days' + interval '1 hour'
  where id = '30000000-0000-0000-0000-00000000eb01';
@@ -46,12 +46,12 @@ select pg_temp.check('estimate pending: the helper gives no price and passes it 
 select pg_temp.check('estimate pending: online times show no estimate',
   (select bool_and(d -> 'estimate' = 'null'::jsonb or not (d ? 'estimate'))
      from jsonb_array_elements((public.site_available('PIAPIAPIA2', '20000000-0000-0000-0000-00000000eb01',
-            (select id from public.services where name = 'Full Service, up to 20 lb'), null, 7)) -> 'days') d));
+            (select id from public.services where name = 'Haircut Coat, up to 20 lb'), null, 7)) -> 'days') d));
 
 create temp table hold_book as
-select t as starts, (select id from public.services where name = 'Full Service, up to 20 lb') as svc from generate_series(1, 14) n
+select t as starts, (select id from public.services where name = 'Haircut Coat, up to 20 lb') as svc from generate_series(1, 14) n
   cross join lateral private.client_starts('20000000-0000-0000-0000-00000000eb01',
-    (select id from public.services where name = 'Full Service, up to 20 lb'), (now() at time zone 'America/Toronto')::date + n) t
+    (select id from public.services where name = 'Haircut Coat, up to 20 lb'), (now() at time zone 'America/Toronto')::date + n) t
  limit 1;
 grant select on hold_book to anon;
 set role anon;

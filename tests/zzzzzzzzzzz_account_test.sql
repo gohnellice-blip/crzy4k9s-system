@@ -15,7 +15,7 @@ values ('10000000-0000-0000-0000-0000000000d9', private.current_policy_version()
 insert into public.appointments (id, client_id, starts_at, ends_at, status)
 values ('30000000-0000-0000-0000-0000000000d9', '10000000-0000-0000-0000-0000000000d9', now() - interval '30 days', now() - interval '30 days' + interval '2 hours', 'done');
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price, final_price)
-select '30000000-0000-0000-0000-0000000000d9', '20000000-0000-0000-0000-0000000000d9', id, name, 109.99, 120 from public.services where name = 'Full Service, up to 20 lb';
+select '30000000-0000-0000-0000-0000000000d9', '20000000-0000-0000-0000-0000000000d9', id, name, 109.99, 120 from public.services where name = 'Haircut Coat, up to 20 lb';
 insert into public.payments (appointment_id, client_id, amount, method) values ('30000000-0000-0000-0000-0000000000d9', '10000000-0000-0000-0000-0000000000d9', 120, 'debit');
 insert into public.balances (client_id, kind, amount, reason) values ('10000000-0000-0000-0000-0000000000d9', 'cancellation_fee', 55, 'Less than 48 hours notice');
 set role anon;
@@ -31,14 +31,14 @@ select pg_temp.check('updating details: saved, and staff get a note of what chan
   and exists (select 1 from public.requests where client_id = '10000000-0000-0000-0000-0000000000d9' and details ->> 'notes' like 'Updated their details online: phone; Rufus (weight)%'));
 set role anon;
 select pg_temp.check('visit history shows the visit, the service and what was paid',
-  (select r -> 'visits' -> 0 -> 'items' -> 0 ->> 'service' = 'Full Service, up to 20 lb' and (r -> 'visits' -> 0 ->> 'paid')::numeric = 120
+  (select r -> 'visits' -> 0 -> 'items' -> 0 ->> 'service' = 'Haircut Coat, up to 20 lb' and (r -> 'visits' -> 0 ->> 'paid')::numeric = 120
      from (select public.site_history('ACCOUNT234') r) x));
 select pg_temp.check('open balance shows (late cancellation fee $55)',
   (select (r ->> 'balance')::numeric = 55 and r -> 'balanceItems' -> 0 ->> 'what' = 'Late cancellation fee' from (select public.site_history('ACCOUNT234') r) x));
 select pg_temp.check('booking options name last time''s service',
-  (select p ->> 'lastService' = 'Full Service, up to 20 lb' from jsonb_array_elements(public.site_booking_options('ACCOUNT234') -> 'pets') p where p ->> 'name' = 'Rufus'));
+  (select p ->> 'lastService' = 'Haircut Coat, up to 20 lb' from jsonb_array_elements(public.site_booking_options('ACCOUNT234') -> 'pets') p where p ->> 'name' = 'Rufus'));
 select pg_temp.check('same as last time, but Rufus now weighs 24 lb → Full Service up to 30 lb',
-  (select r -> 'service' ->> 'name' = 'Full Service, up to 30 lb'
+  (select r -> 'service' ->> 'name' = 'Haircut Coat, up to 30 lb'
      from (select public.site_recommend('{"code":"ACCOUNT234","pet":"20000000-0000-0000-0000-0000000000d9","want":"same","concerns":[]}') r) x));
 select pg_temp.check('same as last time with matting: bookable, flagged',
   (select r -> 'flags' ? 'matting'

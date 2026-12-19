@@ -848,7 +848,7 @@ const POSTS = [
         "h": "The bottom line"
       },
       {
-        "p": "Full service grooming is booked every 2, 3, 4, 5 or 6 weeks. We aren't able to accommodate longer schedules for full service, but our single services and monthly care are here for you. Not sure what fits? Talk to us, and we'll find the right routine for your {pet} together."
+        "p": "Full service grooming is booked every 2, 3, 4, 5 or 6 weeks. We aren't able to accommodate longer schedules for full service, but our single services and monthly programs are here for you. Not sure what fits? Talk to us, and we'll find the right routine for your {pet} together."
       }
     ],
     "imageKind": "cat",
@@ -1470,7 +1470,7 @@ const POSTS = [
       },
       {
         "list": [
-          "Professional nail trims: Ellice does our dog nail trims. Our monthly nail trim program starts at {price:Nail Trim, 4-week plan} plus HST for pets on a routine annual schedule. Otherwise, a nail trim starts at {price:Nail Trim, single} plus HST. Curbside service is available on request.",
+          "Professional nail trims: Ellice does our dog nail trims. Our Monthly Nail Trim Program starts at {price:Monthly Nail Trim Program} plus HST for pets on a routine annual schedule. Otherwise, a nail trim starts at {price:Nail Trim, single} plus HST. Curbside service is available on request.",
           "Scratch boards: buy one or make your own. A sliding door with a compartment to hide a treat, topped with sandpaper, then teach your {pet} to dig for it.",
           "Filing, or even a Dremel: safer at home than clipping. Remember, friction makes things hot. Don't hold the Dremel against the nail, or it can burn. Light taps are ideal.",
           "Walks: routine walks on concrete and asphalt can help."
@@ -1482,7 +1482,7 @@ const POSTS = [
       },
       {
         "list": [
-          "Professional nail trims: Shauntra and Ellice both offer cat nail trims. Our monthly nail trim program starts at {price:Nail Trim, 4-week plan} plus HST for pets on a routine annual schedule. Otherwise, a nail trim starts at {price:Nail Trim, single} plus HST. Curbside service is available on request.",
+          "Professional nail trims: Shauntra and Ellice both offer cat nail trims. Our Monthly Nail Trim Program starts at {price:Monthly Nail Trim Program} plus HST for pets on a routine annual schedule. Otherwise, a nail trim starts at {price:Nail Trim, single} plus HST. Curbside service is available on request.",
           "Scratching posts, or anything that gets them using their claws, helps keep a healthy length."
         ],
         "only": [
