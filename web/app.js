@@ -4775,6 +4775,44 @@ function watchAboutPhotos() {
   });
 }
 
+// About us tabs (Ellice, Dec 19): Meet us / How we started / What we learned / Our posts.
+// One part shows at a time so every part is a tap away from the top. Arrow keys move between tabs.
+function setUpAboutTabs() {
+  const tabs = Array.prototype.slice.call(document.querySelectorAll(".about-tabs [role=tab]"));
+  const pick = function (tab, focus) {
+    tabs.forEach(function (t) {
+      const on = t === tab;
+      t.setAttribute("aria-selected", on ? "true" : "false");
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+    });
+    if (focus) tab.focus();
+  };
+  tabs.forEach(function (tab, i) {
+    tab.addEventListener("click", function () { pick(tab, false); });
+    tab.addEventListener("keydown", function (e) {
+      const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (step) { e.preventDefault(); pick(tabs[(i + step + tabs.length) % tabs.length], true); }
+    });
+  });
+}
+// "Our posts" tab: the pinned intro posts from posts.js, in pinned order, so it never goes out of date.
+function buildAboutPosts() {
+  const list = document.getElementById("about-post-list");
+  if (!list || typeof POSTS === "undefined") return;
+  list.innerHTML = "";
+  POSTS.filter(function (p) { return p.pinned; })
+    .sort(function (a, b) { return a.pinned - b.pinned; })
+    .forEach(function (p) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "welcome-link-btn about-post-btn";
+      b.dataset.post = p.title;
+      b.textContent = forSide(p.title, "all") + " \u203a";
+      list.append(b);
+    });
+}
+
 /* ---------------- Opening the site ---------------- */
 
 // (The "COMING SOON" password lock was removed 2026-11-28 for the client trial.)
@@ -4786,6 +4824,8 @@ function unlockSite() {
 
 setUpCombos();
 buildFeed();
+setUpAboutTabs();
+buildAboutPosts();
 hideMissingPostLinks();
 watchAboutPhotos();
 buildChips();

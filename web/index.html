@@ -163,56 +163,86 @@
         <img src="images/crzyselfie-team.webp" alt="Ellice (left) and Shauntra (right) in front of the Crzy4k9s &amp; Cats 2 salon" width="600" height="300">
       </figure>
 
-      <div class="about-card">
-        <div class="find-spots" aria-hidden="true"></div>
-        <p class="about-band"><span class="find-paw" aria-hidden="true"></span>HOW WE STARTED</p>
-        <div class="about-body about-story">
-          <p>Shauntra wasn't looking to groom cats at all.</p>
-          <p>She started out at Goldenvale Veterinary Hospital, grooming alongside her mentor, Jane, at the same time I (Ellice) was working with Dr. Teasdale, the former vet and owner, and in their kennels. (She started the week after me!) Jane was always close by. She's a wonderful groomer and a good friend to this day, but she just wasn't as comfortable with cats, and her words of caution stuck with Shauntra: cats' thin skin, their stress, their unpredictable reactions, their matting. It all sounded pretty scary!</p>
-          <p>Later, at Holland Landing Animal Hospital, the demand for a cat groomer was so great that they were desperate for one. Shauntra even said to the owner at the time, Dr. Watson, "If you need someone who grooms cats, maybe I'm not the best fit..." This time, she'd be on her own.</p>
-          <p>Shauntra and I both remember that first cat groom on her own like it was yesterday. She was TERRIFIED. I had experience handling cats from my time at Goldenvale, so I snuggled our very first kitty client close, kept them calm and feeling safe, and helped Shauntra stay calm too while she did the haircut.</p>
-          <p>Looking back today, the practices we used then are even scarier. Today, we would never! But it's true: you don't know what you don't know, and we were doing the best we could with the information we had.</p>
-          <p>Fast forward over 15 years, and Shauntra says cat grooming is her happy place. Her cat grooming skills are truly UNREAL. She's not fearful, and she's never forceful. She really is the cat whisperer.</p>
-          <p>Even combing: I comb a cat and get nothing out. Shauntra combs the same cat and gets a whole other cat! That technique has been honed over many years, and it shows in every cat she sees.</p>
-          <p>Crzy4k9s started at Holland Landing Animal Hospital in 2014. Once Shauntra was established, I joined her full time, and in 2019 we moved into the Grist Mill Plaza and became Crzy4k9s &amp; Cats 2.</p>
-          <p class="about-sign">— Ellice</p>
+      <!-- Every part of About us on one row of sticker tabs, so nothing is buried below a long scroll (Ellice, Dec 19).
+           "Meet us" opens first, so Shauntra and Ellice are always at the top. -->
+      <div class="about-tabs" role="tablist" aria-label="About us">
+        <button type="button" role="tab" id="about-tab-team" aria-controls="about-panel-team" aria-selected="true">Meet us</button>
+        <button type="button" role="tab" id="about-tab-start" aria-controls="about-panel-start" aria-selected="false" tabindex="-1">How we started</button>
+        <button type="button" role="tab" id="about-tab-learned" aria-controls="about-panel-learned" aria-selected="false" tabindex="-1">What we learned</button>
+        <button type="button" role="tab" id="about-tab-posts" aria-controls="about-panel-posts" aria-selected="false" tabindex="-1">Our posts</button>
+      </div>
+
+      <div class="about-panel" role="tabpanel" id="about-panel-team" aria-labelledby="about-tab-team">
+        <h3 class="about-team-title">THE MOTHER &amp; THE DAUGHTER</h3>
+
+        <article class="about-person">
+          <div class="about-head">
+            <div class="about-photo"><img src="images/about-shauntra.webp" alt="Shauntra in her red glasses hugging a large Maine Coon cat" loading="lazy"></div>
+            <div class="about-who">
+              <p class="about-name">Shauntra</p>
+              <p class="about-role">Mother · Owner · Cat Specialist</p>
+            </div>
+          </div>
+          <div class="about-body">
+            <p>I've been grooming for almost 20 years. My passion and love for animals has fueled my grooming journey, and I couldn't imagine a better way to spend my day than pampering pets! I've been given the title "cat whisperer" because I'm fluent in cat speak. I work with all breeds of cats and all kinds of personalities. Frequency is key, since cats are creatures of habit.</p>
+            <button type="button" class="about-more" data-post='How it all started for Shauntra: how we became "&amp; Cats 2"'>Read Shauntra's story ›</button>
+            <!-- Shows up by itself once Ellice's post with this EXACT title is in posts.js -->
+            <button type="button" class="about-more" data-post="Do cats really groom themselves?">Do cats really groom themselves? ›</button>
+          </div>
+        </article>
+
+        <article class="about-person about-ellice">
+          <div class="about-head">
+            <div class="about-photo"><img src="images/about-ellice.webp" alt="Ellice sitting with two small terriers in red bandanas" loading="lazy"></div>
+            <div class="about-who">
+              <p class="about-name">Ellice</p>
+              <p class="about-role">Daughter · Manager · Skin and Coat Specialist</p>
+            </div>
+          </div>
+          <div class="about-body">
+            <p>I've been grooming for more than 10 years, after starting out in boarding kennels, daycares and vet clinics. Healthy skin is my thing: given the right conditions, skin is very good at healing itself, so my job is to create those conditions and keep them there. Prevention is key, healing is possible.</p>
+            <button type="button" class="about-more" data-post="How it all started for Ellice: Scruffy's story">Read Ellice's story ›</button>
+          </div>
+        </article>
+      </div>
+
+      <div class="about-panel" role="tabpanel" id="about-panel-start" aria-labelledby="about-tab-start" hidden>
+        <div class="about-card">
+          <div class="find-spots" aria-hidden="true"></div>
+          <p class="about-band"><span class="find-paw" aria-hidden="true"></span>HOW WE STARTED</p>
+          <div class="about-body about-story">
+            <p>Shauntra wasn't looking to groom cats at all.</p>
+            <p>She started out at Goldenvale Veterinary Hospital, grooming alongside her mentor, Jane, at the same time I (Ellice) was working with Dr. Teasdale, the former vet and owner, and in their kennels. (She started the week after me!) Jane was always close by. She's a wonderful groomer and a good friend to this day, but she just wasn't as comfortable with cats, and her words of caution stuck with Shauntra: cats' thin skin, their stress, their unpredictable reactions, their matting. It all sounded pretty scary!</p>
+            <p>Later, at Holland Landing Animal Hospital, the demand for a cat groomer was so great that they were desperate for one. Shauntra even said to the owner at the time, Dr. Watson, "If you need someone who grooms cats, maybe I'm not the best fit..." This time, she'd be on her own.</p>
+            <p>Shauntra and I both remember that first cat groom on her own like it was yesterday. She was TERRIFIED. I had experience handling cats from my time at Goldenvale, so I snuggled our very first kitty client close, kept them calm and feeling safe, and helped Shauntra stay calm too while she did the haircut.</p>
+            <p>Looking back today, the practices we used then are even scarier. Today, we would never! But it's true: you don't know what you don't know, and we were doing the best we could with the information we had.</p>
+            <p>Fast forward over 15 years, and Shauntra says cat grooming is her happy place. Her cat grooming skills are truly UNREAL. She's not fearful, and she's never forceful. She really is the cat whisperer.</p>
+            <p>Even combing: I comb a cat and get nothing out. Shauntra combs the same cat and gets a whole other cat! That technique has been honed over many years, and it shows in every cat she sees.</p>
+            <p>Crzy4k9s started at Holland Landing Animal Hospital in 2014. Once Shauntra was established, I joined her full time, and in 2019 we moved into the Grist Mill Plaza and became Crzy4k9s &amp; Cats 2.</p>
+            <p class="about-sign">— Ellice</p>
+          </div>
         </div>
       </div>
 
-      <div class="about-card">
-        <p class="about-band"><span class="find-paw" aria-hidden="true"></span>WHAT WE LEARNED ALONG THE WAY</p>
-        <div class="about-body about-story">
-          <p>Years in a vet clinic showed us what chronic skin problems do to a pet, and to the people who love them. A senior dog named Scruffy changed how Ellice grooms: she was practically hairless, miserable, and her dad was doing everything right. Finding Iv San Bernard and learning how skin and coat really work, and then watching Scruffy's hair grow back, is why we now focus on preventing problems before they start.</p>
-          <p>Everything we do begins with doing no harm. Your pet sets the pace, and what they're comfortable with shapes the service. We work with them, never against them, and we take the time to understand them so we can actually help. We'd rather have a long conversation with you than a quick sale, so you know why we recommend what we do.</p>
-          <p>To us, they aren't "pets". They're family.</p>
-          <button type="button" class="about-more" data-post="Our philosophy: do no harm, pets are family">Read our philosophy ›</button>
-          <button type="button" class="about-more" data-post="How it all started for Ellice: Scruffy's story">Read Scruffy's story ›</button>
+      <div class="about-panel" role="tabpanel" id="about-panel-learned" aria-labelledby="about-tab-learned" hidden>
+        <div class="about-card">
+          <p class="about-band"><span class="find-paw" aria-hidden="true"></span>WHAT WE LEARNED ALONG THE WAY</p>
+          <div class="about-body about-story">
+            <p>Years in a vet clinic showed us what chronic skin problems do to a pet, and to the people who love them. A senior dog named Scruffy changed how Ellice grooms: she was practically hairless, miserable, and her dad was doing everything right. Finding Iv San Bernard and learning how skin and coat really work, and then watching Scruffy's hair grow back, is why we now focus on preventing problems before they start.</p>
+            <p>Everything we do begins with doing no harm. Your pet sets the pace, and what they're comfortable with shapes the service. We work with them, never against them, and we take the time to understand them so we can actually help. We'd rather have a long conversation with you than a quick sale, so you know why we recommend what we do.</p>
+            <p>To us, they aren't "pets". They're family.</p>
+            <button type="button" class="about-more" data-post="Our philosophy: do no harm, pets are family">Read our philosophy ›</button>
+            <button type="button" class="about-more" data-post="How it all started for Ellice: Scruffy's story">Read Scruffy's story ›</button>
+          </div>
         </div>
       </div>
 
-      <h3 class="about-team-title">THE MOTHER &amp; THE DAUGHTER</h3>
-
-      <article class="about-person">
-        <div class="about-photo"><img src="images/about-shauntra.webp" alt="Shauntra in her red glasses hugging a large Maine Coon cat" loading="lazy"></div>
-        <div class="about-body">
-          <p class="about-name">Shauntra</p>
-          <p class="about-role">Mother · Owner · Cat Specialist</p>
-          <p>I've been grooming for almost 20 years. My passion and love for animals has fueled my grooming journey, and I couldn't imagine a better way to spend my day than pampering pets! I've been given the title "cat whisperer" because I'm fluent in cat speak. I work with all breeds of cats and all kinds of personalities. Frequency is key, since cats are creatures of habit.</p>
-          <button type="button" class="about-more" data-post='How it all started for Shauntra: how we became "&amp; Cats 2"'>Read Shauntra's story ›</button>
-          <!-- Shows up by itself once Ellice's post with this EXACT title is in posts.js -->
-          <button type="button" class="about-more" data-post="Do cats really groom themselves?">Do cats really groom themselves? ›</button>
-        </div>
-      </article>
-
-      <article class="about-person">
-        <div class="about-photo"><img src="images/about-ellice.webp" alt="Ellice sitting with two small terriers in red bandanas" loading="lazy"></div>
-        <div class="about-body">
-          <p class="about-name">Ellice</p>
-          <p class="about-role">Daughter · Manager · Skin and Coat Specialist</p>
-          <p>I've been grooming for more than 10 years, after starting out in boarding kennels, daycares and vet clinics. Healthy skin is my thing: given the right conditions, skin is very good at healing itself, so my job is to create those conditions and keep them there. Prevention is key, healing is possible.</p>
-          <button type="button" class="about-more" data-post="How it all started for Ellice: Scruffy's story">Read Ellice's story ›</button>
-        </div>
-      </article>
+      <div class="about-panel" role="tabpanel" id="about-panel-posts" aria-labelledby="about-tab-posts" hidden>
+        <!-- Filled from posts.js: the pinned intro posts, in their pinned order, so this list never goes out of date. -->
+        <div id="about-post-list" class="about-post-list"></div>
+        <button type="button" class="welcome-link-btn about-post-all" data-go="screen-how">How we work, and why ›</button>
+        <button type="button" class="welcome-link-btn about-post-all" data-go="screen-feed">All posts in Skin and Coat School ›</button>
+      </div>
 
       <a class="about-where" href="https://www.google.com/maps/search/?api=1&amp;query=45+Grist+Mill+Rd+Unit+11+Holland+Landing+ON" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" class="find-ico"><path d="M12 2.5a7 7 0 0 0-7 7c0 5.2 7 12 7 12s7-6.8 7-12a7 7 0 0 0-7-7zm0 9.6a2.6 2.6 0 1 1 0-5.2 2.6 2.6 0 0 1 0 5.2z"/></svg><span>45 Grist Mill Rd, Unit 11 (Grist Mill Plaza)<br>Holland Landing, ON</span></a>
 
