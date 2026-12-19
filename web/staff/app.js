@@ -4163,7 +4163,7 @@ const CARE_NEED_WORD = Object.fromEntries(CARE_NEED);
 const CARE_KIND = [['reset', 'Care Day Visit'], ['maintenance', 'Nails, eyes and ears'], ['full', 'Full groom']];
 const CARE_KIND_WORD = Object.fromEntries(CARE_KIND);
 const careName = (c) => [c.first_name, c.last_name].filter(Boolean).join(' ');
-const CARE_LIMITS = ['care_spots_full', 'care_fulls_used', 'care_ongoing_full'];
+const CARE_LIMITS = ['care_spots_full', 'care_fulls_used', 'care_ongoing_full', 'care_cat_groomer'];
 const careDayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' });
 // Runs a program action; when a limit is reached it asks, and "Yes" goes ahead anyway.
 async function careTry(fn, args) {
