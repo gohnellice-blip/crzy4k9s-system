@@ -153,8 +153,31 @@ function showPolicies() {
   list.append(bookEl("h3", "policies-title", "Arriving and pick-up"), arrivingBox());
   document.getElementById("policies-version").textContent = "Current version: " + POLICY_VERSION;
 }
+/* How we work, and why (Ellice approved the wording Dec 19). The wording lives once, in #how-body on its own page.
+   Buttons marked data-how open the same wording in a pop-up, so a client booking, cancelling or signing keeps their place. */
+function openHow() {
+  const pop = document.getElementById("how-pop");
+  const body = document.getElementById("how-pop-body");
+  if (!body.children.length) body.append.apply(body, Array.from(document.getElementById("how-body").cloneNode(true).children));
+  if (pop.showModal) { if (!pop.open) pop.showModal(); } else goTo("screen-how");   // very old browsers: open the page instead
+  pop.scrollTop = 0;
+}
+document.addEventListener("click", function (e) {
+  const t = e.target.closest ? e.target.closest("[data-how], #how-pop-close") : null;
+  if (!t) return;
+  if (t.id === "how-pop-close") document.getElementById("how-pop").close(); else openHow();
+});
+// New clients see it once, just before they agree to the policies. A read only: nothing to tick.
+function howOnceForNewClients() {
+  try {
+    if (localStorage.getItem("crzy4k9s-how-seen")) return;
+    localStorage.setItem("crzy4k9s-how-seen", "1");
+  } catch (e) { return; }   // no storage: don't pop up every time
+  openHow();
+}
 function showScreen(id) {
   if (id === "screen-policies") showPolicies();
+  if (id === "screen-consent") howOnceForNewClients();
   if (id === "screen-services") showServices();
   if (id === "screen-breed") document.getElementById("breed").dataset.combo = "breeds"; // cat or dog list chosen when opened
   if (id === "screen-estimate") showEstimate();
@@ -239,7 +262,7 @@ function showScreen(id) {
   });
 
   // My account tabs (plan 15, Dec 14): Home · Menu · BOOK · Pets · Skin School + "My details" (signed-in clients only).
-  const ACCT = ["screen-returning", "screen-book", "screen-profile", "screen-visits", "screen-policies", "screen-services", "screen-feed"];
+  const ACCT = ["screen-returning", "screen-book", "screen-profile", "screen-visits", "screen-policies", "screen-how", "screen-services", "screen-feed"];
   const inAcct = Boolean(returning && !returning.staff) && ACCT.indexOf(id) !== -1;
   document.getElementById("acct-tabs").hidden = !inAcct;
   document.getElementById("acct-me").hidden = !inAcct;
@@ -284,7 +307,7 @@ function updatePublicNav(id) {
     b.setAttribute("aria-current", on ? "page" : "false");
   });
   document.getElementById("public-doors").hidden =
-    !visitor || ["screen-about", "screen-services", "screen-feed", "screen-policies", "screen-callback"].indexOf(id) === -1;
+    !visitor || ["screen-about", "screen-services", "screen-feed", "screen-policies", "screen-how", "screen-callback"].indexOf(id) === -1;
   document.getElementById("public-new").textContent = newClientAt ? "CONTINUE MY PET'S QUESTIONS" : "I'M NEW HERE";
   document.getElementById("post-back").textContent = visitor ? "‹ All posts" : "‹ Home";
 }
@@ -5290,7 +5313,7 @@ checkCareOn();
 
 // Answers are lost on refresh, so a refresh in the middle of the
 // questions starts again at the welcome screen.
-const START_SCREENS = ["screen-care", "screen-giftcards", "screen-giftcard", "screen-policies", "screen-profile", "screen-visits", "screen-book", "screen-checkin", "screen-welcome", "screen-pet-type", "screen-callback", "screen-feedback", "screen-returning", "screen-work", "screen-alerts", "screen-staff-login", "screen-feed", "screen-code-login"];
+const START_SCREENS = ["screen-how", "screen-care", "screen-giftcards", "screen-giftcard", "screen-policies", "screen-profile", "screen-visits", "screen-book", "screen-checkin", "screen-welcome", "screen-pet-type", "screen-callback", "screen-feedback", "screen-returning", "screen-work", "screen-alerts", "screen-staff-login", "screen-feed", "screen-code-login"];
 if (!LINK_CODE && !location.hash && (rememberedStaff() || rememberedClient())) {
   // Opened plainly (or from the home-screen icon) on a device that remembers them.
   location.replace(location.pathname + "?c=" + encodeURIComponent(rememberedStaff() || rememberedClient()) +

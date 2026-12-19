@@ -112,6 +112,7 @@
         <button type="button" class="welcome-link-btn welcome-link-wide" data-go="screen-about">ABOUT US</button>
         <button type="button" class="welcome-link-btn" data-go="screen-feed">SKIN AND COAT SCHOOL</button>
         <button type="button" class="welcome-link-btn" data-go="screen-policies">OUR POLICIES</button>
+        <button type="button" class="welcome-link-btn welcome-link-wide" data-go="screen-how">HOW WE WORK, AND WHY</button>
         <!-- Gift cards (SH-27): shown only while the "gift_cards_online" setting is on -->
         <button type="button" class="welcome-link-btn welcome-link-wide" data-go="screen-giftcards" data-gift-door hidden>GIFT CARDS</button>
         <!-- Care Within Reach (SH-18): shown only while applications are switched on in the staff screen -->
@@ -730,6 +731,7 @@
         <div id="offers-new" class="offers-box" hidden></div>
 
         <!-- Signature: their name comes from the Client information screen, so they never type it twice. -->
+        <button type="button" class="skip how-open" data-how>How we work, and why</button>
         <label class="tick policy signature">
           <input id="sign" type="checkbox" required>
           <span>I, <b id="sign-name"></b>, have read and agree to all of the policies above.</span>
@@ -789,6 +791,7 @@
           <p>Each visit is priced for the care and skill your pet's coat needs. Staying on schedule keeps it at its lowest.</p>
           <p>Every price you see is an estimate. Estimates are subject to change based on condition.</p>
           <p>Questions or concerns? We're always happy to talk them through. Call or text us at <a href="tel:+19059602142">(905) 960-2142</a> and we'll find what works for you and your pet.</p>
+          <button type="button" class="skip how-open" data-how>How we work, and why</button>
         </details>
       <p id="book-loading" class="status">Loading…</p>
       <div id="book-step"></div>
@@ -816,6 +819,7 @@
         <p id="profile-msg" class="status" hidden></p>
         <button type="button" class="acct-link profile-services" data-go="screen-services">Services and prices</button>
         <button type="button" class="acct-link profile-policies" data-go="screen-policies">📄 Our policies</button>
+        <button type="button" class="acct-link profile-policies" data-go="screen-how">How we work, and why</button>
       </form>
       <button type="button" class="back" data-back>Back</button>
     </section>
@@ -848,8 +852,59 @@
     <section id="screen-policies" class="screen" hidden>
       <h2 tabindex="-1">Our policies</h2>
       <p class="text-block">These are the policies every client agrees to. Questions? Just ask, we're happy to talk them through.</p>
+      <button type="button" class="skip" data-go="screen-how">HOW WE WORK, AND WHY</button>
       <div id="policies-list" class="policies-read"></div>
       <p id="policies-version" class="hint"></p>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- HOW WE WORK, AND WHY: Ellice approved this wording Dec 19 ("wording ok"). One home for it:
+         this page. The "How we work, and why" buttons on other screens open the same wording in a pop-up. -->
+    <section id="screen-how" class="screen" hidden>
+      <h2 tabindex="-1">How we work, and why</h2>
+      <div id="how-body" class="how-body">
+        <div class="how-part">
+          <h3>One pet, one groomer, one appointment.</h3>
+          <p>We are a mother and daughter salon, Shauntra and Ellice. Each pet is groomed one-on-one from start to finish, by the same person, at their own pace. That gives us the time to look closely at skin, coat and comfort, and it means your appointment time is held only for you.</p>
+        </div>
+        <div class="how-part">
+          <h3>Full service every 6 weeks or less.</h3>
+          <p>Skin and coat renew on a cycle. Past about 6 weeks, coat is harder to keep comfortable, and tangles, shedding coat and skin trouble are easier to miss. You choose the schedule that suits your pet: every 2, 3, 4, 5 or 6 weeks. To keep every pet comfortable, we are not able to accommodate full service schedules longer than every 6 weeks. If full service every 6 weeks is not the right fit, monthly maintenance packages and single services are there instead.</p>
+        </div>
+        <div class="how-part">
+          <h3>We book the year ahead.</h3>
+          <p>Our year runs March 1 to the end of February. Your visits are set for the whole year, on the same day and time where we can. Your pet stays on schedule, and nobody has to hunt for a time during the holidays.</p>
+        </div>
+        <div class="how-part">
+          <h3>Why we have cancellation fees.</h3>
+          <p>Your time is held for your pet alone. When a visit is cancelled on short notice we can rarely fill it, and that time goes unpaid.</p>
+          <ul>
+            <li>48 hours or more: no fee.</li>
+            <li>Under 48 hours: 50% of the visit, plus HST.</li>
+            <li>Under 24 hours, or a missed visit: 100% of the visit, plus HST.</li>
+            <li>Notice counts from the moment you tell us, not from when we reply.</li>
+            <li>Fees on one visit never add up to more than the visit itself.</li>
+          </ul>
+        </div>
+        <div class="how-part">
+          <h3>Life happens, and we know it.</h3>
+          <p>A pet has surgery. Someone is ill. There is a family emergency. Tell us what happened as soon as you can.</p>
+          <p>Your first short-notice change in 12 months is on us. If your history with us is clear, the fee is waived as a one-time courtesy. After that, short-notice changes and missed visits carry the fee. Fees are there for repeated short-notice cancellations and missed visits. They are not there to penalize a loyal client for a hard week, and we look at each situation.</p>
+        </div>
+        <div class="how-part">
+          <h3>If we have to cancel.</h3>
+          <p>There are only two of us, so now and then one of us is ill. If we cancel your visit there is never a fee, your pricing stays on schedule, and we rebook you as soon as we can.</p>
+        </div>
+        <div class="how-part">
+          <h3>Arriving and picking up.</h3>
+          <p>Our door stays locked, even during business hours, so every pet inside is safe. Ring the bell when you arrive for your appointment or to pick up. We text you as soon as your pet is ready, and you have an hour from then to collect them. We have toys, blankets and beds here, so there is no need to bring anything from home beyond a favourite treat.</p>
+        </div>
+        <div class="how-part">
+          <h3>Anything medical goes to your vet.</h3>
+          <p>We tell you what we see on skin, coat, ears, nails and teeth. We do not diagnose. If we notice something that needs a vet, we will say so.</p>
+        </div>
+      </div>
+      <button type="button" class="skip" data-go="screen-policies">READ OUR POLICIES</button>
       <button type="button" class="back" data-back>Back</button>
     </section>
 
@@ -921,6 +976,7 @@
           <textarea id="agree-notes" rows="3"></textarea>
           <p class="hint">Preferred emergency veterinary hospital, or anything a veterinarian should know about your pet.</p>
           <div id="offers-agree" class="offers-box" hidden></div>
+          <button type="button" class="skip how-open" data-how>How we work, and why</button>
           <label class="tick policy signature">
             <input id="agree-sign" type="checkbox" required>
             <span>I, <b id="agree-name"></b>, have read and agree to all of the policies above.</span>
@@ -1046,6 +1102,13 @@
           <button type="button" id="dash-learn-go" class="skip">READ IT</button>
         </div>
 
+        <!-- How we work, and why: always one tap from Home -->
+        <div id="dash-how" class="dash-card">
+          <p class="dash-title">How we work, and why</p>
+          <p class="dash-learn-title">One-on-one grooming, schedules, notice and fees, and what to expect when you arrive.</p>
+          <button type="button" class="skip" data-go="screen-how">READ IT</button>
+        </div>
+
         <!-- Take-home shop (SH-27 step 3). Hidden unless the "product_orders" setting is on. -->
         <div id="dash-shop" class="dash-card" data-shop-door hidden>
           <p class="dash-title">Take-home products</p>
@@ -1142,6 +1205,7 @@
         <p>Thank you for your understanding: it's what lets us offer such personal care!</p>
       </div>
       <form id="cancel-form" class="form">
+        <button type="button" class="skip how-open" data-how>How we work, and why</button>
         <label class="toggle">
           <input id="cancel-ack" type="checkbox" role="switch" required>
           <span class="toggle-track" aria-hidden="true"></span>
@@ -1187,6 +1251,7 @@
         <textarea id="ca-detail" rows="3" maxlength="500"></textarea>
         <div id="ca-visits"></div>
         <p id="ca-notice" class="price" hidden></p>
+        <button type="button" class="skip how-open" data-how>How we work, and why</button>
         <label class="toggle" id="ca-ack-row" hidden>
           <input id="ca-ack" type="checkbox" role="switch">
           <span class="toggle-track" aria-hidden="true"></span>
@@ -1551,5 +1616,11 @@
   <script src="assessment.js" defer></script>
   <script src="app.js" defer></script>
   <script src="install.js" defer></script>
+  <!-- "How we work, and why" pop-up: the same wording as the page, opened from booking, cancel and policy screens so nobody loses their place. -->
+  <dialog id="how-pop" class="how-pop" aria-labelledby="how-pop-title">
+    <h2 id="how-pop-title">How we work, and why</h2>
+    <div id="how-pop-body" class="how-body"></div>
+    <button type="button" id="how-pop-close" class="pill">GOT IT</button>
+  </dialog>
 </body>
 </html>
