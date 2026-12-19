@@ -57,18 +57,9 @@
       <!-- Small black WELCOME, big bold red business name (Ellice, Dec 12) -->
       <h1 class="welcome-title" tabindex="-1"><span class="welcome-kicker">WELCOME</span><span class="welcome-name">CRZY4K9S <span class="nowrap">&amp; CATS 2</span></span></h1>
 
-      <!-- Blurb (plan 01b, Dec 12): a headline + short lines that are easy to scan.
-           The lines are NOT buttons. Never use the terms "force free" / "fear free" (Ellice). -->
-      <div class="welcome-blurb">
-        <p class="welcome-headline">Boutique grooming, one pet at a time.</p>
-        <ul class="welcome-points">
-          <li>One-on-one appointments</li>
-          <li>Locally owned by a mother-and-daughter duo</li>
-          <li>Behaviour-based care</li>
-          <li>Vet-clinic experience. Recommended by many local vets.</li>
-        </ul>
-      </div>
-
+      <!-- Calmer welcome (Dec 19, her ask "landing page is getting busy looking"):
+           photo, one headline, one warm line, two doors, then one "look around" card.
+           Never use the terms "force free" / "fear free" (Ellice). No emojis (RULES §8). -->
       <!-- Shauntra and Ellice in front of the salon -->
       <figure class="welcome-team">
         <img src="images/crzyselfie-team.webp" alt="Ellice (left) and Shauntra (right) in front of the Crzy4k9s &amp; Cats 2 salon" class="welcome-photo" width="600" height="300">
@@ -79,45 +70,38 @@
         </figcaption>
       </figure>
 
-      <!-- Three doors: the button, with what it's for underneath -->
+      <div class="welcome-blurb">
+        <p class="welcome-headline">Boutique grooming, one pet at a time.</p>
+        <p class="welcome-line">A mother and daughter salon. One-on-one, behaviour-based care, with vet-clinic experience and recommended by many local vets.</p>
+      </div>
+
+      <!-- Two doors: the button, one line under it. "Get in touch" lives in the Find us card. -->
       <div class="welcome-doors">
-        <div class="welcome-box">
+        <div class="welcome-door">
           <button type="button" class="pill" data-go="screen-returning">I'M A CLIENT: SIGN IN</button>
-          <p>We email you a code. No password to remember.</p>
+          <p>Book and manage visits. We email you a code, no password.</p>
         </div>
-        <div class="welcome-box">
+        <div class="welcome-door">
           <button type="button" class="pill" data-go="screen-pet-type">I'M NEW HERE</button>
           <p>A few quick questions about your pet, an estimate, then request your first visit.</p>
         </div>
-        <div class="welcome-box">
-          <button type="button" class="skip" data-go="screen-callback">GET IN TOUCH</button>
-          <p>Ask a question or request a call back.</p>
-        </div>
       </div>
+
+      <!-- Look around: open to everyone, no sign-in. One card, one row per page, line icons. -->
+      <nav class="welcome-more" aria-label="Look around">
+        <button type="button" class="more-row" data-go="screen-services"><svg viewBox="0 0 24 24" aria-hidden="true" class="more-ico"><path d="M6 4.5h12a1.5 1.5 0 0 1 1.5 1.5v13.5l-2.5-1.5-2.5 1.5-2.5-1.5-2.5 1.5-2.5-1.5-2.5 1.5V6A1.5 1.5 0 0 1 6 4.5z"/><path d="M8.5 9h7M8.5 12.5h7"/></svg><span class="more-text"><b>Services and prices</b><small>Every visit we offer, with starting prices.</small></span></button>
+        <button type="button" class="more-row" data-go="screen-about"><svg viewBox="0 0 24 24" aria-hidden="true" class="more-ico"><circle cx="8.5" cy="8.5" r="3"/><circle cx="16" cy="9.5" r="2.5"/><path d="M3 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5"/><path d="M14.2 14.4c.6-.3 1.2-.4 1.8-.4 2.2 0 3.9 1.6 4.5 4.5"/></svg><span class="more-text"><b>About us</b><small>Shauntra and Ellice, and how we got here.</small></span></button>
+        <button type="button" class="more-row" data-go="screen-how"><svg viewBox="0 0 24 24" aria-hidden="true" class="more-ico"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span class="more-text"><b>How we work, and why</b><small>One pet, one groomer, and why.</small></span></button>
+        <button type="button" class="more-row" data-go="screen-feed"><svg viewBox="0 0 24 24" aria-hidden="true" class="more-ico"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z"/><path d="M12 6.5v13"/></svg><span class="more-text"><b>Skin and Coat School</b><small>Short reads on skin, coat and comfort.</small></span></button>
+        <button type="button" class="more-row" data-go="screen-policies"><svg viewBox="0 0 24 24" aria-hidden="true" class="more-ico"><path d="M7 3.5h7.5L19 8v12.5H7z"/><path d="M14.5 3.5V8H19"/><path d="M10 12h6M10 15.5h6"/></svg><span class="more-text"><b>Our policies</b><small>What every client agrees to.</small></span></button>
+        <!-- Gift cards (SH-27): shown only while the "gift_cards_online" setting is on -->
+        <button type="button" class="more-row" data-go="screen-giftcards" data-gift-door hidden><svg viewBox="0 0 24 24" aria-hidden="true" class="more-ico"><rect x="3.5" y="9" width="17" height="11" rx="1.5"/><path d="M3.5 13h17M12 9v11"/><path d="M12 9c-1.5-3.5-5.5-4-5.5-1.5S10 9 12 9zm0 0c1.5-3.5 5.5-4 5.5-1.5S14 9 12 9z"/></svg><span class="more-text"><b>Gift cards</b><small>Give a groom as a gift.</small></span></button>
+        <!-- Care Within Reach (SH-18): shown only while applications are switched on in the staff screen -->
+        <button type="button" class="more-row" data-go="screen-care" data-care-door hidden><svg viewBox="0 0 24 24" aria-hidden="true" class="more-ico"><path d="M3.5 14.5h3l3.5 3h5a1.5 1.5 0 0 0 0-3h-3"/><path d="M6.5 14.5 10 12h3"/><path d="M15 10.5s-3-1.9-3-4.2a1.7 1.7 0 0 1 3-1.1 1.7 1.7 0 0 1 3 1.1c0 2.3-3 4.2-3 4.2z"/></svg><span class="more-text"><b>Care Within Reach</b><small>Our goodwill grooming program.</small></span></button>
+      </nav>
 
       <!-- Add to home screen (install.js shows it, and hides it once the app is installed) -->
       <button type="button" class="install-btn" data-install hidden><span class="install-ico" aria-hidden="true"></span>Add us to your home screen</button>
-
-      <!-- What this site does: 4 small tiles, not a paragraph -->
-      <ul class="welcome-does" aria-label="What you can do here">
-        <li><span aria-hidden="true">📅</span>Book and manage visits</li>
-        <li><span aria-hidden="true">🔔</span>Appointment reminders</li>
-        <li><span aria-hidden="true">💬</span>Convenient messaging</li>
-        <li><span aria-hidden="true">📚</span>Skin and coat tips</li>
-      </ul>
-
-      <!-- Open to everyone, no sign-in needed -->
-      <div class="welcome-links">
-        <button type="button" class="welcome-link-btn welcome-link-wide" data-go="screen-services">SERVICES AND PRICES</button>
-        <button type="button" class="welcome-link-btn welcome-link-wide" data-go="screen-about">ABOUT US</button>
-        <button type="button" class="welcome-link-btn" data-go="screen-feed">SKIN AND COAT SCHOOL</button>
-        <button type="button" class="welcome-link-btn" data-go="screen-policies">OUR POLICIES</button>
-        <button type="button" class="welcome-link-btn welcome-link-wide" data-go="screen-how">HOW WE WORK, AND WHY</button>
-        <!-- Gift cards (SH-27): shown only while the "gift_cards_online" setting is on -->
-        <button type="button" class="welcome-link-btn welcome-link-wide" data-go="screen-giftcards" data-gift-door hidden>GIFT CARDS</button>
-        <!-- Care Within Reach (SH-18): shown only while applications are switched on in the staff screen -->
-        <button type="button" class="welcome-link-btn welcome-link-wide" data-go="screen-care" data-care-door hidden>CARE WITHIN REACH</button>
-      </div>
 
       <!-- Find us card (Dec 12): dalmatian strip + black FIND US band on top, white body
            (all-black was too severe). Red stays for fills and icons only.
@@ -132,6 +116,8 @@
           <a class="find-pill" href="sms:+19059602142"><svg viewBox="0 0 24 24" aria-hidden="true" class="find-ico"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 3.5V18a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg>Text</a>
         </div>
         <a class="find-number" href="tel:+19059602142">(905) 960-2142</a>
+        <button type="button" class="find-touch" data-go="screen-callback">GET IN TOUCH</button>
+        <p class="find-touch-note">Ask a question or request a call back.</p>
         <div class="find-social">
           <a class="find-outline" href="https://www.instagram.com/crzy4k9scats2/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" class="find-ico find-ico-line"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.3" cy="6.7" r="0.6"/></svg>Instagram</a>
         </div>
