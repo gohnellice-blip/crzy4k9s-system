@@ -30,7 +30,7 @@
     brushing: ['Rarely', 'Weekly', '2 to 3 times a week', 'Daily'],
     mood: ['Relaxed and curious', 'A little unsure, settled with time', 'Needed breaks', 'Loved the brushing', 'Prefers paws handled slowly',
       'Prefers face handled slowly', 'Unsure of the dryer'],
-    every: ['4 weeks', '6 weeks', '8 weeks', '12 weeks'],
+    every: ['2 weeks', '3 weeks', '4 weeks', '5 weeks', '6 weeks'],
     products: ['Iv San Bernard shampoo', 'Iv San Bernard conditioner', 'Iv San Bernard leave-in', 'Soos Rescue Cream', 'Triple Oil', 'Hydration Spray', 'Mini Balm'],
     vet: ['Redness', 'Lump', 'Growth', 'Scabs', 'Hair loss', 'Odour', 'Ear concern', 'Eye discharge', 'Parasites'],
     next: ['Book the first groom', 'Set up an annual schedule', 'Come back for a re-check', 'Read Skin and Coat School'],
@@ -39,7 +39,7 @@
 
   // Who signed it. "Certified" is used only for Ellice's ISB certificate (and pet CPR).
   function signature(by) {
-    if (/^ellice/i.test(by || '')) return ['Ellice, Skin and Coat Specialist', 'Certified in Skin and Coat Science through Iv San Bernard\'s Pet Skin Academy · Case Study Mentorship completed'];
+    if (/^ellice/i.test(by || '')) return ['Ellice, Skin and Coat Specialist', 'Iv San Bernard Pet Skin Academy: Skin and Coat Science certification · Case Study Mentorship'];
     if (/^shauntra/i.test(by || '')) return ['Shauntra, Cat Specialist'];
     return by ? [by] : [];
   }

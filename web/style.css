@@ -2786,6 +2786,10 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .as-print-msg { color: var(--red); font-weight: 600; margin: 0.4rem 0 0; }
 .as-print-msg:empty { display: none; }
 
+/* Arriving and pick-up lines (booking confirmation + Policies page) */
+.arriving-box { margin-top: 12px; padding-top: 10px; border-top: 1px solid #000; }
+.arriving-box .hint { margin: 4px 0; }
+
 /* Care Within Reach application page (SH-18 step 3) */
 .care-check { display: flex; align-items: flex-start; gap: 10px; width: 100%; max-width: 400px; margin: 6px 0; font-size: 1rem; text-align: left; }
 .care-check input { width: 22px; height: 22px; flex: none; margin-top: 2px; accent-color: var(--black); }

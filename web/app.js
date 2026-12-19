@@ -125,6 +125,20 @@ function skipIrrelevant(id) {
 function allPolicies() {
   return Array.from(document.querySelectorAll("#policy-groups [data-policy]")).map((e) => e.dataset.policy);
 }
+// Arriving and pick-up (Ellice's rulings, Dec 18, RULES §4). One home: the booking confirmation and the Policies page.
+// Not part of the signed policies, so no policy version change.
+function arrivingLines(pet) {
+  return [
+    "Arriving: our door stays locked, even during business hours, so please ring the bell when you drop off and when you pick up.",
+    "Pick-up: we'll text you when " + (pet || "your pet") + " is ready, and you'll have an hour to pick up.",
+    "What to bring: just treats, if you like. We have toys, blankets and beds here."
+  ];
+}
+function arrivingBox(pet) {
+  const box = bookEl("div", "arriving-box");
+  arrivingLines(pet).forEach(function (t) { box.append(bookEl("p", "hint", t)); });
+  return box;
+}
 function policyGroupsCopy(open) {
   const copy = document.getElementById("policy-groups").cloneNode(true);
   copy.removeAttribute("id");
@@ -136,6 +150,7 @@ function showPolicies() {
   const list = document.getElementById("policies-list");
   if (list.children.length) return;
   list.append(policyGroupsCopy(true));   // the read-only page shows the full wording
+  list.append(bookEl("h3", "policies-title", "Arriving and pick-up"), arrivingBox());
   document.getElementById("policies-version").textContent = "Current version: " + POLICY_VERSION;
 }
 function showScreen(id) {
@@ -720,8 +735,8 @@ async function showServices() {
   // SH-25 Touch-Up Visit: flat price, so no "starting at".
   const touch = mine.find(function (s) { return /^Touch-Up Visit/.test(s.name); });
   if (touch) nails.push(serviceRow("Touch-Up Visit", money(touch.price) + " plus HST",
-    "Nail trim and eye and ear cleaning between grooms, the same as the VIP complimentary visit" + (some ? ", normally " + from(some.alacarte != null ? some.alacarte : some.price) : "")
-    + ". For pets on a full-service annual schedule: one per grooming cycle. Extras such as brushing and combing are charged at their regular price."));
+    "Nail trim and eye and ear cleaning between grooms, at a reduced price" + (some ? " (normally " + from(some.alacarte != null ? some.alacarte : some.price) + ")" : "")
+    + ", and complimentary for VIPs. For pets on a full-service annual schedule: one per grooming cycle. Extras such as brushing and combing are charged at their regular price."));
   const rowOf = function (s) { return serviceRow(s.name.replace(/^Feline /, "").replace(" (take home)", ""), from(s.price), SERVICE_ABOUT[s.name]); };
   const singles = mine.filter(function (s) { return s.category === "add_on" && !s.addOn; }).map(rowOf);
   const addOns = mine.filter(function (s) { return s.addOn; }).map(rowOf);
@@ -742,8 +757,8 @@ async function showServices() {
   });
   list.replaceChildren.apply(list, [
     serviceSection("Full service", cat
-      ? "Everything in one visit. We assess your cat's skin and coat and hand select the right products for their needs. A warm, gentle dry, nail trim, thorough combing and deshedding to remove undercoat and dead hair (which helps prevent matting and hairballs), eye and ear cleaning, a finishing coat oil, a spritz (or scent free) and a bandana. We never trim the tertiary hairs on the legs and feet: like whiskers, they help with senses and balance. We don't express anal glands or brush teeth, as part of a visit or as an add-on. Full service grooming is pre-booked every 6 weeks or less. Not for you? We also offer single services and monthly care."
-      : "Everything in one visit. We assess your dog's skin and coat and hand select the right products for their needs. Then a thorough dry (with a happy hoodie and cotton-ball ear plugs to soften the noise), nail trim and pad shave, the coat work their coat type needs (a thorough deshed, a haircut, or a brush and tidy), eye and ear cleaning, a finishing coat oil, a spritz (scent free on request) and a bandana. We don't express anal glands or brush teeth, as part of a visit or as an add-on. Full service grooming is pre-booked every 6 weeks or less. Not for you? We also offer single services and monthly care.", full,
+      ? "Everything in one visit. We assess your cat's skin and coat and hand select the right products for their needs. A warm, gentle dry, nail trim, thorough combing and deshedding to remove undercoat and dead hair (which helps prevent matting and hairballs), eye and ear cleaning, a finishing coat oil, a spritz (or scent free) and a bandana. We never trim the tertiary hairs on the legs and feet: like whiskers, they help with senses and balance. We don't express anal glands or brush teeth, as part of a visit or as an add-on. Full service grooming is pre-booked every 2, 3, 4, 5 or 6 weeks. Not for you? We also offer single services and monthly care."
+      : "Everything in one visit. We assess your dog's skin and coat and hand select the right products for their needs. Then a thorough dry (with a happy hoodie and cotton-ball ear plugs to soften the noise), nail trim and pad shave, the coat work their coat type needs (a thorough deshed, a haircut, or a brush and tidy), eye and ear cleaning, a finishing coat oil, a spritz (scent free on request) and a bandana. We don't express anal glands or brush teeth, as part of a visit or as an add-on. Full service grooming is pre-booked every 2, 3, 4, 5 or 6 weeks. Not for you? We also offer single services and monthly care.", full,
       [["To do no harm, [[I|we|I]] refuse to...", "Why we don't express anal glands or brush teeth"]]),
     serviceSection("Bath and tidy", "Everything in a full service except the body haircut.", bath.length ? [serviceRow("Dogs", from(lowest(bath)))] : []),
     serviceSection("Everything but the bath", "The essentials, with no bath and no haircut: nail trim, eye and ear cleaning, brushing and combing, plus eye lubrication, eye trim, sanitary trim, paw tidy and small area matting removal when needed."
@@ -2121,7 +2136,7 @@ function drawStep() {
       // 109: same as last time (pinned) · 4 kinds of visit · not sure.
       items = Object.assign({}, VISIT_TYPES, { unsure: WANTS.unsure });
       if (pet.lastService) items = Object.assign({ same: { label: "Same as last time", sub: "Last time: " + pet.lastService + " (re-checked for today's weight and price)" } }, items);
-      if (touchUpReady(pet)) items = Object.assign({ touchup: { label: "Touch-Up Visit", sub: "Nail trim and eye and ear cleaning between grooms" + (book.touchUpInfo.regular ? ", normally " + dollars(book.touchUpInfo.regular) : "") + ": " + dollars(book.touchUpInfo.price) + " plus HST, one per grooming cycle." } }, items);
+      if (touchUpReady(pet)) items = Object.assign({ touchup: { label: "Touch-Up Visit", sub: "Nail trim and eye and ear cleaning between grooms" + (book.touchUpInfo.regular ? ", normally starting at " + dollars(book.touchUpInfo.regular) : "") + ": " + dollars(book.touchUpInfo.price) + " plus HST, one per grooming cycle." } }, items);
     }
     box.append(choiceButtons(items, function (key) {
       if (VISIT_OPTIONS[key]) {
@@ -2543,7 +2558,8 @@ function pickBookTime(day, t, button) {
       bookEl("p", "book-confirm-title", r.status === "booked" ? "✓ You're booked!" : "✓ Request sent!"),
       bookEl("p", null, r.pet + " · " + r.service + ", " + r.when + "."),
       bookEl("p", null, r.status === "booked" ? "See you then! It's on your appointments now." : "We'll confirm it shortly. You'll see the answer under Notifications on your page."),
-      bookEl("p", "hint", "Anything you'd like us to see first? Add a note or photo under My details & pets.")]);
+      bookEl("p", "hint", "Anything you'd like us to see first? Add a note or photo under My details & pets."),
+      arrivingBox(r.pet)]);
   });
 }
 
