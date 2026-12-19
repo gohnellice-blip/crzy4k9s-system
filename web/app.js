@@ -3819,6 +3819,15 @@ async function showCancel() {
   if (r.pass) {
     note.textContent = "You're giving less than 48 hours' notice. Your VIP \"life happens\" pass covers the " + dollars(r.full_fee) + " late-cancellation fee this time, so there's no fee.";
     ackText.textContent = "I understand, and I'd like to use my VIP pass.";
+  } else if (Number(r.earlier) > 0 && r.percent > 0 && cancelFee > 0) {
+    // Fees on one visit never total more than the visit (Ellice, Dec 18): an earlier fee counts toward this one.
+    note.textContent = "You're giving less than " + (r.percent >= 100 ? "24" : "48") + " hours' notice, so a late-cancellation fee applies. The "
+      + dollars(r.earlier) + " fee from when this visit was changed counts toward it, so " + dollars(cancelFee)
+      + " more is added to your next visit. Fees on one visit never total more than the visit itself.";
+    ackText.textContent = "I accept the " + dollars(cancelFee) + " late-cancellation fee.";
+  } else if (Number(r.earlier) > 0 && r.percent > 0) {
+    note.textContent = "You're giving less than " + (r.percent >= 100 ? "24" : "48") + " hours' notice. The "
+      + dollars(r.earlier) + " fee from when this visit was changed already covers it, so there's no further fee.";
   } else if (cancelFee > 0) {
     note.textContent = "You're giving less than " + (r.percent >= 100 ? "24" : "48") + " hours' notice, so a late-cancellation fee of "
       + dollars(cancelFee) + " applies (" + r.percent + "% of the visit"
