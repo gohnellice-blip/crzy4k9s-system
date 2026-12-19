@@ -1639,7 +1639,7 @@ function showPrefs() {
     ...cats.map((cat) => {
       const tick = bookEl("label", "tick"); const cb = document.createElement("input");
       cb.type = "checkbox"; cb.name = "prefs-alt"; cb.value = cat.id; cb.checked = (p.alternate || []).indexOf(cat.id) !== -1;
-      tick.append(cb, bookEl("span", null, cat.name + " alternates a nail visit and a full groom")); return tick;
+      tick.append(cb, bookEl("span", null, cat.name + " alternates a nail visit and a full service groom")); return tick;
     }));
   if (p.earlier_ok) document.getElementById("prefs-earlier").checked = true;
   if (p.notes) document.getElementById("prefs-notes").value = p.notes;
@@ -1821,7 +1821,7 @@ const isPuppy = (pet) => pet && pet.months != null && pet.months <= 8;
 const SINGLE_WANTS = ["brush", "spot", "ears", "eyeclean", "eyeear", "eyetrim", "paw", "sanitary"];
 const WANTS = {
   full: { label: "Full service", sub: "Bath, haircut or coat care: the works." },
-  bath: { label: "Bath & tidy", sub: "A bath and a neaten-up between full grooms" },
+  bath: { label: "Bath & tidy", sub: "A bath and a neaten-up between full service visits" },
   nails: { label: "Nails only", sub: null },
   nails_plus: { label: "Nails, eyes & ears", sub: null },
   ebb: { label: "Everything but the bath", sub: "Nails, brushing, sanitary trim, eye and ear care, and more" },
@@ -1838,7 +1838,7 @@ const WANTS = {
 // "What kind of visit?" (109, Ellice Dec 12): 4 big buttons, then one short second screen.
 const VISIT_TYPES = {
   full: { label: "Full service", sub: "Bath, haircut or coat care: the works." },
-  monthly: { label: "Monthly maintenance", sub: "Between full grooms. No haircut." },
+  monthly: { label: "Monthly maintenance", sub: "Between full service visits. No haircut." },
   nailsmenu: { label: "Nails only", sub: "Nail trims, with or without eyes and ears." },
   alacarte: { label: "Single services", sub: "Booked on their own. Not a groom: no bath, no haircut." },
 };
