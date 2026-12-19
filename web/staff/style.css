@@ -1476,3 +1476,14 @@ body.accountant .page { bottom: 0; }
 .plan-pet label.check { margin: 0; }
 .rc-card { grid-template-columns: minmax(0, 1fr); }   /* long rows (date + Remove) can't push the card wider than the screen */
 .plan-row input.plan-time { min-width: 0; }
+
+/* ---------- Care Within Reach (SH-18 step 2) ---------- */
+.care-tile { width: 100%; margin: 6px 0; }
+.care-need { display: inline-block; margin-left: 8px; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid var(--ink); color: var(--ink); background: #fff; vertical-align: middle; }
+.care-need.urgent { background: var(--red); border-color: var(--red); color: #fff; }
+.care-need.overdue { background: var(--ink); color: #fff; }
+.care-offer { border-top: 1px solid var(--line); padding: 8px 0; }
+.care-offer p { margin: 2px 0; }
+.care-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.care-row { margin: 10px 0 0; }
+.care-row .secondary { width: 100%; }
