@@ -4396,7 +4396,7 @@ function bannerFor(post, kind) {
 
 function buildFeed() {
   // Posts show menu prices: load the price list once, then draw again with the real numbers.
-  if (!priceList && !buildFeed.askedPrices) { buildFeed.askedPrices = true; loadPriceList().then(function (l) { if (l) buildFeed(); }); }
+  if (!priceList && !buildFeed.askedPrices) { buildFeed.askedPrices = true; loadPriceList().then(function (l) { if (l) { buildFeed(); filterFeed(); } }); }
   const feed = document.getElementById("feed-list");
   const kind = feedKind;
   feed.innerHTML = "";
@@ -4417,6 +4417,7 @@ function buildFeed() {
       item.dataset.order = feed.children.length; // list position (pinned, then newest first), for when the search is cleared
       item.dataset.dog = post.tags.indexOf("Dog Grooming") !== -1 ? "1" : "";
       item.dataset.cat = post.tags.indexOf("Cat Grooming") !== -1 ? "1" : "";
+      item.dataset.topics = (post.topics || []).join(" ");
       item.dataset.head = searchWords(say(post.title) + " " + (post.keywords || "")).join(" ");
       item.dataset.text = searchWords(say(post.title) + " " + shownTags.join(" ") + " " + (post.keywords || "") + " " +
         blocks.map(function (b) {
@@ -4462,7 +4463,13 @@ function buildFeed() {
       const date = document.createElement("span");
       date.className = "post-date";
       date.textContent = niceDate(post.date);
-      meta.append(title, date);
+      // Minutes to read (about 200 words a minute), shown in the short list rows.
+      const words = blocks.map(function (b) { return b.p || b.h || (b.list || []).join(" ") || ""; }).join(" ")
+        .split(/\s+/).filter(String).length;
+      const mins = document.createElement("span");
+      mins.className = "post-mins";
+      mins.textContent = Math.max(1, Math.round(words / 200)) + " min read";
+      meta.append(title, date, mins);
       if (shownTags.length) {
         const tags = document.createElement("span");
         tags.className = "post-tags";
@@ -4577,6 +4584,174 @@ function buildFeed() {
     });
 }
 
+/* ---------------- Skin and Coat School front page (Dec 19) ---------------- */
+// The page opens on a short front page: Start here (pinned posts), topic shelves, Most asked and the newest
+// posts. Tapping a topic, ALL POSTS or searching shows the matching posts as short rows. Shelves, topic
+// names and Most asked live in posts.js (TOPICS, ASKED).
+let feedTopic = null; // null = front page; "all" = every post; or a TOPICS key
+const TOPIC_ICONS = {
+  start: "M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z",
+  science: "M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z",
+  haircuts: "M6 6a2.5 2.5 0 1 0 0 .1M6 18a2.5 2.5 0 1 0 0 .1M8 7.5L20 18M8 16.5L20 6",
+  matting: "M3 8h18M5 8v9M9 8v9M13 8v9M17 8v9M21 8v9",
+  bathing: "M3 12h18v2a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zM6 12V6a2 2 0 0 1 4 0",
+  nails: "M8 9a2 2 0 1 0 0-.1M16 9a2 2 0 1 0 0-.1M5 14a2 2 0 1 0 0-.1M19 14a2 2 0 1 0 0-.1M8 19c0-3 2-5 4-5s4 2 4 5c0 1.5-2 1-4 1s-4 .5-4-1z",
+  itchy: "M12 7a4 4 0 0 1 4 4v4a4 4 0 0 1-8 0v-4a4 4 0 0 1 4-4zM12 7V4M8 12H4M16 12h4M8 16l-3 2M16 16l3 2",
+  products: "M9 3h6M10 3v4l-3 3v10h10V10l-3-3V3M7 14h10",
+  life: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z",
+  visit: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5",
+};
+function topicsList() { return typeof TOPICS !== "undefined" ? TOPICS : []; }
+function feedItem(title) {
+  return Array.prototype.find.call(document.querySelectorAll("#feed-list .post"), function (d) { return d.dataset.title === title; });
+}
+// Opens a post from the front page (it may be hidden in the list behind the front page).
+function openFromHub(title) {
+  const item = feedItem(title);
+  if (!item) return;
+  item.hidden = false;
+  openPost(item, true);
+}
+function topicIcon(key) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "topic-ico");
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", TOPIC_ICONS[key] || TOPIC_ICONS.start);
+  svg.appendChild(path);
+  return svg;
+}
+// A short row: small photo (or the paw), title, minutes. Used for Newest.
+function hubRow(post, kind) {
+  const say = function (text) { return forSide(text, kind); };
+  const row = document.createElement("button");
+  row.type = "button";
+  row.className = "hub-row";
+  const photo = bannerFor(post, kind);
+  const img = document.createElement("img");
+  img.alt = "";
+  img.src = photo ? photo.src : "images/icon-192.png";
+  if (!photo) img.className = "is-paw";
+  img.addEventListener("error", function () { img.src = "images/icon-192.png"; img.className = "is-paw"; }, { once: true });
+  const words = document.createElement("span");
+  const t = document.createElement("span");
+  t.className = "hub-row-title";
+  t.textContent = say(post.title);
+  const m = document.createElement("span");
+  m.className = "hub-row-meta";
+  m.textContent = niceDate(post.date);
+  words.append(t, m);
+  row.append(img, words);
+  row.addEventListener("click", function () { openFromHub(post.title); });
+  return row;
+}
+function renderHub() {
+  const kind = feedKind;
+  const say = function (text) { return forSide(text, kind); };
+  const forKind = POSTS.filter(function (p) { return postIsFor(p, kind); });
+
+  const start = document.getElementById("hub-start");
+  start.innerHTML = "";
+  forKind.filter(function (p) { return p.pinned; }).sort(function (a, b) { return a.pinned - b.pinned; })
+    .forEach(function (post) {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "hub-card";
+      const photo = bannerFor(post, kind);
+      const img = document.createElement("img");
+      img.alt = "";
+      img.src = photo ? photo.src : "images/icon-192.png";
+      if (!photo) img.className = "is-paw";
+      if (photo && photo.position) img.style.objectPosition = photo.position;
+      const t = document.createElement("span");
+      t.textContent = say(post.title);
+      card.append(img, t);
+      card.addEventListener("click", function () { openFromHub(post.title); });
+      start.appendChild(card);
+    });
+
+  const tiles = document.getElementById("hub-topics");
+  tiles.innerHTML = "";
+  topicsList().forEach(function (topic) {
+    const count = forKind.filter(function (p) { return (p.topics || []).indexOf(topic.key) !== -1; }).length;
+    if (!count) return;
+    const tile = document.createElement("button");
+    tile.type = "button";
+    tile.className = "hub-tile";
+    const top = document.createElement("span");
+    top.className = "hub-tile-top";
+    const n = document.createElement("span");
+    n.className = "hub-tile-count";
+    n.textContent = count;
+    n.setAttribute("aria-label", count + (count === 1 ? " post" : " posts"));
+    top.append(topicIcon(topic.key), n);
+    const name = document.createElement("span");
+    name.className = "hub-tile-name";
+    name.textContent = topic.name;
+    tile.append(top, name);
+    tile.addEventListener("click", function () { showTopic(topic.key, true); });
+    tiles.appendChild(tile);
+  });
+
+  const asked = document.getElementById("hub-asked");
+  asked.innerHTML = "";
+  (typeof ASKED !== "undefined" ? ASKED : []).forEach(function (a) {
+    const post = POSTS.find(function (p) { return p.title === a.post; });
+    if (!post || !postIsFor(post, kind)) return;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "hub-q";
+    b.textContent = say(a.q);
+    b.addEventListener("click", function () { openFromHub(post.title); });
+    asked.appendChild(b);
+  });
+
+  const fresh = document.getElementById("hub-new");
+  fresh.innerHTML = "";
+  forKind.filter(function (p) { return !p.pinned && !p.low && p.topics && p.topics.length; })
+    .sort(function (a, b) { return b.date.localeCompare(a.date); })
+    .slice(0, 3)
+    .forEach(function (post) { fresh.appendChild(hubRow(post, kind)); });
+
+  const gallery = POSTS.find(function (p) { return !p.topics && p.title === "Photo gallery"; });
+  document.getElementById("hub-gallery").hidden = !gallery;
+}
+// Shows the front page, one topic ("all" = every post), or (with a search typed) the results.
+function applyFeedView() {
+  const screen = document.getElementById("screen-feed");
+  const searching = document.getElementById("feed-search").value.trim() !== "";
+  const hub = !searching && !feedTopic;
+  screen.classList.toggle("hub", hub);
+  const head = document.getElementById("feed-head");
+  head.hidden = hub;
+  const topic = topicsList().find(function (t) { return t.key === feedTopic; });
+  document.getElementById("feed-head-title").textContent =
+    searching ? "Search results" : topic ? topic.name : "All posts";
+  document.getElementById("feed-head-about").textContent = searching || !topic ? "" : forSide(topic.about, feedKind);
+  document.getElementById("feed-head-about").hidden = searching || !topic;
+}
+function showTopic(key, addToHistory) {
+  feedTopic = key;
+  document.getElementById("feed-search").value = "";
+  filterFeed();
+  if (addToHistory) history.pushState({ topic: key }, "", location.href);
+  window.scrollTo(0, 0);
+}
+function showHub() {
+  feedTopic = null;
+  document.getElementById("feed-search").value = "";
+  filterFeed();
+}
+document.getElementById("hub-all").addEventListener("click", function () { showTopic("all", true); });
+document.getElementById("hub-gallery").addEventListener("click", function () { openFromHub("Photo gallery"); });
+document.getElementById("feed-topics-back").addEventListener("click", function () {
+  if (history.state && history.state.topic) { history.back(); return; }
+  showHub();
+  window.scrollTo(0, 0);
+});
+
 /* ---------------- One post, full page ---------------- */
 // Tap a post in the list: it fills the page. Back (the button or the phone's own) returns to the list
 // at the same spot.
@@ -4603,7 +4778,13 @@ function closePost() {
 window.addEventListener("popstate", function (event) {
   if (currentScreenId() !== "screen-feed") return;
   const want = event.state && event.state.post;
-  if (!want) { closePost(); return; }
+  if (!want) {
+    closePost();
+    // Back to the topic it came from, or to the front page (a typed search stays as it is).
+    const topic = (event.state && event.state.topic) || null;
+    if (topic !== feedTopic) { feedTopic = topic; filterFeed(); window.scrollTo(0, 0); }
+    return;
+  }
   const item = Array.prototype.find.call(document.querySelectorAll("#feed-list .post"), function (d) { return d.dataset.title === want; });
   if (item) openPost(item, false);
 });
@@ -4720,7 +4901,9 @@ function filterFeed() {
       if (hits(head, t)) score += 3; // title matches count most
       if (hits(text, [t[0]])) score += 1; // the exact word typed counts more than a similar word
     });
-    const kindOk = kind === "all" || item.dataset[kind] === "1";
+    const topicOk = !feedTopic || feedTopic === "all" || terms.length > 0 ||
+      (" " + item.dataset.topics + " ").indexOf(" " + feedTopic + " ") !== -1;
+    const kindOk = (kind === "all" || item.dataset[kind] === "1") && topicOk;
     return { item: item, matched: matched, score: score, kindOk: kindOk };
   });
   // Posts matching every word if there are any; otherwise posts matching some of the words.
@@ -4737,12 +4920,14 @@ function filterFeed() {
       : a.item.dataset.order - b.item.dataset.order;
   }).forEach(function (x) { feed.appendChild(x.item); });
   document.getElementById("feed-none").hidden = shown > 0;
+  applyFeedView();
 }
 document.getElementById("feed-search").addEventListener("input", filterFeed);
 document.querySelectorAll('input[name="feed-kind"]').forEach(function (r) {
   r.addEventListener("change", function () {
     feedKind = r.value; // DOGS / CATS: rebuild every post in that side's words and photos
     buildFeed();
+    renderHub();
     filterFeed();
   });
 });
@@ -4755,7 +4940,8 @@ function postExists(title) {
 function openPostByTitle(title) {
   if (!postExists(title)) return;
   const all = document.querySelector('input[name="feed-kind"][value="all"]');
-  if (feedKind !== "all" && all) { all.checked = true; feedKind = "all"; buildFeed(); }
+  if (feedKind !== "all" && all) { all.checked = true; feedKind = "all"; buildFeed(); renderHub(); }
+  feedTopic = null;
   document.getElementById("feed-search").value = "";
   filterFeed();
   goTo("screen-feed");
@@ -4826,6 +5012,8 @@ function unlockSite() {
 
 setUpCombos();
 buildFeed();
+renderHub();
+filterFeed();
 setUpAboutTabs();
 buildAboutPosts();
 hideMissingPostLinks();

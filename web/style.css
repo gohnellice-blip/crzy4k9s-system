@@ -2860,3 +2860,100 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .fund-list li { margin: 4px 0; }
 .fund-chips { margin: 10px 0 6px; }
 .fund-other { width: 100%; box-sizing: border-box; margin: 4px 0 8px; padding: 10px 12px; border: 2px solid var(--black); border-radius: 12px; font: inherit; }
+
+/* ---------- Skin and Coat School front page (Dec 19) ---------- */
+.feed-intro {
+  margin: 0 0 1rem;
+  padding: 1rem 1.1rem;
+  background: var(--red);
+  color: var(--white);
+  border: 3px solid var(--black);
+  border-radius: 18px;
+  box-shadow: 5px 5px 0 var(--black);
+}
+.feed-intro h2 { margin: 0; color: var(--white); font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.75rem; line-height: 1.1; }
+.feed-intro p { margin: 0.6rem 0 0; font-size: 1rem; line-height: 1.4; }
+.feed-intro .feed-intro-how { font-size: 0.88rem; }
+#screen-feed:not(.hub) .feed-intro,
+#screen-feed.reading .feed-intro,
+#screen-feed.reading #feed-head { display: none; }
+
+.feed-hub { display: none; width: 100%; max-width: 560px; min-width: 0; }
+.feed-intro, .feed-head { width: 100%; max-width: 560px; box-sizing: border-box; }
+#screen-feed.hub:not(.reading) .feed-hub { display: block; }
+#screen-feed.hub:not(.reading) #feed-list,
+#screen-feed.hub:not(.reading) .feed-back { display: none; }
+
+.hub-head { margin: 1.4rem 0 0.7rem; font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.3rem; font-weight: 700; }
+.feed-hub > .hub-head:first-child { margin-top: 0.4rem; }
+
+.hub-start { display: flex; gap: 12px; overflow-x: auto; padding: 0 6px 10px 0; scroll-snap-type: x mandatory; }
+.hub-card {
+  flex: 0 0 150px; scroll-snap-align: start; display: flex; flex-direction: column; padding: 0; text-align: left;
+  border: 3px solid var(--black); border-radius: 14px; box-shadow: 4px 4px 0 var(--black); background: var(--white);
+  overflow: hidden; cursor: pointer; font: inherit; color: var(--black);
+}
+.hub-card img { width: 100%; height: 92px; object-fit: cover; display: block; border-bottom: 3px solid var(--red); }
+.hub-card img.is-paw, .hub-row img.is-paw { object-fit: contain; background: var(--white); padding: 14px; box-sizing: border-box; }
+.hub-card span { padding: 0.5rem 0.65rem 0.65rem; font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 600; font-size: 0.9rem; line-height: 1.2; }
+
+.hub-topics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 700px) { .hub-topics { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.hub-tile {
+  min-height: 80px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 10px;
+  text-align: left; border: 3px solid var(--black); border-radius: 14px; box-shadow: 4px 4px 0 var(--black);
+  background: var(--white); color: var(--black); cursor: pointer; font: inherit;
+}
+.hub-tile:hover, .hub-card:hover, .hub-row:hover { border-color: var(--red); }
+.hub-tile:focus-visible, .hub-card:focus-visible, .hub-row:focus-visible, .hub-q:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+.hub-tile-top { display: flex; align-items: center; justify-content: space-between; }
+.topic-ico { width: 26px; height: 26px; fill: none; stroke: var(--red); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.hub-tile-count { min-width: 1.4em; padding: 1px 8px; border-radius: 999px; background: var(--black); color: var(--white); font-size: 0.78rem; font-weight: 700; text-align: center; }
+.hub-tile-name { font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 600; font-size: 0.98rem; line-height: 1.15; }
+
+.hub-asked { display: flex; flex-direction: column; }
+.hub-q {
+  min-height: 50px; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0.4rem 0;
+  border: 0; border-bottom: 2px solid #eeeeee; background: none; color: var(--black); font: inherit; font-weight: 600;
+  font-size: 1rem; text-align: left; cursor: pointer;
+}
+.hub-q::after { content: "›"; color: var(--red); font-size: 1.5rem; line-height: 1; }
+
+.hub-new { display: flex; flex-direction: column; gap: 10px; }
+.hub-row {
+  display: flex; gap: 12px; align-items: center; padding: 8px; text-align: left; cursor: pointer; font: inherit;
+  border: 2px solid var(--black); border-radius: 12px; background: var(--white); color: var(--black);
+}
+.hub-row img { width: 64px; height: 64px; flex: 0 0 64px; object-fit: cover; border-radius: 8px; }
+.hub-row > span { display: flex; flex-direction: column; gap: 3px; }
+.hub-row-title { font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 600; font-size: 1rem; line-height: 1.2; }
+.hub-row-meta { color: #555555; font-size: 0.82rem; }
+
+.hub-all { margin-top: 1.4rem; background: var(--black); border-color: var(--black); }
+.hub-all:hover { background: #333333; border-color: #333333; }
+.hub-gallery {
+  display: block; width: 100%; margin-top: 0.75rem; padding: 0.85rem 1.5rem; border: 2px solid var(--red); border-radius: 999px;
+  background: var(--white); color: var(--red); font: inherit; font-weight: 700; letter-spacing: 0.03em; cursor: pointer;
+}
+
+/* One topic / all posts / search results */
+.feed-head { margin: 0 0 1rem; }
+.feed-topics-back { min-height: 44px; padding: 0; border: 0; background: none; color: var(--red); font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer; }
+.feed-head h3 { margin: 0.2rem 0 0; font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.6rem; line-height: 1.1; }
+.feed-head p { margin: 0.4rem 0 0; color: #333333; line-height: 1.45; }
+
+/* The list as short rows (small photo, title, minutes); a post opened to read keeps its big banner */
+.post-mins { display: none; color: #555555; font-size: 0.82rem; }
+#screen-feed:not(.reading) .post { border-radius: 12px; box-shadow: none; }
+#screen-feed:not(.reading) .post summary { display: flex; flex-direction: row; align-items: center; text-align: left; gap: 12px; padding: 8px; cursor: pointer; }
+#screen-feed:not(.reading) .post-banner,
+#screen-feed:not(.reading) .post-banner.has-photo,
+#screen-feed:not(.reading) .post-banner.has-photo.full,
+#screen-feed:not(.reading) .post-banner.has-photo.tall { flex: 0 0 72px; width: 72px; height: 72px; border-bottom: 0; border-radius: 8px; overflow: hidden; background-size: 60px 43px; }
+#screen-feed:not(.reading) .post-banner.has-photo img { width: 72px; height: 72px; object-fit: cover; }
+#screen-feed:not(.reading) .post-paw { width: 40px; height: 40px; border-width: 2px; box-shadow: 0 0 0 2px var(--black); }
+#screen-feed:not(.reading) .post-meta { padding: 0; gap: 3px; }
+#screen-feed:not(.reading) .post-title { font-size: 1.05rem; }
+#screen-feed:not(.reading) .post-date,
+#screen-feed:not(.reading) .post-tags { display: none; }
+#screen-feed:not(.reading) .post-mins { display: block; }
