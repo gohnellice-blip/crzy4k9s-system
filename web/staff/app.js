@@ -9,6 +9,15 @@ if (SUPABASE_KEY.startsWith('PASTE')) {
   throw new Error('Supabase key missing');
 }
 const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+// Two people saving the same time at the same moment: the database keeps one and refuses the other.
+// Say so in plain words instead of showing the raw database error (break-it testing, Dec 18).
+{
+  const rawRpc = db.rpc.bind(db);
+  db.rpc = (fn, args, opts) => rawRpc(fn, args, opts).then((r) => {
+    if (r && r.error && r.error.code === '23P01') r.error.message = 'That time was just taken for that groomer. Nothing was saved. Refresh and pick another time.';
+    return r;
+  });
+}
 const TZ = 'America/Toronto';
 const $ = (id) => document.getElementById(id);
 
@@ -2424,6 +2433,10 @@ function editControls(a, pets, opts = {}) {
         // A tip bigger than what was paid over the bill asks first; staff can always say yes (Ellice, Dec 18).
         if (pay.tip > 0 && !gwOn.checked && pay.tip > pay.amount + gc.used() - billNow() + 0.004
             && !await ask('The tip (' + money(pay.tip) + ') is more than what was paid over the bill (' + money(billNow()) + ').\n\nOK = save the tip as typed. Cancel = fix the amount paid.')) return;
+        // A slip of the finger (1130 for 113.00) would be saved as a huge tip without a word. Ask first; staff can always say yes.
+        const overBill = Math.round((pay.amount + gc.used() - billNow()) * 100) / 100;
+        if (pay.tip === undefined && !gwOn.checked && overBill > Math.max(50, billNow() * 0.5)
+            && !await ask('That is ' + money(overBill) + ' more than the ' + money(billNow()) + ' bill. With no tip typed, it is saved as the tip.\n\nOK = save it as the tip. Cancel = fix the amount paid.')) return;
         const pays = [gc.payment(), pay.amount > 0 || pay.tip > 0 || !gc.used() ? pay : null].filter(Boolean);   // card covers it all: no $0 payment
         const args = { p_appointment: a.id, p_payments: pays, p_fees: feeTicks.filter((t) => t.c.checked).map((t) => t.f.id) };
         if (gwOn.checked) {
