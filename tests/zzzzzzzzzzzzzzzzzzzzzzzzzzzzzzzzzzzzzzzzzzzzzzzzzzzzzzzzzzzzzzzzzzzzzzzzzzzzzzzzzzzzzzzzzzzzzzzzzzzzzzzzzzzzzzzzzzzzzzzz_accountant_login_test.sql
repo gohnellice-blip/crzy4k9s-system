@@ -35,13 +35,32 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
 set role authenticated;
 select public.close_with_payment('30000000-0000-0000-0000-000000ac0b01', '[{"amount": 120, "method": "debit"}]');
 select public.staff_sell_gift_card(50, '10000000-0000-0000-0000-000000ac0a01', null, 'TEST friend', '[{"amount": 50, "method": "cash"}]');
-select pg_temp.refused('a login that does not exist yet is refused', $$select public.staff_set_accountant('nobody@example.ca')$$);
+select pg_temp.refused('a non-email is refused', $$select public.staff_set_accountant('not an email')$$);
+delete from acct_r;
+insert into acct_r select public.staff_set_accountant('Waiting@Example.ca');
+select pg_temp.check('an email with no login yet is kept, waiting for her first sign-in',
+  (select r->>'waiting' from acct_r) = 'waiting@example.ca' and (select r->>'email' from acct_r) is null);
+reset role;
+insert into auth.users (id, email) values ('7e570000-0000-0000-0000-0000000ac0f3', 'waiting@example.ca');
+select pg_temp.check('not linked until the emailed code is confirmed',
+  not exists (select 1 from public.staff where id = '7e570000-0000-0000-0000-0000000ac0f3'));
+update auth.users set email_confirmed_at = now() where id = '7e570000-0000-0000-0000-0000000ac0f3';
+select pg_temp.check('her first sign-in with an emailed code links her as the accountant',
+  exists (select 1 from public.staff where id = '7e570000-0000-0000-0000-0000000ac0f3' and role = 'accountant' and not active));
+insert into auth.users (id, email, email_confirmed_at) values ('7e570000-0000-0000-0000-0000000ac0f4', 'stranger@example.ca', now());
+select pg_temp.check('any other new login is not linked',
+  not exists (select 1 from public.staff where id = '7e570000-0000-0000-0000-0000000ac0f4'));
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+set role authenticated;
+delete from acct_r;
 select pg_temp.refused('a staff login cannot be turned into the accountant',
   $$select public.staff_set_accountant((select email from auth.users where id = '00000000-0000-0000-0000-00000000000e'))$$);
 insert into acct_r select public.staff_set_accountant('  books@example.ca ');
-select pg_temp.check('staff link the accountant login (email in any case)',
-  (select r->>'email' from acct_r) = 'Books@Example.ca' and (select (r->>'names')::boolean from acct_r) = false);
+select pg_temp.check('staff link an existing login straight away (email in any case); names on by default',
+  (select r->>'email' from acct_r) = 'Books@Example.ca' and (select (r->>'names')::boolean from acct_r) = true);
 reset role;
+select pg_temp.check('linking a new email replaces the waiting one (one accountant at a time)',
+  not exists (select 1 from public.staff where id = '7e570000-0000-0000-0000-0000000ac0f3'));
 select pg_temp.check('the accountant row is look-only: not active, not bookable, called Accountant',
   exists (select 1 from public.staff where id = '7e570000-0000-0000-0000-0000000ac0f1' and role = 'accountant' and not active and display_name = 'Accountant'));
 select pg_temp.check('the accountant has no services or hours',
@@ -68,9 +87,10 @@ select pg_temp.refused('accountant cannot sell a product', $$select public.staff
 delete from acct_r;
 insert into acct_r select public.staff_money_report(private.local_date(now()) - 1, private.local_date(now()) + 1);
 select pg_temp.check('accountant can open Reports', (select r ? 'sales' from acct_r));
-select pg_temp.check('accountant: client names hidden by default', (select (r->>'names_hidden')::boolean from acct_r)
-  and not exists (select 1 from acct_r, jsonb_array_elements(r->'payments') p where p->>'client' is not null));
-select pg_temp.check('accountant: each payment has a reference instead',
+select pg_temp.check('accountant: client and pet names shown by default',
+  not (select (r->>'names_hidden')::boolean from acct_r)
+  and exists (select 1 from acct_r, jsonb_array_elements(r->'payments') p where p->>'client' = 'TEST Ledgerkeeper' and p->>'pets' = 'TEST Abacus'));
+select pg_temp.check('accountant: each payment also has a reference',
   exists (select 1 from acct_r, jsonb_array_elements(r->'payments') p where p->>'client_ref' = 'C-100000'));
 select pg_temp.check('accountant: gift card codes show only the last 4',
   exists (select 1 from acct_r, jsonb_array_elements(r->'payments') p where p->>'gift_card' like '…____')
@@ -79,16 +99,26 @@ select pg_temp.check('accountant: no phone, email or address anywhere in the rep
   (select r::text not like '%905-555-7001%' and r::text not like '%acct@x.ca%' and r::text not like '%Main St%' from acct_r));
 select pg_temp.check('period end: the gift card with money left is listed (code shortened)',
   exists (select 1 from acct_r, jsonb_array_elements(r->'period_end'->'gift_cards') g where (g->>'balance')::numeric = 50 and g->>'card' like '…____'));
-select pg_temp.check('period end: the open fee is listed by reference',
+select pg_temp.check('period end: the open fee is listed with reference and name',
   exists (select 1 from acct_r, jsonb_array_elements(r->'period_end'->'owing') o
-           where o->>'client_ref' = 'C-100000' and (o->>'amount')::numeric = 22.60));
-select pg_temp.check('goodwill visit list is there (no names)', (select jsonb_typeof(r->'goodwill'->'visits') = 'array' from acct_r));
+           where o->>'client_ref' = 'C-100000' and o->>'client' = 'TEST Ledgerkeeper' and (o->>'amount')::numeric = 22.60));
+select pg_temp.check('goodwill visit list is there', (select jsonb_typeof(r->'goodwill'->'visits') = 'array' from acct_r));
 
--- ---------- Ellice switches names on, then removes the login ----------
+-- ---------- Ellice switches names off, then on, then removes the login ----------
 reset role;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
 set role authenticated;
-insert into public.app_settings (key, value) values ('accountant_sees_names', 'true') on conflict (key) do update set value = excluded.value;
+insert into public.app_settings (key, value) values ('accountant_sees_names', 'false') on conflict (key) do update set value = excluded.value;
+set request.jwt.claim.sub = '7e570000-0000-0000-0000-0000000ac0f1';
+delete from acct_r;
+insert into acct_r select public.staff_money_report(private.local_date(now()) - 1, private.local_date(now()) + 1);
+select pg_temp.check('names switched off: no client or pet names, references only',
+  (select (r->>'names_hidden')::boolean from acct_r)
+  and not exists (select 1 from acct_r, jsonb_array_elements(r->'payments') p where p->>'client' is not null or p->>'pets' is not null)
+  and exists (select 1 from acct_r, jsonb_array_elements(r->'payments') p where p->>'client_ref' = 'C-100000')
+  and not exists (select 1 from acct_r, jsonb_array_elements(r->'period_end'->'owing') o where o->>'client' is not null));
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+update public.app_settings set value = 'true' where key = 'accountant_sees_names';
 set request.jwt.claim.sub = '7e570000-0000-0000-0000-0000000ac0f1';
 delete from acct_r;
 insert into acct_r select public.staff_money_report(private.local_date(now()) - 1, private.local_date(now()) + 1);
@@ -109,9 +139,9 @@ select pg_temp.check('linking another login replaces the first (one accountant a
   (select r->>'email' from acct_r) = 'second@example.ca');
 delete from acct_r;
 insert into acct_r select public.staff_remove_accountant();
-select pg_temp.check('remove: no accountant login left', (select r->>'email' from acct_r) is null);
+select pg_temp.check('remove: no accountant login left, nothing waiting', (select r->>'email' is null and r->>'waiting' is null from acct_r));
 set request.jwt.claim.sub = '7e570000-0000-0000-0000-0000000ac0f2';
 select pg_temp.refused('a removed accountant cannot open Reports',
   $$select public.staff_money_report(private.local_date(now()) - 1, private.local_date(now()) + 1)$$);
 reset role;
-delete from public.app_settings where key = 'accountant_sees_names';
+delete from public.app_settings where key in ('accountant_sees_names', 'accountant_email');

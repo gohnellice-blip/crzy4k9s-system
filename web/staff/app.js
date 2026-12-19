@@ -95,6 +95,29 @@ $('login-form').addEventListener('submit', async (e) => {
   if (error) { $('login-error').textContent = 'That email and password did not match. Try again.'; $('login-error').hidden = false; return; }
   await enter();
 });
+// Sign in with a code emailed to you (Dec 19): no password needed. Same codes as the client site.
+// The accountant signs in this way; staff can too. A new email only gets in if staff set it up (the database decides).
+let codeEmail = '';
+$('email-code').addEventListener('click', async () => {
+  const email = $('email').value.trim().toLowerCase();
+  $('login-error').hidden = true;
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $('login-error').textContent = 'Type your email first.'; $('login-error').hidden = false; return; }
+  $('email-code').disabled = true;
+  const { error } = await db.auth.signInWithOtp({ email, options: { shouldCreateUser: true } });
+  $('email-code').disabled = false;
+  if (error) { $('login-error').textContent = 'The code could not be sent (' + error.message + '). Wait a minute and try again.'; $('login-error').hidden = false; return; }
+  codeEmail = email;
+  $('code-form').hidden = false; $('login-code').focus();
+  $('code-sent').textContent = 'We emailed a code to ' + email + '. Type it here. Use the newest email if you asked twice.';
+});
+$('code-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('login-error').hidden = true;
+  const token = $('login-code').value.replace(/\D/g, '');
+  const { error } = await db.auth.verifyOtp({ email: codeEmail, token, type: 'email' });
+  if (error) { $('login-error').textContent = 'That code did not work. Check the newest email, or tap Email me a sign-in code again.'; $('login-error').hidden = false; return; }
+  await enter();
+});
 $('sign-out').addEventListener('click', async () => { await db.auth.signOut(); me = null; show('login'); });
 
 async function enter() {
@@ -3487,7 +3510,7 @@ $('open-orders').addEventListener('click', () => openProductOrders());
 const METHOD_WORD = { debit: 'Debit', visa: 'Visa', mastercard: 'Mastercard', cash: 'Cash', etransfer: 'e-Transfer', gift_card: 'Gift card', credit: 'Credit (before Visa/Mastercard)', other: 'Other' };
 const KIND_WORD = { groom: 'Grooms', bath_tidy: 'Baths and tidies', nails: 'Nails', program: 'Monthly program', add_on: 'Add-ons', consult: 'Consults', retail: 'Products', other: 'DaySmart or other' };
 const fill = (node, ...kids) => node.replaceChildren(...kids.filter((k) => k != null));
-const rep = { range: 'month', tab: 'summary', from: null, to: null, data: null, names: false };  // names: client names in the Accountant pack (off = references)
+const rep = { range: 'month', tab: 'summary', from: null, to: null, data: null, names: true };  // names: client and pet names in the Accountant pack (off = references only)
 const isoDay = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
 function reportRange(range) {
   const today = isoDay(new Date()), [y, m] = today.split('-').map(Number);
@@ -3524,8 +3547,7 @@ async function drawReports() {
   const tabs = el('div', { class: 'rep-tabs' }, ...[['summary', 'Summary'], ['days', 'By day'], ['payments', 'Payments'], ['export', 'Download']].map(([k, label]) =>
     el('button', { class: rep.tab === k ? 'on' : '', onclick: () => { rep.tab = k; drawReportBody(); } }, label)));
   const body = el('div', { id: 'rep-body' }, el('p', { class: 'muted' }, 'Adding up…'));
-  const acctBar = isAcct() ? el('div', { class: 'acct-bar' }, el('span', {}, 'Look only. ' + (me.display_name || 'Accountant') + ' · client names are '
-    + 'shown as reference numbers unless the salon turns names on.'), el('button', { class: 'link', onclick: async () => { await db.auth.signOut(); location.reload(); } }, 'Sign out')) : null;
+  const acctBar = isAcct() ? el('div', { class: 'acct-bar' }, el('span', {}, 'Look only. Pick the dates, then Download for the Accountant pack.'), el('button', { class: 'link', onclick: async () => { await db.auth.signOut(); location.reload(); } }, 'Sign out')) : null;
   fill(box, acctBar, chips, custom, el('p', { class: 'muted rep-range' }, rangeLabel(f, t)), tabs, body);
   const { data, error } = await db.rpc('staff_money_report', { p_from: f, p_to: t });
   if (rep.from !== f || rep.to !== t) return;                    // a newer range was picked meanwhile
@@ -3598,21 +3620,21 @@ function drawReportBody() {
   } else if (rep.tab === 'payments') {
     fill(body, el('p', { class: 'line' }, d.payments.length + ' payments, newest first. Tap one to open the visit.'),
       ...d.payments.map((p) => el('div', { class: 'rep-pay-wrap' }, el('button', { class: 'rep-pay' + (p.what === 'refund' ? ' refund' : ''), onclick: p.appointment_id && !isAcct() ? () => openDetail(p.appointment_id) : null },
-        el('span', { class: 'rep-pay-top' }, el('strong', {}, (p.client || p.client_ref || 'Client') + (p.groomer ? ' · ' + p.groomer : '')), el('strong', {}, smoney(p.amount))),
+        el('span', { class: 'rep-pay-top' }, el('strong', {}, (p.client || p.client_ref || 'Client') + (p.pets ? ' (' + p.pets + ')' : '') + (p.groomer ? ' · ' + p.groomer : '')), el('strong', {}, smoney(p.amount))),
         el('span', { class: 'rep-pay-sub' }, [new Date(p.at).toLocaleString('en-CA', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
           (METHOD_WORD[p.method] || p.method) + (p.method === 'gift_card' && p.gift_card ? ' ' + p.gift_card : ''), p.what === 'visit' ? null : payWhat(p),
           n(p.services) ? 'services ' + smoney(p.services) : null, n(p.products) ? 'products ' + smoney(p.products) : null,
           n(p.fees) && p.what === 'visit' ? 'fees ' + money(p.fees) : null, 'HST ' + smoney(p.hst), n(p.tip) ? 'tip ' + smoney(p.tip) : null,
           n(p.refunded) ? 'refunded ' + money(p.refunded) : null].filter(Boolean).join(' · '))), refundAction(p))));
   } else {
-    const namesSeg = isAcct() ? null : el('div', { class: 'seg' }, ...[[false, 'Reference numbers'], [true, 'Client names']].map(([v, t]) =>
+    const namesSeg = isAcct() ? null : el('div', { class: 'seg' }, ...[[true, 'Client and pet names'], [false, 'Reference numbers only']].map(([v, t]) =>
       el('button', { class: v === rep.names ? 'on' : '', onclick: () => { rep.names = v; drawReportBody(); } }, t)));
     fill(body, el('p', { class: 'line' }, 'Each file covers ' + rangeLabel(rep.from, rep.to) + '. CSV files open in Excel, Google Sheets or QuickBooks.'),
       el('section', { class: 'rep-card' }, el('h3', {}, '📦 Accountant pack'),
         el('p', { class: 'line' }, 'One file with everything for these dates: summary, every payment, month by month, refunds, gift cards still owed, '
           + 'what clients still owed at the end, goodwill visits, and a read-me that explains each one. Pick Last month, Last quarter or Last year above.'),
         namesSeg ? el('p', { class: 'mini-label' }, 'Clients show as') : null, namesSeg,
-        el('p', { class: 'line' }, 'Never in the pack: phone numbers, emails, addresses, pets or notes.'),
+        el('p', { class: 'line' }, 'Never in the pack: phone numbers, emails, addresses or notes.'),
         el('button', { class: 'primary', onclick: repPack }, 'Download the Accountant pack (.zip)')),
       el('button', { class: 'rep-dl', onclick: () => repDownload('summary') }, el('strong', {}, 'Summary for the accountant'), el('small', {}, 'Sales, HST, tips, payment types, by groomer, fees (CSV)')),
       el('button', { class: 'rep-dl', onclick: () => repDownload('payments') }, el('strong', {}, 'Every payment'), el('small', {}, 'Date, client, groomer, services, products, fees, HST, tip, type (CSV)')),
@@ -3707,9 +3729,9 @@ function repSummaryRows() {
 }
 // names: true = client names (staff downloads, or when switched on); false = references only (C-xxxxxx).
 function repPaymentRows(names) {
-  return [['Date', 'Time', 'Visit date', 'Client ref', ...(names ? ['Client'] : []), 'Groomer', 'What', 'Payment type', 'Services', 'Products', 'Fees (HST incl.)', 'HST', 'Tip', 'Tip typed', 'Amount paid', 'Gift card'],
+  return [['Date', 'Time', 'Visit date', 'Client ref', ...(names ? ['Client', 'Pets'] : []), 'Groomer', 'What', 'Payment type', 'Services', 'Products', 'Fees (HST incl.)', 'HST', 'Tip', 'Tip typed', 'Amount paid', 'Gift card'],
     ...rep.data.payments.map((p) => { const at = new Date(p.at); return [isoDay(at), at.toLocaleTimeString('en-CA', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }),
-      p.visit_at ? isoDay(new Date(p.visit_at)) : '', p.client_ref || '', ...(names ? [p.client || ''] : []), p.groomer || '', payWhat(p),
+      p.visit_at ? isoDay(new Date(p.visit_at)) : '', p.client_ref || '', ...(names ? [p.client || '', p.pets || ''] : []), p.groomer || '', payWhat(p),
       METHOD_WORD[p.method] || p.method, csvAmt(p.services), csvAmt(p.products), csvAmt(p.fees), csvAmt(p.hst), csvAmt(p.tip), p.tip_typed ? 'yes' : 'no', csvAmt(p.amount), p.gift_card || '']; })];
 }
 const toCsv = (rows) => '\ufeff' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
@@ -3747,10 +3769,10 @@ function repPack() {
     ['4-refunds.csv', toCsv(refundRows)],
     ['5-gift-cards-owed-' + rep.to + '.csv', toCsv([['Card (last 4)', 'Sold on', 'Card amount', 'Still on the card at ' + rep.to],
       ...(pe.gift_cards || []).map((g) => [g.card, g.sold_on, csvAmt(g.amount), csvAmt(g.balance)])])],
-    ['6-clients-owed-us-' + rep.to + '.csv', toCsv([['Client ref', 'What', 'Amount (HST included)', 'Owed since'],
-      ...(pe.owing || []).map((o) => [o.client_ref, o.kind === 'other' ? 'Unpaid part of a visit, or other' : FEE_WORD[o.kind] || o.kind, csvAmt(o.amount), o.since])])],
-    ['7-goodwill-visits.csv', toCsv([['Visit date', 'Reason', 'Full value (before HST)', 'Client paid (before HST)', 'Value given', 'Minutes'],
-      ...((d.goodwill && d.goodwill.visits) || []).map((g) => [g.day, GOODWILL_WORD[g.reason] || g.reason, csvAmt(g.full_value), csvAmt(g.charged), csvAmt(g.given), g.minutes])])]];
+    ['6-clients-owed-us-' + rep.to + '.csv', toCsv([['Client ref', ...(names ? ['Client'] : []), 'What', 'Amount (HST included)', 'Owed since'],
+      ...(pe.owing || []).map((o) => [o.client_ref, ...(names ? [o.client || ''] : []), o.kind === 'other' ? 'Unpaid part of a visit, or other' : FEE_WORD[o.kind] || o.kind, csvAmt(o.amount), o.since])])],
+    ['7-goodwill-visits.csv', toCsv([['Visit date', 'Client ref', ...(names ? ['Client', 'Pets'] : []), 'Reason', 'Full value (before HST)', 'Client paid (before HST)', 'Value given', 'Minutes'],
+      ...((d.goodwill && d.goodwill.visits) || []).map((g) => [g.day, g.client_ref || '', ...(names ? [g.client || '', g.pets || ''] : []), GOODWILL_WORD[g.reason] || g.reason, csvAmt(g.full_value), csvAmt(g.charged), csvAmt(g.given), g.minutes])])]];
   saveBlob(zipFiles(files), 'crzy4k9s-accountant-pack-' + rep.from + '-to-' + rep.to + '.zip');
 }
 function packReadme(names) {
@@ -3763,8 +3785,8 @@ function packReadme(names) {
     '- Tips: typed at cash out, or worked out as paid minus the bill. Shown apart from sales.',
     '- Gift cards: selling one is money in, not a sale, no HST. The visit or product paid with it is the sale (with HST) on the day it is used.',
     '- Goodwill: visits given free or reduced. Full value is the regular price; value given = full value minus what the client paid, before HST. Counted by visit date.',
-    '- ' + (names ? 'Clients are shown by name and reference.' : 'Clients are shown by reference only (C- and 6 characters). The salon can look any reference up.'),
-    '- Never in this pack: phone numbers, emails, addresses, pets or notes.', '',
+    '- ' + (names ? 'Clients are shown by name, with their pets and a reference number (C- and 6 characters).' : 'Clients are shown by reference only (C- and 6 characters). The salon can look any reference up.'),
+    '- Never in this pack: phone numbers, emails, addresses or notes.', '',
     'Files',
     '1-summary.csv: totals for the dates: sales, HST, tips, refunds, gift cards, payment types, by groomer, fees, goodwill.',
     '2-every-payment.csv: one line per payment or refund (refunds are negative).',
@@ -3772,7 +3794,7 @@ function packReadme(names) {
     '4-refunds.csv: refunds only.',
     '5-gift-cards-owed: gift cards with money still on them at the end of the last day (money owed to clients).',
     '6-clients-owed-us: fees and unpaid parts of visits still owed to the salon at the end of the last day.',
-    '7-goodwill-visits.csv: each goodwill visit (no names).', '',
+    '7-goodwill-visits.csv: each goodwill visit.', '',
     'Card payments are recorded by type (Debit, Visa, Mastercard) but are not yet matched to TD batch reports.',
     'Expenses, product purchases and bank records are not in this system.'].join('\r\n');
 }
@@ -4599,23 +4621,27 @@ async function showSettings() {
     el('section', { class: 'd-box' }, acctBox),
     el('p', { class: 'line' }, 'Texting on/off and test mode are at the top of Texts.'));
 }
-// Accountant login (SH-30): link the login made in Supabase, remove it, and choose whether she sees client names.
+// Accountant login (SH-30): type her email (she signs in with an emailed code, no password), remove it, names on/off.
 async function accountantControl() {
   const wrap = el('div', {});
   const draw = (st, msg) => {
-    const names = !!st?.names;
-    const seg = el('div', { class: 'seg' }, ...[[false, 'Reference numbers'], [true, 'Client names']].map(([v, t]) => el('button', { class: v === names ? 'on' : '', onclick: async () => {
+    const names = st?.names !== false;
+    const seg = el('div', { class: 'seg' }, ...[[true, 'Client and pet names'], [false, 'Reference numbers only']].map(([v, t]) => el('button', { class: v === names ? 'on' : '', onclick: async () => {
       const { error } = await db.from('app_settings').upsert({ key: 'accountant_sees_names', value: v });
       if (error) { toast(error.message); return; }
       draw({ ...st, names: v });
     } }, t)));
-    const email = el('input', { type: 'email', placeholder: 'Her login email', autocomplete: 'off' });
+    const email = el('input', { type: 'email', placeholder: 'Her email', autocomplete: 'off' });
+    const link = location.origin + '/staff/';
     const note = el('p', { class: 'line' + (msg ? ' error' : '') }, msg || (st?.email
-      ? 'She signs in at this same page and sees Reports only. She can\'t change anything, and never sees phone numbers, emails, addresses, pets or notes.'
-      : 'First make her login in Supabase: Authentication > Users > Add user > her email, a password, tick Auto Confirm. Then type the email here.'));
+      ? 'Linked. She opens ' + link + ', types her email, taps "Email me a sign-in code" and types the code. She sees Reports only and can\'t change anything. Never shown to her: phone numbers, emails, addresses or notes.'
+      : st?.waiting
+        ? 'Waiting for her first sign-in. Send her: "Open ' + link + ', type your email, tap Email me a sign-in code, and type the code." No password needed.'
+        : 'Type her email and tap Save. No Supabase step and no password: she signs in with a code emailed to her.'));
+    const who = st?.email || st?.waiting;
     wrap.replaceChildren(el('p', { class: 'mini-label' }, 'Accountant login (look only)'),
-      st?.email
-        ? el('div', { class: 'd-row' }, el('span', {}, st.email), el('button', { class: 'link', onclick: async () => {
+      who
+        ? el('div', { class: 'd-row' }, el('span', {}, who + (st?.email ? ' · linked' : ' · waiting')), el('button', { class: 'link', onclick: async () => {
             if (!await ask('Remove the accountant login? She won\'t be able to open Reports until you link it again.')) return;
             const r = await db.rpc('staff_remove_accountant');
             draw(r.data || st, r.error ? 'Not removed: ' + (r.error.hint || r.error.message) : null);
@@ -4623,8 +4649,8 @@ async function accountantControl() {
         : el('div', { class: 'acct-link' }, email, el('button', { class: 'secondary', onclick: async () => {
             if (!email.value.trim()) return;
             const r = await db.rpc('staff_set_accountant', { p_email: email.value.trim() });
-            draw(r.data || st, r.error ? 'Not linked: ' + (r.error.hint || r.error.message) : null);
-          } }, 'Link')),
+            draw(r.data || st, r.error ? 'Not saved: ' + (r.error.hint || r.error.message) : null);
+          } }, 'Save')),
       note,
       el('p', { class: 'mini-label' }, 'On her reports, clients show as'), seg);
   };
