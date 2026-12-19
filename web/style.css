@@ -2785,3 +2785,7 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .policies-read .policy-full summary { display: none; }
 .as-print-msg { color: var(--red); font-weight: 600; margin: 0.4rem 0 0; }
 .as-print-msg:empty { display: none; }
+
+/* Arriving and pick-up lines (booking confirmation + Policies page) */
+.arriving-box { margin-top: 12px; padding-top: 10px; border-top: 1px solid #000; }
+.arriving-box .hint { margin: 4px 0; }

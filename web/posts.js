@@ -257,7 +257,7 @@ const POSTS = [
         "p": "Everything we do starts with one rule: do no harm."
       },
       {
-        "p": "That rule came from experience. We've both spent years in vet clinics, kennels and busy grooming rooms, and we've seen what happens when a {pet} is rushed, restrained or pushed past what they can handle. We've done things the way we were taught, and we've since learned better. When you know better, you do better."
+        "p": "That rule came from experience. We've both spent years in vet clinics, kennels and grooming rooms, and we've learned how much a {pet}'s comfort shapes every visit. We've done things the way we were taught, and we've since learned better. When you know better, you do better."
       },
       {
         "h": "Your {pet} sets the pace"
@@ -745,7 +745,7 @@ const POSTS = [
         "h": "The bottom line"
       },
       {
-        "p": "Full service grooming needs a regular schedule. If that isn't doable, please talk to us, and we'll look for a solution together."
+        "p": "Full service grooming is booked every 2, 3, 4, 5 or 6 weeks. We aren't able to accommodate longer schedules for full service, but our single services and monthly care are here for you. Not sure what fits? Talk to us, and we'll find the right routine for your {pet} together."
       }
     ],
     "imageKind": "cat",
@@ -2410,7 +2410,7 @@ const POSTS = [
           "We're pet CPR certified",
           "We never force your {pet}, and we'll always tell you about any changes, concerns or signs of stress we notice",
           "We keep a clean, comfortable space with well-maintained, up-to-date tools",
-          "We're always learning and growing our knowledge. Ellice is certified in Skin and Coat Science through Iv San Bernard's Pet Skin Academy, has completed their Case Study Mentorship, working through real skin and coat cases with one-on-one expert guidance, and keeps building on it every day",
+          "We're always learning and growing our knowledge. Ellice holds the Iv San Bernard Pet Skin Academy's Skin and Coat Science certification and has completed their Case Study Mentorship, working through real skin and coat cases with one-on-one expert guidance, and keeps building on it every day",
           "Shauntra has been grooming cats for over 15 years. She's our resident cat whisperer: calm, patient, and never forceful. She does our full cat grooms. Shauntra and Ellice both offer cat nail trims, and Ellice also offers eye and ear cleaning",
           "We have a combined 35 years of experience as animal professionals",
           "We're long-time Holland Landing locals. We worked at Holland Landing Animal Hospital from 2014 to 2019, and we still partner with them for sedated grooms",
