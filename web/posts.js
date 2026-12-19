@@ -1,9 +1,11 @@
 // Crzy4k9s & Cats 2 - posts for the feed (blog / education)
-// Newest first. Ellice sends the text in chat, Claude formats it here,
+// Pinned intro posts first (in "pinned" order: 1, 2, 3...), then newest first. Ellice sends the text in chat, Claude formats it here,
 // and nothing shows until she approves the wording.
 //
 // Each post: title, date (year-month-day), tags, image (optional), imageAlt and body.
 // image: the photo across the top of the post, e.g. "images/cat-blog.webp". Leave "" for the paw banner.
+// pinned: 1, 2, 3... keeps a main/intro post at the top of Skin and Coat School in that order (Ellice, Dec 19).
+//   New posts never need it: they go below the pinned ones, newest first. "low": true sends a post to the bottom.
 // imageFull: true shows the whole banner photo instead of a cropped strip (good for before-and-afters).
 // In the body:
 //   { h: "..." }                      a small heading
@@ -244,6 +246,7 @@ const POSTS = [
   {
     "title": "Our philosophy: do no harm, pets are family",
     "date": "2026-11-27",
+    "pinned": 1,
     "tags": [
       "Dog Grooming",
       "Cat Grooming",
@@ -443,6 +446,7 @@ const POSTS = [
   {
     "title": "How it all started for Ellice: Scruffy's story",
     "date": "2026-11-28",
+    "pinned": 3,
     "tags": [
       "Dog Grooming",
       "Holistic Pet Grooming",
@@ -488,6 +492,7 @@ const POSTS = [
   {
     "title": "How it all started for Shauntra: how we became \"& Cats 2\"",
     "date": "2026-11-28",
+    "pinned": 2,
     "tags": [
       "Cat Grooming",
       "Holistic Pet Grooming"
@@ -527,6 +532,7 @@ const POSTS = [
   {
     "title": "Our love for grooming is skin deep",
     "date": "2026-11-28",
+    "pinned": 4,
     "tags": [
       "Dog Grooming",
       "Cat Grooming",
