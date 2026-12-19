@@ -891,7 +891,7 @@ async function openClient(id, tab) {
         rabiesFact(p, h, () => again('pets'))),
       h.vet_notes ? el('div', { class: 'alert health' }, '⚕ ' + h.vet_notes) : null,
       missing.length ? el('p', { class: 'd-missing' }, 'Ask the owner for: ' + missing.join(', ')) : null,
-      el('div', { class: 'c-chips' }, shauntraBox(p), bothBox(p)),
+      el('div', { class: 'c-chips' }, shauntraBox(p), bothBox(p), strictBox(p)),
       keptSlot,
       summariesBox(p),
       el('div', { class: 'retire-row' },
@@ -1248,6 +1248,31 @@ const SHAUNTRA_CHIP = {
   yes: { label: '🐾 Shauntra ✓', next: 'no', value: true, tip: 'Shauntra can take this dog, even with a note. Tap to change.' },
   no: { label: '🐾 Ellice only', next: 'auto', value: false, tip: 'Always with Ellice. Tap to change.' },
 };
+// "Strictly on schedule" (Ellice, Dec 18): complex coats and behaviour cases get no extra week before Catch-up pricing.
+function strictBox(p) {
+  const chip = el('button', { class: 'who-chip' });
+  const draw = (on) => {
+    chip.className = 'who-chip ' + (on ? 'who-no' : 'who-auto'); chip.dataset.on = on ? '1' : '';
+    chip.textContent = on ? 'Strictly on schedule' : 'One week of leeway';
+    chip.title = on ? 'No extra week: Catch-up pricing starts the day after this pet\'s schedule. Tap to give the usual week of leeway.'
+      : 'Catch-up pricing starts one week past this pet\'s schedule. Tap if this pet has to stay strictly on schedule (complex coat, behaviour).';
+    chip.setAttribute('aria-label', chip.title);
+  };
+  chip.addEventListener('click', async () => {
+    const next = !chip.dataset.on;
+    chip.disabled = true;
+    const { error } = await db.from('pets').update({ strict_schedule: next }).eq('id', p.id);
+    chip.disabled = false;
+    if (error) { chip.textContent = 'Didn\'t save, tap again'; return; }
+    draw(next);
+  });
+  // Read separately, so the page still opens on a database that doesn't have this setting yet.
+  db.from('pets').select('strict_schedule').eq('id', p.id).single().then(({ data, error }) => {
+    if (error) { chip.remove(); return; }
+    draw(data.strict_schedule === true);
+  });
+  return el('div', { class: 'both-line' }, chip);
+}
 function shauntraBox(p) {
   if (p.species !== 'dog') return null;
   const chip = el('button', { class: 'who-chip' });
