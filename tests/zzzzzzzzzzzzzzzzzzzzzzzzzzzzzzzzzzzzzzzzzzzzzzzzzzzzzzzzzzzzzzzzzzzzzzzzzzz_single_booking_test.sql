@@ -17,7 +17,7 @@ set session_replication_role = replica;
 insert into public.appointments (id, client_id, starts_at, ends_at, status, allow_overlap) values
   ('30000000-0000-0000-0000-000000112b01', '10000000-0000-0000-0000-000000112a01', now() - interval '30 days', now() - interval '30 days' + interval '20 minutes', 'done', true);
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price)
-select '30000000-0000-0000-0000-000000112b01', '20000000-0000-0000-0000-000000112a03', id, name, 20 from public.services where name = 'Feline Brushing / Combing';
+select '30000000-0000-0000-0000-000000112b01', '20000000-0000-0000-0000-000000112a03', id, name, 20 from public.services where name = 'Feline Combing and Deshedding';
 set session_replication_role = origin;
 set role anon;
 create temp table r112 as select

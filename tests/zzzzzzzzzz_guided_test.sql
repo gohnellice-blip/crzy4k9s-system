@@ -50,7 +50,7 @@ select pg_temp.check('bath & tidy, 14 lb → Bath and Tidy up to 20 lb',
 select pg_temp.check('nails with no recent nail visit → single nail trim',
   (select r -> 'service' ->> 'name' = 'Nail Trim, single' from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"nails"}') r));
 select pg_temp.check('everything but the bath, 14 lb dog → Extraordinaire up to 40 lb',
-  (select r -> 'service' ->> 'name' = 'Nail Trim Extraordinaire, dog up to 40 lb' from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"ebb"}') r));
+  (select r -> 'service' ->> 'name' = 'Everything but the bath, dog up to 40 lb' from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"ebb"}') r));
 select pg_temp.check('not sure + "freshen up" → bath & tidy',
   (select r -> 'service' ->> 'name' = 'Bath and Tidy, up to 20 lb'
      from pg_temp.rec('{"pet":"20000000-0000-0000-0000-0000000000e9","want":"unsure","help":"fresh","coat":"full","lastGroom":"under2"}') r));

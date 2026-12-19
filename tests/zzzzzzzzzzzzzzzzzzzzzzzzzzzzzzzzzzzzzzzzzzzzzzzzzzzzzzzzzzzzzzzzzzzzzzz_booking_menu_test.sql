@@ -18,7 +18,7 @@ set session_replication_role = replica;
 insert into public.appointments (id, client_id, starts_at, ends_at, status, allow_overlap) values
   ('30000000-0000-0000-0000-000000109b01', '10000000-0000-0000-0000-000000109a01', now() - interval '30 days', now() - interval '30 days' + interval '20 minutes', 'done', true);
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price)
-select '30000000-0000-0000-0000-000000109b01', '20000000-0000-0000-0000-000000109a03', id, name, 20 from public.services where name = 'Feline Brushing / Combing';
+select '30000000-0000-0000-0000-000000109b01', '20000000-0000-0000-0000-000000109a03', id, name, 20 from public.services where name = 'Feline Combing and Deshedding';
 set session_replication_role = origin;
 
 select pg_temp.check('109a: the single services (8 brushing/matting + 6 from 112) are marked À la carte',
@@ -38,9 +38,9 @@ select pg_temp.check('109b: À la carte for a new-to-us dog: Brushing / Combing,
 select pg_temp.check('109c: À la carte for a new-to-us cat: Feline Small Area Matting Removal ($60), a request',
   (select cat_spot -> 'service' ->> 'name' = 'Feline Small Area Matting Removal' and (cat_spot -> 'service' ->> 'price')::numeric = 60
           and cat_spot ->> 'rule' = 'request' and not (cat_spot ->> 'instant')::boolean from r109));
-select pg_temp.check('109d: "Same as last time" works for À la carte: a known cat gets Feline Brushing / Combing, instantly',
-  (select cat_same -> 'service' ->> 'name' = 'Feline Brushing / Combing' and (cat_same ->> 'instant')::boolean from r109)
-  and (select bool_or(p ->> 'lastService' = 'Feline Brushing / Combing') from r109, jsonb_array_elements(opts -> 'pets') p));
+select pg_temp.check('109d: "Same as last time" works for À la carte: a known cat gets Feline Combing and Deshedding, instantly',
+  (select cat_same -> 'service' ->> 'name' = 'Feline Combing and Deshedding' and (cat_same ->> 'instant')::boolean from r109)
+  and (select bool_or(p ->> 'lastService' = 'Feline Combing and Deshedding') from r109, jsonb_array_elements(opts -> 'pets') p));
 select pg_temp.check('109e: À la carte + "more than a small area is matted": still bookable, Full service suggested, not a flag',
   (select (dog_matted ->> 'suggestFull')::boolean and jsonb_array_length(dog_matted -> 'flags') = 0 and dog_matted ->> 'outcome' = 'book' from r109));
 select pg_temp.check('109f: a small short-coat dog asking for Everything but the bath ($99) is told Full service may suit better ($65.99)',

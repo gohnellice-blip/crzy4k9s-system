@@ -7,10 +7,10 @@ update public.booking_rules set active = false where key in ('short_visits_besid
 -- ---- Menu ----
 select pg_temp.check('107a: à la carte prices: Then Some $59; everything but the bath $99 / $119 / cat $99 / large cat $159',
   (select alacarte_price from public.services where name = 'Nail Trim and Then Some (nails, eyes, ears)') = 59
-  and (select alacarte_price from public.services where name = 'Nail Trim Extraordinaire, dog up to 40 lb') = 99
-  and (select alacarte_price from public.services where name = 'Nail Trim Extraordinaire, dog over 40 lb') = 119
-  and (select alacarte_price from public.services where name = 'Feline Nail Trim Extraordinaire') = 99
-  and (select alacarte_price from public.services where name = 'Feline Nail Trim Extraordinaire, large cat') = 159
+  and (select alacarte_price from public.services where name = 'Everything but the bath, dog up to 40 lb') = 99
+  and (select alacarte_price from public.services where name = 'Everything but the bath, dog over 40 lb') = 119
+  and (select alacarte_price from public.services where name = 'Feline Everything but the bath') = 99
+  and (select alacarte_price from public.services where name = 'Feline Everything but the bath, large cat') = 159
   and (select base_price from public.services where name = 'Nail Trim and Then Some (nails, eyes, ears)') = 32);
 select pg_temp.check('107b: cats by weight: up to 15 lb $129.99 / $159.99 / $139.99; over 15 lb $149.99 / $209.99 / $179.99, Shauntra',
   (select max_lbs = 15 and base_price = 129.99 from public.services where name = 'Short Haired Feline Full Service')
@@ -25,13 +25,13 @@ select pg_temp.check('107c: Brushing / Combing tiers $15/$30/$45 (dog), $20/$40/
   (select array_agg(base_price order by sort_order) = array[15, 30, 45, 45]::numeric[] from public.services
     where name in ('Brushing / Combing', 'Brushing / Combing, moderate', 'Brushing / Combing, heavy', 'Small Area Matting Removal'))
   and (select array_agg(base_price order by sort_order) = array[20, 40, 60, 60]::numeric[] from public.services
-    where name in ('Feline Brushing / Combing', 'Feline Brushing / Combing, moderate', 'Feline Brushing / Combing, heavy', 'Feline Small Area Matting Removal'))
+    where name in ('Feline Combing and Deshedding', 'Feline Combing and Deshedding, moderate', 'Feline Combing and Deshedding, heavy', 'Feline Small Area Matting Removal'))
   and not exists (select 1 from public.services where (name ilike '%Brushing / Combing%' or name ilike '%Small Area Matting Removal') and planned_minutes <> 20)
   and (select bool_and(online_bookable = (name not like '%moderate' and name not like '%heavy')) from public.services where name ilike '%Brushing / Combing%'));
 select pg_temp.check('107d: dogs = Ellice, cats = Shauntra for the new à la carte lines; the old per-10-minute and $39 lines are archived',
   (select bool_and(st.display_name = case when s.species = 'dog' then 'Ellice' else 'Shauntra' end) and count(*) = 8
      from public.services s join public.service_staff ss on ss.service_id = s.id join public.staff st on st.id = ss.staff_id
-    where s.name ilike '%Brushing / Combing%' or s.name ilike '%Small Area Matting Removal')
+    where s.name ilike '%Brushing / Combing%' or s.name ilike '%Combing and Deshedding%' or s.name ilike '%Small Area Matting Removal')
   and (select bool_and(not active) from public.services where name in ('Brushing, per 10 minutes', 'Feline Combing, per 10 minutes', 'Small Area / Spot Matting Removal')));
 set role anon;
 create temp table pl107 as select public.site_price_list() r;
@@ -210,7 +210,7 @@ insert into public.appointment_items (appointment_id, pet_id, service_id, descri
 set session_replication_role = origin;
 update public.app_settings set value = jsonb_build_object('visitsBefore', current_date, 'until', null) where key = 'program_grace';
 select pg_temp.check('107y: a DaySmart monthly cat (no plan yet) keeps the program price: everything but the bath $77, not $99',
-  (private.program_pick('20000000-0000-0000-0000-000000107a06', (select id from public.services where name = 'Feline Nail Trim Extraordinaire'), current_date) ->> 'price')::numeric = 77);
+  (private.program_pick('20000000-0000-0000-0000-000000107a06', (select id from public.services where name = 'Feline Everything but the bath'), current_date) ->> 'price')::numeric = 77);
 select pg_temp.check('107z: a DaySmart visit counts as the previous visit (25 days ago)',
   private.last_visit_before('20000000-0000-0000-0000-000000107a06', current_date + 1) = private.local_date(now() - interval '25 days'));
 update public.app_settings set value = '{"visitsBefore": "2026-12-13", "until": null}' where key = 'program_grace';

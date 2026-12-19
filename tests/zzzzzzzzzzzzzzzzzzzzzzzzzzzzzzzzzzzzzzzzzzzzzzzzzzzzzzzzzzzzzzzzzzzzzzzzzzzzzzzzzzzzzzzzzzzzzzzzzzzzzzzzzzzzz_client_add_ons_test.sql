@@ -63,7 +63,7 @@ select pg_temp.check('AO e: a dog with a groom is offered Spa Upgrade, balm, bre
 select pg_temp.check('AO f: a cat on a nail visit is not offered dog-only lines or bath-only lines, and asking is closed inside 48 hours',
   (select not (j ->> 'can_ask')::boolean from s990 where k = 'list_cat')
   and (select count(*) filter (where x ->> 'name' in ('Breath Spray', 'Nail Grinding', 'Spa Upgrade', 'Extra Deshedding', 'Brushing / Combing')) = 0
-          and count(*) filter (where x ->> 'name' = 'Feline Brushing / Combing') = 1 and count(*) filter (where x ->> 'name' = 'Fancy Accessory') = 1
+          and count(*) filter (where x ->> 'name' = 'Feline Combing and Deshedding') = 1 and count(*) filter (where x ->> 'name' = 'Fancy Accessory') = 1
      from s990, jsonb_array_elements(j -> 'pets' -> 0 -> 'items') x where k = 'list_cat'));
 select pg_temp.check('AO g: a visit that has started, or someone else''s visit, shows nothing',
   (select j ->> 'error' = 'visit' from s990 where k = 'list_past') and (select j ->> 'error' = 'visit' from s990 where k = 'list_other'));
@@ -108,7 +108,7 @@ select pg_temp.ask('ask', '01', '01', 'Extra Deshedding');
 select pg_temp.ask('ask_twice', '01', '01', 'Extra Deshedding');
 select pg_temp.ask('ask2', '01', '01', 'Sanitary Trim');
 select pg_temp.ask('ask3', '01', '01', 'Eye Trim');
-select pg_temp.ask('ask_late', '02', '02', 'Feline Brushing / Combing');
+select pg_temp.ask('ask_late', '02', '02', 'Feline Combing and Deshedding');
 reset role;
 select pg_temp.check('AO k: asking changes nothing on the visit; a second ask for the same thing and an ask inside 48 hours are refused',
   (select j ->> 'state' = 'asked' from s990 where k = 'ask') and (select j ->> 'error' = 'already' from s990 where k = 'ask_twice')
