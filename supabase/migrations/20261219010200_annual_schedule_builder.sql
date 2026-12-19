@@ -7,7 +7,7 @@
 --   * The whole business year: visits are proposed up to a chosen end of February (her year runs March 1
 --     to the end of February), not a fixed 52 weeks.
 --   * Condensed days: when the wanted day has nothing else booked yet for that groomer and a day within
---     3 days already has bookings and room, the visit is proposed there instead (switchable; only to a
+--     3 days already has bookings and room at about the same time (within an hour), the visit is proposed there instead (switchable; only to a
 --     weekday the client ticked in "Which days work for you?", if they filled it in). Every visit
 --     says whether it is on a day already being worked or would open a new day, so staff see it in advance.
 --   * Days off: a wanted date on a day off says so ("Day off: moved to the closest open time").
@@ -61,6 +61,8 @@ begin
       continue when pass = 1 and off <> 0 and okdays is not null and not (to_char(d, 'fmdy') = any (okdays));
       for t in select s from private.starts_for((p_items -> 0 ->> 'pet')::uuid, (p_items -> 0 ->> 'service')::uuid, d, p_staff) s
                 order by abs(extract(epoch from (private.local_time(s) - private.local_time(p_want)))), s loop
+        -- Moving to another day to fill it is only worth it at about the same time (within an hour).
+        exit when pass = 1 and abs(extract(epoch from (private.local_time(t) - private.local_time(p_want)))) > 3600;
         ok := true;
         for i in 1 .. n - 1 loop
           if not exists (select 1 from private.starts_for((p_items -> i ->> 'pet')::uuid, (p_items -> i ->> 'service')::uuid, d, p_staff) s2

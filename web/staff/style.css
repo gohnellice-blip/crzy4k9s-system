@@ -1474,3 +1474,5 @@ body.accountant .page { bottom: 0; }
 /* Annual schedule builder: one row per pet (tick + service) */
 .plan-pet { display: grid; gap: 4px; margin-bottom: 6px; }
 .plan-pet label.check { margin: 0; }
+.rc-card { grid-template-columns: minmax(0, 1fr); }   /* long rows (date + Remove) can't push the card wider than the screen */
+.plan-row input.plan-time { min-width: 0; }

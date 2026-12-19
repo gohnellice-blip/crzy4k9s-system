@@ -1519,7 +1519,7 @@ async function openPlanYear(a, pets, slot) {
         el('span', { class: 'mini-label' }, 'Visit ' + (i + 1)), inp,
         el('button', { class: 'link', type: 'button', onclick: (e) => e.target.closest('.plan-row').remove() }, 'Remove'),
         el('small', { class: v.proposed ? 'muted' : 'error' }, dayChip, dayChip ? ' ' : '',
-          planned.length > 1 && v.proposed ? planned[0].pet.name + ' first, then ' + after(v, i) + '. ' : '', v.note || ''));
+          planned.length > 1 && v.proposed ? (planned[0].pet.name + ' first, then ' + after(v, i)).replace(/\.?$/, '. ') : '', v.note || ''));
     }));
     list.append(
       el('p', { class: 'muted' }, data.visits.length + ' visits to ' + shortDayFmt.format(new Date(data.until + 'T12:00:00Z')) + '. "New day" means nothing else is booked that day yet.'),
