@@ -191,6 +191,8 @@ function showScreen(id) {
   if (id === "screen-addons") showAddOns();
   if (id === "screen-shop" && !(shop.on && returning && !returning.staff)) id = "screen-returning";
   if (id === "screen-shop") showShop();
+  if (id === "screen-fund" && !fund.on) id = "screen-welcome";   // switched off (or not checked yet)
+  if (id === "screen-fund") showFund();
   showPetTag(id);
   // "Have more than one pet?" only shows before the first pet is added.
   if (id === "screen-pet-type") {
@@ -4931,9 +4933,121 @@ async function showAddOns() {
     parts.push(box);
   });
   if (!parts.length) parts.push(line("Nothing to add for this visit."));
+  const pif = fund.on ? await payForwardBox(send) : null;
+  if (pif) parts.push(pif);
   body.replaceChildren(...parts);
 }
 checkAddOnsOn();
+
+/* ---------------- Pay it forward: the Community Care Fund (SH-27, Dec 19) ---------------- */
+// Hidden until the "pay_it_forward" setting is on (site_care_fund answers on). A client adds an amount to a booked
+// visit; it is a normal line, paid at Cash out. The public page shows totals only, worked out by the system.
+const fund = { on: false, numbers: null };
+const FUND_NOTE = "Crzy4k9s & Cats 2 is a business, not a registered charity. This is not a charitable donation and no tax receipt is given.";
+async function checkFundOn() {
+  let r = null;
+  try { r = await callSystem("site_care_fund", {}, 15000); } catch (e) { r = null; }
+  fund.on = Boolean(r && r.on === true);
+  fund.numbers = fund.on ? r : null;
+  document.querySelectorAll("[data-fund-door]").forEach(function (b) { b.hidden = !fund.on; });
+  if (fund.on && location.hash === "#screen-fund") showScreen("screen-fund");
+}
+function fundBar(n) {
+  const wrap = bookEl("div", "fund-bar-wrap"), bar = bookEl("div", "fund-bar"), fill = bookEl("i");
+  const given = Number(n.given) || 0, covered = Number(n.covered) || 0;
+  fill.style.width = (given > 0 ? Math.min(100, Math.round(covered / given * 100)) : 0) + "%";
+  bar.append(fill);
+  const nums = bookEl("div", "fund-nums"), a = bookEl("span"), b = bookEl("span");
+  a.append(bookEl("b", null, money(covered)), document.createTextNode("covered by our community"));
+  b.append(bookEl("b", null, money(given)), document.createTextNode("care given in " + n.year));
+  nums.append(a, b);
+  wrap.append(bar, nums);
+  return wrap;
+}
+async function showFund() {
+  const body = document.getElementById("fund-body");
+  const line = function (text, cls) { return bookEl("p", cls || null, text); };
+  body.replaceChildren(line("One moment…", "status"));
+  let n = null;
+  try { n = await callSystem("site_care_fund", {}, 15000); } catch (e) { n = null; }
+  if (!n || !n.on) { body.replaceChildren(line("We couldn't load that just now. Please try again, or text or call us at (905) 960-2142.")); return; }
+  const card = bookEl("div", "about-card gc-box ao-box");
+  card.append(bookEl("h4", "ao-group", "Care Within Reach"),
+    line("Some families need a hand to keep their pet comfortable. We groom those pets either way. If you're in a place to help, you can cover part of the cost, so we can keep doing it and do more of it."),
+    fundBar(n));
+  if (Number(n.waiting) > 0) card.append(line(n.waiting + (Number(n.waiting) === 1 ? " pet is" : " pets are") + " waiting for a place right now.", "ao-note"));
+  const how = bookEl("div", "about-card gc-box ao-box");
+  how.append(bookEl("h4", "ao-group", "How it works"));
+  const list = bookEl("ul", "fund-list");
+  ["Care Within Reach is for pets whose families can't fit regular grooming into their budget right now.",
+   "Families apply or are referred. They pay a reduced amount and we cover the rest.",
+   "We can only groom so many pets at once, so there is sometimes a wait for a place.",
+   "Every pay it forward dollar goes toward these grooms and nothing else."].forEach(function (t) { list.append(bookEl("li", null, t)); });
+  how.append(list);
+  const give = bookEl("div", "about-card gc-box ao-box");
+  give.append(bookEl("h4", "ao-group", "How to pay it forward"),
+    line("Add any amount to a visit you have booked: open the visit on your Home page and choose Add to this visit. Or just tell us at the salon."));
+  const share = bookEl("button", "skip", "SHARE THIS PAGE"); share.type = "button";
+  share.addEventListener("click", async function () {
+    const url = location.origin + location.pathname + "#screen-fund";
+    try {
+      if (navigator.share) await navigator.share({ title: "Pay it forward at Crzy4k9s & Cats 2", url: url });
+      else { await navigator.clipboard.writeText(url); share.textContent = "LINK COPIED"; }
+    } catch (e) { /* they closed the share sheet */ }
+  });
+  give.append(share);
+  body.replaceChildren(card, how, give,
+    line("This is new, and we're learning as we go. Please bear with us while we figure it out. Questions or ideas? Text or call us at (905) 960-2142.", "hint"),
+    line(FUND_NOTE, "hint"));
+}
+// The box at the bottom of Add to this visit. `send` is that screen's own save-and-redraw helper.
+async function payForwardBox(send) {
+  let st = null;
+  try { st = await callSystem("site_pay_forward_state", { p_code: LINK_CODE, p_ticket: addOns.ticket }, 15000); } catch (e) { st = null; }
+  if (!st || !st.ok) return null;
+  const line = function (text, cls) { return bookEl("p", cls || null, text); };
+  const box = bookEl("div", "about-card gc-box ao-box");
+  box.append(bookEl("h4", "ao-group", "Pay it forward"));
+  const row = bookEl("div", "ao-row"), top = bookEl("div", "ao-top"), left = bookEl("div", "ao-left"), act = bookEl("div", "ao-act");
+  left.append(bookEl("span", "ao-name", "Help cover a groom for a pet in need"));
+  const about = bookEl("button", "ao-link", "How it works"); about.type = "button";
+  about.addEventListener("click", function () { goTo("screen-fund"); });
+  top.append(left, act); row.append(top); box.append(row);
+  if (st.row) {
+    act.append(bookEl("span", "ao-state", "✓ " + money(st.amount) + " added"));
+    const rm = bookEl("button", "ao-link", "Remove"); rm.type = "button";
+    rm.addEventListener("click", function () { send("site_add_on_remove", { row: st.row }, rm); });
+    act.append(rm);
+    row.append(line("Thank you.", "ao-note"), about);
+    return box;
+  }
+  if (st.by_staff) { act.append(bookEl("span", "ao-state", "✓ On this visit")); row.append(about); return box; }
+  const chips = bookEl("div", "chips fund-chips"), other = document.createElement("input");
+  other.type = "number"; other.min = "1"; other.max = "500"; other.step = "1"; other.inputMode = "decimal"; other.placeholder = "Amount"; other.className = "fund-other"; other.hidden = true;
+  other.setAttribute("aria-label", "Other amount in dollars");
+  [["5", "$5"], ["10", "$10"], ["25", "$25"], ["other", "OTHER"]].forEach(function (o) {
+    const lab = bookEl("label", "chip"), inp = document.createElement("input");
+    inp.type = "radio"; inp.name = "pifAmount"; inp.value = o[0];
+    inp.addEventListener("change", function () { other.hidden = o[0] !== "other"; go.hidden = false; if (o[0] === "other") other.focus(); });
+    lab.append(inp, bookEl("span", null, o[1])); chips.append(lab);
+  });
+  const go = bookEl("button", "pill", "ADD TO THIS VISIT"); go.type = "button"; go.hidden = true;
+  const msg = line("", "status");
+  go.addEventListener("click", async function () {
+    const pick = chips.querySelector("input:checked");
+    const amount = pick ? (pick.value === "other" ? Number(other.value) : Number(pick.value)) : 0;
+    if (!(amount >= 1 && amount <= 500)) { msg.textContent = "Please choose an amount from $1 to $500."; return; }
+    go.disabled = true; msg.textContent = "";
+    let x; try { x = await callSystem("site_pay_forward", { p: { code: LINK_CODE, ticket: addOns.ticket, amount: amount } }, 20000); } catch (e) { x = null; }
+    if (x && x.ok) { refreshHomeLater = true; showAddOns(); return; }
+    go.disabled = false;
+    msg.textContent = x && x.error === "estimate" ? "Please answer the new estimate we sent you first. It's on your Home page."
+      : "Sorry, that didn't go through. Please try again, or text or call us at (905) 960-2142.";
+  });
+  row.append(chips, other, go, msg, about, line("Plus HST. " + FUND_NOTE, "ao-note"));
+  return box;
+}
+checkFundOn();
 
 /* ---------------- Take-home shop: order for pickup (SH-27 step 3, Dec 18) ---------------- */
 // Hidden until the "product_orders" setting is on (site_shop_on). An order is an ask: no money is taken here.
@@ -5353,7 +5467,7 @@ checkCareOn();
 
 // Answers are lost on refresh, so a refresh in the middle of the
 // questions starts again at the welcome screen.
-const START_SCREENS = ["screen-how", "screen-care", "screen-giftcards", "screen-giftcard", "screen-policies", "screen-profile", "screen-visits", "screen-book", "screen-checkin", "screen-welcome", "screen-pet-type", "screen-callback", "screen-feedback", "screen-returning", "screen-work", "screen-alerts", "screen-staff-login", "screen-feed", "screen-code-login"];
+const START_SCREENS = ["screen-fund", "screen-how", "screen-care", "screen-giftcards", "screen-giftcard", "screen-policies", "screen-profile", "screen-visits", "screen-book", "screen-checkin", "screen-welcome", "screen-pet-type", "screen-callback", "screen-feedback", "screen-returning", "screen-work", "screen-alerts", "screen-staff-login", "screen-feed", "screen-code-login"];
 if (!LINK_CODE && !location.hash && (rememberedStaff() || rememberedClient())) {
   // Opened plainly (or from the home-screen icon) on a device that remembers them.
   location.replace(location.pathname + "?c=" + encodeURIComponent(rememberedStaff() || rememberedClient()) +
