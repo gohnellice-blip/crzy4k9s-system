@@ -5249,7 +5249,7 @@ async function drawTextsCard(card) {
     card.append(btn("Turn off text reminders", "acct-link", function () {
       const box = document.createElement("div"); box.className = "texts-off-box";
       box.append(bookEl("p", "text-block", "Without text reminders, you won't be reminded before your appointments. You're responsible for keeping track of your booked appointments."));
-      box.append(bookEl("p", "text-block", "Our cancellation policy still applies: less than 48 hours' notice may be charged up to 50% of the appointment cost, less than 24 hours' notice up to 100%, and missed appointments (no-shows) 100%, plus HST."));
+      box.append(bookEl("p", "text-block", "Our cancellation policy still applies: less than 48 hours' notice is charged 50% of the appointment cost, less than 24 hours' notice 100%, and missed appointments (no-shows) 100%, plus HST."));
       const lab = document.createElement("label"); lab.className = "check";
       const tick = document.createElement("input"); tick.type = "checkbox";
       lab.append(tick, document.createTextNode(" I understand I won't get reminders, and that I'm responsible for my appointments and any cancellation or missed-appointment fees."));
