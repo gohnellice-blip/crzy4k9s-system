@@ -4099,7 +4099,7 @@ async function openCare() {
   const dayWord = (iso) => careDayFmt.format(new Date(iso + 'T12:00:00Z'));
   const again = () => { loadCareCount(); openCare(); };
   const memberLine = (m) => [m.client, 'pays ' + money(m.pick), m.groomer || null, m.status === 'waiting' && m.service ? m.service : null, m.referred_by ? 'referred by ' + m.referred_by : null,
-    m.photos ? m.photos + (m.photos === 1 ? ' photo' : ' photos') : 'no photos yet', m.consent_at ? 'form signed' : 'form not signed',
+    m.photos ? m.photos + (m.photos === 1 ? ' photo' : ' photos') : 'no photos yet', m.monthly_ask && m.status !== 'ongoing' ? 'asked for monthly care' : null, m.consent_at ? 'form signed' : 'form not signed',
     m.misses ? m.misses + (m.misses === 1 ? ' miss' : ' misses') : null,
     m.next_visit ? 'booked ' + visitWhen.format(new Date(m.next_visit.starts_at)) : null,
     m.review_due ? 'yearly review due' : null].filter(Boolean).join(' · ');
@@ -4285,6 +4285,7 @@ function openCareMember(m, d, after) {
       el('p', {}, el('strong', {}, 'What they told us')),
       el('p', { class: 'line' }, (m.needs || []).length ? (m.needs || []).map((k) => CARE_TICKS[k] || k).join(', ') : 'Nothing ticked.'),
       m.client_note ? el('p', { class: 'line' }, '"' + m.client_note + '"') : null,
+      el('p', { class: 'line' }, m.monthly_ask ? 'Asked to be considered for monthly care.' : 'Did not ask for monthly care.'),
       el('p', { class: 'line' }, m.photos ? m.photos + (m.photos === 1 ? ' photo' : ' photos') + ' on the pet\'s page.' : 'No photos yet. Ask for them before deciding.')) : null,
     el('p', { class: 'mini-label' }, 'Need'), need.node,
     el('label', { class: 'mini-label' }, 'What they chose to pay, before HST', pick), quick,
