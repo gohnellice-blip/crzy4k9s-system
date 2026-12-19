@@ -1469,7 +1469,7 @@ async function openPlanYear(a, pets, slot) {
   const weeks = el('select');
   const fillWeeks = () => {
     const k = rebookKind((svcs || []).find((x) => x.id === svcSel.value));
-    weeks.replaceChildren(...(k.max === 4 ? [4] : [4, 5, 6]).map((w) => el('option', { value: w }, 'Every ' + w + ' weeks')));
+    weeks.replaceChildren(...(k.max === 4 ? [4] : [2, 3, 4, 5, 6]).map((w) => el('option', { value: w }, 'Every ' + w + ' weeks')));
     weeks.value = String(k.usual);
   };
   fillWeeks();

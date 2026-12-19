@@ -19,7 +19,7 @@ select pg_temp.check('the welcome is remembered',
   (select not (r ->> 'welcome_needed')::boolean from (select public.site_onboard('{"code": "NORAPIKEN2", "kind": "welcome"}') r) x));
 select pg_temp.check('preferences need at least one day and how often',
   (select r ->> 'error' = 'days' from (select public.site_onboard('{"code": "NORAPIKEN2", "kind": "prefs", "days": [], "howOften": "4"}') r) x)
-  and (select r ->> 'error' = 'often' from (select public.site_onboard('{"code": "NORAPIKEN2", "kind": "prefs", "days": [{"day": "tue", "when": ["morning"]}], "howOften": "5"}') r) x));
+  and (select r ->> 'error' = 'often' from (select public.site_onboard('{"code": "NORAPIKEN2", "kind": "prefs", "days": [{"day": "tue", "when": ["morning"]}], "howOften": "7"}') r) x));
 select public.site_onboard(jsonb_build_object('code', 'NORAPIKEN2', 'kind', 'prefs',
   'days', '[{"day": "tue", "when": ["morning", "nonsense"]}, {"day": "sun", "when": ["morning"]}, {"day": "fri", "when": ["after2"]}]'::jsonb,
   'howOften', '4', 'sameGroomer', true, 'earlierOk', true,
