@@ -791,6 +791,22 @@ const POSTS = [
         ]
       },
       {
+        "img": "images/d-ear-inflamed.webp",
+        "alt": "Close-up of a dog's ear flap with red, inflamed, crusty skin",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "img": "images/skin-crusty-patch.webp",
+        "alt": "A red, crusty patch of skin parted out from pale fur",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
         "list": [
           "Ears: redness, smell, discharge or head shaking",
           "Scabs or crusty bumps",
@@ -1955,6 +1971,13 @@ const POSTS = [
         ]
       },
       {
+        "img": "images/c-furpile.webp",
+        "alt": "A long-haired cat sitting on the table in a huge pile of undercoat brushed out during the groom",
+        "only": [
+          "cat"
+        ]
+      },
+      {
         "p": "Some breeds are GREAT shedders, releasing their hair like champs when they're done with it. Others need a lot more help to keep things moving, because not every coat type can release hair on its own."
       },
       {
@@ -2682,6 +2705,54 @@ const POSTS = [
           {
             "src": "images/c-shauntra-grammy-photoshoot.webp",
             "alt": "Shauntra settling Grammy in for her holiday photos",
+            "only": [
+              "cat",
+              "all"
+            ]
+          },
+          {
+            "src": "images/d-golden-bone-table.webp",
+            "alt": "A golden retriever sitting calmly on the grooming table, holding a toy bone",
+            "only": [
+              "dog",
+              "all"
+            ]
+          },
+          {
+            "src": "images/d-shiba-bandana.webp",
+            "alt": "A Shiba Inu in a purple bandana after a groom",
+            "only": [
+              "dog",
+              "all"
+            ]
+          },
+          {
+            "src": "images/d-kennel-toy.webp",
+            "alt": "A brindle dog resting on a cushion with a plush toy, waiting for pick-up",
+            "only": [
+              "dog",
+              "all"
+            ]
+          },
+          {
+            "src": "images/c-purpledresser-persian.webp",
+            "alt": "A long-haired Persian cat in a purple collar on our purple dresser",
+            "only": [
+              "cat",
+              "all"
+            ]
+          },
+          {
+            "src": "images/c-bathhands.webp",
+            "alt": "A wet ragdoll-type cat being gently held during the bath",
+            "only": [
+              "cat",
+              "all"
+            ]
+          },
+          {
+            "src": "images/c-furpile.webp",
+            "alt": "A long-haired cat sitting on the table in a huge pile of undercoat brushed out during the groom",
             "only": [
               "cat",
               "all"
