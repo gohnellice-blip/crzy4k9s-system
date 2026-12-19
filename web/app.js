@@ -2041,6 +2041,7 @@ async function showMove() {
 // Short-notice move (110): the same rule as a cancel, with the exact amount.
 function moveFeeText(m) {
   const hours = m.notice === "under24" ? "24" : "48";
+  if (m.courtesy) return "This is less than " + hours + " hours' notice. As a one-time courtesy, the " + m.feePercent + "% short-notice fee (" + dollars(m.feeFull) + ") is waived this time. Another short-notice change in the next 12 months carries the full fee.";
   return m.pass
     ? "This is less than " + hours + " hours' notice. Your VIP life happens pass covers the " + m.feePercent + "% short-notice fee (" + dollars(m.feeFull) + "), so there's nothing to pay. Using it now means it isn't available again this year."
     : "This is less than " + hours + " hours' notice, so our cancellation policy's " + m.feePercent + "% short-notice fee applies: " + dollars(m.fee) + " (" + m.feePercent + "% of the visit, plus HST). It's added to your account.";
@@ -2565,7 +2566,8 @@ function pickMoveTime(day, t) {
   }
   if (m.feePercent > 0) {
     const label = bookEl("label", "tick ack-tick"); ack = document.createElement("input"); ack.type = "checkbox";
-    label.append(ack, bookEl("span", null, m.pass ? "I understand my VIP life happens pass is used for this move."
+    label.append(ack, bookEl("span", null, m.courtesy ? "I understand this is a one-time courtesy."
+      : m.pass ? "I understand my VIP life happens pass is used for this move."
       : "I agree to the " + dollars(m.fee) + " short-notice fee being added to my account."));
     parts.push(label);   // the full notice is shown above the times
   }
@@ -2590,7 +2592,8 @@ function pickMoveTime(day, t) {
     book.move = null;
     finishBooking([bookEl("p", "book-confirm-title", "✓ Moved!"),
       bookEl("p", null, r.pet + " · " + r.service + ", now " + r.when + "."),
-      bookEl("p", null, r.pass ? "Your VIP life happens pass covered the short-notice fee."
+      bookEl("p", null, r.courtesy ? "As a one-time courtesy, the short-notice fee was waived this time."
+        : r.pass ? "Your VIP life happens pass covered the short-notice fee."
         : r.fee > 0 ? "The " + dollars(r.fee) + " short-notice fee is on your account." : "Your page shows the new time.")]);
   });
 }
@@ -3816,7 +3819,11 @@ async function showCancel() {
     return;
   }
   cancelFee = Number(r.fee);
-  if (r.pass) {
+  if (r.courtesy) {
+    note.textContent = "You're giving less than 48 hours' notice. As a one-time courtesy, the " + dollars(r.full_fee)
+      + " late-cancellation fee is waived this time. Another short-notice change in the next 12 months carries the full fee.";
+    ackText.textContent = "I understand this is a one-time courtesy.";
+  } else if (r.pass) {
     note.textContent = "You're giving less than 48 hours' notice. Your VIP \"life happens\" pass covers the " + dollars(r.full_fee) + " late-cancellation fee this time, so there's no fee.";
     ackText.textContent = "I understand, and I'd like to use my VIP pass.";
   } else if (Number(r.earlier) > 0 && r.percent > 0 && cancelFee > 0) {

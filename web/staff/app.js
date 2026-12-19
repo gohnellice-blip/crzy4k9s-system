@@ -2796,7 +2796,7 @@ function manageControls(a) {
       Number(p.fee_amount) > 0 ? el('p', { class: 'muted' }, 'The fee is added to the client\'s next visit.') : null,
       reason,
       el('button', { class: 'secondary', onclick: () => go(true) },
-        p.pass_available ? 'Confirm cancel: VIP pass, no fee' : 'Confirm cancel' + (Number(p.fee_amount) > 0 ? ': ' + money(p.fee_amount) + ' fee' : '')),
+        p.pass_available ? (/one-time courtesy/.test(p.reason || '') ? 'Confirm cancel: one-time courtesy, no fee' : 'Confirm cancel: VIP pass, no fee') : 'Confirm cancel' + (Number(p.fee_amount) > 0 ? ': ' + money(p.fee_amount) + ' fee' : '')),
       // "Charge the fee instead" (Ellice, Dec 11): keep the client's once-a-year pass for something bigger.
       p.pass_available ? el('button', { class: 'link', onclick: () => go(false) }, 'Charge the fee instead (' + money(p.full_fee) + ')') : null,
       // Ellice, Dec 18: an easy, recorded way to be kind, and a way to say the salon is the one cancelling.
@@ -2886,6 +2886,12 @@ function manageControls(a) {
         closeDetail(); load();
       } }, '⭐ They got back to us today: use the VIP pass, no fee') : null,
       passReady ? el('p', { class: 'muted' }, 'VIP pass: once a year, one late cancellation OR one no-show where they get back to us the same day.') : null,
+      // Clean history and they got back to us the same day: the one-time courtesy (Ellice, Dec 18). No text is sent.
+      /one-time courtesy can cover/.test(why || '') ? el('button', { class: 'secondary', onclick: async () => {
+        const r = await db.rpc('staff_no_show_courtesy', { p_appointment: a.id });
+        if (r.error) { msg.textContent = r.error.message; return; }
+        closeDetail(); load();
+      } }, 'They got back to us today: one-time courtesy, no fee') : null,
       el('button', { class: 'secondary', onclick: () => noFeePanel('noshow') }, 'No fee this time'),
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'), msg));
   }

@@ -7,6 +7,17 @@ update public.app_settings set value = '{"visitsBefore": "2000-01-01", "until": 
 insert into public.clients (id, first_name, phone, email, address, alternate_contact, link_code) values
   ('10000000-0000-0000-0000-000000110a01', 'TEST Eight', '905-555-1101', 'e@x.ca', '1 Main St, Holland Landing ON L9N 1A1', 'Sam, 905-555-0100', 'EIGHTY1101'),
   ('10000000-0000-0000-0000-000000110a02', 'TEST Later', '905-555-1102', 'l@x.ca', '1 Main St, Holland Landing ON L9N 1A1', 'Sam, 905-555-0100', 'LATERY1102');
+-- The one-time courtesy (first short-notice change in 12 months) is already used by these clients,
+-- so the checks below still test the fee rules themselves.
+insert into public.appointments (client_id, starts_at, ends_at, status, source, allow_overlap)
+select c, now() - interval '90 days', now() - interval '90 days' + interval '1 hour', 'cancelled', 'staff', true
+  from unnest(array['10000000-0000-0000-0000-000000110a01', '10000000-0000-0000-0000-000000110a02']::uuid[]) c;
+insert into public.visit_changes (appointment_id, client_id, kind, at, notice_hours, source)
+select a.id, a.client_id, 'moved', now() - interval '92 days', 10, 'staff' from public.appointments a
+ where a.client_id = any(array['10000000-0000-0000-0000-000000110a01', '10000000-0000-0000-0000-000000110a02']::uuid[]) and a.status = 'cancelled' and a.source = 'staff' and a.starts_at < now() - interval '80 days';
+insert into public.balances (client_id, appointment_id, kind, amount, status, reason, resolved_at)
+select a.client_id, a.id, 'cancellation_fee', 1, 'waived', 'One-time courtesy: used earlier (test set-up)', now() from public.appointments a
+ where a.client_id = any(array['10000000-0000-0000-0000-000000110a01', '10000000-0000-0000-0000-000000110a02']::uuid[]) and a.status = 'cancelled' and a.source = 'staff' and a.starts_at < now() - interval '80 days';
 insert into public.pets (id, client_id, name, species, breed, weight_lbs, age_note, coat_type) values
   ('20000000-0000-0000-0000-000000110a01', '10000000-0000-0000-0000-000000110a01', 'Eighty', 'dog', 'Beagle', 15, '3 years', 'short'),
   ('20000000-0000-0000-0000-000000110a02', '10000000-0000-0000-0000-000000110a02', 'Laterpup', 'dog', 'Beagle', 15, '3 years', 'short');
