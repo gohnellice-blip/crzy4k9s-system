@@ -2203,8 +2203,8 @@ function editControls(a, pets, opts = {}) {
     const { error } = await db.rpc(fn, args);
     if (error) {
       msg.textContent = error.message;
-      // Past the daily hours or the full-service finish time: warn, then staff can go ahead (Ellice, Dec 18).
-      if (['add_item', 'change_item_service', 'set_appointment_length'].includes(fn) && /would go past .* hours|has to finish by/i.test(error.message)) {
+      // A scheduling rule says no: warn, then staff can go ahead (Ellice, Dec 18: staff can override anything).
+      if (['add_item', 'change_item_service', 'set_appointment_length'].includes(fn) && /would go past .* hours|has to finish by|does not work at that time|outside opening hours|starts no later than|more than \d+ cats|more than \d+ working days|has personal time/i.test(error.message)) {
         msg.replaceChildren('⚠ ' + error.message + ' ',
           el('button', { class: 'secondary anyway-btn', onclick: () => run(fn + '_anyway', args) }, 'Book anyway'));
       }
