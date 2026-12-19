@@ -33,3 +33,10 @@ Settings > Accountant login > **Remove**, or delete the user in Supabase > Authe
 
 `supabase/migrations/20261218046000_accountant_login.sql`, tested in `tests/*_accountant_login_test.sql`.
 The staff screen shows her Reports only (`isAcct()` in `web/staff/app.js`).
+
+## Accountant pack
+
+Reports > Download > **Accountant pack**: one .zip for the dates picked (summary, every payment, month by month,
+refunds, gift cards still owed, what clients still owed, goodwill visits, and a read-me). Staff choose reference
+numbers (default) or client names; the accountant gets whatever the names setting allows. Gift card codes in the
+pack always show only their last 4 characters. Built in the browser (`repPack` in `web/staff/app.js`), no library.
