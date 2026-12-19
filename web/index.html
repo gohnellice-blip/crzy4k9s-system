@@ -114,6 +114,8 @@
         <button type="button" class="welcome-link-btn" data-go="screen-policies">OUR POLICIES</button>
         <!-- Gift cards (SH-27): shown only while the "gift_cards_online" setting is on -->
         <button type="button" class="welcome-link-btn welcome-link-wide" data-go="screen-giftcards" data-gift-door hidden>GIFT CARDS</button>
+        <!-- Care Within Reach (SH-18): shown only while applications are switched on in the staff screen -->
+        <button type="button" class="welcome-link-btn welcome-link-wide" data-go="screen-care" data-care-door hidden>CARE WITHIN REACH</button>
       </div>
 
       <!-- Find us card (Dec 12): dalmatian strip + black FIND US band on top, white body
@@ -1426,6 +1428,15 @@
         <p id="gc-status" class="status" role="status" hidden></p>
       </form>
       <p class="hint">No expiry date. No fees. Not exchangeable for cash. There is no HST on a gift card: HST is charged when the card is used.</p>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
+    <!-- CARE WITHIN REACH: apply for a pet (SH-18 step 3, Dec 19). Only reachable while applications are on.
+         Filled in by app.js from site_care; the program form's text lives in the database (care_form).
+         WORDING IS A DRAFT until Ellice OKs it. -->
+    <section id="screen-care" class="screen" hidden>
+      <h2 tabindex="-1">Care Within Reach</h2>
+      <div id="care-body" class="gcv-body"></div>
       <button type="button" class="back" data-back>Back</button>
     </section>
 

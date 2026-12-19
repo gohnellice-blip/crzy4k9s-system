@@ -4064,12 +4064,21 @@ async function careTry(fn, args) {
   }
   return { data, error };
 }
+const CARE_TICKS = { matting: 'matted or tangled coat', nails: 'long nails', bath: 'needs a bath', skin: 'skin trouble', eyes: 'fur over the eyes', senior: 'senior or hard to handle at home', other: 'something else' };
+// The visit type a YES books by itself: the services that fit this pet.
+function careServicePick(services, species, value) {
+  const sel = el('select', {}, el('option', { value: '' }, 'Not chosen yet (a YES is held for you to book)'),
+    ...services.filter((v) => v.category !== 'retail' && (v.species === 'any' || !species || v.species === species))
+      .map((v) => el('option', { value: v.id }, v.name + ' · ' + v.planned_minutes + ' min')));
+  if (value) sel.value = value;
+  return sel;
+}
 async function loadCareCount() {
   if (!me || isAcct()) return;
   const badge = $('care-count');
   if (!badge) return;
   const { data, error } = await db.rpc('staff_care_board');
-  const n = error ? 0 : (data.offers || []).filter((o) => o.status === 'accepted').length
+  const n = error ? 0 : (data.offers || []).filter((o) => o.status === 'accepted' && !o.booked).length + (data.applied || []).length
     + [...(data.waiting || []), ...(data.ongoing || [])].filter((m) => m.review_due).length;
   badge.hidden = !n; badge.textContent = n || '';
 }
@@ -4082,13 +4091,14 @@ async function openCare() {
   const box = $('detail');
   box.hidden = false; document.body.classList.add('detail-open');
   const head = el('div', { class: 'c-title' }, el('h2', {}, '🤝 Care Within Reach'), closeBtn());
-  const { data: d, error } = await db.rpc('staff_care_board');
+  const [{ data: d, error }, services] = await Promise.all([db.rpc('staff_care_board'), ensureServices()]);
   if (error) { box.replaceChildren(el('div', { class: 'detail-card' }, head, el('p', { class: 'error' }, 'Could not load: ' + (error.hint || error.message)))); return; }
+  d.services = services;
   const s = d.settings || {};
   const cap = Number(s.spots_per_groomer || 2), ongoingCap = Number(s.ongoing_cap || 6);
   const dayWord = (iso) => careDayFmt.format(new Date(iso + 'T12:00:00Z'));
   const again = () => { loadCareCount(); openCare(); };
-  const memberLine = (m) => [m.client, 'pays ' + money(m.pick), m.groomer || null, m.referred_by ? 'referred by ' + m.referred_by : null,
+  const memberLine = (m) => [m.client, 'pays ' + money(m.pick), m.groomer || null, m.status === 'waiting' ? (m.service || 'no visit type yet') : null, m.referred_by ? 'referred by ' + m.referred_by : null,
     m.photos ? m.photos + (m.photos === 1 ? ' photo' : ' photos') : 'no photos yet', m.consent_at ? 'form signed' : 'form not signed',
     m.misses ? m.misses + (m.misses === 1 ? ' miss' : ' misses') : null,
     m.next_visit ? 'booked ' + visitWhen.format(new Date(m.next_visit.starts_at)) : null,
@@ -4097,23 +4107,38 @@ async function openCare() {
     el('span', { class: 'tile-main' }, (i != null ? (i + 1) + '. ' : '') + petIcon(m.species) + ' ' + m.pet,
       m.status === 'waiting' ? el('span', { class: 'care-need ' + m.need }, CARE_NEED_WORD[m.need] || m.need) : null),
     el('span', { class: 'tile-sub' }, memberLine(m)));
-  const yes = (d.offers || []).filter((o) => o.status === 'accepted'), out = (d.offers || []).filter((o) => o.status === 'offered');
+  const yes = (d.offers || []).filter((o) => o.status === 'accepted' && !o.booked), booked = (d.offers || []).filter((o) => o.status === 'accepted' && o.booked), out = (d.offers || []).filter((o) => o.status === 'offered');
   let offersOn = s.auto_offer === true;
   const offerSeg = el('div', { class: 'seg' }, ...[[false, 'Off'], [true, 'On']].map(([v, t]) => el('button', { class: v === offersOn ? 'on' : '', onclick: async () => {
     if (v === offersOn) return;
-    if (v && !await ask('Switch on automatic offers?\n\nWhen a program visit is cancelled late, the next pet on the list is texted the spot straight away. YES holds it for you to book. No answer in '
+    if (v && !await ask('Switch on automatic offers?\n\nWhen a program visit is cancelled late, the next pet on the list is texted the spot straight away. YES books it when a visit type is chosen for that pet, otherwise it is held for you to book. No answer in '
       + (s.offer_reply_hours || 3) + ' hours passes it to the next pet.')) return;
     const { error: err } = await db.from('app_settings').update({ value: { ...s, auto_offer: v } }).eq('key', 'care_program');
     if (err) { toast('Not changed: ' + err.message); return; }
     again();
   } }, t)));
+  const appsNow = ['on', 'paused'].includes(s.applications) ? s.applications : 'off';
+  const appsSeg = el('div', { class: 'seg' }, ...[['off', 'Off'], ['on', 'On'], ['paused', 'Full right now']].map(([v, t]) => el('button', { class: v === appsNow ? 'on' : '', onclick: async () => {
+    if (v === appsNow) return;
+    if (v === 'on' && !await ask('Open applications on the client site?\n\nClients will see a Care Within Reach page where they can apply for a pet, choose what they pay and sign the program form. Each application waits here for you.')) return;
+    const { error: err } = await db.from('app_settings').update({ value: { ...s, applications: v } }).eq('key', 'care_program');
+    if (err) { toast('Not changed: ' + err.message); return; }
+    again();
+  } }, t)));
+  const applied = d.applied || [];
   box.replaceChildren(el('div', { class: 'detail-card' }, head,
+    applied.length ? el('section', { class: 'd-box' }, el('h3', {}, 'Applications to review · ' + applied.length),
+      el('p', { class: 'line' }, 'Sent from the client site. Look at the photos, set how urgent the need is, then put them on the list or decline kindly.'),
+      ...applied.map((m) => memberTile(m))) : null,
     el('section', { class: 'd-box' }, el('h3', {}, 'Care Day'),
       el('p', { class: 'line' }, 'Next: ' + dayWord(d.care_days[0]) + ' · then ' + dayWord(d.care_days[1]) + '. Reset visits and full grooms use a spot. Nails, eyes and ears visits do not.'),
       ...(d.spots || []).map((g) => el('div', { class: 'd-row' },
         el('strong', {}, g.name),
         el('span', {}, g.this + ' of ' + cap + ' spots · next month ' + g.next + ' of ' + cap + ' · ongoing ' + g.ongoing + ' of ' + ongoingCap)))),
-    yes.length || out.length ? el('section', { class: 'd-box' }, el('h3', {}, 'Offered spots'),
+    yes.length || out.length || booked.length ? el('section', { class: 'd-box' }, el('h3', {}, 'Offered spots'),
+      ...booked.map((o) => el('div', { class: 'care-offer' },
+        el('p', {}, el('strong', {}, '✓ ' + o.pet + ' said YES and is booked'), ' · ' + visitWhen.format(new Date(o.slot_start)) + ' · ' + o.client),
+        el('div', { class: 'gc-actions' }, el('button', { class: 'secondary', onclick: async () => { await db.rpc('staff_care_offer_close', { p_offer: o.id }); again(); } }, 'Seen')))),
       ...yes.map((o) => el('div', { class: 'care-offer' },
         el('p', {}, el('strong', {}, '✓ ' + o.pet + ' said YES'), ' · ' + visitWhen.format(new Date(o.slot_start)) + ' · ' + o.client),
         el('p', { class: 'line' }, 'Book the visit for that time, then mark it as a Care Within Reach visit in Edit visit.'),
@@ -4137,7 +4162,37 @@ async function openCare() {
         el('span', { class: 'tile-sub' }, [m.client, m.ended_reason, m.ended_at ? shortDate.format(new Date(m.ended_at)) : null].filter(Boolean).join(' · '))))) : null,
     el('section', { class: 'd-box' }, el('h3', {}, 'Automatic offers'),
       el('p', { class: 'line' }, 'When a program visit is cancelled with under 48 hours\' notice, text the spot to the next pet on the list. Off until the wording is approved.'),
-      offerSeg)));
+      offerSeg,
+      offersOn ? el('button', { class: 'secondary', onclick: () => openCareOfferTime(d, again) }, 'Offer an open time to the list') : null),
+    el('section', { class: 'd-box' }, el('h3', {}, 'Applications on the client site'),
+      el('p', { class: 'line' }, 'Off hides the page. "Full right now" shows a kind note and takes no new applications. Off until the page wording is approved.'),
+      appsSeg)));
+}
+// Offer any open time to the next pet on the list (a gap in the day, not only a cancelled program visit).
+function openCareOfferTime(d, after) {
+  const msg = el('p', { class: 'error' });
+  let close = () => {};
+  const groomer = segPick((d.spots || []).map((g) => [g.staff_id, g.name]), (d.spots[0] || {}).staff_id);
+  const when = el('input', { type: 'datetime-local', step: 900 });
+  const mins = el('input', { type: 'number', min: '15', max: '480', step: '15', value: '60' });
+  const who = segPick([['', 'Any pet'], ['dog', 'Dogs only'], ['cat', 'Cats only']], '');
+  const go = el('button', { class: 'primary', onclick: async () => {
+    msg.textContent = '';
+    if (!when.value || !groomer.value) { msg.textContent = 'Pick the groomer, the day and the time.'; return; }
+    go.disabled = true;
+    const { data, error, cancelled } = await careTry('staff_care_offer_time', { p_staff: groomer.value, p_start: new Date(when.value).toISOString(),
+      p_minutes: Number(mins.value || 0), p_species: who.value || null });
+    go.disabled = false;
+    if (cancelled) return;
+    if (error) { msg.textContent = 'Not offered: ' + (error.hint || error.message); return; }
+    close(); toast(data && data.offered ? 'Offered to ' + data.to + '.' : 'Nobody on the list can be texted this time.'); after();
+  } }, 'Text the offer');
+  close = sheet('Offer an open time',
+    el('p', { class: 'line' }, 'The first pet on the list is texted this time. YES books it. NO, or no answer in ' + ((d.settings || {}).offer_reply_hours || 3) + ' hours, passes it to the next pet. It uses one of that month\'s spots.'),
+    el('p', { class: 'mini-label' }, 'Groomer'), groomer.node,
+    el('label', { class: 'mini-label' }, 'Day and time', when),
+    el('label', { class: 'mini-label' }, 'Minutes free', mins),
+    el('p', { class: 'mini-label' }, 'Who can take it'), who.node, msg, go);
 }
 // Add a pet: find the client, pick the pet, how urgent, what they chose to pay.
 function openCareAdd(d, after) {
@@ -4153,8 +4208,10 @@ function openCareAdd(d, after) {
   const groomer = segPick(groomers, null);
   const ref = el('input', { placeholder: 'Referred by (clinic, rescue; optional)', maxlength: '120' });
   const note = el('textarea', { rows: '2', placeholder: 'Staff-only note (optional)', maxlength: '600' });
+  const svcSlot = el('div'); let svc = null;
   const choose = (p, c) => {
     pet = p;
+    svc = careServicePick(d.services || [], p.species, null); svcSlot.replaceChildren(svc);
     hits.replaceChildren(el('p', {}, el('strong', {}, petIcon(p.species) + ' ' + p.name), ' · ' + careName(c)));
     quick.replaceChildren(...carePicks(d.settings, p).map((v) => el('button', { type: 'button', onclick: () => { pick.value = v; } }, money(v))));
     const g = groomers.find(([, n]) => n === (p.species === 'cat' ? 'Shauntra' : 'Ellice'));
@@ -4183,7 +4240,7 @@ function openCareAdd(d, after) {
     if (!pet) { msg.textContent = 'Pick the pet first.'; return; }
     save.disabled = true;
     const { error } = await db.rpc('staff_care_save', { p: { pet: pet.id, need: need.value, pick: Number(pick.value || 0),
-      staff: groomer.value || null, referred_by: ref.value.trim() || null, note: note.value.trim() || null } });
+      staff: groomer.value || null, service: (svc && svc.value) || null, referred_by: ref.value.trim() || null, note: note.value.trim() || null } });
     save.disabled = false;
     if (error) { msg.textContent = 'Not added: ' + (error.hint || error.message); return; }
     close(); toast(pet.name + ' is on the list.'); after();
@@ -4191,7 +4248,8 @@ function openCareAdd(d, after) {
   rest.hidden = true;
   rest.append(el('p', { class: 'mini-label' }, 'How urgent is the pet\'s need? (from their photos)'), need.node,
     el('label', { class: 'mini-label' }, 'What they chose to pay, before HST', pick), quick,
-    el('p', { class: 'mini-label' }, 'Groomer'), groomer.node, ref, note, msg, save);
+    el('p', { class: 'mini-label' }, 'Groomer'), groomer.node,
+    el('p', { class: 'mini-label' }, 'Visit type to book when they say YES to an offered spot'), svcSlot, ref, note, msg, save);
   close = sheet('Add a pet to the list', el('div', { class: 'pick' }, q, hits), rest);
   q.focus();
 }
@@ -4200,6 +4258,8 @@ function openCareMember(m, d, after) {
   const msg = el('p', { class: 'error' });
   let close = () => {};
   const closed = m.status === 'ended' || m.status === 'declined';
+  const applied = m.status === 'applied';
+  const svc = careServicePick(d.services || [], m.species, m.service_id);
   const act = async (action, text, okWord) => {
     msg.textContent = '';
     const { error, cancelled } = await careTry('staff_care_action', { p_member: m.id, p_action: action, p_text: text || null });
@@ -4217,17 +4277,23 @@ function openCareMember(m, d, after) {
   const why = el('input', { placeholder: 'Reason (staff only, the client never sees it)', maxlength: '300' });
   const btn = (label, fn, cls) => el('button', { class: cls || 'secondary', onclick: fn }, label);
   close = sheet(petIcon(m.species) + ' ' + m.pet,
-    el('p', { class: 'sheet-when' }, [m.client, { waiting: 'On the waiting list', served: 'Reset visit done', ongoing: 'Ongoing', ended: 'Ended', declined: 'Declined' }[m.status],
+    el('p', { class: 'sheet-when' }, [m.client, { applied: 'Applied on the client site', waiting: 'On the waiting list', served: 'Reset visit done', ongoing: 'Ongoing', ended: 'Ended', declined: 'Declined' }[m.status],
       m.misses ? m.misses + (m.misses === 1 ? ' miss' : ' misses') : null, 'yearly review ' + shortDate.format(new Date(m.review_on + 'T12:00:00'))].filter(Boolean).join(' · ')),
     closed && m.ended_reason ? el('p', { class: 'line' }, m.ended_reason) : null,
     el('button', { class: 'secondary', onclick: () => { close(); closeDetail(); openClient(m.client_id); } }, 'Open ' + m.client + ' (photos, visits, booking)'),
+    applied ? el('div', { class: 'care-offer' },
+      el('p', {}, el('strong', {}, 'What they told us')),
+      el('p', { class: 'line' }, (m.needs || []).length ? (m.needs || []).map((k) => CARE_TICKS[k] || k).join(', ') : 'Nothing ticked.'),
+      m.client_note ? el('p', { class: 'line' }, '"' + m.client_note + '"') : null,
+      el('p', { class: 'line' }, m.photos ? m.photos + (m.photos === 1 ? ' photo' : ' photos') + ' on the pet\'s page.' : 'No photos yet. Ask for them before deciding.')) : null,
     el('p', { class: 'mini-label' }, 'Need'), need.node,
     el('label', { class: 'mini-label' }, 'What they chose to pay, before HST', pick), quick,
-    el('p', { class: 'mini-label' }, 'Groomer'), groomer.node, ref, note,
+    el('p', { class: 'mini-label' }, 'Groomer'), groomer.node,
+    el('p', { class: 'mini-label' }, 'Visit type to book when they say YES to an offered spot'), svc, ref, note,
     btn('Save details', async () => {
       msg.textContent = '';
       const { error } = await db.rpc('staff_care_save', { p: { id: m.id, need: need.value, pick: Number(pick.value || 0), staff: groomer.value || null,
-        referred_by: ref.value.trim() || null, note: note.value.trim() || null } });
+        service: svc.value || null, referred_by: ref.value.trim() || null, note: note.value.trim() || null } });
       if (error) { msg.textContent = 'Not saved: ' + (error.hint || error.message); return; }
       close(); toast('Saved.'); after();
     }, 'primary'),
@@ -4238,14 +4304,14 @@ function openCareMember(m, d, after) {
       : el('div', {}, signer, btn('Record the signed form', () => act('consent', signer.value, 'Form recorded.'))),
     el('p', { class: 'mini-label' }, 'What next'),
     el('div', { class: 'care-actions' },
-      m.status !== 'ongoing' ? btn('Move to Ongoing', () => act('ongoing', null, m.pet + ' is ongoing.')) : null,
-      m.status !== 'waiting' ? btn(closed ? 'Put back on the waiting list' : 'Back to the waiting list', () => act('waiting', null, m.pet + ' is on the list.')) : null,
+      m.status !== 'ongoing' && !applied ? btn('Move to Ongoing', () => act('ongoing', null, m.pet + ' is ongoing.')) : null,
+      m.status !== 'waiting' ? btn(applied ? 'Put on the waiting list' : closed ? 'Put back on the waiting list' : 'Back to the waiting list', () => act('waiting', null, m.pet + ' is on the list.')) : null,
       m.status === 'waiting' ? btn('Move to the bottom of the list', () => act('bottom', null, 'Moved to the bottom.')) : null,
       m.misses ? btn('Forgive one miss', () => act('forgive', null, 'One miss forgiven.')) : null,
       m.review_due ? btn('Yearly review done', () => act('reviewed', null, 'Review recorded.')) : null),
     closed ? null : el('div', {}, why,
       el('div', { class: 'care-actions' },
-        m.status === 'waiting' ? btn('Decline kindly', () => act('decline', why.value, 'Declined.')) : null,
+        m.status === 'waiting' || applied ? btn('Decline kindly', () => act('decline', why.value, 'Declined.')) : null,
         btn('End the program for ' + m.pet, async () => { if (await ask('End Care Within Reach for ' + m.pet + '?\n\nTheir regular paid visits are not affected. You can put them back any time.')) act('end', why.value, 'Ended.'); }))),
     msg);
 }
