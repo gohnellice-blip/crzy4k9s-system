@@ -4333,7 +4333,7 @@ function forgetClient() {
 
 /* ---------------- Feed (blog / education) ---------------- */
 
-// Builds the feed from posts.js, newest first. Each post opens when tapped.
+// Builds the feed from posts.js: pinned intro posts first, then newest first. Each post opens when tapped.
 // Which side of Skin and Coat School is showing: "all", "dog" or "cat".
 let feedKind = "all";
 
@@ -4374,7 +4374,10 @@ function buildFeed() {
   const feed = document.getElementById("feed-list");
   const kind = feedKind;
   feed.innerHTML = "";
-  POSTS.slice().sort(function (a, b) { return (a.low ? 1 : 0) - (b.low ? 1 : 0) || b.date.localeCompare(a.date); })
+  // Pinned intro posts stay on top in their own order (Ellice, Dec 19); then newest first; "low" posts last.
+  POSTS.slice().sort(function (a, b) {
+    return (a.pinned || 999) - (b.pinned || 999) || (a.low ? 1 : 0) - (b.low ? 1 : 0) || b.date.localeCompare(a.date);
+  })
     .filter(function (post) { return postIsFor(post, kind); })
     .forEach(function (post) {
       const say = function (text) { return forSide(text, kind); };
@@ -4385,7 +4388,7 @@ function buildFeed() {
       const item = document.createElement("details");
       item.className = "post";
       item.dataset.title = post.title; // the post's own name, for links between posts
-      item.dataset.order = feed.children.length; // newest-first position, for when the search is cleared
+      item.dataset.order = feed.children.length; // list position (pinned, then newest first), for when the search is cleared
       item.dataset.dog = post.tags.indexOf("Dog Grooming") !== -1 ? "1" : "";
       item.dataset.cat = post.tags.indexOf("Cat Grooming") !== -1 ? "1" : "";
       item.dataset.head = searchWords(say(post.title) + " " + (post.keywords || "")).join(" ");
