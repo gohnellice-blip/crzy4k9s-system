@@ -2098,7 +2098,7 @@ async function showMove() {
     if (!book.move) return;
     if (!r.ok) {
       box.replaceChildren();
-      err.textContent = r.error === "call" ? "This visit has more than one pet or service, so please call us to move it: (905) 960-2142."
+      err.textContent = r.error === "call_multi" ? "This visit has more than one pet or service, so please call us to move it: (905) 960-2142."
         : "Sorry, that appointment can't be moved online. Please call us at (905) 960-2142.";
       err.hidden = false; return;
     }
@@ -2441,15 +2441,21 @@ function finishBooking(parts) {
   window.scrollTo(0, 0);
 }
 
+// Last week the time finder may show: 2 months ahead, or a week past a next-year visit being moved (Dec 20).
+function lastFrom() {
+  const last = book.move && book.move.loaded && book.move.loaded.lastDay;
+  return last && last > isoDay(60) ? addIsoDays(last, -6) : isoDay(54);
+}
 function showTimes() {
   document.getElementById("book-times-area").hidden = false;
   // Second pet for the same trip: start on that week, with that day shown first.
   if (book.sameDay && !book.move && book.sameDay.date >= isoDay(0)) { book.from = book.sameDay.date; loadTimes(false); return; }
-  book.from = isoDay(0);
+  // Moving a visit from next year's schedule opens on that visit's own week (Dec 20).
+  book.from = (book.move && book.move.loaded && book.move.loaded.windowFrom) || isoDay(0);
   loadTimes(true);
 }
 document.getElementById("book-prev").addEventListener("click", function () { if (book.from > isoDay(0)) { book.from = addIsoDays(book.from, -7); if (book.from < isoDay(0)) book.from = isoDay(0); loadTimes(); } });
-document.getElementById("book-next").addEventListener("click", function () { if (book.from < isoDay(54)) { book.from = addIsoDays(book.from, 7); loadTimes(true); } });
+document.getElementById("book-next").addEventListener("click", function () { if (book.from < lastFrom()) { book.from = addIsoDays(book.from, 7); loadTimes(true); } });
 
 // skipAhead: a week with no times moves on to the next week with openings (Ellice, Dec 6), instead of
 // showing an empty week. Earlier only goes back one week, as asked.
@@ -2473,7 +2479,7 @@ async function loadTimes(skipAhead, startedFrom) {
   if (ask !== timesRequest) return; // a newer search started (Earlier/Later/Back)
   if (!r.ok) { box.replaceChildren(bookEl("p", "status", "Sorry, we couldn't load times. Please try again.")); return; }
   const open = r.days.filter((d) => d.times.length);
-  if (!open.length && skipAhead && book.from < isoDay(54)) {
+  if (!open.length && skipAhead && book.from < lastFrom()) {
     book.from = addIsoDays(book.from, 7);
     return loadTimes(true, firstWeek);
   }
