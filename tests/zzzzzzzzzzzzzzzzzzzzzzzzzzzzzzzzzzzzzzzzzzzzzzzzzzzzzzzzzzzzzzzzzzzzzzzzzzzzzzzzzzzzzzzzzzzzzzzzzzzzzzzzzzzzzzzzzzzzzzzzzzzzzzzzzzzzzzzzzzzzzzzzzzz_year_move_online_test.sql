@@ -34,3 +34,15 @@ insert into ym select 'multi', public.site_move_options('YEARPUB001', (select (v
 reset role;
 select pg_temp.check('YM4: "more than one pet or service" is only said when it is true',
   (select v ->> 'error' = 'call_multi' from ym where k = 'multi'));
+-- YM5: while publishing, the kept-price and program-price triggers keep the visit's own price.
+do $$ declare ap uuid := (select (v #>> '{}')::uuid from ym where k = 'appt'); begin
+  perform set_config('app.no_texts', 'on', true);
+  insert into public.pet_kept_prices (pet_id, kind, price) values ('20000000-0000-0000-0000-0000000034f1', 'groom', 95) on conflict (pet_id, kind) do update set price = 95;
+  perform set_config('crzy.year_publish', 'on', true);
+  insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price)
+  values (ap, '20000000-0000-0000-0000-0000000034f1', private.year_service('20000000-0000-0000-0000-0000000034f1', 'Haircut Coat, up to 20 lb'), 'YM5 line', 95);
+  perform set_config('crzy.year_publish', '', true);
+  perform set_config('app.no_texts', '', true);
+end $$;
+select pg_temp.check('YM5: a far-off published visit keeps its price (not Catch-up/Reset for being months away)',
+  (select quoted_price = 95 from public.appointment_items where description = 'YM5 line'));

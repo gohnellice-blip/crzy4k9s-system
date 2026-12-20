@@ -9,6 +9,8 @@
 --   * "Please call us" now names the real reason only when a visit really has more than one pet or service.
 -- New: private.year_service, private.move_last_day. Changed: site_available (window end), site_move (window end),
 -- site_move_options (call_multi, windowFrom, lastDay), staff_year_publish_step (service attached).
+-- The two pricing triggers (kept price, program price) step aside while publishing, so a visit months away isn't
+-- priced as Catch-up/Reset just for being far from the last finished visit.
 -- To undo: re-run those four functions from 20261213000400 / 20261219003000 / 20261220034700 and drop the two new ones.
 
 create or replace function private.year_service(p_pet uuid, p_what text)
@@ -300,6 +302,7 @@ begin
     perform set_config('app.no_texts', 'on', true);
     -- The draft already passed every booking rule; only a clash or new time off since then stops a visit now.
     perform set_config('crzy.skip_rules', 'on', true);
+    perform set_config('crzy.year_publish', 'on', true);   -- the price below is the visit's price (no Catch-up/Reset by distance)
     for v in select * from public.schedule_draft_visits where draft_id = p_draft and client_id = c and starts_at is not null
                and appointment_id is null and how not in ('none', 'already') order by starts_at loop
       ok := true; why := null;
@@ -327,6 +330,7 @@ begin
       update public.schedule_draft_visits set appointment_id = ap where id = v.id;
     end loop;
     perform set_config('crzy.skip_rules', '', true);
+    perform set_config('crzy.year_publish', '', true);
     perform set_config('app.no_texts', '', true);
     select count(*), min(dv.starts_at) into n_booked, first_at from public.schedule_draft_visits dv
      where dv.draft_id = p_draft and dv.client_id = c and dv.appointment_id is not null;
@@ -347,11 +351,74 @@ begin
 end;
 $function$;
 
+CREATE OR REPLACE FUNCTION private.apply_kept_price()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare starts timestamptz; kept_kind text;
+begin
+  -- Next year's schedule sets its own on-schedule price while publishing (Dec 20).
+  if coalesce(current_setting('crzy.year_publish', true), '') = 'on' then return new; end if;
+  if new.service_id is null or new.pet_id is null then return new; end if;
+  select category into kept_kind from public.services where id = new.service_id;
+  if kept_kind not in ('groom', 'bath_tidy')
+     or not exists (select 1 from public.pet_kept_prices where pet_id = new.pet_id and kind = kept_kind) then
+    return new;
+  end if;
+  select starts_at into starts from public.appointments where id = new.appointment_id;
+  new.quoted_price := private.price_for(new.pet_id, new.service_id,
+                        coalesce(private.days_late_for(new.pet_id, private.local_date(starts)), 0));
+  return new;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION private.apply_program_price()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare fam text; pick jsonb; old_name text; day date;
+begin
+  -- Next year's schedule sets its own on-schedule price while publishing (Dec 20).
+  if coalesce(current_setting('crzy.year_publish', true), '') = 'on' then return new; end if;
+  if tg_op = 'UPDATE' and new.service_id is not distinct from old.service_id then
+    -- Staff typed a different price: keep it, and never re-price it automatically.
+    if new.quoted_price is distinct from old.quoted_price and old.price_rule in ('program', 'regular', 'grace')
+       and coalesce(current_setting('crzy.program_reprice', true), '') <> '1' then
+      new.price_rule := 'staff';
+    end if;
+    return new;
+  end if;
+  if new.service_id is null or new.pet_id is null or new.perk is not null then new.price_rule := null; return new; end if;
+  select program_family, name into fam, old_name from public.services where id = new.service_id;
+  if fam is null then new.price_rule := null; return new; end if;
+  -- DaySmart imports and past visits keep the price they came with (no real client's price changes).
+  if exists (select 1 from public.appointments a where a.id = new.appointment_id
+              and (a.source = 'daysmart' or a.status not in ('booked', 'requested'))) then
+    new.price_rule := null; return new;
+  end if;
+  select private.local_date(starts_at) into day from public.appointments where id = new.appointment_id;
+  pick := private.program_pick(new.pet_id, new.service_id, coalesce(day, private.local_date(now())));
+  if (pick ->> 'service')::uuid <> new.service_id then
+    if new.description is null or new.description = old_name then new.description := pick ->> 'name'; end if;
+    new.service_id := (pick ->> 'service')::uuid;
+  end if;
+  new.quoted_price := (pick ->> 'price')::numeric;
+  new.price_rule := pick ->> 'rule';
+  return new;
+end;
+$function$;
+
 -- Visits already published: attach the service (no texts, prices unchanged).
 do $$ begin
   perform set_config('app.no_texts', 'on', true);
+  perform set_config('crzy.year_publish', 'on', true);   -- prices unchanged
   update public.appointment_items i set service_id = private.year_service(i.pet_id, i.description)
     from public.schedule_draft_visits dv
    where dv.appointment_id = i.appointment_id and i.service_id is null and private.year_service(i.pet_id, i.description) is not null;
+  perform set_config('crzy.year_publish', '', true);
   perform set_config('app.no_texts', '', true);
 end $$;
