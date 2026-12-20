@@ -66,6 +66,7 @@
       <button id="tab-today" class="on"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"/></svg>HOME</button>
       <button id="open-clients"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg>CLIENTS</button>
       <button id="open-texts"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>TEXT <span id="text-count" class="badge" hidden></span></button>
+      <button id="open-family" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-3 3-5 6-5s6 2 6 5M12 20c0-3 2-5 4-5s6 2 6 5"/></svg>FAMILY <span id="family-count" class="badge" hidden></span></button>
       <button id="open-more"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>MORE <span id="more-count" class="badge" hidden></span></button>
     </nav>
     <!-- Kept (hidden) so other screens can still open them; the floating + is how you start them. -->
@@ -194,6 +195,11 @@
       </div>
       <div id="client-list" class="client-list"></div>
     </div>
+  </div>
+  <!-- FAMILY tab: the private family area (its own look, its own page at /family/), shown only to family helpers.
+       Nothing in it is client information; the database keeps it walled off. -->
+  <div id="family-page" class="page family-page" hidden>
+    <iframe id="family-frame" title="Family"></iframe>
   </div>
   <!-- MORE tab (Dec 17): its own page. Notifications first, then the rest. -->
   <div id="more-page" class="page" hidden>
