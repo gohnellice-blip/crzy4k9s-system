@@ -2957,3 +2957,58 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 #screen-feed:not(.reading) .post-date,
 #screen-feed:not(.reading) .post-tags { display: none; }
 #screen-feed:not(.reading) .post-mins { display: block; }
+
+/* Pet profile (Dec 20): one pet at a time, profile card + tabs. Same look for every pet; the family picks the banner. */
+.pp-switch { display: flex; gap: 12px; overflow-x: auto; padding: 2px 2px 8px; margin-bottom: 8px; }
+.pp-switch-pet { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 0; cursor: pointer;
+  font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 600; font-size: 0.9rem; color: var(--black); min-width: 60px; }
+.pp-switch-photo { width: 56px; height: 56px; border-radius: 50%; border: 2px solid var(--black); box-shadow: 0 3px 0 var(--black); overflow: hidden; display: flex; align-items: center; justify-content: center; background: #fff; }
+.pp-switch-pet[aria-pressed="true"] .pp-switch-photo { border: 3px solid var(--red); }
+.pp-card { border: 2px solid var(--black); box-shadow: 0 3px 0 var(--black); border-radius: 14px; background: #fff; overflow: hidden; padding: 0 1rem 1rem; text-align: left; }
+.pp-banner { display: block; height: 54px; margin: 0 -1rem; border-bottom: 2px solid var(--black); background: #fff; }
+.pp-banner-spots { background: var(--spots), #fff; background-size: 120px 30px; }
+.pp-banner-paws { background: radial-gradient(circle 4px at 14px 14px, var(--red) 98%, transparent), radial-gradient(circle 3px at 40px 30px, var(--black) 98%, transparent), #fff; background-size: 52px 40px; }
+.pp-banner-plain { border-bottom: 4px solid var(--red); }
+.pp-head { display: flex; gap: 14px; align-items: flex-end; margin-top: -40px; }
+.pp-photo { width: 104px; height: 104px; flex-shrink: 0; border-radius: 50%; border: 3px solid var(--black); box-shadow: 0 4px 0 var(--red); background: #fff; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.pp-photo-img { width: 100%; height: 100%; object-fit: cover; }
+.pp-photo-empty .species-icon { width: 46px; height: 46px; fill: none; stroke: var(--black); stroke-width: 1.6; }
+.pp-switch-photo .species-icon { width: 30px; height: 30px; fill: none; stroke: var(--black); stroke-width: 1.6; }
+.pp-words { padding-bottom: 6px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pp-vip { align-self: flex-start; background: var(--black); color: #fff; font: 600 0.7rem "Fredoka", sans-serif; padding: 2px 8px; border-radius: 999px; }
+.pp-name { margin: 0; font: 700 1.8rem/1.1 "Fredoka", "Segoe UI", sans-serif; color: var(--black); overflow-wrap: anywhere; }
+.pp-nick { margin: 0; font-style: italic; }
+.pp-sub { margin: 10px 0 0; }
+.pp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.pp-chip { font: 500 0.85rem "Fredoka", sans-serif; border: 1.5px solid var(--black); border-radius: 999px; padding: 3px 10px; }
+.pp-chip-btn { font: 500 0.9rem "Fredoka", sans-serif; border: 1.5px solid var(--black); border-radius: 999px; padding: 6px 12px; min-height: 40px; background: #fff; color: var(--black); cursor: pointer; }
+.pp-chip-btn[aria-pressed="true"] { background: var(--black); color: #fff; }
+.pp-customize { display: block; width: 100%; margin-top: 12px; padding: 10px; border: 2px solid var(--black); border-radius: 999px; box-shadow: 0 3px 0 var(--black);
+  background: #fff; color: var(--black); font: 600 1rem "Fredoka", sans-serif; cursor: pointer; }
+.pp-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 10px; }
+.pp-tabs [role=tab] { font: 600 0.9rem "Fredoka", sans-serif; padding: 8px 12px; min-height: 40px; border-radius: 999px; border: 2px solid var(--black); background: #fff; color: var(--black); cursor: pointer; }
+.pp-tabs [role=tab][aria-selected="true"] { background: var(--black); color: #fff; }
+.pp-panel { border: 2px solid var(--black); box-shadow: 0 3px 0 var(--black); border-radius: 14px; background: #fff; padding: 1rem; margin-bottom: 16px; text-align: left; }
+.pp-title { margin: 0 0 10px; display: inline-block; font: 600 1.2rem "Fredoka", sans-serif; border-bottom: 3px solid var(--red); padding-bottom: 2px; }
+.pp-label { margin: 12px 0 2px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.pp-value { margin: 0; }
+.pp-remember { border: 2px solid var(--red); border-radius: 12px; padding: 12px; margin-top: 12px; }
+.pp-remember p { margin: 0 0 4px; }
+.pp-remember-title { font: 600 1rem "Fredoka", sans-serif; }
+.pp-photo-pick, .pp-photo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pp-thumb { padding: 0; border: 2px solid var(--black); border-radius: 10px; overflow: hidden; aspect-ratio: 1; background: #fff; cursor: pointer; }
+.pp-thumb[aria-pressed="true"] { border: 3px solid var(--red); box-shadow: 0 3px 0 var(--red); }
+.pp-thumb img, .pp-grid-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pp-grid-img { aspect-ratio: 1; border: 2px solid var(--black); border-radius: 10px; }
+.pp-banner-pick { display: flex; gap: 8px; }
+.pp-banner-opt { flex: 1; padding: 0 0 6px; border: 1.5px solid var(--black); border-radius: 10px; overflow: hidden; background: #fff; cursor: pointer; font: 600 0.85rem "Fredoka", sans-serif; color: var(--black); }
+.pp-banner-opt .pp-banner { height: 34px; margin: 0 0 6px; border-bottom-width: 1.5px; }
+.pp-banner-opt[aria-pressed="true"] { border: 3px solid var(--red); }
+.pp-outline { position: relative; width: 100%; max-width: 340px; aspect-ratio: 2 / 1; border: 1.5px solid var(--black); border-radius: 12px; margin-top: 6px; }
+.pp-outline svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pp-spot { position: absolute; width: 44px; height: 44px; margin: 0; padding: 0; border-radius: 50%; border: 2px dashed var(--black); background: rgba(255,255,255,.6); cursor: pointer; transform: translate(0, 0); }
+.pp-spot[aria-pressed="true"] { background: rgba(214,6,19,.85); border-style: solid; }
+@media (max-width: 360px) { .pp-spot { width: 36px; height: 36px; } }
+.pp-panel > .hint { margin-top: 10px; }
+.pp-panel .section-title { display: none; }   /* the tab title already says Visits / Skin and coat */
+.pp-health-save { margin-top: 16px; }
