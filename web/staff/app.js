@@ -3095,7 +3095,9 @@ function manageControls(a) {
       el('button', { class: 'secondary', onclick: async () => {
         const r = await db.rpc('mark_no_show', { p_appointment: a.id });
         if (r.error) { msg.textContent = r.error.message; return; }
-        if (a.clients?.phone) await sendTemplate(a, 'no_show');
+        // Care Within Reach visits: no fee, and the program's own text already went out (Dec 20).
+        const prog = (await db.from('care_visits').select('appointment_id').eq('appointment_id', a.id).maybeSingle()).data;
+        if (a.clients?.phone && !prog) await sendTemplate(a, 'no_show');
         closeDetail(); load();
       } }, 'Yes, no-show'),
       // VIPs: once a year, a no-show is forgiven if they got back to us the same day (Ellice, Dec 6). No text is sent.

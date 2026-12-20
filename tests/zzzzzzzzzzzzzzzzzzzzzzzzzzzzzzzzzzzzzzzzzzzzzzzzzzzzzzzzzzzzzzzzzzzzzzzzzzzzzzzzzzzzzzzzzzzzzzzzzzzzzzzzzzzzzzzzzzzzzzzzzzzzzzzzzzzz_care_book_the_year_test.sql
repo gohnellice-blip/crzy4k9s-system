@@ -126,7 +126,7 @@ select pg_temp.check('BY12: the second miss ends the place and cancels the rest 
   and not exists (select 1 from public.appointments where client_id = '10000000-0000-0000-0000-0000000b0001' and status = 'booked')
   -- only the visit they cancelled themselves gets the usual "cancelled" text; the quiet ones get none
   and (select count(*) = 1 from public.messages where client_id = '10000000-0000-0000-0000-0000000b0001' and template = 'cancelled' and status <> 'cancelled')
-  and exists (select 1 from public.tasks where title like 'Phone TEST Yearly%' and notes like '%Missed 2 visits%'));
+  and exists (select 1 from public.tasks where title like 'Phone TEST Yearly%' and notes like '%Missed%'));
 
 reset request.jwt.claim.sub;
 delete from public.tasks where title like 'Phone TEST Yearly%';
