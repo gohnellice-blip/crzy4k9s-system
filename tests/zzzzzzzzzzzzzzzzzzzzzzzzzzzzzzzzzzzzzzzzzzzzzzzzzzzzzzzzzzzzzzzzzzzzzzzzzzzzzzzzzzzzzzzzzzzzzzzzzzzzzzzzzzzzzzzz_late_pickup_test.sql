@@ -95,6 +95,11 @@ do $$ begin
   perform pg_temp.check('LP17: a pickup time before Ready is refused', false);
 exception when others then perform pg_temp.check('LP17: a pickup time before Ready is refused', sqlerrm = 'pickup_before_ready');
 end $$;
+do $$ begin
+  perform public.staff_late_pickup_fee('4a7e0000-0000-0000-0000-0000000000a6', now() + interval '3 hours');
+  perform pg_temp.check('LP17b: a pickup time later than now is refused (Dec 20)', false);
+exception when others then perform pg_temp.check('LP17b: a pickup time later than now is refused (Dec 20)', sqlerrm = 'pickup_in_future');
+end $$;
 reset role;
 do $$ declare body text; begin
   perform pg_temp.check('LP18: picking up cancels the waiting reminder',
