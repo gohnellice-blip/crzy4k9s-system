@@ -4063,6 +4063,10 @@ async function showRewards() {
 
 // ---------------- Next year's visits (Dec 20): confirm the published year, and the preference deadline ----------------
 // Wording approved by Ellice (Dec 19). site_year_status gives the deadline (VIPs get the earlier one) and the year.
+// One visit on "Your visits for the year": day and time, pets, and the estimate (Dec 20).
+function yearLine(v) {
+  return v.when + (v.pets ? " · " + v.pets : "") + (v.estimate != null && Number(v.estimate) > 0 ? " · estimate " + dollars(v.estimate) + " + HST" : "");
+}
 async function showYear() {
   const box = document.getElementById("year-box"), dl = document.getElementById("prefs-deadline");
   if (!LINK_CODE || (returning && returning.staff)) { box.hidden = true; return; }
@@ -4083,11 +4087,12 @@ async function showYear() {
   if (!y || !y.visits.length) { box.hidden = true; return; }
   const list = bookEl("ul", "book-reasons");
   const shown = y.visits.slice(0, 6);
-  shown.forEach((v) => list.append(bookEl("li", null, v.when + (v.pets ? " · " + v.pets : ""))));
+  shown.forEach((v) => list.append(bookEl("li", null, yearLine(v))));
   const more = bookEl("button", "skip", "SHOW ALL " + y.visits.length + " VISITS"); more.type = "button";
   more.hidden = y.visits.length <= shown.length;
-  more.addEventListener("click", () => { list.replaceChildren(...y.visits.map((v) => bookEl("li", null, v.when + (v.pets ? " · " + v.pets : "")))); more.hidden = true; });
-  const parts = [bookEl("p", "book-confirm-title", "Your visits for the year"), list, more];
+  more.addEventListener("click", () => { list.replaceChildren(...y.visits.map((v) => bookEl("li", null, yearLine(v)))); more.hidden = true; });
+  const parts = [bookEl("p", "book-confirm-title", "Your visits for the year"), list, more,
+    bookEl("p", "hint", "Estimates are subject to change based on condition.")];
   if (y.confirmed) {
     parts.push(bookEl("p", "hint", "✓ Confirmed. Thank you! Need to move one? Tap it in your appointments."));
   } else {
