@@ -32,6 +32,8 @@ No names or family details are in this repository. People are added in the app b
 - Parent picks an open time (or any time; times outside open hours are flagged for the helper) and sends a request. "Either" lets whichever helper answers first take it.
 - Helper answers **Yes**, **Suggest another time** or **Can't**. Helpers can also offer a time, or add one already agreed.
 - Either side can cancel; the parent can change a time (it goes back to "asked").
+- Repeat every week until a date (up to 26 weeks), for parents and helpers. Weeks where that helper already has family time are skipped. "Cancel this and the rest of the repeat" stops a series. (`20261220050000_family_repeats.sql`)
+- Home has a month calendar: filled dot = confirmed, ring = waiting; tap a day to see it or add a time.
 
 ## Where it's defined
 

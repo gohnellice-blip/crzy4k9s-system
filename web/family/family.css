@@ -94,3 +94,14 @@ textarea { min-height: 90px; resize: vertical; }
 .hours-row:first-child { border-top: 0; }
 .hours-times { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .hours-times input { flex: 1; min-width: 0; padding: 10px 6px; font-size: 15px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.cal-head .link { font-size: 26px; line-height: 1; padding: 0 10px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-dow { text-align: center; font-size: 12px; color: var(--soft); padding-bottom: 2px; }
+.cal-cell { border: 0; background: none; border-radius: 12px; min-height: 44px; padding: 4px 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.cal-cell.empty { cursor: default; }
+.cal-cell.has { background: var(--sage-l); }
+.cal-cell.today .cal-num { background: var(--deep); color: #fff; border-radius: 999px; padding: 0 7px; }
+.cal-num { font-size: 14px; font-weight: 700; }
+.cal-dots { display: flex; gap: 2px; }
+.cal-dots .dot { width: 7px; height: 7px; border: 1.5px solid transparent; box-sizing: border-box; }
