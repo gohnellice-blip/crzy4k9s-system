@@ -83,7 +83,7 @@ select pg_temp.check('CT5: not confirmed by 48 hours: the visit is released and 
   and (select misses = 1 and status = 'ongoing' from public.care_members where id = (select id from ict where k = 'm')));
 select pg_temp.check('CT6: the family is texted why, what it means and how to tell us about an emergency, with no second "cancelled" text',
   exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000c0a03' and template = 'care_missed'
-           and body like 'Hi Confirm! We didn''t hear back to confirm TEST Purr''s Care Within Reach visit on %, so the spot has gone to the next pet waiting. This counts as a missed visit, so one more missed visit would end TEST Purr''s place in the program. If something truly beyond your control kept you from coming or from letting us know in time, you''re welcome to tell us. - Crzy4k9s & Cats 2')
+           and body like 'Hi Confirm! We didn''t hear back to confirm TEST Purr''s Care Within Reach visit on %, so the spot has gone to the next pet waiting. This counts as a missed visit, so a second occurrence would end TEST Purr''s place in the program. If something truly beyond your control kept you from coming or from letting us know in time, you''re welcome to tell us. - Crzy4k9s & Cats 2')
   and not exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000c0a03' and template = 'cancelled'));
 select pg_temp.visit('30000000-0000-0000-0000-0000000c0a04', 'm', '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001', 30, 'maintenance', interval '1 hour');
 select pg_temp.check('CT7: a visit booked less than 48 hours ahead counts as confirmed',
@@ -107,7 +107,7 @@ select pg_temp.check('CT9: a no-show ends the place right away (no fee), with it
   (select status = 'ended' and ended_reason = 'Missed visit (no-show)' and hold_until is not null from public.care_members where id = (select id from ict where k = 'm'))
   and not exists (select 1 from public.balances where appointment_id = '30000000-0000-0000-0000-0000000c0a04')
   and exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000c0a04' and template = 'care_missed'
-           and body like 'Hi Confirm! We missed TEST Purr today. Because there was no notice, TEST Purr''s place in the Care Within Reach program has ended, and these visits are cancelled: %. If something truly beyond your control%'));
+           and body like 'Hi Confirm! We missed TEST Purr today. A visit missed without notice ends TEST Purr''s place in the Care Within Reach program, and these visits are cancelled: %. If something truly beyond your control%'));
 set role authenticated;
 select public.staff_care_action((select id from ict where k = 'm'), 'forgive', 'TEST hospital');
 reset role;
@@ -123,7 +123,7 @@ select pg_temp.check('CT10: the second miss ends the place with one text that li
   and (select status = 'booked' from public.appointments where id = '30000000-0000-0000-0000-0000000c0a06')
   and (select count(*) from public.messages where client_id = '10000000-0000-0000-0000-0000000c0001' and template = 'care_missed'
          and appointment_id = '30000000-0000-0000-0000-0000000c0a05'
-         and body like 'Hi Confirm! We didn''t hear back to confirm TEST Purr''s % This counts as a second missed visit, so TEST Purr''s place in the program has ended, and these visits are cancelled: %' || trim(to_char((now() + interval '28 days') at time zone 'America/Toronto', 'Mon FMDD')) || '. If something truly beyond your control%') = 1
+         and body like 'Hi Confirm! We didn''t hear back to confirm TEST Purr''s % As this is the second occurrence, TEST Purr''s place in the program has ended, and these visits are cancelled: %' || trim(to_char((now() + interval '28 days') at time zone 'America/Toronto', 'Mon FMDD')) || '. If something truly beyond your control%') = 1
   and not exists (select 1 from public.messages where appointment_id in ('30000000-0000-0000-0000-0000000c0a05', '30000000-0000-0000-0000-0000000c0a06')
                    and template = 'cancelled'));
 set role authenticated;

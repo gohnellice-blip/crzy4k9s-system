@@ -80,7 +80,7 @@ select pg_temp.check('LA5: no notice and no room: a missed visit, no fee, and th
   and (select misses = 1 from public.care_members where id = (select id from ila where k = 'm'))
   and not exists (select 1 from public.balances where appointment_id = '30000000-0000-0000-0000-0000000d0a03')
   and (select count(*) = 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000d0a03' and template = 'care_missed'
-         and body like 'Hi Tardy! We weren''t able to fit TEST Paws in today because of the late arrival. This counts as a missed visit, so one more missed visit would end TEST Paws''s place in the program. If something truly beyond your control%')
+         and body like 'Hi Tardy! We weren''t able to fit TEST Paws in today because of the late arrival. This counts as a missed visit, so a second occurrence would end TEST Paws''s place in the program. If something truly beyond your control%')
   and not exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000d0a03' and template = 'cancelled'));
 
 -- Staff can say they told us (by phone) even without a text.
@@ -91,6 +91,20 @@ reset role;
 select pg_temp.check('LA6: staff can mark that they phoned ahead: no miss',
   (select (v ->> 'rebook')::boolean from rla where k = 'phone')
   and (select misses = 1 from public.care_members where id = (select id from ila where k = 'm')));
+
+-- No notice and more than 20 minutes late: a no-show, even if the day could fit them; the place ends.
+update public.care_members set status = 'ongoing', misses = 0, ended_reason = null, ended_at = null where id = (select id from ila where k = 'm');
+select pg_temp.visit('30000000-0000-0000-0000-0000000d0a05', -25);
+set role authenticated;
+insert into rla select 'over', public.staff_late_arrival('30000000-0000-0000-0000-0000000d0a05', true, false, true);
+reset role;
+select pg_temp.check('LA8: no notice and more than 20 minutes late: a no-show, the place ends, no fee, and the text says so',
+  (select (v ->> 'no_show')::boolean from rla where k = 'over')
+  and (select status = 'no_show' from public.appointments where id = '30000000-0000-0000-0000-0000000d0a05')
+  and (select status = 'ended' and ended_reason = 'Missed visit (no-show)' from public.care_members where id = (select id from ila where k = 'm'))
+  and not exists (select 1 from public.balances where appointment_id = '30000000-0000-0000-0000-0000000d0a05')
+  and exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000d0a05' and template = 'care_missed'
+               and body like 'Hi Tardy! TEST Paws arrived more than 20 minutes after the visit time without notice, which counts as a missed visit. A visit missed without notice ends TEST Paws''s place in the Care Within Reach program.%'));
 
 -- Regular visits keep the regular late fee.
 set session_replication_role = replica;

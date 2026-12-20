@@ -3053,13 +3053,15 @@ function manageControls(a) {
   // (even if they let us know), or a 50% late cancellation if we can't.
   async function showLate() {
     const msg = el('p', { class: 'error' });
-    const run = async (fit, told) => {
+    const run = async (fit, told, over20) => {
       const args = { p_appointment: a.id, p_fit: fit };
       if (told != null) args.p_told = told;
+      if (over20) args.p_over20 = true;
       const { data, error } = await db.rpc('staff_late_arrival', args);
       if (error) { msg.textContent = error.message; return; }
       if (!data.ok) { msg.textContent = data.error === 'already' ? 'A late fee is already on this visit.' : 'That didn\'t save.'; return; }
-      if (data.program) toast(fit ? 'Late arrival noted. No fee.' : data.miss ? 'Cancelled. It counts as a missed visit and they\'re texted.' : 'Cancelled with no miss. Rebook them.');
+      if (data.program) toast(data.no_show ? 'Marked as a no-show. Their place has ended and they\'re texted. Forgive within 2 days if it was truly beyond their control.'
+        : fit ? 'Late arrival noted. No fee.' : data.miss ? 'Cancelled. It counts as a missed visit and they\'re texted.' : 'Cancelled with no miss. Rebook them.');
       closeDetail(); load();
     };
     // Care Within Reach visit (Dec 20): never a fee. Told us first: rebook with no miss. No notice and no room: a miss.
@@ -3070,9 +3072,14 @@ function manageControls(a) {
         el('p', {}, 'Care Within Reach visit: no late fees. Groom if the day allows.'),
         cv.late_told_at ? el('p', { class: 'muted' }, 'They texted that they were running late before their time.') : null,
         told.node,
-        el('button', { class: 'secondary', onclick: () => run(true, told.value === 'yes') }, 'We fit them in (noted for history, no fee)'),
-        el('button', { class: 'secondary', onclick: () => run(false, told.value === 'yes') },
-          told.value === 'yes' ? 'Couldn\'t fit them in: cancel, no miss, rebook' : 'Couldn\'t fit them in: missed visit (they\'re texted)'),
+        ...(told.value === 'yes' ? [
+          el('button', { class: 'secondary', onclick: () => run(true, true) }, 'We fit them in (noted for history, no fee)'),
+          el('button', { class: 'secondary', onclick: () => run(false, true) }, 'Couldn\'t fit them in: cancel, no miss, rebook'),
+        ] : [
+          el('button', { class: 'secondary', onclick: () => run(true, false) }, 'Up to 20 min late, we fit them in (noted, no fee)'),
+          el('button', { class: 'secondary', onclick: () => run(false, false) }, 'Up to 20 min late, couldn\'t fit: bottom of the list (they\'re texted)'),
+          el('button', { class: 'secondary', onclick: () => run(false, false, true) }, 'More than 20 min late: no-show, place ends (they\'re texted)'),
+        ]),
         el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'), msg));
       told.node.addEventListener('click', () => setTimeout(draw, 0));
       draw();

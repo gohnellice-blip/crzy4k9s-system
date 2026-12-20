@@ -52,7 +52,7 @@ select pg_temp.check('NF3: a no-show: no fee, and the place ends right away',
   not exists (select 1 from public.balances where appointment_id = '30000000-0000-0000-0000-0000000e0a02')
   and (select status = 'ended' and ended_reason = 'Missed visit (no-show)' from public.care_members where id = (select id from inf where k = 'm'))
   and exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000e0a02' and template = 'care_missed'
-               and body like 'Hi Calm! We missed TEST Fluff today. Because there was no notice, TEST Fluff''s place in the Care Within Reach program has ended.%'));
+               and body like 'Hi Calm! We missed TEST Fluff today. A visit missed without notice ends TEST Fluff''s place in the Care Within Reach program.%'));
 
 reset request.jwt.claim.sub;
 set session_replication_role = replica;
