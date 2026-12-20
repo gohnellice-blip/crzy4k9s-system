@@ -20,8 +20,8 @@ select pg_temp.check('CWM1b: version 3: who it is for, the right to change or en
       and value #>> '{points,8,1}' like '%not on a regular paid grooming schedule%' and value #>> '{points,8,1}' like '%at any time and for any reason%'
       and value #>> '{monthly,text}' like '%and we may pause the monthly visits until it has been done.' and value #>> '{monthly,text}' not like '%You can say no%'
      from public.app_settings where key = 'care_form'));
-select pg_temp.check('CWM1c: version 5: point 6 says reply C to confirm 24 hours before, like every reminder text (never "reply YES"); point 7 has the running-late rule',
-  (select value ->> 'version' like '%form v5%' and value #>> '{points,5,1}' like '%Please reply C to confirm at least 24 hours before. If we don''t hear back by then, the spot goes to the next pet waiting and it counts as a missed visit.%'
+select pg_temp.check('CWM1c: version 6: point 6 says reply C to confirm 24 hours before, like every reminder text (never "reply YES"); point 7 has the running-late rule',
+  (select value ->> 'version' like '%form v6%' and value #>> '{points,6,1}' like '%Not coming to a visit without telling us ends your pet''s place in the program. There are no cancellation or late fees in this program.%' and value #>> '{points,5,1}' like '%Please reply C to confirm at least 24 hours before. If we don''t hear back by then, the spot goes to the next pet waiting and it counts as a missed visit.%'
       and value::text not ilike '%however late%'
       and value::text not like '%reply YES at least%' and jsonb_array_length(value -> 'points') = 9
       and value #>> '{points,6,1}' like '%Running late? Text us before your visit time. We''ll still do the visit if the day allows, and if we can''t, we''ll find you a new time. If you arrive late without telling us and we can''t fit the visit in, it counts as a missed visit.'

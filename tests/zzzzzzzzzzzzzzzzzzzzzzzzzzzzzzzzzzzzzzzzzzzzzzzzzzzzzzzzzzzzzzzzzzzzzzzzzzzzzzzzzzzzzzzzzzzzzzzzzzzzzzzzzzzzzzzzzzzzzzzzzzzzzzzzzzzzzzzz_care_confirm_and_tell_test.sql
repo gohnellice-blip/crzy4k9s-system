@@ -103,9 +103,18 @@ select pg_temp.check('CT8: Forgive takes the miss off and keeps the reason on fi
 set role authenticated;
 update public.appointments set status = 'no_show' where id = '30000000-0000-0000-0000-0000000c0a04';
 reset role;
-select pg_temp.check('CT9: a no-show texts the family that it counts, and what one more miss would mean',
-  exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000c0a04' and template = 'care_missed'
-           and body like 'Hi Confirm! We missed TEST Purr today. This counts as a missed visit, so one more missed visit would end TEST Purr''s place in the program. If something truly beyond your control%'));
+select pg_temp.check('CT9: a no-show ends the place right away (no fee), with its own text listing the visits being cancelled',
+  (select status = 'ended' and ended_reason = 'Missed visit (no-show)' and hold_until is not null from public.care_members where id = (select id from ict where k = 'm'))
+  and not exists (select 1 from public.balances where appointment_id = '30000000-0000-0000-0000-0000000c0a04')
+  and exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000c0a04' and template = 'care_missed'
+           and body like 'Hi Confirm! We missed TEST Purr today. Because there was no notice, TEST Purr''s place in the Care Within Reach program has ended, and these visits are cancelled: %. If something truly beyond your control%'));
+set role authenticated;
+select public.staff_care_action((select id from ict where k = 'm'), 'forgive', 'TEST hospital');
+reset role;
+select pg_temp.check('CT9b: Forgive inside the 2 days puts a no-show place back as it was',
+  (select status = 'ongoing' and misses = 0 and hold_until is null from public.care_members where id = (select id from ict where k = 'm')));
+-- One earlier late cancel on file, so the next miss is the second.
+update public.care_members set misses = 1 where id = (select id from ict where k = 'm');
 select pg_temp.visit('30000000-0000-0000-0000-0000000c0a05', 'm', '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001', 40, 'maintenance');
 select pg_temp.visit('30000000-0000-0000-0000-0000000c0a06', 'm', '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001', 24 * 28, 'maintenance');
 select private.care_confirm_tick();

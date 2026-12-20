@@ -107,11 +107,11 @@ insert into public.visit_changes (appointment_id, client_id, kind, notice_hours,
 select pg_temp.check('CWR10: plenty of notice, or a change we asked for, is not a miss',
   (select misses = 0 from public.care_members where id = (select id from icc where k = 'a')));
 insert into public.visit_changes (appointment_id, client_id, kind, notice_hours, source) values
-  ('30000000-0000-0000-0000-000000cc0b01', '10000000-0000-0000-0000-000000cc0a01', 'no_show', null, 'staff');
-select pg_temp.check('CWR11: the first miss counts once and sends them to the bottom of the list',
+  ('30000000-0000-0000-0000-000000cc0b01', '10000000-0000-0000-0000-000000cc0a01', 'cancelled', 10, 'client');
+select pg_temp.check('CWR11: the first late cancel counts once and sends them to the bottom of the list',
   (select misses = 1 and status = 'waiting' and listed_at > now() - interval '1 minute' from public.care_members where id = (select id from icc where k = 'a')));
 insert into public.visit_changes (appointment_id, client_id, kind, notice_hours, source) values
-  ('30000000-0000-0000-0000-000000cc0b01', '10000000-0000-0000-0000-000000cc0a01', 'cancelled', 2, 'client');
+  ('30000000-0000-0000-0000-000000cc0b01', '10000000-0000-0000-0000-000000cc0a01', 'no_show', null, 'staff');
 select pg_temp.check('CWR12: the same visit is never counted twice',
   (select misses = 1 from public.care_members where id = (select id from icc where k = 'a')));
 insert into public.visit_changes (appointment_id, client_id, kind, notice_hours, source) values

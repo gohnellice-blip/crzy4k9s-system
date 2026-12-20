@@ -3092,7 +3092,7 @@ function manageControls(a) {
     // Care Within Reach visit (Dec 20): never a fee; the missed-visit text goes out on its own, so no fee text.
     const { data: careNs } = await db.from('care_visits').select('appointment_id').eq('appointment_id', a.id).maybeSingle();
     panel.replaceChildren(el('div', { class: 'confirm' },
-      el('p', { class: 'fee-reason' }, careNs ? 'Care Within Reach visit: no fee. It counts as a missed visit, and they get the missed-visit text.' : (why || 'No-show: the full estimate is recorded as a fee.')),
+      el('p', { class: 'fee-reason' }, careNs ? 'Care Within Reach visit: no fee. A no-show ends the pet\'s place in the program, and they get a text saying so. Forgive within 2 days puts it back.' : (why || 'No-show: the full estimate is recorded as a fee.')),
       careNs ? null : el('p', { class: 'muted' }, 'The fee is added to the client\'s next visit.'),
       el('button', { class: 'secondary', onclick: async () => {
         const r = await db.rpc('mark_no_show', { p_appointment: a.id });
