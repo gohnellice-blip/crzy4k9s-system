@@ -115,6 +115,9 @@ update public.appointments set status = 'cancelled', cancelled_at = now() where 
 update public.appointments set status = 'no_show' where id = (select id from firsttwo where n = 2);
 reset role;
 select set_config('app.cancel_told_at', '', false);
+-- The visits ahead are held 2 days (so a Forgive can save them), then cancelled (20261220090000).
+update public.care_members set hold_until = now() - interval '1 minute' where id = (select id from iby where k = 'm');
+select private.care_confirm_tick();
 select pg_temp.check('BY12: the second miss ends the place and cancels the rest of the year quietly, with a to-do',
   (select status = 'ended' and misses = 2 from public.care_members where id = (select id from iby where k = 'm'))
   and not exists (select 1 from public.appointments where client_id = '10000000-0000-0000-0000-0000000b0001' and status = 'booked')
