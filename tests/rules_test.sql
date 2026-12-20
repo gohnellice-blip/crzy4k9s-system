@@ -78,7 +78,7 @@ select pg_temp.check('client reads no client rows straight from the table (the s
 select pg_temp.check('client sees no staff notes', (select count(*) from public.pet_care_notes) = 0);
 select pg_temp.check('client reads no report rows straight from the table (the site serves sent ones)', (select count(*) from public.client_reports) = 0);
 select pg_temp.check('client sees no staff list', (select count(*) from public.staff) = 0);
-select pg_temp.check('client sees the service menu (active services only)', (select count(*) from public.services) = 80   -- 113: the up-to-8-week nail plan is retired; SH-25: +Touch-Up Visit; SH-27: +3 add-ons; Dec 20: +2 matting removal lines
+select pg_temp.check('client sees the service menu (active services only)', (select count(*) from public.services) = 81   -- 113: the up-to-8-week nail plan is retired; SH-25: +Touch-Up Visit; SH-27: +3 add-ons; Dec 20: +2 matting removal lines, +Spa Upgrade (Large or Heavy Coat)
   and not exists (select 1 from public.services where not active));
 
 -- Cancellation fees
