@@ -12,6 +12,11 @@ const SUPABASE_KEY = "sb_publishable_InNHFo0qIJCBQwnaUNQrHQ_9WPNPmBz";
 // sites (website restriction in Google Cloud) and has a daily cap, so it is safe here.
 const GOOGLE_MAPS_KEY = "AIzaSyBGYfqAlP444EVHa9RkGgC1Nr4mb-yo9NY";
 
+// Launch note on the welcome screen (Dec 20): welcomes existing clients to the new site and asks
+// "Do we have your email?". Set to false once everyone has signed up, and it disappears.
+const LAUNCH_NOTE = false;  // waiting for her OK on the wording
+document.querySelectorAll("[data-launch-note]").forEach(function (n) { n.hidden = !LAUNCH_NOTE; });
+
 // Calls one of the two doors and gives back its answer.
 /* ---------------- Client sign-in (email + code; Supabase sends 6 or 8 digits) ---------------- */
 // The session is kept on this device so clients stay signed in.
@@ -426,6 +431,11 @@ document.addEventListener("click", function (event) {
 
   // Go to the next screen, if this button leads somewhere.
   if (button.dataset.go) goTo(button.dataset.go);
+  // "We don't have your email?": open the no-email help on the sign-in screen.
+  if (button.hasAttribute("data-open-help")) {
+    const help = document.querySelector(".signin-help");
+    if (help) { help.open = true; setTimeout(function () { help.scrollIntoView({ block: "start" }); }, 50); }
+  }
 });
 
 // When the # changes (our buttons or the phone's back button), show that screen.

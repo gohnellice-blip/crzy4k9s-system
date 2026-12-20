@@ -75,6 +75,27 @@
         <p class="welcome-line">A mother and daughter salon. One-on-one, behaviour-based care, with vet-clinic experience and recommended by many local vets.</p>
       </div>
 
+      <!-- Launch note (Dec 20, her ask): welcomes existing clients to the new site in place of a welcome text.
+           Shown only while LAUNCH_NOTE is true in app.js; set it to false once everyone has signed up. -->
+      <section class="launch-note" data-launch-note hidden aria-labelledby="launch-note-title">
+        <div class="find-spots" aria-hidden="true"></div>
+        <p class="launch-note-kicker">ALREADY A CLIENT?</p>
+        <h2 id="launch-note-title" class="launch-note-title">Welcome to our new booking site</h2>
+        <p class="launch-note-line">Everything for your pet's visits is now in one place, ready whenever you are.</p>
+        <ul class="launch-note-list">
+          <li>Book, move or cancel a visit, with any fee shown before you confirm</li>
+          <li>See what's coming up, and the notes from every groom</li>
+          <li>A profile for each pet, with their photo and their gentle spots</li>
+          <li>Keep your details, vet clinic and rabies record up to date</li>
+        </ul>
+        <div class="launch-note-email">
+          <p class="launch-note-q">Do we have your email?</p>
+          <p>Sign in with the email you've given us. We'll send you a short code, no password needed. If we don't have your email yet, we'll add it for you.</p>
+          <button type="button" class="pill" data-go="screen-returning">SIGN IN</button>
+          <button type="button" class="link-button" data-go="screen-returning" data-open-help>We don't have your email? Tap here</button>
+        </div>
+      </section>
+
       <!-- Two doors: the button, one line under it. "Get in touch" lives in the Find us card. -->
       <div class="welcome-doors">
         <div class="welcome-door">
