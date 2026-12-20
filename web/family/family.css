@@ -147,3 +147,8 @@ body.embedded .top-btn { top: 18px; }
 .open-days { display: flex; flex-direction: column; }
 .open-day .day { margin-top: 8px; }
 .card h2 { margin-bottom: 8px; }
+.card.install { display: flex; gap: 12px; align-items: flex-start; background: var(--clay-l); border-color: var(--clay-l); }
+.install-icon { width: 48px; height: 48px; border-radius: 12px; flex: none; }
+.install-text { flex: 1; min-width: 0; }
+.install-text .small { margin: 2px 0 4px; }
+.install-steps { margin: 4px 0 6px; padding-left: 20px; font-size: 14px; }
