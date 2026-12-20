@@ -1507,6 +1507,8 @@ body.accountant .page { bottom: 0; }
 .from-profile p { margin: 6px 0 0; }
 .fp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .fp-chip { font: 500 0.8rem "Fredoka", sans-serif; border: 1.5px solid #000; border-radius: 999px; padding: 2px 9px; }
+.fp-map { max-width: 260px; margin: 4px 0 6px; border: 1px solid #000; border-radius: 10px; background: #fff; }
+.fp-map svg { display: block; width: 100%; height: auto; }
 .fp-remember { border: 2px solid #d60613; border-radius: 10px; padding: 8px 10px; margin-top: 8px; }
 .fp-remember p { margin: 2px 0 0; }
 
