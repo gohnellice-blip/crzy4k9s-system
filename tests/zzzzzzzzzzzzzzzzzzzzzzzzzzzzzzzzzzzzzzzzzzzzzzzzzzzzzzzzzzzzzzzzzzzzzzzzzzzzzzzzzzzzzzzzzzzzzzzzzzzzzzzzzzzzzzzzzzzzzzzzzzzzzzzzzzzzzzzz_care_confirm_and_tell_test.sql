@@ -50,7 +50,8 @@ delete from public.appointment_staff where appointment_id = '30000000-0000-0000-
 delete from public.appointment_items where appointment_id = '30000000-0000-0000-0000-0000000c0a01';
 delete from public.appointments where id = '30000000-0000-0000-0000-0000000c0a01';
 set session_replication_role = origin;
-update public.app_settings set value = value || '{"confirm_release": true}' where key = 'care_program';
+-- These checks use 60 h / 48 h; the live times (48 h / 24 h, 20261220091000) are checked in the late-arrivals test.
+update public.app_settings set value = value || '{"confirm_release": true, "nudge_hours": 60, "confirm_hours": 48}' where key = 'care_program';
 
 -- 60 hours out: one reminder, once.
 select pg_temp.visit('30000000-0000-0000-0000-0000000c0a02', 'm', '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001', 55, 'maintenance');
