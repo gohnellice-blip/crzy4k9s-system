@@ -27,7 +27,8 @@ select pg_temp.check('YP1: publishing finishes; every booked visit is a real app
 select pg_temp.check('YP2: one "year booked" text per household, saying how many visits and the first day',
   (select count(*) = (select count(*) from public.schedule_year_clients where draft_id = (select (v #>> '{}')::uuid from yp where k = 'draft') and visits > 0)
           and bool_and(m.body like '%visits from March to February are booked: % visit%, starting %. Please look them over%')
-     from public.messages m where m.template = 'year_booked' and m.created_at > (select t from yp_msgs)));
+     from public.messages m where m.template = 'year_booked'
+      and m.client_id in (select client_id from public.schedule_year_clients where draft_id = (select (v #>> '{}')::uuid from yp where k = 'draft'))));
 select pg_temp.check('YP3: no per-visit "booked" texts went out for the published visits',
   not exists (select 1 from public.messages m join public.schedule_draft_visits dv on dv.appointment_id = m.appointment_id
                where dv.draft_id = (select (v #>> '{}')::uuid from yp where k = 'draft')));
@@ -69,7 +70,7 @@ reset role;
 select pg_temp.check('YP6b: no release without the final notice, and not before its date; the notice text names the date',
   (select bool_and(m <> 'none') and bool_or(m like 'Send the final notice first%') and bool_or(m like 'They have until %') from yp_e0)
   and exists (select 1 from public.messages where template = 'year_final_notice' and client_id = '10000000-0000-0000-0000-0000000034f3'
-               and body like '%Please tap Confirm by %day, % or we''ll have to release these times%'));
+               and body like '%by %day, %. If we don''t hear from you by then, we''ll cancel the visits, with no fee,%'));
 update public.schedule_year_clients set release_after = private.local_date(now()) - 1
  where draft_id = (select (v #>> '{}')::uuid from yp where k = 'draft') and client_id = '10000000-0000-0000-0000-0000000034f3';
 set role authenticated;

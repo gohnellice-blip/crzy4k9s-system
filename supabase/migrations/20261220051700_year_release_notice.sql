@@ -2,7 +2,7 @@
 --   * New "Final notice" (staff, Not confirmed yet list): texts the client a confirm-by date 3 days out.
 --   * "Release these times" works only after that date has passed and they still haven't confirmed,
 --     and now sends a release text (no fee, invite to rebook). Confirming in between stops the release.
--- Wording: drafted Dec 20, awaiting her OK before this merges.
+-- Wording: revised Dec 20 to say what happens and why (her note on an earlier draft); awaiting her OK before this merges.
 -- To undo: drop the two columns, the 2 wordings, staff_year_notice; re-run staff_year_release and staff_year_clients
 -- from 20261220034700_year_publish_confirm.sql.
 
@@ -10,8 +10,8 @@ alter table public.schedule_year_clients add column if not exists notice_at time
 alter table public.schedule_year_clients add column if not exists release_after date;
 
 update public.app_settings set value = value || jsonb_build_object(
-  'year_final_notice', 'Hi {first}, we haven''t heard back about {pets}''s visits for the year. Please tap Confirm by {message}or we''ll have to release these times for other clients: {link} - Crzy4k9s & Cats 2',
-  'year_released', 'Hi {first}, since we didn''t hear back, we''ve released {pets}''s visits for the year so other clients can book them. There''s no fee. We''d still love to see you, so book anytime: {link} - Crzy4k9s & Cats 2')
+  'year_final_notice', 'Hi {first}, we booked {pets}''s visits for March to February and haven''t heard back yet. We hold these times just for {pets}, so please tap Confirm (or move any that don''t work) by {message}If we don''t hear from you by then, we''ll cancel the visits, with no fee, so other pets can have the spots: {link} - Crzy4k9s & Cats 2',
+  'year_released', 'Hi {first}, we didn''t hear back about {pets}''s visits for March to February, so we''ve cancelled them, with no fee, and offered the times to other pets. We''d still love to see {pets}: you can book anytime at {link}, or reply to this text and we''ll get back to you as soon as we can. - Crzy4k9s & Cats 2')
  where key = 'text_templates';
 
 create or replace function public.staff_year_notice(p_draft uuid, p_client uuid)
@@ -22,7 +22,7 @@ begin
   update public.schedule_year_clients set notice_at = now(), release_after = d
    where draft_id = p_draft and client_id = p_client and confirmed_at is null and released_at is null and notice_at is null;
   if not found then raise exception 'Nothing to send (already confirmed, released, or the notice went out).'; end if;
-  perform private.queue_text('year_final_notice', null, p_client, now(), trim(to_char(d, 'FMDay, FMMonth FMDD')) || ',');
+  perform private.queue_text('year_final_notice', null, p_client, now(), trim(to_char(d, 'FMDay, FMMonth FMDD')) || '.');
   return d;
 end;
 $$;
