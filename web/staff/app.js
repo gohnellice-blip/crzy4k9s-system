@@ -5304,11 +5304,12 @@ async function showSettings() {
   // Shauntra sees and can change these too (Ellice, Dec 18: never lock Shauntra out). The look-only reviewer does not.
   if (!me || me.role === 'reviewer') { box.replaceChildren(); return; }
   box.replaceChildren(el('p', { class: 'muted' }, 'Loading...'));
-  const [modeBox, satBox, closedBox, rabiesBox, acctBox] = await Promise.all([bookingModeControl(), openSaturdaysControl(), closedDaysControl(), rabiesStopControl(), accountantControl()]);
+  const [modeBox, satBox, closedBox, yearBox, rabiesBox, acctBox] = await Promise.all([bookingModeControl(), openSaturdaysControl(), closedDaysControl(), yearDraftControl(), rabiesStopControl(), accountantControl()]);
   box.replaceChildren(
     el('section', { class: 'd-box' }, modeBox),
     el('section', { class: 'd-box' }, satBox),
     el('section', { class: 'd-box' }, closedBox),
+    el('section', { class: 'd-box' }, yearBox),
     el('section', { class: 'd-box' }, rabiesBox),
     el('section', { class: 'd-box' }, acctBox),
     el('p', { class: 'line' }, 'Texting on/off and test mode are at the top of Texts.'));
@@ -5413,6 +5414,107 @@ async function loadRequests() {
   if (error) { $('request-list').replaceChildren(el('p', { class: 'error' }, error.message)); return; }
   if (!data.length) { $('request-list').replaceChildren(el('p', { class: 'muted' }, 'Nothing waiting. 🎉')); return; }
   $('request-list').replaceChildren(...data.map(requestCard));
+}
+
+// Next year's schedule (Dec 20): build a DRAFT of March to February, strictest clients first, then read the
+// report (problems + days with gaps). Nothing is booked or texted from here.
+const DRAFT_TIER = { vip: 'VIP', set_dates: 'Set dates', firm: 'Firm', profile: 'Has a profile', flexible: 'Flexible' };
+const DRAFT_HOW = { same: '', time: 'other time', day: 'other day', holiday: 'closed: moved', already: 'already booked', none: 'NO TIME FOUND' };
+async function yearDraftControl() {
+  const box = el('details', { class: 'card mode-box' });
+  const body = el('div');
+  const msg = el('p', { class: 'error' });
+  const t12 = (iso) => new Date(iso).toLocaleTimeString('en-CA', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+  const dayName = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' });
+  async function latest() {
+    const { data } = await db.from('schedule_drafts').select('id, status, year_start, year_end, created_at')
+      .in('status', ['building', 'ready']).order('created_at', { ascending: false }).limit(1);
+    return data && data[0];
+  }
+  async function build() {
+    if (!await ask('Build a new draft for next year? Any older draft is set aside. Nothing is booked and no one is texted.')) return;
+    const y = new Date().getFullYear() + (new Date().getMonth() >= 2 ? 1 : 0);
+    const { data, error } = await db.rpc('staff_year_draft_start', { p_year_start: y + '-03-01' });
+    if (error) { msg.textContent = error.message; return; }
+    await run(data.draft);
+  }
+  async function run(id) {
+    const bar = el('progress', { max: 100, value: 0 });
+    const label = el('p', { class: 'muted' }, 'Planning... keep this screen open.');
+    body.replaceChildren(label, bar);
+    for (;;) {
+      const { data, error } = await db.rpc('staff_year_draft_step', { p_draft: id });
+      if (error) { msg.textContent = error.message + ' (press Keep building to carry on)'; draw(); return; }
+      bar.value = Math.round(100 * (data.total - data.left) / Math.max(1, data.total));
+      label.textContent = 'Planned ' + (data.total - data.left) + ' of ' + data.total + ' households... keep this screen open.';
+      if (data.left === 0) break;
+    }
+    draw();
+  }
+  async function showReport(id) {
+    const { data: r, error } = await db.rpc('staff_year_draft_report', { p_draft: id });
+    if (error) { msg.textContent = error.message; return; }
+    const tiers = Object.entries(r.byTier || {}).map(([k, n]) => (DRAFT_TIER[k] || k) + ' ' + n).join(' · ');
+    const parts = [
+      el('p', {}, el('strong', {}, r.households + ' households, ' + r.visits + ' visits planned'), ' (' + tiers + ')'),
+      ...(r.perGroomer || []).map((g) => el('p', { class: 'line' }, el('strong', {}, g.staff + ': '),
+        g.days + ' working days, ' + g.hours + ' h booked, ' + g.idleHours + ' h idle between visits, ' + g.gapDays + ' days with gaps')),
+      el('p', { class: 'muted' }, r.moved + ' visits moved to another day to fit (closed days, or to fill a day). ' + (r.already ? r.already + ' already booked.' : ''))];
+    const probs = r.problems || [];
+    parts.push(el('h4', {}, '⚑ Needs you (' + probs.length + ')'));
+    parts.push(...(probs.length ? probs.map((p) => el('div', { class: 'line-item small' },
+      el('span', {}, p.client + ' · wanted ' + dayName(p.wanted + 'T12:00:00') + ' · ' + (DRAFT_TIER[p.tier] || p.tier)), el('span', { class: 'muted' }, p.note)))
+      : [el('p', { class: 'muted' }, 'Every visit found a time. 🎉')]));
+    const gd = r.gapDays || [];
+    parts.push(el('h4', {}, '⏳ Days with gaps (' + gd.length + ')'));
+    parts.push(el('p', { class: 'muted' }, 'Any gap over 30 minutes, or 2 or more gaps in a day.'));
+    parts.push(...(gd.length ? gd.slice(0, 60).map((g) => el('div', { class: 'line-item small' },
+      el('span', {}, g.staff + ' · ' + dayName(g.day + 'T12:00:00') + ' · ' + g.idle + ' min idle'),
+      el('span', { class: 'muted' }, (g.gaps || []).map((x) => x.from + '–' + x.to + ' (' + x.minutes + ' min)' + (x.try ? '. ' + x.try : '')).join('; '))))
+      : [el('p', { class: 'muted' }, 'No days with gaps. 🎉')]));
+    if (gd.length > 60) parts.push(el('p', { class: 'muted' }, '...and ' + (gd.length - 60) + ' more.'));
+    const list = el('details', {}, el('summary', {}, '📋 Every household'));
+    list.addEventListener('toggle', async () => {
+      if (!list.open || list.dataset.loaded) return;
+      list.dataset.loaded = '1';
+      const [{ data: units }, { data: visits }] = await Promise.all([
+        db.from('schedule_draft_units').select('id, rank, tier, weeks, firm, pets, clients ( first_name, last_name ), staff ( display_name )').eq('draft_id', id).order('rank'),
+        db.from('schedule_draft_visits').select('unit_id, wanted, starts_at, how, note').eq('draft_id', id).order('wanted')]);
+      const byUnit = {};
+      (visits || []).forEach((v) => { (byUnit[v.unit_id] = byUnit[v.unit_id] || []).push(v); });
+      list.append(...(units || []).map((u) => el('details', { class: 'draft-unit' },
+        el('summary', {}, u.rank + '. ' + [u.clients?.first_name, u.clients?.last_name].filter(Boolean).join(' ') + ' · '
+          + (u.pets || []).map((p) => p.name).join(' & ') + ' · every ' + u.weeks + ' wk · ' + (DRAFT_TIER[u.tier] || u.tier)
+          + (u.firm ? ' · firm' : '') + ' · ' + (u.staff?.display_name || '')),
+        ...(byUnit[u.id] || []).map((v) => el('div', { class: 'line small' + (v.how === 'none' ? ' error' : '') },
+          v.starts_at ? dayName(v.starts_at) + ' ' + t12(v.starts_at) : 'wanted ' + dayName(v.wanted + 'T12:00:00'),
+          DRAFT_HOW[v.how] ? '  ·  ' + DRAFT_HOW[v.how] : '', v.note ? '  ·  ' + v.note : '')))));
+    });
+    parts.push(list);
+    return parts;
+  }
+  async function draw() {
+    const d = await latest();
+    const buildBtn = el('button', { class: 'd-btn', onclick: build }, d ? 'Build a new draft' : 'Build a draft');
+    if (!d) { body.replaceChildren(el('p', { class: 'muted' }, 'No draft yet.'), buildBtn); return; }
+    if (d.status === 'building') {
+      body.replaceChildren(el('p', {}, 'A draft was started but not finished.'),
+        el('button', { class: 'd-btn', onclick: () => run(d.id) }, 'Keep building'), buildBtn);
+      return;
+    }
+    const discard = el('button', { class: 'link', onclick: async () => {
+      if (!await ask('Set this draft aside?')) return;
+      await db.rpc('staff_year_draft_discard', { p_draft: d.id }); draw();
+    } }, 'Set this draft aside');
+    body.replaceChildren(el('p', { class: 'muted' }, 'Draft from ' + dayName(d.created_at) + ' for '
+      + dayName(d.year_start + 'T12:00:00') + ' to ' + dayName(d.year_end + 'T12:00:00') + '. Nothing is booked yet.'),
+      ...(await showReport(d.id) || []), el('div', { class: 'sat-add' }, buildBtn, discard));
+  }
+  await draw();
+  box.append(el('summary', {}, '📅 Next year\'s schedule (draft)'),
+    el('p', { class: 'muted' }, 'Plans March to February for every regular household: VIPs first, then set dates, firm days and times, then everyone else. It follows every booking rule, skips closed days, and keeps days tight with no gaps where it can. Fill in Scheduling profiles first for your strict clients. Nothing is booked or texted from here.'),
+    body, msg);
+  return box;
 }
 
 // Closed days (Dec 20): planned closures. Each one blocks every groomer all day; the year builder skips them.

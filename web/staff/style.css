@@ -1512,3 +1512,7 @@ body.accountant .page { bottom: 0; }
 
 /* ---------- FAMILY tab (Dec 20): the family area in its own look, inside the staff app ---------- */
 .family-page iframe { flex: 1; width: 100%; border: 0; background: #f8f4ec; }
+/* Next year's schedule draft (Dec 20) */
+.draft-unit { margin: 4px 0; }
+.draft-unit summary { cursor: pointer; }
+.draft-unit .line.small { padding-left: 14px; }
