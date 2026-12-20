@@ -57,12 +57,27 @@ select pg_temp.check('YP6: one reminder 3 days on, only to those who haven''t co
   (select count(*) = 1 from public.messages where template = 'year_confirm_reminder' and client_id = '10000000-0000-0000-0000-0000000034f2')
   and not exists (select 1 from public.messages where template = 'year_confirm_reminder' and client_id = '10000000-0000-0000-0000-0000000034f1'));
 create temp table yp_fees as select count(*) n from public.balances; grant select on yp_fees to authenticated;
+-- Release needs the final notice first, and its date to pass.
+create temp table yp_e0 (m text); grant all on yp_e0 to authenticated;
+set role authenticated;
+do $$ begin perform public.staff_year_release((select (v #>> '{}')::uuid from yp where k = 'draft'), '10000000-0000-0000-0000-0000000034f3');
+  insert into yp_e0 values ('none'); exception when others then insert into yp_e0 values (sqlerrm); end $$;
+select public.staff_year_notice((select (v #>> '{}')::uuid from yp where k = 'draft'), '10000000-0000-0000-0000-0000000034f3');
+do $$ begin perform public.staff_year_release((select (v #>> '{}')::uuid from yp where k = 'draft'), '10000000-0000-0000-0000-0000000034f3');
+  insert into yp_e0 values ('none'); exception when others then insert into yp_e0 values (sqlerrm); end $$;
+reset role;
+select pg_temp.check('YP6b: no release without the final notice, and not before its date; the notice text names the date',
+  (select bool_and(m <> 'none') and bool_or(m like 'Send the final notice first%') and bool_or(m like 'They have until %') from yp_e0)
+  and exists (select 1 from public.messages where template = 'year_final_notice' and client_id = '10000000-0000-0000-0000-0000000034f3'
+               and body like '%Please tap Confirm by %day, % or we''ll have to release these times%'));
+update public.schedule_year_clients set release_after = private.local_date(now()) - 1
+ where draft_id = (select (v #>> '{}')::uuid from yp where k = 'draft') and client_id = '10000000-0000-0000-0000-0000000034f3';
 set role authenticated;
 insert into yp select 'released', to_jsonb(public.staff_year_release((select (v #>> '{}')::uuid from yp where k = 'draft'), '10000000-0000-0000-0000-0000000034f3'));
 select public.staff_year_confirm_for((select (v #>> '{}')::uuid from yp where k = 'draft'), '10000000-0000-0000-0000-0000000034f2');
 insert into yp select 'list', public.staff_year_clients((select (v #>> '{}')::uuid from yp where k = 'draft'));
 reset role;
-select pg_temp.check('YP7: Release cancels that household''s visits from the schedule, with no fee and no text',
+select pg_temp.check('YP7: Release cancels that household''s visits from the schedule, with no fee and no per-visit texts',
   (select (v #>> '{}')::int > 0 from yp where k = 'released')
   and not exists (select 1 from public.schedule_draft_visits dv join public.appointments a on a.id = dv.appointment_id
                    where dv.draft_id = (select (v #>> '{}')::uuid from yp where k = 'draft') and dv.client_id = '10000000-0000-0000-0000-0000000034f3'
@@ -70,6 +85,8 @@ select pg_temp.check('YP7: Release cancels that household''s visits from the sch
   and (select n = (select count(*) from public.balances) from yp_fees)
   and not exists (select 1 from public.messages m join public.schedule_draft_visits dv on dv.appointment_id = m.appointment_id
                    where dv.client_id = '10000000-0000-0000-0000-0000000034f3'));
+select pg_temp.check('YP7b: Release sends one release text',
+  (select count(*) = 1 from public.messages where template = 'year_released' and client_id = '10000000-0000-0000-0000-0000000034f3'));
 select pg_temp.check('YP8: staff list shows confirmed by phone and released',
   (select bool_or(e ->> 'confirmedBy' = 'staff') and bool_or(e ->> 'released' is not null)
      from yp, jsonb_array_elements(v) e where k = 'list'));
