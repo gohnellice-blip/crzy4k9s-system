@@ -59,9 +59,12 @@ select pg_temp.check('BY5: booking makes one visit per proposed time with Shaunt
          join public.appointment_staff s on s.appointment_id = a.id
         where v.member_id = (select id from iby where k = 'm') and v.kind = 'maintenance' and a.status = 'booked'
           and s.staff_id = '00000000-0000-0000-0000-00000000000a') = (select (v ->> 'booked')::int from rby where k = 'book'));
-select pg_temp.check('BY6: the visit keeps the service''s full price and Cash out would put in the $10',
-  (select bool_and(i.quoted_price = public.quote_price(i.service_id, 0, 0) and i.service_id = (select id from iby where k = 'svc'))
+select pg_temp.check('BY6: the visit is quoted at the $10 program price (what Cash out charges), not the menu price (Dec 20)',
+  (select bool_and(i.quoted_price = 10 and i.service_id = (select id from iby where k = 'svc'))
      from public.appointment_items i join public.appointments a on a.id = i.appointment_id where a.client_id = '10000000-0000-0000-0000-0000000b0001'));
+select pg_temp.check('BY6b: short-notice fees are worked from the $10, not the menu price',
+  (select bool_and(private.appointment_total(a.id) = 10) from public.appointments a
+    where a.client_id = '10000000-0000-0000-0000-0000000b0001' and a.status = 'booked'));
 select pg_temp.check('BY7: no booking texts went out for the year',
   not exists (select 1 from public.messages where client_id = '10000000-0000-0000-0000-0000000b0001'));
 set role authenticated;
