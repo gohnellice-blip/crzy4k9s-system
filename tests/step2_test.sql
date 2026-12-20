@@ -7,7 +7,7 @@ create or replace function pg_temp.svc(n text) returns uuid language sql as
 create or replace function pg_temp.q(n text, lvl int, late int) returns numeric language sql as
   $$ select public.quote_price(pg_temp.svc(n), lvl, late) $$;
 
-select pg_temp.check('the menu has 84 services (111: +7 services, +4 take-home; SH-25: +Touch-Up Visit; SH-27: +3 add-ons, +Pay It Forward; Dec 20: +2 matting removal lines, +large spa line)', (select count(*) from public.services where sort_order >= 100) = 84);
+select pg_temp.check('the menu has 103 services (111: +7 services, +4 take-home; SH-25: +Touch-Up Visit; SH-27: +3 add-ons, +Pay It Forward; Dec 20: +2 matting removal lines, +large spa line, +18 therapy lines, +kit)', (select count(*) from public.services where sort_order >= 100) = 103);
 select pg_temp.check('every dog groom price ends in .99',
   not exists (select 1 from public.services where category in ('groom','bath_tidy') and active and sort_order >= 100 and base_price::text not like '%.99'));
 select pg_temp.check('small dog, on time, no level = $109.99', pg_temp.q('Haircut Coat, up to 20 lb', 0, 0) = 109.99);

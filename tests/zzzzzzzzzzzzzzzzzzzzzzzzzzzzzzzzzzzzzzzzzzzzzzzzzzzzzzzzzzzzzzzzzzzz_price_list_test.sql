@@ -20,4 +20,4 @@ select pg_temp.check('106b: the public site can read the price list, and it matc
                    where (e ->> 'price')::numeric <> s.base_price));
 select pg_temp.check('106c: services that need a consult or aren''t online are not in the public list',
   not exists (select 1 from pl106, jsonb_array_elements(r) e join public.services s on s.name = e ->> 'name'
-               where s.needs_consult or (not s.online_bookable and s.category <> 'retail')));   -- 111: take-home items are listed
+               where s.needs_consult or (not s.online_bookable and s.category <> 'retail' and s.menu_section is null)));   -- 111: take-home items are listed; Dec 20: menu-section rows (therapy) are listed but staff-booked
