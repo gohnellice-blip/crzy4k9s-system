@@ -3025,3 +3025,6 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .pp-when p { margin: 0 0 4px; }
 .pp-when-list { margin: 8px 0 10px; padding-left: 1.2rem; }
 .pp-when #prefs-form { margin-top: 8px; }
+/* Next year's visits card (Dec 20) */
+.year-box .skip, .year-box .pill { margin-top: 10px; }
+.year-box .hint { margin-top: 10px; }

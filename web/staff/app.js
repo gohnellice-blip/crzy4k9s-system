@@ -5432,7 +5432,7 @@ async function yearDraftControl() {
   const dayName = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric' });
   async function latest() {
     const { data } = await db.from('schedule_drafts').select('id, status, year_start, year_end, created_at')
-      .in('status', ['building', 'ready']).order('created_at', { ascending: false }).limit(1);
+      .in('status', ['building', 'ready', 'publishing', 'published']).order('created_at', { ascending: false }).limit(1);
     return data && data[0];
   }
   async function build() {
@@ -5497,10 +5497,79 @@ async function yearDraftControl() {
     parts.push(list);
     return parts;
   }
+  async function publish(id) {
+    const { data: r } = await db.rpc('staff_year_draft_report', { p_draft: id });
+    if (!await ask('Publish this schedule? This books ' + (r ? r.visits : 'every planned') + ' visits for real and sends each household ONE text with a link to confirm (test mode still applies). Visits that can\'t be booked go on the Needs you list.')) return;
+    await publishRun(id);
+  }
+  async function publishRun(id) {
+    const label = el('p', { class: 'muted' }, 'Booking and texting... keep this screen open.');
+    body.replaceChildren(label);
+    for (;;) {
+      const { data, error } = await db.rpc('staff_year_publish_step', { p_draft: id });
+      if (error) { msg.textContent = error.message + ' (press Keep publishing to carry on)'; draw(); return; }
+      label.textContent = data.done + ' households done, ' + data.booked + ' visits booked... keep this screen open.';
+      if (data.left === 0) break;
+    }
+    await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {});
+    draw();
+  }
+  async function confirmations(id) {
+    const { data, error } = await db.rpc('staff_year_clients', { p_draft: id });
+    if (error) return [el('p', { class: 'error' }, error.message)];
+    const rows = data || [];
+    const done = rows.filter((x) => x.confirmed), released = rows.filter((x) => x.released);
+    const waiting = rows.filter((x) => !x.confirmed && !x.released);
+    const late = waiting.filter((x) => x.days >= 7);
+    const row = (x) => el('div', { class: 'line-item small' },
+      el('span', {}, x.name + ' · ' + x.visits + ' visits · ' + x.days + ' day(s) · ' + (x.phone || 'no phone') + (x.reminded ? ' · reminded' : '')),
+      el('span', {},
+        el('button', { class: 'link', onclick: async () => {
+          const { error: e } = await db.rpc('staff_year_confirm_for', { p_draft: id, p_client: x.client });
+          msg.textContent = e ? e.message : ''; draw();
+        } }, 'Confirmed by phone'), ' ',
+        el('button', { class: 'link', onclick: async () => {
+          if (!await ask('Release ' + x.name + '\'s times? Their ' + x.visits + ' visits from this schedule are cancelled with no fee and no text. Phone them first.')) return;
+          const { error: e } = await db.rpc('staff_year_release', { p_draft: id, p_client: x.client });
+          msg.textContent = e ? e.message : ''; draw();
+        } }, 'Release these times')));
+    return [el('h4', {}, '✅ Confirmations'),
+      el('p', {}, done.length + ' confirmed · ' + waiting.length + ' waiting · ' + released.length + ' released'),
+      el('h4', {}, '☎ Not confirmed yet (7+ days): ' + late.length),
+      ...(late.length ? late.map(row) : [el('p', { class: 'muted' }, 'Nobody to call yet.')]),
+      ...(waiting.length > late.length ? [el('details', {}, el('summary', {}, 'Still inside the first 7 days (' + (waiting.length - late.length) + ')'),
+        ...waiting.filter((x) => x.days < 7).map(row))] : [])];
+  }
+  function prefsTexts() {
+    const out = el('p', { class: 'muted' });
+    const btn = (kind, label) => el('button', { class: 'd-btn', onclick: async () => {
+      const { data, error } = await db.rpc('staff_prefs_texts', { p_kind: kind, p_send: false });
+      if (error) { out.textContent = error.message; return; }
+      if (!data.count) { out.textContent = 'Nobody to text for that right now.'; return; }
+      if (!await ask('Text ' + data.count + ' client(s)?\n\n' + data.names.slice(0, 40).join(', ') + (data.count > 40 ? '...' : ''))) return;
+      const { data: d2, error: e2 } = await db.rpc('staff_prefs_texts', { p_kind: kind, p_send: true });
+      if (e2) { out.textContent = e2.message; return; }
+      await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {});
+      out.textContent = d2.count + ' text(s) queued.';
+    } }, label);
+    return el('details', {}, el('summary', {}, '✉ Ask clients for their days and times'),
+      el('p', { class: 'muted' }, 'Sends the approved texts. Each button shows who first. Deadlines: VIPs Sunday, January 24; everyone Sunday, January 31. Anyone who doesn\'t answer is planned from their past visits.'),
+      el('div', { class: 'sat-add' }, btn('vip', 'Text VIPs: first pick'), btn('reminder', 'Text anyone who hasn\'t answered')), out);
+  }
   async function draw() {
     const d = await latest();
     const buildBtn = el('button', { class: 'd-btn', onclick: build }, d ? 'Build a new draft' : 'Build a draft');
-    if (!d) { body.replaceChildren(el('p', { class: 'muted' }, 'No draft yet.'), buildBtn); return; }
+    if (!d) { body.replaceChildren(prefsTexts(), el('p', { class: 'muted' }, 'No draft yet.'), buildBtn); return; }
+    if (d.status === 'publishing') {
+      body.replaceChildren(el('p', {}, 'Publishing was started but not finished.'),
+        el('button', { class: 'd-btn', onclick: () => publishRun(d.id) }, 'Keep publishing'));
+      return;
+    }
+    if (d.status === 'published') {
+      body.replaceChildren(el('p', {}, el('strong', {}, 'Published ' + dayName(d.created_at) + '.'), ' Visits are booked and each household was texted.'),
+        ...(await confirmations(d.id)), ...(await showReport(d.id) || []));
+      return;
+    }
     if (d.status === 'building') {
       body.replaceChildren(el('p', {}, 'A draft was started but not finished.'),
         el('button', { class: 'd-btn', onclick: () => run(d.id) }, 'Keep building'), buildBtn);
@@ -5510,9 +5579,10 @@ async function yearDraftControl() {
       if (!await ask('Set this draft aside?')) return;
       await db.rpc('staff_year_draft_discard', { p_draft: d.id }); draw();
     } }, 'Set this draft aside');
-    body.replaceChildren(el('p', { class: 'muted' }, 'Draft from ' + dayName(d.created_at) + ' for '
+    const pub = el('button', { class: 'd-btn', onclick: () => publish(d.id) }, 'Publish this schedule');
+    body.replaceChildren(prefsTexts(), el('p', { class: 'muted' }, 'Draft from ' + dayName(d.created_at) + ' for '
       + dayName(d.year_start + 'T12:00:00') + ' to ' + dayName(d.year_end + 'T12:00:00') + '. Nothing is booked yet.'),
-      ...(await showReport(d.id) || []), el('div', { class: 'sat-add' }, buildBtn, discard));
+      ...(await showReport(d.id) || []), el('div', { class: 'sat-add' }, pub, buildBtn, discard));
   }
   await draw();
   box.append(el('summary', {}, '📅 Next year\'s schedule (draft)'),
