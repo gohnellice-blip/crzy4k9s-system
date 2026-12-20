@@ -4267,6 +4267,14 @@ async function openCare() {
     if (err) { toast('Not changed: ' + err.message); return; }
     again();
   } }, t)));
+  let releaseOn = s.confirm_release === true;
+  const releaseSeg = el('div', { class: 'seg' }, ...[[false, 'Off'], [true, 'On']].map(([v, t]) => el('button', { class: v === releaseOn ? 'on' : '', onclick: async () => {
+    if (v === releaseOn) return;
+    if (v && !await ask('Switch on the 48-hour confirm rule?\n\nAbout 60 hours before a program visit, the family is texted to reply C. If it isn\'t confirmed 48 hours before, the visit is cancelled, it counts as a missed visit, and the family is texted why. Visits booked less than 48 hours ahead, or taken from an offer, count as confirmed.')) return;
+    const { error: err } = await db.from('app_settings').update({ value: { ...s, confirm_release: v } }).eq('key', 'care_program');
+    if (err) { toast('Not changed: ' + err.message); return; }
+    again();
+  } }, t)));
   const appsNow = ['on', 'paused'].includes(s.applications) ? s.applications : 'off';
   const appsSeg = el('div', { class: 'seg' }, ...[['off', 'Off'], ['on', 'On'], ['paused', 'Full right now']].map(([v, t]) => el('button', { class: v === appsNow ? 'on' : '', onclick: async () => {
     if (v === appsNow) return;
@@ -4314,6 +4322,9 @@ async function openCare() {
       el('p', { class: 'line' }, 'When a program visit is cancelled with under 48 hours\' notice, text the spot to the next pet on the list. Off until the wording is approved.'),
       offerSeg,
       offersOn ? el('button', { class: 'secondary', onclick: () => openCareOfferTime(d, again) }, 'Offer an open time to the list') : null),
+    el('section', { class: 'd-box' }, el('h3', {}, 'Confirm by 48 hours'),
+      el('p', { class: 'line' }, 'Program visits not confirmed (reply C, or marked confirmed by phone) by 48 hours before are cancelled and count as a missed visit. The family is texted first and after. This sends texts, so it stays off until the whole system is live.'),
+      releaseSeg),
     el('section', { class: 'd-box' }, el('h3', {}, 'Applications on the client site'),
       el('p', { class: 'line' }, 'Off hides the page. "Full right now" shows a kind note and takes no new applications. Off until the page wording is approved.'),
       appsSeg)));
@@ -4460,9 +4471,12 @@ function openCareMember(m, d, after) {
       m.status === 'ongoing' ? btn('📅 Book the year', () => { close(); openCareYear(m, d, after); }) : null,
       m.status !== 'waiting' ? btn(applied ? 'Put on the waiting list' : closed ? 'Put back on the waiting list' : 'Back to the waiting list', () => act('waiting', null, m.pet + ' is on the list.')) : null,
       m.status === 'waiting' ? btn('Move to the bottom of the list', () => act('bottom', null, 'Moved to the bottom.')) : null,
-      m.misses ? btn('Forgive one miss', () => act('forgive', null, 'One miss forgiven.')) : null,
+      m.misses ? btn('Forgive one miss', () => {
+        if (!why.value.trim()) { msg.textContent = 'Type what happened in the box below first (an emergency or something out of their control). It stays on file.'; why.focus(); return; }
+        act('forgive', why.value.trim(), 'One miss forgiven.');
+      }) : null,
       m.review_due ? btn('Yearly review done', () => act('reviewed', null, 'Review recorded.')) : null),
-    closed ? null : el('div', {}, why,
+    closed ? (m.misses ? why : null) : el('div', {}, why,
       el('div', { class: 'care-actions' },
         m.status === 'waiting' || applied ? btn('Decline kindly', () => act('decline', why.value, 'Declined.')) : null,
         btn('End the program for ' + m.pet, async () => { if (await ask('End Care Within Reach for ' + m.pet + '?\n\nTheir regular paid visits are not affected. You can put them back any time.')) act('end', why.value, 'Ended.'); }))),
@@ -4532,7 +4546,19 @@ function careVisitRow(a, after) {
     const members = data.members || [];
     if (data.visit) {
       row.append(el('p', { class: 'line' }, '🤝 Care Within Reach: ' + (CARE_KIND_WORD[data.visit.kind] || data.visit.kind) + ' for ' + data.visit.pet
-          + ' · Cash out will open at ' + money(data.visit.price) + ' plus HST' + (data.visit.consent ? '' : ' · program form not signed yet')),
+          + ' · Cash out will open at ' + money(data.visit.price) + ' plus HST' + (data.visit.consent ? '' : ' · program form not signed yet')));
+      const conf = el('div', { class: 'gc-actions' });
+      row.append(conf);
+      db.from('care_visits').select('confirmed_at').eq('appointment_id', a.id).maybeSingle().then(({ data: cv }) => {
+        const on = !!(cv && cv.confirmed_at);
+        conf.replaceChildren(el('span', { class: 'line' }, on ? '✓ Confirmed ' + shortDate.format(new Date(cv.confirmed_at)) : 'Not confirmed yet'),
+          el('button', { class: 'secondary', onclick: async () => {
+            const { error } = await db.rpc('staff_care_confirm', { p_appointment: a.id, p_on: !on });
+            if (error) { toast('Not changed: ' + (error.hint || error.message)); return; }
+            after(on ? 'Confirmation taken off.' : 'Marked as confirmed.');
+          } }, on ? 'Not confirmed' : 'Confirmed by phone'));
+      });
+      row.append(
         el('button', { class: 'secondary', onclick: async () => {
           const { error } = await db.rpc('staff_care_untag', { p_appointment: a.id });
           if (error) { toast('Not changed: ' + (error.hint || error.message)); return; }
