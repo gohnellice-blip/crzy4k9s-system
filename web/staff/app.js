@@ -3809,6 +3809,7 @@ $('more-back').addEventListener('click', () => showMore('home'));
 $('open-notifs').addEventListener('click', () => showMore('notifs'));
 $('open-settings').addEventListener('click', () => showMore('settings'));
 $('open-blocked').addEventListener('click', () => showBlocked());
+$('open-needed').addEventListener('click', () => showStillNeeded());
 $('open-reports').addEventListener('click', () => showMore('reports'));
 $('open-sell').addEventListener('click', () => openSell(null));
 $('open-giftcards').addEventListener('click', () => openGiftCards());
@@ -6453,6 +6454,40 @@ async function showBlocked() {
     el('section', { class: 'd-box' }, el('h3', {}, 'To review (' + review.length + ')'),
       el('p', { class: 'muted' }, '3 or more missed visits in the last 12 months (no-shows, cancels or moves with under 48 hours\' notice). Only a suggestion.'),
       ...(review.length ? review.map((x) => row(x, missedLine(x.missed))) : [el('p', { class: 'line' }, 'Nobody right now.')]))));
+}
+
+// Still needed (Dec 20): who still owes us what. Same checks as the client's own "Ready when you are" card.
+// Booked clients first, soonest visit first. Tap a name to fill it in on their page, or ask them at drop-off.
+const NEED_WORD = { phone: 'phone', email: 'email', address: 'address', emergency_contact: 'emergency contact',
+  breed: 'breed', weight: 'weight', age: 'age', vet: 'vet clinic', rabies: 'rabies record' };
+async function showStillNeeded() {
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading…'), closeBtn()));
+  const { data, error } = await db.rpc('staff_still_needed');
+  if (error) { box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'error' }, error.message), closeBtn())); return; }
+  const people = (data || []).filter((c) => !personalClientIds.has(c.id));
+  const booked = people.filter((c) => c.next_visit), others = people.filter((c) => !c.next_visit);
+  const chips = (c) => {
+    const out = [];
+    if (!c.signed_up) out.push('not signed up');
+    if (c.unknown) { out.push('open their page to check'); return out; }
+    if (c.policies_needed) out.push('policies');
+    for (const m of c.client_missing || []) out.push(NEED_WORD[m] || m);
+    for (const p of c.pets || []) out.push(p.name + ': ' + (p.missing || []).map((m) => NEED_WORD[m] || m).join(', '));
+    return out;
+  };
+  const row = (c) => el('button', { class: 'c-visit', onclick: () => openClient(c.id, 'details') },
+    el('span', { class: 'c-visit-when' }, c.name || '(no name)'),
+    el('span', { class: 'c-visit-what' }, chips(c).join(' · ')),
+    el('span', { class: 'c-visit-end' }, c.next_visit ? shortDate.format(new Date(c.next_visit)) : ''));
+  box.replaceChildren(el('div', { class: 'detail-card' },
+    el('div', { class: 'c-title' }, el('h2', {}, 'Still needed'), closeBtn()),
+    el('p', { class: 'muted' }, 'Clients fill these in themselves when they sign in. You can also fill them in on their page, or ask at drop-off. The list gets shorter as people sign up.'),
+    el('section', { class: 'd-box' }, el('h3', {}, 'With a visit booked (' + booked.length + ')'),
+      ...(booked.length ? booked.map(row) : [el('p', { class: 'line' }, 'Everyone with a visit booked is all set.')])),
+    el('section', { class: 'd-box' }, el('h3', {}, 'Other active clients (' + others.length + ')'),
+      ...(others.length ? others.map(row) : [el('p', { class: 'line' }, 'Nobody right now.')]))));
 }
 
 // Client page, Details: where they stand + "Turn offers off" (staff can never turn them on: only the client can say yes).
