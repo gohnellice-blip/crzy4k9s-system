@@ -3051,14 +3051,33 @@ function manageControls(a) {
   }
   // Late arrival policy (+ HST since 101): 10+ min late without letting us know -> $20. 20+ min late: $20 if we fit them in
   // (even if they let us know), or a 50% late cancellation if we can't.
-  function showLate() {
+  async function showLate() {
     const msg = el('p', { class: 'error' });
-    const run = async (fit) => {
-      const { data, error } = await db.rpc('staff_late_arrival', { p_appointment: a.id, p_fit: fit });
+    const run = async (fit, told) => {
+      const args = { p_appointment: a.id, p_fit: fit };
+      if (told != null) args.p_told = told;
+      const { data, error } = await db.rpc('staff_late_arrival', args);
       if (error) { msg.textContent = error.message; return; }
       if (!data.ok) { msg.textContent = data.error === 'already' ? 'A late fee is already on this visit.' : 'That didn\'t save.'; return; }
+      if (data.program) toast(fit ? 'Late arrival noted. No fee.' : data.miss ? 'Cancelled. It counts as a missed visit and they\'re texted.' : 'Cancelled with no miss. Rebook them.');
       closeDetail(); load();
     };
+    // Care Within Reach visit (Dec 20): never a fee. Told us first: rebook with no miss. No notice and no room: a miss.
+    const { data: cv } = await db.from('care_visits').select('late_told_at').eq('appointment_id', a.id).maybeSingle();
+    if (cv) {
+      const told = segPick([['yes', 'Told us before their time'], ['no', 'No notice']], cv.late_told_at ? 'yes' : 'no');
+      const draw = () => panel.replaceChildren(el('div', { class: 'confirm' },
+        el('p', {}, 'Care Within Reach visit: no late fees. Groom if the day allows.'),
+        cv.late_told_at ? el('p', { class: 'muted' }, 'They texted that they were running late before their time.') : null,
+        told.node,
+        el('button', { class: 'secondary', onclick: () => run(true, told.value === 'yes') }, 'We fit them in (noted for history, no fee)'),
+        el('button', { class: 'secondary', onclick: () => run(false, told.value === 'yes') },
+          told.value === 'yes' ? 'Couldn\'t fit them in: cancel, no miss, rebook' : 'Couldn\'t fit them in: missed visit (they\'re texted)'),
+        el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'), msg));
+      told.node.addEventListener('click', () => setTimeout(draw, 0));
+      draw();
+      return;
+    }
     panel.replaceChildren(el('div', { class: 'confirm' },
       el('p', {}, 'Late arrival. No fee if they let us know before their time and arrived within 20 minutes.'),
       el('button', { class: 'secondary', onclick: () => run(true) }, 'We fit them in: $20 + HST late fee ($22.60)'),
@@ -4270,7 +4289,7 @@ async function openCare() {
   let releaseOn = s.confirm_release === true;
   const releaseSeg = el('div', { class: 'seg' }, ...[[false, 'Off'], [true, 'On']].map(([v, t]) => el('button', { class: v === releaseOn ? 'on' : '', onclick: async () => {
     if (v === releaseOn) return;
-    if (v && !await ask('Switch on the 48-hour confirm rule?\n\nAbout 60 hours before a program visit, the family is texted to reply C. If it isn\'t confirmed 48 hours before, the visit is cancelled, it counts as a missed visit, and the family is texted why. Visits booked less than 48 hours ahead, or taken from an offer, count as confirmed.')) return;
+    if (v && !await ask('Switch on the confirm rule?\n\n' + (s.nudge_hours || 48) + ' hours before a program visit, the family is texted to reply C. If it isn\'t confirmed ' + (s.confirm_hours || 24) + ' hours before, the visit is cancelled, it counts as a missed visit, and the family is texted why. Visits booked less than ' + (s.confirm_hours || 24) + ' hours ahead, or taken from an offer, count as confirmed.')) return;
     const { error: err } = await db.from('app_settings').update({ value: { ...s, confirm_release: v } }).eq('key', 'care_program');
     if (err) { toast('Not changed: ' + err.message); return; }
     again();
@@ -4322,8 +4341,8 @@ async function openCare() {
       el('p', { class: 'line' }, 'When a program visit is cancelled with under 48 hours\' notice, text the spot to the next pet on the list. Off until the wording is approved.'),
       offerSeg,
       offersOn ? el('button', { class: 'secondary', onclick: () => openCareOfferTime(d, again) }, 'Offer an open time to the list') : null),
-    el('section', { class: 'd-box' }, el('h3', {}, 'Confirm by 48 hours'),
-      el('p', { class: 'line' }, 'Program visits not confirmed (reply C, or marked confirmed by phone) by 48 hours before are cancelled and count as a missed visit. The family is texted first and after. This sends texts, so it stays off until the whole system is live.'),
+    el('section', { class: 'd-box' }, el('h3', {}, 'Confirm before the visit'),
+      el('p', { class: 'line' }, 'A reminder to reply C goes ' + (s.nudge_hours || 48) + ' hours before. Program visits not confirmed (reply C, or marked confirmed by phone) by ' + (s.confirm_hours || 24) + ' hours before are cancelled, count as a missed visit, and the spot goes to the next pet. The family is texted first and after. This sends texts, so it stays off until the whole system is live.'),
       releaseSeg),
     el('section', { class: 'd-box' }, el('h3', {}, 'Applications on the client site'),
       el('p', { class: 'line' }, 'Off hides the page. "Full right now" shows a kind note and takes no new applications. Off until the page wording is approved.'),
