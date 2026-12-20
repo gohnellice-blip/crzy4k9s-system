@@ -3028,3 +3028,22 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 /* Next year's visits card (Dec 20) */
 .year-box .skip, .year-box .pill { margin-top: 10px; }
 .year-box .hint { margin-top: 10px; }
+
+/* Launch note on the welcome screen (Dec 20): same sticker card as Find us, removable later. */
+.launch-note {
+  position: relative; overflow: hidden; width: 100%; max-width: 400px;
+  border: 2px solid var(--black); border-radius: 18px; box-shadow: 0 4px 0 var(--red);
+  background: var(--white); color: var(--black); padding: 0 1.1rem 1.1rem; text-align: left;
+}
+.launch-note .find-spots { margin: 0 -1.1rem 0.9rem; }
+.launch-note-kicker { margin: 0; font-family: 'Fredoka', sans-serif; font-weight: 600; font-size: 0.8rem; letter-spacing: 0.18em; }
+.launch-note-title { margin: 0.15rem 0 0.4rem; font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 1.45rem; line-height: 1.1; color: var(--red); }
+.launch-note-line { margin: 0 0 0.6rem; font-size: 0.95rem; line-height: 1.4; }
+.launch-note-list { margin: 0 0 0.9rem; padding: 0; list-style: none; display: grid; gap: 0.4rem; }
+.launch-note-list li { position: relative; padding-left: 1.1rem; font-size: 0.92rem; line-height: 1.35; }
+.launch-note-list li::before { content: ""; position: absolute; left: 0.1rem; top: 0.45em; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--red); }
+.launch-note-email { border-top: 2px solid var(--black); padding-top: 0.8rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.launch-note-email p { margin: 0; font-size: 0.92rem; line-height: 1.4; }
+.launch-note-email .launch-note-q { font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 1.1rem; }
+.launch-note-email .pill { width: 100%; padding: 0.8rem 1rem; }
+.launch-note-email .link-button { align-self: center; }
