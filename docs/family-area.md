@@ -15,7 +15,7 @@ No names or family details are in this repository. People are added in the app b
 | Access | Only through `public.family_*` functions. Each checks that the signed-in person is an active family member (setup: staff). |
 | Parent login | Made from an email staff add; signs in at /family/ with an emailed code. Never staff and never a client, so every salon function refuses it. A staff email can't be added as a parent. |
 | Three people only | Two helpers and one parent at most, enforced on the table itself (trigger `family_members_three`). Switching someone off frees their place. |
-| Helpers | Active staff (owner or groomer) added as helpers. The accountant and look-only reviewer logins never get the tab. |
+| Helpers | Active staff (owner or groomer) added as helpers. The accountant and look-only reviewer logins never get the family button. |
 | Open times | Worked out in the database: a helper's family hours, minus grooming visits, breaks, time off and other family visits. Only start and end times leave it, never a client, pet or reason. |
 | Salon calendar | A confirmed family visit adds time off called "Personal" for that helper, so online booking skips it. Cancelling or changing the visit removes it. |
 | Deleting | Nothing is deleted: people are switched off, visits are cancelled, notes are hidden. |
@@ -23,8 +23,8 @@ No names or family details are in this repository. People are added in the app b
 ## Using it (staff, first time)
 
 1. Staff app > round sage **family** button beside Mine/All (shows for staff before anyone is set up) > type your name > **Start the family area**.
-2. Family tab inside it > **Who can use this** > add the other helper (pick them from the staff list) and the parent (name and email).
-3. Each helper sets **My family hours** on the Family tab.
+2. The gear at the top > **Who can use this** > add the other helper (pick them from the staff list) and the parent (name and email).
+3. Each helper sets **My family hours** under the gear at the top.
 4. Tell the parent: open app.crzy4k9s.ca/family/, type your email, tap **Email me a code**, type the code. It can be saved to the phone's home screen.
 
 ## How a visit goes
@@ -38,7 +38,7 @@ No names or family details are in this repository. People are added in the app b
 ## Where it's defined
 
 `supabase/migrations/20261220020000_family_area.sql`, tested in `tests/*_family_area_test.sql`.
-Page: `web/family/` (`family.js`, `family.css`). Staff button: `countFamily()`, `#open-family` and `#family-page` in `web/staff/`.
+Page: `web/family/` (`family.js`, `family.css`). One screen, no tabs: action tiles, answers waiting, next visit, month calendar, coming up, notes, open times; the gear holds hours, people and setup. Staff button: `countFamily()`, `#open-family` and `#family-page` in `web/staff/`.
 
 Limit added in `20261220040000_family_three_people.sql`.
 

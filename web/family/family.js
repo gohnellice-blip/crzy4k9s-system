@@ -1,6 +1,6 @@
 // Family Circle: a private family page for asking helpers for time and leaving notes.
 // Everything is checked by the database (public.family_* functions): this page only shows what it is given.
-// Opened inside the staff app's Family tab with ?in=staff (same sign-in, no second login).
+// One screen, no tabs. Opened inside the staff app's Family page with ?in=staff (same sign-in, no second login).
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
 
@@ -74,8 +74,7 @@ async function rpc(fn, args) {
 // ---------- state ----------
 let home = null;      // family_home()
 let open = null;      // family_open_times()
-let tab = 'home';
-let pick = null;      // helper id on the Times tab ('' = either)
+let pick = null;      // helper id for the open-times strip ('' = either)
 const me = () => home?.me;
 const isHelper = () => me()?.role === 'helper';
 const member = (id) => home?.members.find((m) => m.id === id);
@@ -109,7 +108,7 @@ $('code-form').addEventListener('submit', async (e) => {
   start();
 });
 function showSigninError(t) { $('signin-error').textContent = t; $('signin-error').hidden = false; }
-function showSignin() { $('signin').hidden = false; $('app').hidden = true; $('tabs').hidden = true; }
+function showSignin() { $('signin').hidden = false; $('app').hidden = true; $('open-settings').hidden = true; }
 
 async function start() {
   const { data } = await db.auth.getSession();
@@ -121,14 +120,14 @@ async function start() {
       // Staff before the first helper exists: offer setup. Anyone else: a private-page note.
       const badge = await rpc('family_badge').catch(() => null);
       if (badge?.can_set_up) return drawFirstSetup();
-      $('signin').hidden = true; $('tabs').hidden = true; $('app').hidden = false;
+      $('signin').hidden = true; $('app').hidden = false;
       return draw(el('div', { class: 'card' }, el('h2', {}, 'This page is private'),
         el('p', { class: 'small' }, 'This login is not on the family list. Ask Ellice to add your email.'),
         EMBED ? null : el('button', { class: 'btn soft', onclick: signOut }, 'Sign out')));
     }
     return draw(el('p', { class: 'error' }, 'Could not load: ' + say(err)));
   }
-  $('signin').hidden = true; $('app').hidden = false; $('tabs').hidden = false;
+  $('signin').hidden = true; $('app').hidden = false; $('open-settings').hidden = false;
   render();
 }
 async function signOut() { await db.auth.signOut(); location.reload(); }
@@ -136,21 +135,14 @@ async function refresh() {
   try { home = await rpc('family_home'); open = null; render(); } catch (err) { toast(say(err)); }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && home) refresh(); });
-// The staff app asks for a refresh when its Family tab is opened again.
+// The staff app asks for a refresh when its Family page is opened again.
 window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data === 'family-refresh' && home) refresh(); });
 
 function draw(...nodes) { $('app').hidden = false; $('app').replaceChildren(...nodes.flat().filter(Boolean)); }
 function toast(t) { const n = el('div', { class: 'card', style: 'border-color:var(--clay)' }, t); $('app').prepend(n); setTimeout(() => n.remove(), 5000); }
 
-for (const b of document.querySelectorAll('#tabs button')) b.addEventListener('click', () => { tab = b.dataset.tab; render(); window.scrollTo(0, 0); });
-function render() {
-  for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.tab === tab);
-  $('notes-dot').hidden = !home.notes.some((n) => n.new);
-  if (tab === 'home') drawHome();
-  else if (tab === 'times') drawTimes();
-  else if (tab === 'notes') drawNotes();
-  else drawFamily();
-}
+$('open-settings').addEventListener('click', () => settingsSheet());
+function render() { drawHome(); }
 
 // ---------- visits ----------
 const live = () => home.visits.filter((v) => ['asked', 'suggested', 'confirmed'].includes(v.status));
@@ -165,28 +157,114 @@ function visitRow(v) {
     el('div', { class: 'small' }, who(v.helper_id), v.series_id ? ' · weekly' : '', v.place ? ' · ' + v.place : '', v.note ? ' · "' + v.note + '"' : ''));
 }
 
+// ---------- the one screen ----------
+const MON = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, month: 'short' });
+const DOW = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, weekday: 'short' });
+function dateBlock(d) {
+  return el('div', { class: 'dateblk' }, el('span', { class: 'mo' }, MON.format(new Date(d)).replace('.', '')),
+    el('span', { class: 'dd' }, torontoParts(d).date.slice(8).replace(/^0/, '')), el('span', { class: 'wd' }, DOW.format(new Date(d)).replace('.', '')));
+}
+function avatar(id, big) {
+  const n = nameOf(id);
+  return el('span', { class: 'avatar' + (big ? ' big' : ''), style: 'background:' + colorOf(id), title: n }, id ? n.trim().charAt(0).toUpperCase() : '?');
+}
+function greeting() {
+  const h = Number(torontoParts(Date.now()).time.slice(0, 2));
+  return (h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening') + (me()?.name ? ', ' + me().name : '');
+}
+function tile(icon, label, onclick, extra) {
+  return el('button', { class: 'tile', onclick }, el('span', { class: 'tile-ico', 'aria-hidden': 'true' }, icon), el('span', {}, label), extra || null);
+}
+const ICON_CAL = () => { const t = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); t.setAttribute('viewBox', '0 0 24 24'); t.innerHTML = '<path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4M12 13v5M9.5 15.5h5"/>'; return t; };
+const ICON_NOTE = () => { const t = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); t.setAttribute('viewBox', '0 0 24 24'); t.innerHTML = '<path d="M5 5h14v10H10l-5 4z"/>'; return t; };
+const ICON_HEART = () => { const t = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); t.setAttribute('viewBox', '0 0 24 24'); t.innerHTML = '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'; return t; };
+
+let notesOpen = false;
 function drawHome() {
   const now = new Date();
   const waiting = live().filter(needsMe);
   const upcoming = live().filter((v) => new Date(v.ends_at) > now && !waiting.includes(v));
   const next = upcoming.find((v) => v.status === 'confirmed');
-  const latest = home.notes.slice(0, 2);
+  const newNotes = home.notes.filter((n) => n.new).length;
+  $('subtitle').textContent = greeting();
+
+  const actions = el('div', { class: 'tiles' },
+    tile(ICON_CAL(), isHelper() ? 'Offer a time' : 'Ask for time', () => askSheet({})),
+    tile(ICON_NOTE(), 'Leave a note', () => { const b = document.getElementById('note-box'); b?.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => b?.focus(), 300); },
+      newNotes ? el('span', { class: 'badge' }, newNotes) : null),
+    tile(ICON_HEART(), 'Good to know', () => infoSheet()));
+
+  const nextCard = next
+    ? el('button', { class: 'hero', onclick: () => openVisit(next) }, dateBlock(next.starts_at),
+        el('div', { class: 'hero-text' }, el('div', { class: 'eyebrow' }, 'Next visit'),
+          el('div', { class: 'hero-when' }, time(next.starts_at) + ' to ' + time(next.ends_at)),
+          el('div', { class: 'hero-who' }, avatar(next.helper_id), nameOf(next.helper_id), next.place ? ' · ' + next.place : '')),
+        el('span', { class: 'chev', 'aria-hidden': 'true' }, '›'))
+    : el('div', { class: 'hero empty' }, el('div', { class: 'hero-text' }, el('div', { class: 'eyebrow' }, 'Next visit'),
+        el('div', { class: 'hero-when' }, 'Nothing booked yet'), el('div', { class: 'small' }, isHelper() ? 'Offer a time and it shows up here.' : 'Ask for time and it shows up here.')));
+
+  const coming = el('div', { class: 'card' }, el('h2', {}, 'Coming up'),
+    upcoming.length ? el('div', { class: 'up-list' }, ...upcoming.slice(0, 6).map(upRow)) : el('p', { class: 'muted' }, 'Nothing else booked.'),
+    upcoming.length > 6 ? el('p', { class: 'small' }, 'And ' + (upcoming.length - 6) + ' more on the calendar.') : null);
+
   draw(
+    actions,
     waiting.length ? el('p', { class: 'section-label' }, isHelper() ? 'Waiting for your answer' : 'New times for you') : null,
     ...waiting.map((v) => answerCard(v)),
-    next ? el('div', { class: 'card next' }, el('h3', {}, 'Next visit'), el('div', {}, who(next.helper_id)),
-      el('div', { class: 'when' }, span(next.starts_at, next.ends_at)),
-      el('div', { class: 'small' }, [next.place, 'Confirmed'].filter(Boolean).join(' · '))) : null,
-    el('button', { class: 'btn', onclick: () => { tab = 'times'; render(); } }, isHelper() ? 'Offer a time' : 'Ask for time'),
-    monthCard(),
-    el('div', { class: 'card' }, el('h2', {}, 'Coming up'),
-      upcoming.length ? upcoming.slice(0, 8).map(visitRow) : el('p', { class: 'muted' }, 'Nothing booked yet.'),
-      upcoming.length > 8 ? el('p', { class: 'small' }, 'And ' + (upcoming.length - 8) + ' more: see the calendar above.') : null),
-    el('div', { class: 'card' }, el('h2', {}, 'Latest notes'),
-      latest.length ? latest.map(noteRow) : el('p', { class: 'muted' }, 'No notes yet.'),
-      el('button', { class: 'link', onclick: () => { tab = 'notes'; render(); } }, 'All notes ›')),
-    home.info?.body ? el('div', { class: 'card' }, el('h2', {}, 'Good to know'), el('p', { class: 'pre small' }, home.info.body.slice(0, 280) + (home.info.body.length > 280 ? '…' : ''))) : null,
+    el('div', { class: 'dash' },
+      el('div', { class: 'col' }, nextCard, monthCard(), coming),
+      el('div', { class: 'col' }, notesCard(), openTimesCard())),
   );
+  if (newNotes) rpc('family_seen').then(() => { home.notes.forEach((n) => { n.new = false; }); }).catch(() => {});
+}
+function upRow(v) {
+  return el('button', { class: 'up', onclick: () => openVisit(v) }, dateBlock(v.starts_at),
+    el('div', { class: 'up-text' }, el('div', { class: 'when' }, time(v.starts_at) + ' – ' + time(v.ends_at)),
+      el('div', { class: 'small' }, avatar(v.helper_id), ' ', nameOf(v.helper_id), v.series_id ? ' · weekly' : '')),
+    pill(v.status));
+}
+
+// Notes live on the home screen: write one, see the latest three, open the rest in place.
+function notesCard() {
+  const box = el('textarea', { id: 'note-box', class: 'note-box', placeholder: 'Leave a note for the family', maxlength: 2000, rows: 2 });
+  const go = el('button', { class: 'btn small' }, 'Post');
+  go.addEventListener('click', async () => {
+    if (!box.value.trim()) return;
+    go.disabled = true;
+    try { await rpc('family_note_add', { p_body: box.value }); await refresh(); } catch (err) { toast(say(err)); go.disabled = false; }
+  });
+  const shown = notesOpen ? home.notes : home.notes.slice(0, 3);
+  return el('div', { class: 'card' }, el('h2', {}, 'Notes'),
+    el('div', { class: 'note-compose' }, box, go),
+    shown.length ? el('div', { class: 'bubbles' }, ...shown.map(noteRow)) : el('p', { class: 'muted' }, 'No notes yet.'),
+    home.notes.length > 3 ? el('button', { class: 'link', onclick: () => { notesOpen = !notesOpen; drawHome(); } }, notesOpen ? 'Show fewer' : 'Show all ' + home.notes.length + ' notes') : null);
+}
+
+// Open times for the next two weeks, as tap-to-ask chips (was the Times tab).
+function openTimesCard() {
+  if (pick === null) pick = isHelper() ? me().id : '';
+  const hs = helpers();
+  const list = el('div', {}, el('p', { class: 'muted' }, 'Loading open times...'));
+  const seg = isHelper() || hs.length < 2 ? null : el('div', { class: 'seg', role: 'group', 'aria-label': 'Who' },
+    ...hs.map((h) => el('button', { class: pick === h.id ? 'on' : '', onclick: () => { pick = h.id; drawHome(); } }, h.name)),
+    el('button', { class: pick === '' ? 'on' : '', onclick: () => { pick = ''; drawHome(); } }, 'Either'));
+  const card = el('div', { class: 'card' }, el('h2', {}, isHelper() ? 'My open times' : 'Open times'),
+    el('p', { class: 'small', style: 'margin:0 0 8px' }, isHelper() ? 'Next two weeks. Tap one to offer it.' : 'Next two weeks. Tap one to ask.'), seg, list);
+  (async () => {
+    try { open = open || await rpc('family_open_times', { p_days: 14 }); } catch (err) { list.replaceChildren(el('p', { class: 'error' }, say(err))); return; }
+    const rows = [];
+    for (const h of open) if (!pick || h.helper_id === pick) for (const w of h.windows) rows.push({ ...w, helper_id: h.helper_id });
+    rows.sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
+    if (!rows.length) { list.replaceChildren(el('p', { class: 'muted' }, isHelper() ? 'No open times. Set your family hours with the gear at the top.' : 'No open times in the next two weeks. You can still ask for a different time.')); return; }
+    const byDay = new Map();
+    for (const r of rows) { const k = torontoParts(r.starts_at).date; if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(r); }
+    list.replaceChildren(el('div', { class: 'open-days' }, ...[...byDay.entries()].slice(0, 7).map(([k, rs]) => el('div', { class: 'open-day' },
+      el('div', { class: 'day' }, day(rs[0].starts_at)),
+      el('div', { class: 'slots' }, ...rs.map((r) => el('button', { class: 'slot', onclick: () => askSheet({ window: r }) },
+        !pick ? el('span', { class: 'dot', style: 'background:' + colorOf(r.helper_id) }) : null,
+        time(r.starts_at) + ' – ' + time(r.ends_at))))))));
+  })();
+  return card;
 }
 
 // ---------- month calendar (overview) ----------
@@ -209,11 +287,11 @@ function monthCard() {
       el('span', { class: 'cal-num' }, d),
       el('span', { class: 'cal-dots' }, ...vs.slice(0, 3).map((v) => el('span', { class: 'dot' + (v.status === 'confirmed' ? '' : ' ring'), style: 'background:' + (v.status === 'confirmed' ? colorOf(v.helper_id) : 'transparent') + ';border-color:' + colorOf(v.helper_id) })))));
   }
-  return el('div', { class: 'card', style: 'margin-top:14px' },
+  return el('div', { class: 'card' },
     el('div', { class: 'cal-head' }, el('button', { class: 'link', 'aria-label': 'Previous month', onclick: () => step(-1) }, '‹'), el('h2', {}, label),
       el('button', { class: 'link', 'aria-label': 'Next month', onclick: () => step(1) }, '›')),
     el('div', { class: 'cal-grid' }, ...['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((x) => el('span', { class: 'cal-dow' }, x)), ...cells),
-    el('p', { class: 'small', style: 'margin:8px 0 0' }, 'Filled dot = confirmed · ring = waiting for an answer. Tap a day to see it.'));
+    el('p', { class: 'small', style: 'margin:8px 0 0' }, 'Filled dot = confirmed · ring = waiting. Tap a day to see it or add a time.'));
 }
 function dayList(k, vs) {
   const d = new Date(k + 'T12:00:00');
@@ -273,37 +351,6 @@ function openVisit(v) {
   );
 }
 
-// ---------- Times tab ----------
-async function drawTimes() {
-  if (pick === null) pick = isHelper() ? me().id : '';
-  const hs = helpers();
-  const seg = isHelper() ? null : el('div', { class: 'seg', role: 'group', 'aria-label': 'Who' },
-    ...hs.map((h) => el('button', { class: pick === h.id ? 'on' : '', onclick: () => { pick = h.id; drawTimes(); } }, h.name)),
-    el('button', { class: pick === '' ? 'on' : '', onclick: () => { pick = ''; drawTimes(); } }, 'Either'));
-  const list = el('div', {}, el('p', { class: 'muted' }, 'Loading open times...'));
-  draw(
-    el('div', { class: 'card' },
-      el('h2', {}, isHelper() ? 'Offer a time' : 'Ask for time'),
-      el('p', { class: 'small' }, isHelper()
-        ? 'Your open family times for the next two weeks. Tap one to offer it, or add a time you already agreed on.'
-        : 'Open times for the next two weeks. Tap one to ask. Times that aren\'t shown are taken.'),
-      seg, list,
-      el('button', { class: 'btn soft', onclick: () => askSheet({}) }, isHelper() ? 'Pick a different time' : 'Ask for a different time')),
-  );
-  try { open = open || await rpc('family_open_times', { p_days: 14 }); } catch (err) { list.replaceChildren(el('p', { class: 'error' }, say(err))); return; }
-  const rows = [];
-  for (const h of open) if (!pick || h.helper_id === pick) for (const w of h.windows) rows.push({ ...w, helper_id: h.helper_id });
-  rows.sort((a, b) => new Date(a.starts_at) - new Date(b.starts_at));
-  if (!rows.length) { list.replaceChildren(el('p', { class: 'muted' }, isHelper() ? 'No open times. Set your family hours on the Family tab.' : 'No open times in the next two weeks. You can still ask for a different time.')); return; }
-  const byDay = new Map();
-  for (const r of rows) { const k = torontoParts(r.starts_at).date; if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(r); }
-  list.replaceChildren(...[...byDay.entries()].map(([k, rs]) => el('div', {},
-    el('div', { class: 'day' }, day(rs[0].starts_at)),
-    el('div', { class: 'slots' }, ...rs.map((r) => el('button', { class: 'slot', onclick: () => askSheet({ window: r }) },
-      !pick ? el('span', { class: 'dot', style: 'background:' + colorOf(r.helper_id) }) : null,
-      time(r.starts_at) + ' – ' + time(r.ends_at)))))));
-}
-
 // One sheet for: parent asks, parent changes a time, helper offers.
 function askSheet({ window: w = null, change = null, onDay = null }) {
   const helperMode = isHelper();
@@ -354,7 +401,7 @@ function askSheet({ window: w = null, change = null, onDay = null }) {
       if (change) await rpc('family_answer', { p_visit: change.id, p_action: 'change', p_starts: a, p_ends: b, p_reply: noteIn.value || null });
       else if (helperMode) made = await rpc('family_offer', { p_starts: a, p_ends: b, p_place: placeSel.value || null, p_note: noteIn.value || null, p_agreed: agreed.checked, p_weeks: n });
       else made = await rpc('family_ask', { p_helper: helperSel.value || null, p_starts: a, p_ends: b, p_place: placeSel.value || null, p_note: noteIn.value || null, p_weeks: n });
-      closeSheet(); tab = 'home'; await refresh();
+      closeSheet(); await refresh();
       if (made && n > 1) toast('Added ' + made.length + ' of ' + n + ' weeks.' + (made.length < n ? ' ' + (n - made.length) + ' already had family time and were skipped.' : ''));
     } catch (err) { msg.textContent = say(err); msg.hidden = false; }
     go.disabled = false;
@@ -405,39 +452,27 @@ async function hideNote(n) {
   if (!confirm('Remove this note?')) return;
   try { await rpc('family_note_hide', { p_note: n.id }); await refresh(); } catch (err) { toast(say(err)); }
 }
-function drawNotes() {
-  const box = el('textarea', { placeholder: 'Leave a note for the family', maxlength: 2000 });
-  const go = el('button', { class: 'btn' }, 'Post note');
-  go.addEventListener('click', async () => {
-    if (!box.value.trim()) return;
-    go.disabled = true;
-    try { await rpc('family_note_add', { p_body: box.value }); await refresh(); } catch (err) { toast(say(err)); go.disabled = false; }
-  });
-  draw(el('div', { class: 'card' }, el('h2', {}, 'Notes'), box, go),
-    el('div', { class: 'card' }, home.notes.length ? home.notes.map(noteRow) : el('p', { class: 'muted' }, 'No notes yet.')));
-  if (home.notes.some((n) => n.new)) rpc('family_seen').then(() => { home.notes.forEach((n) => { n.new = false; }); $('notes-dot').hidden = true; }).catch(() => {});
-}
-
-// ---------- Family tab: the shared card, people, helper hours, setup ----------
-function drawFamily() {
-  const info = el('textarea', { placeholder: 'Routines, what to bring, who to call...', maxlength: 4000 }, home.info?.body || '');
-  const saveInfo = el('button', { class: 'btn soft' }, 'Save');
+// ---------- Good to know (shared card) and Settings, both as sheets over the one screen ----------
+function infoSheet() {
+  const info = el('textarea', { placeholder: 'Routines, what to bring, who to call...', maxlength: 4000, style: 'min-height:160px' }, home.info?.body || '');
+  const saveInfo = el('button', { class: 'btn' }, 'Save');
   saveInfo.addEventListener('click', async () => {
-    try { home.info = await rpc('family_info_save', { p_body: info.value }); saveInfo.textContent = 'Saved'; setTimeout(() => { saveInfo.textContent = 'Save'; }, 1500); }
+    try { home.info = await rpc('family_info_save', { p_body: info.value }); closeSheet(); drawHome(); toast('Saved.'); }
     catch (err) { toast(say(err)); }
   });
+  sheet('Good to know',
+    el('p', { class: 'small' }, 'One shared card everyone can edit. Keep it to routines and contacts; nothing medical.'),
+    info, saveInfo,
+    home.info?.updated_by ? el('p', { class: 'small' }, 'Last changed by ' + nameOf(home.info.updated_by) + ', ' + stamp(home.info.updated_at)) : null);
+}
+function settingsSheet() {
   const people = el('div', { class: 'card' }, el('h2', {}, 'Our family'),
-    ...home.members.map((m) => el('div', { style: 'padding:4px 0' }, who(m.id), el('span', { class: 'small' }, ' · ' + (m.role === 'helper' ? 'helper' : 'parent')))));
-  draw(
-    el('div', { class: 'card' }, el('h2', {}, 'Good to know'),
-      el('p', { class: 'small' }, 'One shared card everyone can edit. Keep it to routines and contacts; nothing medical.'),
-      info, saveInfo,
-      home.info?.updated_by ? el('p', { class: 'small' }, 'Last changed by ' + nameOf(home.info.updated_by) + ', ' + stamp(home.info.updated_at)) : null),
+    ...home.members.map((m) => el('div', { style: 'padding:4px 0;display:flex;align-items:center;gap:8px' }, avatar(m.id), el('strong', {}, m.name), el('span', { class: 'small' }, m.role === 'helper' ? 'helper' : 'parent'))));
+  sheet('Settings',
     isHelper() ? hoursCard() : null,
     people,
     isHelper() ? setupCard() : null,
-    EMBED ? null : el('button', { class: 'btn soft', onclick: signOut }, 'Sign out'),
-  );
+    EMBED ? null : el('button', { class: 'btn soft', onclick: signOut }, 'Sign out'));
 }
 
 function hoursCard() {
@@ -454,7 +489,7 @@ function hoursCard() {
   );
   drawRows();
   const save = async () => {
-    try { await rpc('family_hours_save', { p_rows: rows.map(({ weekday, start, end }) => ({ weekday, start, end })) }); msg.textContent = 'Saved.'; open = null; await refresh(); }
+    try { await rpc('family_hours_save', { p_rows: rows.map(({ weekday, start, end }) => ({ weekday, start, end })) }); msg.textContent = 'Saved.'; open = null; await refresh(); settingsSheet(); }
     catch (err) { msg.textContent = say(err); }
   };
   return el('div', { class: 'card' }, el('h2', {}, 'My family hours'),
@@ -486,12 +521,12 @@ function drawSetup(card, a) {
     msg.hidden = true;
     try {
       const r = await rpc('family_admin_save', { p_id: null, p_role: role.value, p_name: name.value, p_email: role.value === 'parent' ? email.value : null, p_staff: role.value === 'helper' ? staffSel.value : null, p_color: null });
-      drawSetup(card, r); await refresh();
+      drawSetup(card, r); await refresh(); settingsSheet();
     } catch (err) { msg.textContent = say(err); msg.hidden = false; }
   };
   const remove = async (m) => {
     if (!confirm('Switch off ' + m.name + '? Their upcoming times are cancelled. Nothing is deleted.')) return;
-    try { drawSetup(card, await rpc('family_admin_remove', { p_id: m.id })); await refresh(); } catch (err) { toast(say(err)); }
+    try { drawSetup(card, await rpc('family_admin_remove', { p_id: m.id })); await refresh(); settingsSheet(); } catch (err) { toast(say(err)); }
   };
   card.replaceChildren(el('h2', {}, 'Who can use this'),
     ...a.members.map((m) => el('div', { style: 'display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-top:1px solid var(--line)' },
@@ -505,7 +540,7 @@ function drawSetup(card, a) {
 
 // Before anyone is set up: a staff member adds themselves as the first helper.
 async function drawFirstSetup() {
-  $('signin').hidden = true; $('tabs').hidden = true;
+  $('signin').hidden = true;
   let a; try { a = await rpc('family_admin'); } catch (err) { return draw(el('p', { class: 'error' }, say(err))); }
   const { data: { user } } = await db.auth.getUser();
   const mine = a.staff.find((s) => s.id === user.id);
@@ -516,7 +551,7 @@ async function drawFirstSetup() {
     catch (err) { toast(say(err)); }
   });
   draw(el('div', { class: 'card' }, el('h2', {}, 'Set up the family area'),
-    el('p', { class: 'small' }, 'You\'ll be the first helper. Then add the other helper and the parent on the Family tab. Nothing here is visible to clients.'),
+    el('p', { class: 'small' }, 'You\'ll be the first helper. Then add the other helper and the parent under the gear at the top. Nothing here is visible to clients.'),
     el('label', { class: 'field-label' }, 'Your name here'), name, go));
 }
 
