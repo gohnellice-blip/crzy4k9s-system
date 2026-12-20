@@ -2598,6 +2598,8 @@ body.embed #site-tabs, body.embed #public-doors { display: none !important; }
 .svc-name { font-weight: 700; }
 .svc-price { white-space: nowrap; }
 .svc-about { margin: .2rem 0 0; font-size: .92rem; line-height: 1.4; }
+/* A Skin and Coat School button sits right under the words it explains. */
+.svc-section > .acct-link, .svc-row .acct-link, .ao-more .acct-link { display: inline-block; margin: .45rem 6px .2rem 0; }
 
 /* =====================================================================
    Account tabs, plan 15 (Dec 14): Home · Menu · BOOK · Pets · Skin School (BOOK in the centre)
