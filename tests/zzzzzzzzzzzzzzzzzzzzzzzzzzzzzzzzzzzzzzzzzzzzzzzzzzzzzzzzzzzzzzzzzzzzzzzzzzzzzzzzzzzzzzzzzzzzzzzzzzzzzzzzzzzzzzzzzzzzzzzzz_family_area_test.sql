@@ -156,9 +156,25 @@ select pg_temp.refused('a closed ask cannot be answered again',
   $$select public.family_answer((select (r->0->>'id')::uuid from fam_r where k = 'either'), 'yes')$$);
 insert into fam_r select 'offer', public.family_offer(pg_temp.at(5, '09:00'), pg_temp.at(5, '12:00'), 'Our place', null, true);
 select pg_temp.check('a helper can add a time already agreed (confirmed and blocked)',
-  (select r->>'status' = 'confirmed' from fam_r where k = 'offer'));
+  (select r->0->>'status' = 'confirmed' from fam_r where k = 'offer'));
 insert into fam_r select 'offer2', public.family_offer(pg_temp.at(6, '09:00'), pg_temp.at(6, '12:00'));
-select pg_temp.check('a helper offer waits for the parent', (select r->>'status' = 'suggested' from fam_r where k = 'offer2'));
+select pg_temp.check('a helper offer waits for the parent', (select r->0->>'status' = 'suggested' from fam_r where k = 'offer2'));
+insert into fam_r select 'wk', public.family_offer(pg_temp.at(3, '17:00'), pg_temp.at(3, '20:00'), null, null, true, 4);
+select pg_temp.check('a weekly helper repeat skips weeks that already have family time (3 of 4 taken)',
+  (select jsonb_array_length(r) = 1 and (r->0->>'starts_at')::timestamptz = pg_temp.at(24, '17:00') from fam_r where k = 'wk'));
+select public.family_answer((select (r->0->>'id')::uuid from fam_r where k = 'rep'), 'cancel_rest');
+reset role;
+select pg_temp.check('cancel the rest of a repeat cancels every later one in it',
+  (select count(*) from family.visits where series_id = (select (r->0->>'series_id')::uuid from fam_r where k = 'rep') and status = 'cancelled') = 3);
+set role authenticated;
+delete from fam_r where k = 'wk';
+insert into fam_r select 'wk', public.family_offer(pg_temp.at(3, '17:00'), pg_temp.at(3, '20:00'), null, null, true, 4);
+select pg_temp.check('with those weeks free again, the repeat fills the 3 open weeks and skips the one already booked',
+  (select jsonb_array_length(r) = 3 and r->0->>'series_id' = r->2->>'series_id' and r->0->>'status' = 'confirmed' from fam_r where k = 'wk'));
+select pg_temp.refused('a repeat where every week is taken says so',
+  $$select public.family_offer(pg_temp.at(3, '17:00'), pg_temp.at(3, '20:00'), null, null, true, 1)$$);
+select pg_temp.refused('repeats are 26 weeks at most',
+  $$select public.family_offer(pg_temp.at(40, '17:00'), pg_temp.at(40, '20:00'), null, null, true, 27)$$);
 select public.family_note_add('Bottle is in the fridge.');
 select public.family_info_save('Routines and who to call.');
 
@@ -172,7 +188,7 @@ select pg_temp.check('the parent sees the helper''s note as new',
   (select count(*) from jsonb_array_elements((select r->'notes' from fam_r where k = 'home')) n where (n->>'new')::boolean) = 1);
 select pg_temp.check('the overview card is shared', (select r#>>'{info,body}' from fam_r where k = 'home') = 'Routines and who to call.');
 select public.family_answer((select (r->0->>'id')::uuid from fam_r where k = 'busy'), 'accept');
-select public.family_answer((select (r->>'id')::uuid from fam_r where k = 'offer2'), 'decline');
+select public.family_answer((select (r->0->>'id')::uuid from fam_r where k = 'offer2'), 'decline');
 select pg_temp.refused('a parent cannot hide a helper''s note',
   $$select public.family_note_hide((select (n->>'id')::uuid from jsonb_array_elements((select r->'notes' from fam_r where k = 'home')) n limit 1))$$);
 select public.family_answer((select (r->0->>'id')::uuid from fam_r where k = 'ok'), 'cancel', null, null, 'Plans changed');
@@ -182,7 +198,7 @@ select pg_temp.check('accepting a suggested time confirms it at the new time',
   exists (select 1 from family.visits where id = (select (r->0->>'id')::uuid from fam_r where k = 'busy')
           and status = 'confirmed' and starts_at = pg_temp.at(2, '12:00') and time_off_id is not null));
 select pg_temp.check('declining a helper offer closes it', exists (select 1 from family.visits
-  where id = (select (r->>'id')::uuid from fam_r where k = 'offer2') and status = 'declined'));
+  where id = (select (r->0->>'id')::uuid from fam_r where k = 'offer2') and status = 'declined'));
 select pg_temp.check('cancelling takes the "Personal" block off the grooming calendar',
   (select status = 'cancelled' and time_off_id is null from family.visits where id = (select (r->0->>'id')::uuid from fam_r where k = 'ok'))
   and not exists (select 1 from public.time_off where staff_id = '00000000-0000-0000-0000-00000000000e'
@@ -192,15 +208,27 @@ select pg_temp.check('nothing family-related was deleted', (select count(*) from
 -- ---------- a second parent, and switching someone off ----------
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
 set role authenticated;
+select pg_temp.refused('three people at most: a second parent is refused',
+  $$select public.family_admin_save(null, 'parent', 'Parent Two', 'parent.two@example.ca')$$);
+reset role;
+insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000f3', 'third.staff@test', now()) on conflict (id) do nothing;
+insert into public.staff (id, display_name, role) values ('00000000-0000-0000-0000-0000000000f3', 'Third', 'groomer') on conflict (id) do nothing;
+set role authenticated;
+select pg_temp.refused('three people at most: a third helper is refused',
+  $$select public.family_admin_save(null, 'helper', 'Third', null, '00000000-0000-0000-0000-0000000000f3')$$);
+reset role;
+select pg_temp.refused('the limit holds on the table itself, not just the setup screen',
+  $$insert into family.members (role, display_name, email) values ('parent', 'X', 'x@example.ca')$$);
+set role authenticated;
+select public.family_admin_remove((select (r#>>'{me,id}')::uuid from fam_r where k = 'home'));
 select public.family_admin_save(null, 'parent', 'Parent Two', 'parent.two@example.ca');
 reset role;
 set request.jwt.claim.sub = '7e570000-0000-0000-0000-0000000fa003';
 set role authenticated;
-select pg_temp.check('a second parent can sign in too', (public.family_home()#>>'{me,role}') = 'parent');
+select pg_temp.check('switching the parent off frees the place for a new parent', (public.family_home()#>>'{me,role}') = 'parent');
 reset role;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
 set role authenticated;
-select public.family_admin_remove((select (r#>>'{me,id}')::uuid from fam_r where k = 'home'));
 reset role;
 set request.jwt.claim.sub = '7e570000-0000-0000-0000-0000000fa001';
 set role authenticated;
