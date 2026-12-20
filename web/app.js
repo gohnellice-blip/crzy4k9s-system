@@ -697,13 +697,10 @@ function fillMenuPrices() {
 let servicesPet = "dog";
 // Dec 20: menu wording for the skin therapy and hydro ozone lines (her wording rules: no medical claims).
 const THERAPY_ABOUT = {
-  "Skin Therapy Bath": "Added to a groom, in place of the regular bath: professional Iv San Bernard therapy products chosen for your dog's skin and left on to work, with hydration spray and triple oil where needed.",
-  "Hydro Ozone Therapy Bath": "Added to a groom: the skin therapy bath, then a warm hydro ozone soak with your dog resting supported in the water. The tub and machine are sanitized after every use.",
-  "Hydro Ozone Spa": "Added to a groom: a hydro ozone soak after the regular bath, for healthy skin and coats.",
-  "Recovery Finish": "Mineral mist and a soothing gel where the skin needs extra support. We'll always tell you before adding it.",
-  "Extra Care": "For seniors and for sore, anxious or nervous dogs: slower handling, breaks and extra support in the tub.",
-  "Between-Groom Therapy Visit": "Between grooms, for dogs on a regular schedule: skin check, skin therapy bath, hydro ozone soak, dry, gentle comb and ears. No haircut.",
-};
+  "Skin Therapy Bath": "A treatment bath for dry, itchy or irritated skin, in place of the regular bath: professional therapy products chosen for your dog's skin and left on to work, with triple oil where needed.",
+  "Skin Therapy Bath + Hydro Ozone": "The skin therapy bath, plus a warm hydro ozone soak (like a jacuzzi) for skin and stiff, sore joints.",
+  "Hydro Ozone Soak": "A warm hydro ozone soak after the regular bath, for healthy skin and coats.",
+}
 const SERVICE_ABOUT = {
   "Brushing / Combing": "Brushing and combing to lift loose undercoat and keep tangles from forming. No bath, no haircut.",
   "Feline Combing and Deshedding": "Thorough combing and deshedding to remove loose undercoat, which helps prevent matting and hairballs. No bath.",
@@ -804,7 +801,7 @@ async function showServices() {
   const kit = mine.find(function (s) { return s.section === "therapy" && s.name === "Take-Home Skin Kit"; });
   const oil = menuItem("Triple Oil, 1 oz (take home)"), spray = menuItem("Hydration Spray (take home)");
   if (kit) therapyRows.push(serviceRow("Take-home skin kit", money(kit.price) + " plus HST",
-    "Triple oil (1 oz) and hydration spray to keep the progress going at home, at a bundle price when added to any skin therapy or hydro ozone visit"
+    "Triple oil (1 oz) and hydration spray to use at home between visits, at a bundle price with any skin therapy or hydro ozone"
     + (oil && spray ? " (both bought separately: " + money(Number(oil.price) + Number(spray.price)) + ")" : "") + ". See how to use each one below."));
   const young = mine.filter(function (s) { return s.category === "program"; }).map(function (s) {
     return /5 months/.test(s.name)
@@ -833,7 +830,7 @@ async function showServices() {
     serviceSection("Single services", "Booked on their own. Sign in to book online, or text us.", singles),
     serviceSection("Add-ons", "Added to a visit. Just ask us.", addOns,
       [["Triple oil, a.k.a. \"Liquid gold\"", "About triple oil"]]),
-    serviceSection("Skin therapy and hydro ozone", "For dogs on a regular grooming schedule with us. Hydro ozone is never offered as a one-off or on a full reset groom. Priced by weight, paid per visit. Ask us, and we'll book it for you.", therapyRows,
+    serviceSection("Skin therapy and hydro ozone", "Added to a groom, for dogs on a regular grooming schedule with us. Priced by weight. Ask us, and we'll add it to your dog's visit.", therapyRows,
       [["Hydro ozone and skin therapy: helping skin restore itself", "How skin therapy and hydro ozone work"],
        ["Triple oil, a.k.a. \"Liquid gold\"", "How to use triple oil"],
        ["Hydration spray", "How to use hydration spray"]]),
