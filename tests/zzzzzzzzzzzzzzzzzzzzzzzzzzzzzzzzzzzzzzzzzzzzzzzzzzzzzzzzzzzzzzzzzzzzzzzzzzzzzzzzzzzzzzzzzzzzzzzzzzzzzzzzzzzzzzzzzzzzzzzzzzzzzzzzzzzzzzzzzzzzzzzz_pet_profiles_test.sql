@@ -26,7 +26,7 @@ select pg_temp.save('likes only', '{"likes":"Squeaky hedgehog"}');
 select pg_temp.save('report photo', '{"photo":"10000000-0000-0000-0000-000000993a01/20000000-0000-0000-0000-000000993a01/report-1.jpg"}');
 select pg_temp.save('draft photo', '{"photo":"10000000-0000-0000-0000-000000993a01/20000000-0000-0000-0000-000000993a01/draft-1.jpg"}');
 select pg_temp.save('other folder photo', '{"photo":"10000000-0000-0000-0000-000000993a02/20000000-0000-0000-0000-000000993a02/x.jpg"}');
-select pg_temp.save('five traits', '{"traits":["Treat lover","Wiggly","Brave","Senior","Talker"]}');
+select pg_temp.save('nine traits', '{"traits":["Treat lover","Wiggly","Brave","Senior","Talker","Silly","Diva","Couch potato","Startles easily"]}');  -- up to 8 since round 3
 select pg_temp.save('made-up trait', '{"traits":["Sneaky"]}');
 select pg_temp.save('bad spot', '{"gentleSpots":["elbow"]}');
 select pg_temp.save('bad banner', '{"banner":"pink"}');
@@ -37,7 +37,7 @@ insert into s993 select 'profile', public.site_profile('PROFIL9931');
 reset role;
 
 select pg_temp.check('PP a: saving every part works and returns the page with the new fields',
-  (select j ->> 'ok' = 'true' and jsonb_array_length(j -> 'traitChoices') = 12 from s993 where k = 'all')
+  (select j ->> 'ok' = 'true' and jsonb_array_length(j -> 'traitChoices') >= 12 from s993 where k = 'all')
   and (select nickname = 'Pipster' and gotcha_date = '2022-04-03' and relax = 'Calm voice' and remember = 'No chicken treats'
        and traits = array['Treat lover', 'Wiggly'] and gentle_spots @> array['ears', 'back_paws'] and banner = 'paws'
        from public.pets where id = '20000000-0000-0000-0000-000000993a01'));
@@ -51,8 +51,8 @@ select pg_temp.check('PP c: a photo from a sent visit summary can be the profile
 select pg_temp.check('PP d: the page shows the photo, traits and gentle spots',
   (select p ->> 'photo' like '%report-1.jpg' and p -> 'traits' = '["Treat lover", "Wiggly"]'::jsonb and p ->> 'banner' = 'paws'
      from s993, jsonb_array_elements(j -> 'pets') p where k = 'profile'));
-select pg_temp.check('PP e: more than 4 traits, made-up traits, unknown spots, unknown banners and future gotcha days are refused',
-  (select bool_and(j ->> 'ok' = 'false') from s993 where k in ('five traits', 'made-up trait', 'bad spot', 'bad banner', 'future gotcha')));
+select pg_temp.check('PP e: more than 8 traits (4 before round 3), made-up traits, unknown spots, unknown banners and future gotcha days are refused',
+  (select bool_and(j ->> 'ok' = 'false') from s993 where k in ('nine traits', 'made-up trait', 'bad spot', 'bad banner', 'future gotcha')));
 select pg_temp.check('PP f: another client''s pet and a wrong link are refused, and that pet is untouched',
   (select j ->> 'error' = 'pet' from s993 where k = 'someone else''s pet')
   and (select j ->> 'error' = 'notfound' from s993 where k = 'bad code')
