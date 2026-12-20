@@ -2866,11 +2866,13 @@ let profileTab = "about";
 // Banners (round 3, Dec 20): 12 patterns, any of them for any pet (no cat vs dog look), in the family's colour.
 const PET_BANNERS = [["spots", "Spots"], ["paws", "Paw prints"], ["beans", "Little beans"], ["bones", "Bones"], ["fish", "Fish"], ["yarn", "Yarn"],
   ["balls", "Tennis balls"], ["hearts", "Hearts"], ["stars", "Stars"], ["peekcat", "Peek-a-boo cat"], ["peekpup", "Peek-a-boo pup"], ["plain", "Plain"]];
-// Every colour the database accepts; BANNER_OFFER is the set the screens offer (Ellice's pick).
+// Every colour the database accepts; BANNER_OFFER is the set the screens offer.
 const BANNER_COLOURS = { red: ["Red", "#d60613"], black: ["Black", "#111111"], purple: ["Purple", "#6b2fa0"], darkred: ["Dark red", "#a8040f"],
   plum: ["Plum", "#5b1f5e"], lavender: ["Lavender", "#8f72bf"], grey: ["Grey", "#6b6b70"], navy: ["Navy", "#1f3a68"], teal: ["Teal", "#0f766e"],
-  green: ["Green", "#2f7d32"], orange: ["Orange", "#d9640a"], gold: ["Gold", "#b8860b"], brown: ["Brown", "#7a4a24"] };
-const BANNER_OFFER = ["red", "purple", "black", "navy", "teal", "green", "orange", "gold", "brown", "grey"];
+  green: ["Green", "#2f7d32"], orange: ["Orange", "#d9640a"], gold: ["Gold", "#b8860b"], brown: ["Brown", "#7a4a24"],
+  pink: ["Pink", "#e0569b"], sky: ["Sky blue", "#3a8fd6"], mint: ["Mint", "#3aa88a"] };
+// Ellice, Dec 20: any colour, even pink, but ONLY on the family's own pet and family cards (their personalized view), never on salon screens.
+const BANNER_OFFER = ["red", "pink", "purple", "lavender", "plum", "navy", "sky", "teal", "mint", "green", "gold", "orange", "brown", "grey", "black"];
 const BANNER_PAW = '<path d="M0 4c-6 0-11 5-11 9.5 0 3.5 3 5 6 4.5 2-.3 3.4-1 5-1s3 .7 5 1c3 .5 6-1 6-4.5C11 9 6 4 0 4z"/><ellipse cx="-9.5" cy="-2" rx="3.2" ry="4.2"/><ellipse cx="-3.6" cy="-7.5" rx="3.4" ry="4.6"/><ellipse cx="3.6" cy="-7.5" rx="3.4" ry="4.6"/><ellipse cx="9.5" cy="-2" rx="3.2" ry="4.2"/>';
 const BANNER_BEAN = '<path d="M0 1c-6 0-9 4.5-9 8s3 5 9 5 9-1.5 9-5-3-8-9-8z"/><circle cx="-8" cy="-4" r="2.9"/><circle cx="-3" cy="-8.5" r="3"/><circle cx="3" cy="-8.5" r="3"/><circle cx="8" cy="-4" r="2.9"/>';
 const BANNER_BONE = '<rect x="-9" y="-2.2" width="18" height="4.4"/><circle cx="-9" cy="-2.6" r="3"/><circle cx="-9" cy="2.6" r="3"/><circle cx="9" cy="-2.6" r="3"/><circle cx="9" cy="2.6" r="3"/>';
