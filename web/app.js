@@ -695,6 +695,15 @@ function fillMenuPrices() {
 
 /* ---------------- Services and prices (Dec 14): read from the live menu ---------------- */
 let servicesPet = "dog";
+// Dec 20: menu wording for the skin therapy and hydro ozone lines (her wording rules: no medical claims).
+const THERAPY_ABOUT = {
+  "Skin Therapy Bath": "Added to a groom, in place of the regular bath: professional Iv San Bernard therapy products chosen for your dog's skin and left on to work, with hydration spray and triple oil where needed.",
+  "Hydro Ozone Therapy Bath": "Added to a groom: the skin therapy bath, then a warm hydro ozone soak with your dog resting supported in the water. The tub and machine are sanitized after every use.",
+  "Hydro Ozone Spa": "Added to a groom: a hydro ozone soak after the regular bath, for healthy skin and coats.",
+  "Recovery Finish": "Mineral mist and a soothing gel where the skin needs extra support. We'll always tell you before adding it.",
+  "Extra Care": "For seniors and for sore, anxious or nervous dogs: slower handling, breaks and extra support in the tub.",
+  "Between-Groom Therapy Visit": "Between grooms, for dogs on a regular schedule: skin check, skin therapy bath, hydro ozone soak, dry, gentle comb and ears. No haircut.",
+};
 const SERVICE_ABOUT = {
   "Brushing / Combing": "Brushing and combing to lift loose undercoat and keep tangles from forming. No bath, no haircut.",
   "Feline Combing and Deshedding": "Thorough combing and deshedding to remove loose undercoat, which helps prevent matting and hairballs. No bath.",
@@ -777,8 +786,26 @@ async function showServices() {
     "Nail trim and eye and ear cleaning between grooms, at a reduced price" + (some ? " (normally " + from(some.alacarte != null ? some.alacarte : some.price) + ")" : "")
     + ", and complimentary for VIPs. For pets on a full-service annual schedule: one per grooming cycle. Extras such as " + (cat ? "combing and deshedding" : "brushing and combing") + " are charged at their regular price."));
   const rowOf = function (s) { return serviceRow(s.name.replace(/^Feline /, "").replace(" (take home)", ""), from(s.price), SERVICE_ABOUT[s.name]); };
-  const singles = mine.filter(function (s) { return s.category === "add_on" && !s.addOn; }).map(rowOf);
-  const addOns = mine.filter(function (s) { return s.addOn; }).map(rowOf);
+  const singles = mine.filter(function (s) { return s.category === "add_on" && !s.addOn && !s.section; }).map(rowOf);
+  const addOns = mine.filter(function (s) { return s.addOn && !s.section; }).map(rowOf);
+  // Dec 20: skin therapy and hydro ozone (dogs, staff-booked, three weight bands per line).
+  const therapy = [];
+  mine.filter(function (s) { return s.section === "therapy" && s.name !== "Take-Home Skin Kit"; }).forEach(function (s) {
+    const line = s.name.replace(/, (up to|over) \d+ lb$/, "");
+    let t = therapy.find(function (x) { return x.line === line; });
+    if (!t) { t = { line: line, bands: [] }; therapy.push(t); }
+    t.bands.push(s);
+  });
+  const therapyRows = therapy.map(function (t) {
+    const bands = t.bands.map(function (s) { return (s.maxLbs ? "up to " + s.maxLbs + " lb " : "over 50 lb ") + money(s.price); }).join(" · ");
+    const about = (THERAPY_ABOUT[t.line] || "") + " " + bands.charAt(0).toUpperCase() + bands.slice(1) + ".";
+    return serviceRow(t.line, from(lowest(t.bands)), about.trim());
+  });
+  const kit = mine.find(function (s) { return s.section === "therapy" && s.name === "Take-Home Skin Kit"; });
+  const oil = menuItem("Triple Oil, 1 oz (take home)"), spray = menuItem("Hydration Spray (take home)");
+  if (kit) therapyRows.push(serviceRow("Take-home skin kit", money(kit.price) + " plus HST",
+    "Triple oil (1 oz) and hydration spray to keep the progress going at home, at a bundle price when added to any skin therapy or hydro ozone visit"
+    + (oil && spray ? " (both bought separately: " + money(Number(oil.price) + Number(spray.price)) + ")" : "") + ". See how to use each one below."));
   const young = mine.filter(function (s) { return s.category === "program"; }).map(function (s) {
     return /5 months/.test(s.name)
       ? serviceRow("Up to 5 months", Number(s.price) ? from(s.price) : "Complimentary",
@@ -806,6 +833,10 @@ async function showServices() {
     serviceSection("Single services", "Booked on their own. Sign in to book online, or text us.", singles),
     serviceSection("Add-ons", "Added to a visit. Just ask us.", addOns,
       [["Triple oil, a.k.a. \"Liquid gold\"", "About triple oil"]]),
+    serviceSection("Skin therapy and hydro ozone", "For dogs on a regular grooming schedule with us. Hydro ozone is never offered as a one-off or on a full reset groom. Priced by weight, paid per visit. Ask us, and we'll book it for you.", therapyRows,
+      [["Hydro ozone and skin therapy: helping skin restore itself", "How skin therapy and hydro ozone work"],
+       ["Triple oil, a.k.a. \"Liquid gold\"", "How to use triple oil"],
+       ["Hydration spray", "How to use hydration spray"]]),
     serviceSection("Puppies & Kittens 2", "A gentle, happy introduction to grooming.", young,
       [["Puppies & Kittens 2: why we start early", "Why we start early, and how to prepare"]]),
     serviceSection("Consultations", null, consults),
@@ -859,7 +890,7 @@ async function showEstimate() {
   const kind = isDog ? "dog" : "cat";
   const alc = document.getElementById("est-alacarte-list"); alc.replaceChildren();
   // 107: the regular price for monthly services (à la carte), "starting at" for everything.
-  (priceList || []).filter((s) => ((s.category === "add_on" && !s.addOn) || s.name === "Nail Trim, single" || s.name === "Nail Trim + (nails, eyes, ears)")
+  (priceList || []).filter((s) => ((s.category === "add_on" && !s.addOn && !s.section) || s.name === "Nail Trim, single" || s.name === "Nail Trim + (nails, eyes, ears)")
                                   && (s.species === "any" || s.species === kind))
     .forEach(function (s) { const li = document.createElement("li"); li.textContent = s.name + ": starting at " + money(s.alacarte != null ? s.alacarte : s.price) + " plus HST"; alc.append(li); });
   if (!alc.children.length) { const li = document.createElement("li"); li.textContent = "Ask us for prices"; alc.append(li); }
