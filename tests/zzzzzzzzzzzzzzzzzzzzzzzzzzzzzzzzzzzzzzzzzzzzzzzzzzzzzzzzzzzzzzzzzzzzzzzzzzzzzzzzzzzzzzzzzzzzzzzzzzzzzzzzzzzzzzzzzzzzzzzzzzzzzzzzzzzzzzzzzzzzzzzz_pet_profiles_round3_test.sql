@@ -21,13 +21,15 @@ set role anon;
 select pg_temp.save('look', '{"banner":"peekcat","bannerColour":"teal","bio":"  Hi, I''m Fern!  "}');
 select pg_temp.save('bad banner', '{"banner":"tiger"}');
 select pg_temp.save('pink', '{"bannerColour":"pink"}');
+select pg_temp.save('rainbow', '{"bannerColour":"rainbow"}');
 reset role;
 select pg_temp.check('R3 b: any banner fits any pet (a cat banner on a dog), new colours save, bio is tidied',
   (select j ->> 'ok' = 'true' from s995 where k = 'look')
-  and (select banner = 'peekcat' and banner_colour = 'teal' and bio = 'Hi, I''m Fern!' from public.pets where id = '20000000-0000-0000-0000-000000995a01'));
-select pg_temp.check('R3 c: unknown banners and colours (pink) are refused',
-  (select bool_and(j ->> 'ok' = 'false') from s995 where k in ('bad banner', 'pink'))
-  and (select banner = 'peekcat' and banner_colour = 'teal' from public.pets where id = '20000000-0000-0000-0000-000000995a01'));
+  and (select banner = 'peekcat' and bio = 'Hi, I''m Fern!' from public.pets where id = '20000000-0000-0000-0000-000000995a01'));
+select pg_temp.check('R3 c: unknown banners and colours are refused; pink is a family''s choice and saves',
+  (select bool_and(j ->> 'ok' = 'false') from s995 where k in ('bad banner', 'rainbow'))
+  and (select j ->> 'ok' = 'true' from s995 where k = 'pink')
+  and (select banner = 'peekcat' and banner_colour = 'pink' from public.pets where id = '20000000-0000-0000-0000-000000995a01'));
 
 -- Gentle spot details
 set role anon;
@@ -48,7 +50,7 @@ select pg_temp.check('R3 e: made-up reasons (a diagnosis word) and unknown sides
 select pg_temp.check('R3 f: one staff note when the details change, none when saved again the same',
   (select count(*) from public.staff_notes) = (select n from n995) + 1);
 select pg_temp.check('R3 g: the page hands back details, bio, colour, word groups and the family card',
-  (select p -> 'gentleNotes' -> 0 ->> 'side' = 'left' and p ->> 'bio' = 'Hi, I''m Fern!' and p ->> 'bannerColour' = 'teal'
+  (select p -> 'gentleNotes' -> 0 ->> 'side' = 'left' and p ->> 'bio' = 'Hi, I''m Fern!' and p ->> 'bannerColour' = 'pink'
      and jsonb_array_length(j -> 'traitGroups') = 5 and j -> 'card' ->> 'banner' = 'spots' and j -> 'card' ->> 'colour' = 'red'
    from s995, jsonb_array_elements(j -> 'pets') p where k = 'page'));
 
@@ -82,7 +84,7 @@ select pg_temp.card('card', '{"banner":"hearts","colour":"plum","name":"  The Fe
 select pg_temp.card('card photo', '{"photo":"10000000-0000-0000-0000-000000995a01/family/f.jpg"}');
 select pg_temp.card('missing photo', '{"photo":"10000000-0000-0000-0000-000000995a01/family/nope.jpg"}');
 select pg_temp.card('other family', '{"photo":"10000000-0000-0000-0000-000000000000/family/f.jpg"}');
-select pg_temp.card('bad colour', '{"colour":"pink"}');
+select pg_temp.card('bad colour', '{"colour":"rainbow"}');
 insert into s995 select 'nobody', public.site_save_family_card('{"code":"NOPE00000","banner":"hearts"}');
 insert into s995 select 'page2', public.site_profile('ROUND99510');
 reset role;
@@ -90,7 +92,7 @@ select pg_temp.check('R3 l: the family card saves banner, colour, a tidied name 
   (select bool_and(j ->> 'ok' = 'true') from s995 where k in ('card', 'card photo'))
   and (select card_banner = 'hearts' and card_colour = 'plum' and card_name = 'The Fern crew' and card_photo_path like '%/family/f.jpg'
        from public.clients where id = '10000000-0000-0000-0000-000000995a01'));
-select pg_temp.check('R3 m: a missing photo, another family''s folder, pink and an unknown code are refused',
+select pg_temp.check('R3 m: a missing photo, another family''s folder, an unknown colour and an unknown code are refused',
   (select bool_and(j ->> 'ok' = 'false') from s995 where k in ('missing photo', 'other family', 'bad colour', 'nobody'))
   and (select card_colour = 'plum' from public.clients where id = '10000000-0000-0000-0000-000000995a01'));
 select pg_temp.check('R3 n: the page hands back the family card with its photo',
