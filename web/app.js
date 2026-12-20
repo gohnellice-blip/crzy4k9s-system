@@ -781,7 +781,7 @@ async function showServices() {
     return serviceRow(n, n === "Hydration Spray" ? from(s.price) : money(s.price));
   });
   list.replaceChildren.apply(list, [
-    serviceSection(cat ? "Full service" : "The Whole K9 Yards · Full service", cat
+    serviceSection(cat ? "The Whole Cat and Caboodle · Full service" : "The Whole K9 Yards · Full service", cat
       ? "Everything in one visit. We assess your cat's skin and coat and hand select the right products for their needs. A warm, gentle dry, nail trim, thorough combing and deshedding to remove undercoat and dead hair (which helps prevent matting and hairballs), eye and ear cleaning, a finishing coat oil, a spritz (or scent free) and a bandana. We never trim the tertiary hairs on the legs and feet: like whiskers, they help with senses and balance. We don't express anal glands or brush teeth, as part of a visit or as an add-on. Full service grooming is pre-booked every 2, 3, 4, 5 or 6 weeks. Not for you? We also offer single services and monthly care."
       : "Everything in one visit. We assess your dog's skin and coat and hand select the right products for their needs. Then a thorough dry (with a happy hoodie and cotton-ball ear plugs to soften the noise), nail trim and pad shave, the coat work their coat type needs (a thorough deshed, a haircut, or a brush and tidy), eye and ear cleaning, a finishing coat oil, a spritz (scent free on request) and a bandana. We don't express anal glands or brush teeth, as part of a visit or as an add-on. Full service grooming is pre-booked every 2, 3, 4, 5 or 6 weeks. Not for you? We also offer single services and monthly care.", full,
       [["To do no harm, [[I|we|I]] refuse to...", "Why we don't express anal glands or brush teeth"]]),
