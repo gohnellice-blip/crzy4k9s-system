@@ -136,7 +136,9 @@ function arrivingLines(pet) {
   return [
     "Arriving: our door stays locked, even during business hours, so please ring the bell when you drop off and when you pick up.",
     "Pick-up: we'll text you as soon as " + (pet || "your pet") + " is ready to go home. Please plan to come within the hour after that text, so " + (pet || "your pet") + " isn't left waiting for you.",
-    "What to bring: just treats, if you like. We have toys, blankets and beds here."
+    "What to bring: just treats, if you like. We have toys, blankets and beds here.",
+    // Ellice, Dec 20 (her "YES"): staff never give medication.
+    "Medication: we don't give medication. Please give any medication before your visit."
   ];
 }
 function arrivingBox(pet) {
@@ -720,28 +722,47 @@ const SERVICE_ABOUT = {
   "Fancy Accessory": "A bow, a bandana or something fancy to go home in.",
   "Extra Deshedding": "Further undercoat removal beyond what a full service includes, for heavy or seasonal coats. With a bath or groom only. Please ask first, so we can make sure your visit has room for it.",
 };
-function serviceRow(name, price, about) {
+// Skin and Coat School posts that explain a menu line (menu name -> [post title, button words]).
+// The button sits right under the line it explains, on the menu, the add-on screen and the shop.
+const SERVICE_POST = {
+  "Triple Oil Application": ["Triple oil, a.k.a. \"Liquid gold\"", "About triple oil"],
+  "Triple Oil, 1 oz (take home)": ["Triple oil, a.k.a. \"Liquid gold\"", "About triple oil"],
+};
+// A button that opens a Skin and Coat School post; null if the post doesn't exist yet (stays hidden).
+function postLink(link) {
+  if (!link || !postExists(link[0])) return null;
+  const go = bookEl("button", "acct-link", link[1]);
+  go.type = "button";
+  go.addEventListener("click", function () { openPostByTitle(link[0]); });
+  return go;
+}
+function serviceRow(name, price, about, link) {
   const row = bookEl("div", "svc-row");
   const head = bookEl("div", "svc-head");
   head.append(bookEl("span", "svc-name", name), bookEl("span", "svc-price", price));
   row.append(head);
   if (about) row.append(bookEl("p", "svc-about", about));
+  // link is one [post title, button words], or a list of them.
+  (link && Array.isArray(link[0]) ? link : [link]).forEach(function (l) {
+    const go = postLink(l);
+    if (go) row.append(go);
+  });
   return row;
 }
+// intro is one paragraph, or a list of paragraphs. links: [paragraph number, post title, button words];
+// each button sits right under the paragraph it explains.
 function serviceSection(title, intro, rows, links) {
   if (!rows.length) return null;
   const box = bookEl("section", "svc-section");
   box.append(bookEl("h3", null, title));
-  if (intro) box.append(bookEl("p", "svc-about", intro));
-  rows.forEach(function (r) { box.append(r); });
-  // Links to Skin & Coat School posts; a post that doesn't exist yet stays hidden.
-  (links || []).forEach(function (l) {
-    if (!postExists(l[0])) return;
-    const go = bookEl("button", "acct-link", l[1]);
-    go.type = "button";
-    go.addEventListener("click", function () { openPostByTitle(l[0]); });
-    box.append(go);
+  [].concat(intro || []).forEach(function (text, i) {
+    box.append(bookEl("p", "svc-about", text));
+    (links || []).filter(function (l) { return l[0] === i; }).forEach(function (l) {
+      const go = postLink([l[1], l[2]]);
+      if (go) box.append(go);
+    });
   });
+  rows.forEach(function (r) { box.append(r); });
   return box;
 }
 async function showServices() {
@@ -782,7 +803,7 @@ async function showServices() {
   if (touch) nails.push(serviceRow("Touch-Up Visit", money(touch.price) + " plus HST",
     "Nail trim and eye and ear cleaning between grooms, at a reduced price" + (some ? " (normally " + from(some.alacarte != null ? some.alacarte : some.price) + ")" : "")
     + ", and complimentary for VIPs. For pets on a full-service annual schedule: one per grooming cycle. Extras such as " + (cat ? "combing and deshedding" : "brushing and combing") + " are charged at their regular price."));
-  const rowOf = function (s) { return serviceRow(s.name.replace(/^Feline /, "").replace(" (take home)", ""), from(s.price), SERVICE_ABOUT[s.name]); };
+  const rowOf = function (s) { return serviceRow(s.name.replace(/^Feline /, "").replace(" (take home)", ""), from(s.price), SERVICE_ABOUT[s.name], SERVICE_POST[s.name]); };
   const singles = mine.filter(function (s) { return s.category === "add_on" && !s.addOn && !s.section; }).map(rowOf);
   const addOns = mine.filter(function (s) { return s.addOn && !s.section; }).map(rowOf);
   // Dec 20: skin therapy and hydro ozone (dogs, staff-booked, three weight bands per line).
@@ -802,7 +823,8 @@ async function showServices() {
   const oil = menuItem("Triple Oil, 1 oz (take home)"), spray = menuItem("Hydration Spray (take home)");
   if (kit) therapyRows.push(serviceRow("Take-home skin kit", money(kit.price) + " plus HST",
     "Triple oil (1 oz) and hydration spray to use at home between visits, at a bundle price with any skin therapy or hydro ozone"
-    + (oil && spray ? " (both bought separately: " + money(Number(oil.price) + Number(spray.price)) + ")" : "") + ". See how to use each one below."));
+    + (oil && spray ? " (both bought separately: " + money(Number(oil.price) + Number(spray.price)) + ")" : "") + ". See how to use each one below.",
+    [["Triple oil, a.k.a. \"Liquid gold\"", "How to use triple oil"], ["Hydration spray", "How to use hydration spray"]]));
   const young = mine.filter(function (s) { return s.category === "program"; }).map(function (s) {
     return /5 months/.test(s.name)
       ? serviceRow("Up to 5 months", Number(s.price) ? from(s.price) : "Complimentary",
@@ -816,26 +838,25 @@ async function showServices() {
   });
   const takeHome = mine.filter(function (s) { return s.category === "retail"; }).map(function (s) {
     const n = s.name.replace(" (take home)", "");
-    return serviceRow(n, n === "Hydration Spray" ? from(s.price) : money(s.price));
+    return serviceRow(n, n === "Hydration Spray" ? from(s.price) : money(s.price), null, SERVICE_POST[s.name]);
   });
   list.replaceChildren.apply(list, [
     serviceSection(cat ? "The Whole Cat and Caboodle · Full service" : "The Whole K9 Yards · Full service", cat
-      ? "Everything in one visit. We assess your cat's skin and coat and hand select the right products for their needs. A warm, gentle dry, nail trim, thorough combing and deshedding to remove undercoat and dead hair (which helps prevent matting and hairballs), eye and ear cleaning, a finishing coat oil, a spritz (or scent free) and a bandana. We never trim the tertiary hairs on the legs and feet: like whiskers, they help with senses and balance. We don't express anal glands or brush teeth, as part of a visit or as an add-on. Full service grooming is pre-booked every 2, 3, 4, 5 or 6 weeks. Not for you? We also offer single services and monthly care."
-      : "Everything in one visit. We assess your dog's skin and coat and hand select the right products for their needs. Then a thorough dry (with a happy hoodie and cotton-ball ear plugs to soften the noise), nail trim and pad shave, the coat work their coat type needs (a thorough deshed, a haircut, or a brush and tidy), eye and ear cleaning, a finishing coat oil, a spritz (scent free on request) and a bandana. We don't express anal glands or brush teeth, as part of a visit or as an add-on. Full service grooming is pre-booked every 2, 3, 4, 5 or 6 weeks. Not for you? We also offer single services and monthly care.", full,
-      [["To do no harm, [[I|we|I]] refuse to...", "Why we don't express anal glands or brush teeth"]]),
+      ? ["Everything in one visit. We assess your cat's skin and coat and hand select the right products for their needs. A warm, gentle dry, nail trim, thorough combing and deshedding to remove undercoat and dead hair (which helps prevent matting and hairballs), eye and ear cleaning, a finishing coat oil, a spritz (or scent free) and a bandana. We never trim the tertiary hairs on the legs and feet: like whiskers, they help with senses and balance. We don't express anal glands or brush teeth, as part of a visit or as an add-on.",
+        "Full service grooming is pre-booked every 2, 3, 4, 5 or 6 weeks. Not for you? We also offer single services and monthly care."]
+      : ["Everything in one visit. We assess your dog's skin and coat and hand select the right products for their needs. Then a thorough dry (with a happy hoodie and cotton-ball ear plugs to soften the noise), nail trim and pad shave, the coat work their coat type needs (a thorough deshed, a haircut, or a brush and tidy), eye and ear cleaning, a finishing coat oil, a spritz (scent free on request) and a bandana. We don't express anal glands or brush teeth, as part of a visit or as an add-on.",
+        "Full service grooming is pre-booked every 2, 3, 4, 5 or 6 weeks. Not for you? We also offer single services and monthly care."], full,
+      [[0, "To do no harm, [[I|we|I]] refuse to...", "Why we don't express anal glands or brush teeth"]]),
     serviceSection("Bath and tidy", "Everything in a full service except the body haircut.", bath.length ? [serviceRow("Dogs", from(lowest(bath)))] : []),
     serviceSection("Everything but the bath", "The essentials, with no bath and no haircut: nail trim, eye and ear cleaning, " + (cat ? "thorough combing and deshedding" : "brushing and combing") + ", plus eye lubrication, eye trim, sanitary trim, paw tidy and small area matting removal when needed."
       + (cat ? "" : " Sometimes a dry shampoo.") + " Regular visits put expert eyes on your pet's skin and coat between grooms, so changes get noticed early. Pets with higher skin or coat needs may need more than this, but it can support their routine.", monthly),
     serviceSection("Nails", null, nails),
     serviceSection("Single services", "Booked on their own. Sign in to book online, or text us.", singles),
-    serviceSection("Add-ons", "Added to a visit. Just ask us.", addOns,
-      [["Triple oil, a.k.a. \"Liquid gold\"", "About triple oil"]]),
+    serviceSection("Add-ons", "Added to a visit. Just ask us.", addOns),
     serviceSection("Skin therapy and hydro ozone", "Added to a groom, for dogs on a regular grooming schedule with us. Priced by weight. Ask us, and we'll add it to your dog's visit.", therapyRows,
-      [["Hydro ozone and skin therapy: helping skin restore itself", "How skin therapy and hydro ozone work"],
-       ["Triple oil, a.k.a. \"Liquid gold\"", "How to use triple oil"],
-       ["Hydration spray", "How to use hydration spray"]]),
+      [[0, "Hydro ozone and skin therapy: helping skin restore itself", "How skin therapy and hydro ozone work"]]),
     serviceSection("Puppies & Kittens 2", "A gentle, happy introduction to grooming.", young,
-      [["Puppies & Kittens 2: why we start early", "Why we start early, and how to prepare"]]),
+      [[0, "Puppies & Kittens 2: why we start early", "Why we start early, and how to prepare"]]),
     serviceSection("Consultations", null, consults),
     serviceSection("Take home", null, takeHome),
   ].filter(Boolean));
@@ -2874,6 +2895,8 @@ async function showProfile() {
   box.append(field("New emergency contact's phone", phoneInput("pf-emergency-phone", false)));
   const textsCard = document.createElement("div"); textsCard.className = "texts-card";
   box.append(textsCard); drawTextsCard(textsCard);
+  const photoCard = document.createElement("div"); photoCard.className = "texts-card";
+  box.append(photoCard); drawPhotoCard(photoCard);
   }
   { const box = petsBox;
   if (!profile.pets.length) box.append(bookEl("p", "text-block", "No pets on file yet. Add one when you book."));
@@ -5987,13 +6010,15 @@ async function showAddOns() {
           yes.addEventListener("click", function () { send("site_add_on", { pet: pet.id, service: it.service }, yes); });
           no.addEventListener("click", function () { sure.remove(); go.hidden = false; });
           go.hidden = true;
-          row.append(sure);
+          top.after(sure);
         });
         act.append(go);
       }
       if (SERVICE_ABOUT[it.name]) {
         const more = bookEl("details", "ao-more");
         more.append(bookEl("summary", null, "What is it?"), line(SERVICE_ABOUT[it.name], "ao-note"));
+        const go = postLink(SERVICE_POST[it.name]);
+        if (go) more.append(go);
         row.append(more);
       }
       return row;
@@ -6008,6 +6033,8 @@ async function showAddOns() {
     parts.push(box);
   });
   if (!parts.length) parts.push(line("Nothing to add for this visit."));
+  // The price note belongs to the add-ons, so it sits under them, above Pay it forward.
+  parts.push(line("Plus HST. Estimates are subject to change based on condition.", "hint"));
   const pif = fund.on ? await payForwardBox(send) : null;
   if (pif) parts.push(pif);
   body.replaceChildren(...parts);
@@ -6187,9 +6214,12 @@ async function showShop() {
     minus.addEventListener("click", function () { set(-1); }); plus.addEventListener("click", function () { set(1); });
     step.append(minus, count, plus);
     top.append(left, step); row.append(top);
-    if (SERVICE_ABOUT[it.name]) {
+    const go = postLink(SERVICE_POST[it.name]);
+    if (SERVICE_ABOUT[it.name] || go) {
       const more = bookEl("details", "ao-more");
-      more.append(bookEl("summary", null, "What is it?"), line(SERVICE_ABOUT[it.name], "ao-note"));
+      more.append(bookEl("summary", null, "What is it?"));
+      if (SERVICE_ABOUT[it.name]) more.append(line(SERVICE_ABOUT[it.name], "ao-note"));
+      if (go) more.append(go);
       row.append(more);
     }
     box.append(row);
@@ -6599,6 +6629,22 @@ function offersAnswer(box) {
 /* ---------------- Text reminders (Me tab) ---------------- */
 // On by default. Switching them off needs a tick: no reminders means the client keeps track,
 // and the cancellation policy still applies.
+// Photos (Ellice, Dec 20, "sure keep list of who says yes"): an optional yes, never ticked for them, untick any time.
+async function drawPhotoCard(card) {
+  let r; try { r = await callSystem("site_photo_ok", { p: { code: LINK_CODE } }, 15000); } catch (e) { r = { ok: false }; }
+  if (!r.ok) { card.replaceChildren(); return; }
+  const lab = document.createElement("label"); lab.className = "check";
+  const tick = document.createElement("input"); tick.type = "checkbox"; tick.checked = !!r.on;
+  lab.append(tick, document.createTextNode(" You can share photos of my pet on your website and social media."));
+  const err = bookEl("p", "status error", "Sorry, that didn't save. Please try again."); err.hidden = true;
+  tick.addEventListener("change", async function () {
+    tick.disabled = true; err.hidden = true;
+    let s; try { s = await callSystem("site_photo_ok", { p: { code: LINK_CODE, on: tick.checked } }, 15000); } catch (e) { s = { ok: false }; }
+    tick.disabled = false;
+    if (!s.ok) { tick.checked = !tick.checked; err.hidden = false; }
+  });
+  card.replaceChildren(bookEl("h3", "section-title", "Photos"), lab, bookEl("p", "hint", "Optional. You can change this any time."), err);
+}
 async function drawTextsCard(card) {
   card.replaceChildren(bookEl("p", "status", "Loading…"));
   let t;  // reassigned when the second number changes

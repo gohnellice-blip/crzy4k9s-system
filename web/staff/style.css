@@ -1536,3 +1536,8 @@ body.accountant .page { bottom: 0; }
 .close-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid #ddd; border-radius: 10px; }
 .close-row input { margin-top: 3px; }
 .close-row.muted { opacity: .6; }
+
+/* Incident or left behind (Dec 20). */
+.btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.incident-row { border-left: 3px solid #d60613; padding: 4px 0 4px 10px; margin: 6px 0; }
+.incident-row .mini { margin: 4px 6px 0 0; }
