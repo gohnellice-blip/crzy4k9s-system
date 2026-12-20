@@ -24,6 +24,160 @@
 //   imageCat / imageDog: { src, alt } a different banner photo for that side
 
 const POSTS = [
+  // Dec 20: hydro ozone and skin therapy post (her wording OK Dec 20 5:29 pm). Draft: /mnt/project-files/drafts/hydro_ozone_skin_therapy_post_draft_2026-12-20.md
+  {
+    "title": "Hydro ozone and skin therapy: helping skin restore itself",
+    "topics": [
+      "bathing",
+      "itchy",
+      "science"
+    ],
+    "date": "2026-12-20",
+    "tags": [
+      "Dog Grooming",
+      "Holistic Pet Grooming",
+      "Informative"
+    ],
+    "keywords": "hydro ozone ozone therapy skin therapy skin restoration microbiome bacteria fungus yeast overgrowth hot spots pH hydration sebum barrier allergies licking cone elephant skin lichenification arthritis joints senior price",
+    "image": "images/d-lillybath.webp",
+    "imageKind": "dog",
+    "imageAlt": "A dog relaxing in the hydro ozone tub",
+    "body": [
+      {
+        "p": "We use hydro ozone therapy for two main reasons: skin therapy, and comfort for stiff, sore and arthritic joints. Here is what it does, why we use it, and what your {pet} can expect."
+      },
+      {
+        "h": "What is a skin imbalance?"
+      },
+      {
+        "p": "Every {pet}'s skin is home to bacteria and fungi. On healthy skin, they live in balance and cause no trouble. A skin imbalance is an overgrowth of one or the other. Hot spots, for example, are a bacterial overgrowth."
+      },
+      {
+        "p": "It works a lot like a cold. You can spend time with someone who is sick and never catch it, unless you're already run down. Skin is the same: a healthy {pet} can come into contact with the same bacteria and fungi every day without a problem."
+      },
+      {
+        "h": "What tips the balance?"
+      },
+      {
+        "p": "Usually, something wears down the skin's defences first:"
+      },
+      {
+        "list": [
+          "Allergies. Many {pets} experience seasonal allergies, and the exposure is difficult or impossible to avoid.",
+          "Licking and chewing. These strip away the hair and the skin's protective oil (sebum), leaving the skin exposed.",
+          "Harsh products and shaving. Harsh products strip the skin, and shaving removes the coat's protection.",
+          "Stress, illness and age. In our experience, many skin issues become apparent around six years of age, as the skin's ability to recover slows."
+        ]
+      },
+      {
+        "h": "How we help restore it"
+      },
+      {
+        "p": "We don't medicate or treat the skin. We change the conditions on the skin so the overgrowth can't keep thriving, and the skin's own balance can take back over. Iv San Bernard calls this skin restoration. It means:"
+      },
+      {
+        "list": [
+          "Hydration, sealed in: water carried deep into the skin and sealed there.",
+          "The right pH: bacteria and fungi overgrow when the skin's pH is off.",
+          "A rebuilt barrier: conditioning before and after the shampoo (our close-open-close method), and triple oil, which mimics sebum and is included in every therapy."
+        ]
+      },
+      {
+        "p": "Once skin is restored and the {pet} is otherwise healthy, it can usually hold that balance on its own, and the hair can grow back."
+      },
+      {
+        "h": "How to keep it balanced"
+      },
+      {
+        "p": "A dense coat and a healthy layer of sebum are the best protection there is. They keep irritants from reaching the skin at all. Regular therapy and your hydration spray at home keep conditions right, and stopping the licking protects the progress."
+      },
+      {
+        "h": "What hydro ozone does"
+      },
+      {
+        "p": "Ozone is a powerful oxidizer. In the tub, it breaks down the dirt, bacteria, fungus and irritants it comes into contact with. Ozone is unstable, so as it works it breaks down into plain oxygen, leaving no residue behind."
+      },
+      {
+        "p": "Chronically irritated skin can thicken, wrinkle and toughen. The technical term is lichenification, often nicknamed \"elephant skin\". These folds trap dirt, debris and irritants that a routine bath, even with a scrub, can't remove. Hydro ozone reaches deeper than the surface layer of the skin. Ozone is also valued for its anti-inflammatory properties and for increasing circulation, which promotes healing."
+      },
+      {
+        "h": "For stiff and sore joints"
+      },
+      {
+        "p": "Your {pet} doesn't stand in the tub. The water's buoyancy takes the weight off their joints, and they rest comfortably on a support bar, with other supports added as needed. Calmer inflammation and better circulation help ease stiffness. Many of our seniors walk out looser than they came in, and some come out running."
+      },
+      {
+        "h": "Comfort, every step"
+      },
+      {
+        "list": [
+          "Treats are your call. We always ask first, we have options to choose from, and you're welcome to bring your {pet}'s own.",
+          "A warm towel wrap whenever they need to sit or soak while wet.",
+          "Comfortable supports set up to meet each {pet}'s needs.",
+          "Silent application. Oils go on by dropper, because many {pets} dislike the hiss of a spray bottle.",
+          "If it doesn't seem right for your {pet}, we don't do it. Their comfort comes first."
+        ]
+      },
+      {
+        "h": "Why it's for our regulars"
+      },
+      {
+        "p": "Hydro ozone is a spa day that gets better with familiarity. {Pets} who come often learn the routine, settle in and enjoy it. We offer it to {pets} on a regular grooming schedule, not as a one-off, and not on top of a demanding day like a full reset groom."
+      },
+      {
+        "h": "How long it takes"
+      },
+      {
+        "p": "Skin renews in cycles, so meaningful change usually takes six weeks or more of regular therapy. We'll always give you the facts about what your {pet}'s skin needs, and you decide how far to go with it."
+      },
+      {
+        "p": "Hydro ozone can be used for cats, but only in limited cases, since few cats enjoy a bubble bath. Ask us if you think your cat could benefit.",
+        "only": [
+          "all"
+        ]
+      },
+      {
+        "h": "Your part at home matters"
+      },
+      {
+        "p": "This is the part we talk about most. Five minutes of licking can undo the progress made in the tub and with your sprays at home."
+      },
+      {
+        "list": [
+          "A cone, if needed, is often worth it. We know it's hard to see, but in the long run it protects the progress you're working toward.",
+          "Use your hydration spray diligently. It's a base of distilled water with the same humectants and emollients we use in the bath, hand-selected for your {pet}'s needs, and it aims to help restore their own sebum. Used consistently, it can make a remarkable difference.",
+          "Soos Rescue Cream offers real relief for sore, itchy spots.",
+          "Please wait 48 hours after a therapy before applying any flea or tick product that goes on the skin.",
+          "Some flaking can be normal as skin renews. Let us know what you see."
+        ]
+      },
+      {
+        "h": "Work with your vet"
+      },
+      {
+        "p": "We work alongside your vet, never in place of them. If skin is open, bleeding, crusted, lumpy or getting worse, please see your vet, and we are happy to work with anything they prescribe."
+      },
+      {
+        "h": "Why it costs what it does"
+      },
+      {
+        "list": [
+          "Specialized products, used generously. Iv San Bernard therapy lines and oils are professional and costly, and depleted skin soaks them up. We use what the skin needs, not just enough to get by.",
+          "Specialized equipment. The hydro ozone system is a significant investment and uses a large volume of warm water every session. The tub and machine parts are sanitized after every use.",
+          "Training. Ellice holds the Iv San Bernard Pet Skin Academy Skin and Coat Science certification and has completed the Iv San Bernard Case Study Mentorship. That training decides which products, which steps and how much, for your {pet}, that day.",
+          "Unhurried, one-on-one care, with comfort extras that are never an extra charge."
+        ]
+      },
+      {
+        "p": "Curious if your {pet} would benefit? Ask us at their next visit."
+      },
+      {
+        "p": "Learn more about the nail bed build-up we often see in Itchy feet and orange-brown nail beds.",
+        "linkText": "Itchy feet and orange-brown nail beds",
+        "linkPost": "Itchy feet and orange-brown nail beds"
+      }
+    ]
+  },
   // Dec 19: cat panting post (her answers Dec 19). Sources: /mnt/project-files/drafts/cat_panting_post_draft_2026-12-19.md
   {
     "title": "When a cat pants, we stop",
@@ -1369,7 +1523,10 @@ const POSTS = [
         "h": "Why does it happen?"
       },
       {
-        "p": "Bacteria and fungi live on healthy skin all the time. That's normal, and it's part of the skin's microbiome. In our experience, this kind of build-up usually means that balance has been thrown off. Many things can do that: allergies (rarely food!), stress, environmental changes and age."
+        "p": "Bacteria and fungi live on healthy skin all the time. That's normal, and it's part of the skin's microbiome. This build-up is an overgrowth: that balance has tipped one way or the other."
+      },
+      {
+        "p": "It works a lot like a cold. You can spend time with someone who is sick and never catch it, unless you're already run down. Skin is the same: a healthy {pet} can come into contact with the same yeast and bacteria every day without a problem. The balance tips when something wears down the skin's defences first: allergies (rarely food!), licking and chewing, stress, environmental changes and age. In our experience, many skin issues become apparent around six years of age, as the skin's ability to recover slows."
       },
       {
         "p": "Often the imbalance is secondary to something else. For example, if a dog is allergic to grass and is in it every day, the skin becomes irritated and inflamed, and that makes it easier for yeast or bacteria to overgrow."
@@ -1403,6 +1560,11 @@ const POSTS = [
       },
       {
         "p": "Yeast and bacteria work around the clock. Unless the skin gets care often enough to stay balanced, it can fall behind quickly. For smaller imbalances like this, our triple oil is a favourite."
+      },
+      {
+        "p": "We don't medicate the skin. We change the conditions so the overgrowth can't keep thriving: hydration, the right pH and a healthy barrier. Once skin is restored and the {pet} is otherwise healthy, it can usually hold that balance on its own. Learn more in Hydro ozone and skin therapy: helping skin restore itself.",
+        "linkText": "Hydro ozone and skin therapy: helping skin restore itself",
+        "linkPost": "Hydro ozone and skin therapy: helping skin restore itself"
       },
       {
         "p": "Short-haired breeds are often more prone to skin imbalances, since they rely on extra oil, instead of a dense coat, for protection."
@@ -1744,6 +1906,15 @@ const POSTS = [
       },
       {
         "p": "This is why I do what I do. Yes, I love to make a pup super cute just as much as the next pet stylist, but I want to see {pets} THRIVE and BE WELL, not just look cute. We can do both, but for me, the first is SO much more important. Health is beautiful, as they say.",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "p": "Want the details? Read Hydro ozone and skin therapy: helping skin restore itself.",
+        "linkText": "Hydro ozone and skin therapy: helping skin restore itself",
+        "linkPost": "Hydro ozone and skin therapy: helping skin restore itself",
         "only": [
           "dog",
           "all"
