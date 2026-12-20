@@ -38,8 +38,10 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
 create temp table sg as select public.staff_schedule_suggest('10000000-0000-0000-0000-0000005c9e01') r;
 select pg_temp.check('suggestion counts the 7 visits from the last 18 months (not the one 2 years ago)',
   (select (r ->> 'visits')::int = 7 from sg));
-select pg_temp.check('suggestion: usually Monday at 3:30 PM, 3 PM or later',
-  (select r ->> 'topDay' = 'mon' and r ->> 'usualTime' = '15:30' and r -> 'times' = '["after3"]'::jsonb from sg));
+select pg_temp.check('suggestion: usually Monday at 3:30 PM, afternoon (3 to 5)',
+  (select r ->> 'topDay' = 'mon' and r ->> 'usualTime' = '15:30' and r -> 'times' = '["afternoon"]'::jsonb from sg));
+select pg_temp.check('no "can''t arrive before" suggested when they have come in the morning too',
+  (select r -> 'earliestTime' = 'null'::jsonb from sg));
 select pg_temp.check('suggestion: only Monday makes the days list (one Saturday in 7 is under 20%)',
   (select r -> 'days' = '["mon"]'::jsonb and (r ->> 'saturdays')::int = 1 from sg));
 select pg_temp.check('suggestion: every 4 weeks, worked out from the pet''s own visits',
@@ -50,12 +52,14 @@ select pg_temp.check('a client with no visits gets visits = 0 and nothing else g
   (select (r ->> 'visits')::int = 0 and r -> 'topDay' is null from (select public.staff_schedule_suggest('10000000-0000-0000-0000-0000005c9e02') r) x));
 
 insert into public.schedule_profiles (client_id, days, times, usual_time, firm, how_often, spacing, holiday, set_dates, notes, updated_by)
-values ('10000000-0000-0000-0000-0000005c9e01', '{mon}', '{after3}', '15:30', true, 4, 'exact', 'next_week', '{}', 'School pick-up first', null);
+values ('10000000-0000-0000-0000-0000005c9e01', '{mon}', '{afternoon,evening}', '15:30', true, 4, 'exact', 'next_week', '{}', 'School pick-up first', null);
 select pg_temp.check('staff can save a profile; who and when are filled in by the database',
   (select updated_by = '00000000-0000-0000-0000-00000000000e' and firm and holiday = 'next_week'
      from public.schedule_profiles where client_id = '10000000-0000-0000-0000-0000005c9e01'));
-select pg_temp.check('times outside morning / midday / after3 are refused',
-  (select pg_temp.try($$update public.schedule_profiles set times = '{evening}' where client_id = '10000000-0000-0000-0000-0000005c9e01'$$)));
+select pg_temp.check('the old "after3" and anything outside morning / midday / afternoon / evening are refused',
+  (select pg_temp.try($$update public.schedule_profiles set times = '{after3}' where client_id = '10000000-0000-0000-0000-0000005c9e01'$$)));
+select pg_temp.check('"can''t arrive before" 5:30 PM can be saved',
+  (select pg_temp.try($$update public.schedule_profiles set earliest_time = '17:30' where client_id = '10000000-0000-0000-0000-0000005c9e01'$$) = false));
 select pg_temp.check('Sunday is refused (closed)',
   (select pg_temp.try($$update public.schedule_profiles set days = '{sun}' where client_id = '10000000-0000-0000-0000-0000005c9e01'$$)));
 select pg_temp.check('every 8 weeks is refused (2 to 6 only)',

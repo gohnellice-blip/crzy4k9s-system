@@ -5995,7 +5995,7 @@ function missedLine(m) {
 // 🗓 Scheduling profile (Dec 19): how this household can come in, so next year's schedule can be built strictest
 // clients first. Staff only. "Suggested from past visits" fills the form; nothing is saved until Save.
 const SP_DAYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat']];
-const SP_TIMES = [['morning', 'Morning (9–12)'], ['midday', 'Midday (12–3)'], ['after3', '3 PM or later']];
+const SP_TIMES = [['morning', 'Morning (9–12)'], ['midday', 'Midday (12–3)'], ['afternoon', 'Afternoon (3–5)'], ['evening', 'Evening (5 PM or later)']];
 const SP_DAY_WORD = Object.fromEntries(SP_DAYS.map(([k]) => [k, { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' }[k]]));
 function spTime(hhmm) {
   if (!hhmm) return '';
@@ -6013,11 +6013,12 @@ function scheduleProfileSection(c) {
     if (error) { box.replaceChildren(el('p', { class: 'error' }, error.message)); return; }
     const f = {
       days: new Set(prof?.days || []), times: new Set(prof?.times || []), usual: (prof?.usual_time || '').slice(0, 5),
+      earliest: (prof?.earliest_time || '').slice(0, 5),
       firm: !!prof?.firm, often: prof?.how_often || '', spacing: prof?.spacing || '', holiday: prof?.holiday || '',
       dates: [...(prof?.set_dates || [])], notes: prof?.notes || '' };
     const chipSet = (opts, set) => el('div', { class: 'chips' }, ...opts.map(([k, label]) => {
       const b = el('button', { class: 'chip' + (set.has(k) ? ' on' : ''), type: 'button', 'aria-pressed': String(set.has(k)) }, label);
-      b.addEventListener('click', () => { set.has(k) ? set.delete(k) : set.add(k); b.classList.toggle('on', set.has(k)); b.setAttribute('aria-pressed', String(set.has(k))); });
+      b.addEventListener('click', () => { set.has(k) ? set.delete(k) : set.add(k); draw(); });
       return b;
     }));
     const pickOne = (opts, key) => el('div', { class: 'chips' }, ...opts.map(([k, label]) => {
@@ -6037,7 +6038,7 @@ function scheduleProfileSection(c) {
           + (s.looksFirm ? ' Looks firm: same day and time nearly every visit.' : '')),
         (s.pets || []).length > 1 ? el('p', { class: 'muted' }, s.pets.map((p) => p.name + ': ' + (p.weeks ? 'every ' + p.weeks + ' wk' : 'no rhythm yet') + ', ' + p.visits + ' visits').join(' · ')) : null,
         el('button', { class: 'chip', type: 'button', onclick: () => {
-          f.days = new Set(s.days || []); f.times = new Set(s.times || []); f.usual = s.usualTime || '';
+          f.days = new Set(s.days || []); f.times = new Set(s.times || []); f.usual = s.usualTime || ''; if (s.earliestTime) f.earliest = s.earliestTime;
           if (s.howOften) f.often = s.howOften; if (s.looksFirm) f.firm = true;
           msg.textContent = 'Filled in from past visits. Check it, then Save.'; draw();
         } }, 'Use this'))
@@ -6048,6 +6049,11 @@ function scheduleProfileSection(c) {
         + (pref.notes ? ' · "' + pref.notes + '"' : '')) : null;
       const usual = el('input', { type: 'time', step: 900, value: f.usual });
       usual.addEventListener('change', () => { f.usual = usual.value; });
+      const earliest = el('input', { type: 'time', step: 900, value: f.earliest });
+      earliest.addEventListener('change', () => { f.earliest = earliest.value; draw(); });
+      // Her rule (Dec 19): full grooms start by 3 PM (4 PM for a good, reliable client); later is nails and small services.
+      const late = f.times.has('evening') || (f.earliest && f.earliest >= '15:00');
+      const lateNote = late ? el('p', { class: 'muted' }, 'Late day: full grooms start by 3 PM (4 PM for a good, reliable client). Evenings are nails and small services only.') : null;
       const datesBox = el('div', { class: 'sp-dates' }, ...f.dates.map((d, i) => el('span', { class: 'badge-chip' },
         shortDate.format(new Date(d + 'T12:00:00Z')), ' ',
         el('button', { class: 'link', type: 'button', 'aria-label': 'Remove date', onclick: () => { f.dates.splice(i, 1); draw(); } }, '✕'))));
@@ -6058,7 +6064,7 @@ function scheduleProfileSection(c) {
       const save = el('button', { class: 'd-btn', type: 'button' }, prof ? 'Save changes' : 'Save profile');
       save.addEventListener('click', async () => {
         save.disabled = true; msg.textContent = 'Saving...';
-        const row = { client_id: c.id, days: [...f.days], times: [...f.times], usual_time: f.usual || null, firm: f.firm,
+        const row = { client_id: c.id, days: [...f.days], times: [...f.times], usual_time: f.usual || null, earliest_time: f.earliest || null, firm: f.firm,
           how_often: f.often ? Number(f.often) : null, spacing: f.spacing || null, holiday: f.holiday || null,
           set_dates: f.dates, notes: f.notes.trim() || null };
         const { error: e } = await db.from('schedule_profiles').upsert(row, { onConflict: 'client_id' });
@@ -6068,6 +6074,7 @@ function scheduleProfileSection(c) {
       box.replaceChildren(...[sugBox, theirs,
         el('div', { class: 'mini-label' }, 'Days that work'), chipSet(SP_DAYS, f.days),
         el('div', { class: 'mini-label' }, 'Times that work'), chipSet(SP_TIMES, f.times),
+        el('label', { class: 'mini-label' }, 'Can\'t arrive before (optional)'), earliest, lateNote,
         el('label', { class: 'mini-label' }, 'Usual start time (optional)'), usual,
         el('div', { class: 'mini-label' }, 'How firm is that?'),
         el('div', { class: 'chips' },
