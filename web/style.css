@@ -3010,5 +3010,9 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .pp-spot[aria-pressed="true"] { background: rgba(214,6,19,.85); border-style: solid; }
 @media (max-width: 360px) { .pp-spot { width: 36px; height: 36px; } }
 .pp-panel > .hint { margin-top: 10px; }
-.pp-panel .section-title { display: none; }   /* the tab title already says Visits / Skin and coat */
+.pp-panel > div > .section-title { display: none; }   /* the tab title already says Visits / Skin and coat */
 .pp-health-save { margin-top: 16px; }
+.pp-when { border: 2px solid var(--black); border-radius: 12px; padding: 12px; margin-bottom: 14px; }
+.pp-when p { margin: 0 0 4px; }
+.pp-when-list { margin: 8px 0 10px; padding-left: 1.2rem; }
+.pp-when #prefs-form { margin-top: 8px; }
