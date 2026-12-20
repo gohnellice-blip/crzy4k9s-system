@@ -1525,3 +1525,5 @@ body.accountant .page { bottom: 0; }
 .family-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
 .family-btn:focus-visible { outline: 2px solid var(--black); outline-offset: 2px; }
 .family-btn .badge { position: absolute; top: -4px; right: -4px; font-size: 10px; }
+/* MORE sections (Dec 20): four short groups instead of one long list. */
+.more-list > h3.more-sec { margin: 10px 2px -2px; font-family: "Fredoka", system-ui, sans-serif; font-size: 15px; color: #3f3f46; }

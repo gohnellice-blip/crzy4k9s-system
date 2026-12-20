@@ -3819,6 +3819,7 @@ $('open-notifs').addEventListener('click', () => showMore('notifs'));
 $('open-settings').addEventListener('click', () => showMore('settings'));
 $('open-blocked').addEventListener('click', () => showBlocked());
 $('open-needed').addEventListener('click', () => showStillNeeded());
+$('open-rabies-list').addEventListener('click', () => openRabiesList());
 $('open-reports').addEventListener('click', () => showMore('reports'));
 $('open-sell').addEventListener('click', () => openSell(null));
 $('open-giftcards').addEventListener('click', () => openGiftCards());
@@ -4260,6 +4261,7 @@ async function loadCareCount() {
   const n = error ? 0 : (data.offers || []).filter((o) => o.status === 'accepted' && !o.booked).length + (data.applied || []).length
     + [...(data.waiting || []), ...(data.ongoing || [])].filter((m) => m.review_due).length;
   badge.hidden = !n; badge.textContent = n || '';
+  needs.care = n; drawNeeds();
 }
 function carePicks(settings, m) {
   const p = (settings && settings.picks) || {};
@@ -6482,6 +6484,21 @@ async function showBlocked() {
 // Booked clients first, soonest visit first. Tap a name to fill it in on their page, or ask them at drop-off.
 const NEED_WORD = { phone: 'phone', email: 'email', address: 'address', emergency_contact: 'emergency contact',
   breed: 'breed', weight: 'weight', age: 'age', vet: 'vet clinic', rabies: 'rabies record' };
+// Counts for Notifications › Still needed from clients (Ellice only, booked clients only, at most every 5 minutes).
+let stillAt = 0;
+async function loadStillCounts() {
+  if (!me || isAcct() || !isLead() || Date.now() - stillAt < 300000) return;
+  stillAt = Date.now();
+  const { data, error } = await db.rpc('staff_still_needed');
+  if (error) { stillAt = 0; return; }
+  const booked = (data || []).filter((c) => c.next_visit && !personalClientIds.has(c.id));
+  needs.still = {
+    signup: booked.filter((c) => !c.signed_up).length,
+    policies: booked.filter((c) => c.policies_needed).length,
+    contact: booked.filter((c) => (c.client_missing || []).includes('emergency_contact') || (c.pets || []).some((p) => (p.missing || []).includes('vet'))).length,
+  };
+  drawNeeds();
+}
 async function showStillNeeded() {
   const box = $('detail');
   box.hidden = false; document.body.classList.add('detail-open');
@@ -6580,12 +6597,12 @@ $('close-day').addEventListener('click', closeThisDay);
 // What's waiting for me (Dec 17): counts feed the red badge on MORE; the list is More › Notifications.
 // Ellice sees everything (Shauntra's too, so she can clear them for her); Shauntra sees only her own.
 // Unread texts are the count on the TEXT tab. Nothing here saves anything by itself: each row opens the screen that does.
-const needs = { texts: [], textUnread: 0, textFailed: 0, requests: 0, rabies: 0, rabiesMissing: 0, rabiesFour: 0, cash: null, notes: [], todos: [], health: [] };
+const needs = { texts: [], textUnread: 0, textFailed: 0, requests: 0, rabies: 0, rabiesMissing: 0, rabiesFour: 0, cash: null, notes: [], todos: [], health: [], care: 0, still: null };
 const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const cashTotal = () => { const c = needs.cash; return c ? c.n + c.m + c.r + c.k : 0; };
 function notifCount() {
   return (needs.health || []).length + (isLead() && needs.textFailed ? 1 : 0) + (needs.notes || []).length + (needs.requests || 0)
-    + (needs.rabies ? 1 : 0) + (needs.rabiesMissing ? 1 : 0) + (needs.rabiesFour ? 1 : 0) + (cashTotal() ? 1 : 0) + (needs.addOns ? 1 : 0) + (needs.orders ? 1 : 0) + (needs.pickups ? 1 : 0) + (needs.todos || []).length;
+    + (needs.rabies ? 1 : 0) + (needs.rabiesMissing ? 1 : 0) + (needs.rabiesFour ? 1 : 0) + (cashTotal() ? 1 : 0) + (needs.addOns ? 1 : 0) + (needs.orders ? 1 : 0) + (needs.pickups ? 1 : 0) + (needs.care ? 1 : 0) + (needs.todos || []).length;
 }
 function drawNeeds() {
   if (!me) return;
@@ -6594,38 +6611,43 @@ function drawNeeds() {
   if (!$('notifs').hidden && !$('more-page').hidden) drawNotifs();
 }
 function drawNotifs() {
-  // Calm Notifications (Ellice OK'd Dec 18): three groups (Needs action, Notes, To-do), one line per item,
-  // red only for urgent things. Every button opens the same screen it did before.
+  // Calm Notifications (Ellice OK'd Dec 18; regrouped Dec 20): Right now, Clients asked, Money, Still needed from clients,
+  // Notes, To-do. One line per item, red only for urgent things, empty groups hidden. Every button opens the same screen it did before.
   const box = $('notif-list');
   if (!box || !me) return;
-  const groups = { act: [], notes: [], todo: [] };
+  const groups = { now: [], asked: [], money: [], still: [], notes: [], todo: [] };
   const btn = (label, go) => el('button', { class: 'notif-go', onclick: go }, label);
   const item = (g, icon, tone, title, count, sub, ...buttons) => groups[g].push(el('div', { class: 'notif ' + tone },
     el('span', { class: 'notif-ic' }, ico(icon)),
     el('div', { class: 'notif-text' }, el('strong', {}, title, count ? el('span', { class: 'notif-n' }, String(count)) : null), sub ? el('span', {}, sub) : null),
     el('div', { class: 'notif-btns' }, ...buttons)));
   if (isLead()) {
-    for (const h of needs.health || []) item('act', 'alert', 'urgent', 'Something is broken', 0, h.text,
+    for (const h of needs.health || []) item('now', 'alert', 'urgent', 'Something is broken', 0, h.text,
       btn(h.go ? 'Open' : 'Details', () => (h.go === 'texts' ? openTexts() : h.go === 'requests' ? openRequests() : ($('health-banner').classList.add('open'), checkHealth(), window.scrollTo({ top: 0 })))));
-    if (needs.textFailed) item('act', 'text', 'urgent', 'Texts not sent', needs.textFailed, 'Open Texts to try again.', btn('Open', () => openTexts()));
+    if (needs.textFailed) item('now', 'text', 'urgent', 'Texts not sent', needs.textFailed, 'Open Texts to try again.', btn('Open', () => openTexts()));
   }
-  if (needs.rabiesMissing) item('act', 'alert', 'urgent', 'No rabies info', needs.rabiesMissing,
+  if (needs.rabiesMissing) item('now', 'alert', 'urgent', 'No rabies info', needs.rabiesMissing,
     'No rabies record at all' + (isLead() ? '' : ' on your visits') + ', next 2 weeks', btn('Open', () => openRabiesList()));
-  if (needs.rabiesFour) item('act', 'here', 'red', 'Turning 4 months', needs.rabiesFour, 'Young pets, next 2 weeks: ask for rabies', btn('Open', () => openRabiesList()));
-  if (needs.rabies) item('act', 'verify', 'red', 'Rabies to verify', needs.rabies, (isLead() ? 'Pets' : 'Pets on your visits') + ' in the next 2 weeks', btn('Open', () => openRabiesList()));
-  if (needs.requests) item('act', 'text', '', 'Client requests', needs.requests, 'Waiting for an answer', btn('Open', () => openRequests()));
-  if (needs.addOns) item('act', 'book', '', 'Add-on requests', needs.addOns, 'Clients asked to add something to a visit', btn('Open', () => openAddOnAsks()));
-  if (needs.pickups) item('act', 'ready', '', 'Waiting for pickup', needs.pickups, 'Past their pickup time today', btn('Open', () => { closePages(); $('go-today').click(); }));
-  if (needs.orders) item('act', 'book', '', 'Product orders', needs.orders, 'Take-home orders to get ready', btn('Open', () => openProductOrders()));
+  if (needs.rabiesFour) item('still', 'here', 'red', 'Turning 4 months', needs.rabiesFour, 'Young pets, next 2 weeks: ask for rabies', btn('Open', () => openRabiesList()));
+  if (needs.rabies) item('still', 'verify', 'red', 'Rabies to verify', needs.rabies, (isLead() ? 'Pets' : 'Pets on your visits') + ' in the next 2 weeks', btn('Open', () => openRabiesList()));
+  if (needs.requests) item('asked', 'text', '', 'Client requests', needs.requests, 'Waiting for an answer', btn('Open', () => openRequests()));
+  if (needs.addOns) item('asked', 'book', '', 'Add-on requests', needs.addOns, 'Clients asked to add something to a visit', btn('Open', () => openAddOnAsks()));
+  if (needs.pickups) item('now', 'ready', '', 'Waiting for pickup', needs.pickups, 'Past their pickup time today', btn('Open', () => { closePages(); $('go-today').click(); }));
+  if (needs.orders) item('asked', 'book', '', 'Product orders', needs.orders, 'Take-home orders to get ready', btn('Open', () => openProductOrders()));
+  if (needs.care) item('asked', 'client', '', 'Care Within Reach', needs.care, 'Applications, accepted offers to book, reviews due', btn('Open', () => openCare()));
+  const st = needs.still;
+  if (st && st.signup) item('still', 'client', '', 'Not signed up yet', st.signup, 'Clients with a visit booked who haven\'t set up the site', btn('Open', () => showStillNeeded()));
+  if (st && st.policies) item('still', 'client', '', 'Policies not accepted', st.policies, 'Booked clients: asked on their next sign-in', btn('Open', () => showStillNeeded()));
+  if (st && st.contact) item('still', 'client', '', 'Missing vet or contact', st.contact, 'Vet clinic or emergency contact: fill in at drop-off', btn('Open', () => showStillNeeded()));
   const c = needs.cash;
   if (cashTotal()) {
     const parts = [c.n ? c.n + ' visit' + (c.n === 1 ? '' : 's') + ' to cash out' : '', c.m ? c.m + ' e-Transfer' + (c.m === 1 ? '' : 's') + ' to check' : '',
       c.r ? c.r + ' auto-match' + (c.r === 1 ? '' : 'es') + ' to review' : '', c.k ? c.k + ' e-Transfer' + (c.k === 1 ? '' : 's') + ' not received' : ''].filter(Boolean);
-    item('act', 'cashout', '', 'Cash out', 0, parts.join(' · ') + ' (last 2 weeks)', btn('Open', () => showToClose()));
+    item('money', 'cashout', '', 'Cash out', 0, parts.join(' · ') + ' (last 2 weeks)', btn('Open', () => showToClose()));
   }
   // The 6 pm "still not closed" reminders (automatic, no author) fold into one line; Got it clears them all.
   const nudges = (needs.notes || []).filter((m) => !m.author_id && /still not closed/.test(m.body || ''));
-  if (nudges.length) item('act', 'cashout', '', 'Visits not closed', nudges.length,
+  if (nudges.length) item('money', 'cashout', '', 'Visits not closed', nudges.length,
     nudges.length === 1 ? '1 end-of-day reminder' : nudges.length + ' end-of-day reminders',
     btn('Open', () => showToClose()),
     btn('Got it', async (ev) => { ev.target.disabled = true; await Promise.all(nudges.map((m) => db.rpc('ack_staff_message', { p_id: m.id }))); loadMessages(); }));
@@ -6641,7 +6663,8 @@ function drawNotifs() {
   }
   for (const t of needs.todos || []) item('todo', 'ready', '', t.title, 0, '', btn('Open', () => openTodos()));
   const group = (title, list) => (list.length ? [el('h3', { class: 'notif-group' }, title, el('small', {}, String(list.length))), el('div', { class: 'notif-box' }, ...list)] : []);
-  const all = [...group('Needs action', groups.act), ...group('Notes', groups.notes), ...group('To-do', groups.todo)];
+  const all = [...group('Right now', groups.now), ...group('Clients asked', groups.asked), ...group('Money', groups.money),
+    ...group('Still needed from clients', groups.still), ...group('Notes', groups.notes), ...group('To-do', groups.todo)];
   box.replaceChildren(...(all.length ? all : [el('p', { class: 'need-none' }, 'All caught up.')]),
     el('div', { class: 'notif-tools' },
       el('button', { class: 'link', onclick: () => showToClose() }, isLead() ? 'Full cash out list (older too)' : 'Your cash out list'),
@@ -6669,6 +6692,7 @@ async function drawHome(rows) {
   loadAddOnAsks();
   loadCareCount();
   loadProductOrders();
+  loadStillCounts();
   // Late pickup (Dec 19): pets still here after their pickup time today.
   needs.pickups = isToday ? (rows || []).filter((a) => a.status === 'booked' && a.pickup_due_at && !a.picked_up_at
     && new Date(a.pickup_due_at) < new Date()).length : 0;
