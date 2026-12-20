@@ -31,9 +31,9 @@ create or replace function pg_temp.ask(k text, ticket text, pet text, svc text, 
 select pg_temp.check('AO a: the switch is off after the migration; three new lines exist at $8, $10 and $25',
   (select value::text = 'false' from public.app_settings where key = 'client_add_ons')
   and (select count(*) = 3 and sum(base_price) = 43 from public.services where name in ('Nose and Paw Balm Application', 'Fancy Accessory', 'Extra Deshedding')));
-select pg_temp.check('AO b: add-now and ask-first lines are flagged; no existing price changed',
-  (select count(*) = 7 from public.services where add_on_mode = 'now') and (select count(*) = 8 from public.services where add_on_mode = 'ask')
-  and (select base_price = 25 from public.services where name = 'Spa Upgrade') and (select base_price = 6 from public.services where name = 'Breath Spray'));
+select pg_temp.check('AO b: add-now and ask-first lines are flagged; Spa Upgrade $30 and its own $40 large/heavy coat line (Dec 20)',
+  (select count(*) = 8 from public.services where add_on_mode = 'now') and (select count(*) = 8 from public.services where add_on_mode = 'ask')
+  and (select base_price = 30 from public.services where name = 'Spa Upgrade') and (select base_price = 40 and species = 'dog' and add_on_needs_bath from public.services where name = 'Spa Upgrade (Large or Heavy Coat)') and (select base_price = 6 from public.services where name = 'Breath Spray'));
 set role anon;
 insert into s990 select 'off_list', public.site_add_ons('ADDERS9901', '30000000-0000-0000-0000-000000990b01');
 select pg_temp.ask('off_add', '01', '01', 'Spa Upgrade');
@@ -56,7 +56,8 @@ insert into s990 select 'list_other', public.site_add_ons('OTHERS9902', '3000000
 reset role;
 select pg_temp.check('AO e: a dog with a groom is offered Spa Upgrade, balm, breath spray and Extra Deshedding, with prices and modes',
   (select (j ->> 'ok')::boolean and (j ->> 'can_ask')::boolean and not (j ? 'estimate') and jsonb_array_length(j -> 'pets') = 1 from s990 where k = 'list')
-  and (select count(*) filter (where x ->> 'name' = 'Spa Upgrade' and x ->> 'mode' = 'now' and (x ->> 'price')::numeric = 25) = 1
+  and (select count(*) filter (where x ->> 'name' = 'Spa Upgrade' and x ->> 'mode' = 'now' and (x ->> 'price')::numeric = 30) = 1
+          and count(*) filter (where x ->> 'name' = 'Spa Upgrade (Large or Heavy Coat)' and (x ->> 'price')::numeric = 40) = 1
           and count(*) filter (where x ->> 'name' = 'Extra Deshedding' and x ->> 'mode' = 'ask') = 1
           and count(*) filter (where x ->> 'name' = 'Breath Spray') = 1 and count(*) filter (where x ->> 'name' = 'Nose and Paw Balm Application') = 1
      from s990, jsonb_array_elements(j -> 'pets' -> 0 -> 'items') x where k = 'list'));
@@ -92,14 +93,15 @@ select pg_temp.check('AO i: no doubles, no pet that is not on the visit, no wron
 set role anon;
 select pg_temp.ask('spa', '01', '01', 'Spa Upgrade');
 select pg_temp.ask('balm_after_spa', '01', '01', 'Nose and Paw Balm Application');
+select pg_temp.ask('spa_large_after', '01', '01', 'Spa Upgrade (Large or Heavy Coat)');
 insert into s990 select 'list_spa', public.site_add_ons('ADDERS9901', '30000000-0000-0000-0000-000000990b01');
 reset role;
-select pg_temp.check('AO j: Spa Upgrade takes off the balm and breath spray the client added (it includes them): one $25 line, estimate $134.99',
-  (select count(*) = 2 and sum(quoted_price) = 134.99 from public.appointment_items where appointment_id = '30000000-0000-0000-0000-000000990b01')
-  and (select agreed_total = 134.99 from public.appointments where id = '30000000-0000-0000-0000-000000990b01')
+select pg_temp.check('AO j: Spa Upgrade takes off the balm and breath spray the client added (it includes them): one $30 line, estimate $139.99',
+  (select count(*) = 2 and sum(quoted_price) = 139.99 from public.appointment_items where appointment_id = '30000000-0000-0000-0000-000000990b01')
+  and (select agreed_total = 139.99 from public.appointments where id = '30000000-0000-0000-0000-000000990b01')
   and (select count(*) = 2 from public.visit_add_ons where appointment_id = '30000000-0000-0000-0000-000000990b01' and status = 'removed')
-  and (select j ->> 'error' = 'in_spa' from s990 where k = 'balm_after_spa')
-  and (select count(*) filter (where x ->> 'name' in ('Breath Spray', 'Nose and Paw Balm Application')) = 0 and count(*) filter (where x ->> 'name' = 'Spa Upgrade' and x ->> 'state' = 'added') = 1
+  and (select j ->> 'error' = 'in_spa' from s990 where k = 'balm_after_spa') and (select j ->> 'error' = 'already' from s990 where k = 'spa_large_after')
+  and (select count(*) filter (where x ->> 'name' in ('Breath Spray', 'Nose and Paw Balm Application', 'Spa Upgrade (Large or Heavy Coat)')) = 0 and count(*) filter (where x ->> 'name' = 'Spa Upgrade' and x ->> 'state' = 'added') = 1
          from s990, jsonb_array_elements(j -> 'pets' -> 0 -> 'items') x where k = 'list_spa'));
 
 -- Ask first
@@ -113,8 +115,8 @@ reset role;
 select pg_temp.check('AO k: asking changes nothing on the visit; a second ask for the same thing and an ask inside 48 hours are refused',
   (select j ->> 'state' = 'asked' from s990 where k = 'ask') and (select j ->> 'error' = 'already' from s990 where k = 'ask_twice')
   and (select j ->> 'error' = 'too_late' from s990 where k = 'ask_late')
-  and (select count(*) = 2 and sum(quoted_price) = 134.99 from public.appointment_items where appointment_id = '30000000-0000-0000-0000-000000990b01')
-  and (select agreed_total = 134.99 from public.appointments where id = '30000000-0000-0000-0000-000000990b01'));
+  and (select count(*) = 2 and sum(quoted_price) = 139.99 from public.appointment_items where appointment_id = '30000000-0000-0000-0000-000000990b01')
+  and (select agreed_total = 139.99 from public.appointments where id = '30000000-0000-0000-0000-000000990b01'));
 
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';   -- Shauntra
 set role authenticated;
@@ -131,8 +133,8 @@ select pg_temp.check('AO l: staff see the three asks with client, pet, service, 
   (select (j ->> 'on')::boolean and jsonb_array_length(j -> 'asks') = 3 from s990 where k = 'asks')
   and (select bool_and(x ->> 'client' = 'TEST Adder' and x ->> 'pet' = 'TEST Fluff' and x -> 'groomers' ->> 0 is not null) from s990, jsonb_array_elements(j -> 'asks') x where k = 'asks'));
 select pg_temp.check('AO m: Yes puts it on the visit at the menu price and moves the estimate; No changes nothing and keeps the reason; neither can be answered twice',
-  (select count(*) = 3 and sum(quoted_price) = 159.99 from public.appointment_items where appointment_id = '30000000-0000-0000-0000-000000990b01')
-  and (select agreed_total = 159.99 from public.appointments where id = '30000000-0000-0000-0000-000000990b01')
+  (select count(*) = 3 and sum(quoted_price) = 164.99 from public.appointment_items where appointment_id = '30000000-0000-0000-0000-000000990b01')
+  and (select agreed_total = 164.99 from public.appointments where id = '30000000-0000-0000-0000-000000990b01')
   and (select status = 'added' and item_id is not null and answered_by = '00000000-0000-0000-0000-00000000000a' from public.visit_add_ons where id = (select (j ->> 'row')::uuid from s990 where k = 'ask'))
   and (select status = 'declined' and staff_note = 'Not enough room that day' from public.visit_add_ons where id = (select (j ->> 'row')::uuid from s990 where k = 'ask2'))
   and (select ok from t990 where label = 'twice') and (select jsonb_array_length(j -> 'asks') = 1 from s990 where k = 'asks_after'));
