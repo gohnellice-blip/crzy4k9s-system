@@ -179,6 +179,29 @@ const ICON_CAL = () => { const t = document.createElementNS('http://www.w3.org/2
 const ICON_NOTE = () => { const t = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); t.setAttribute('viewBox', '0 0 24 24'); t.innerHTML = '<path d="M5 5h14v10H10l-5 4z"/>'; return t; };
 const ICON_HEART = () => { const t = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); t.setAttribute('viewBox', '0 0 24 24'); t.innerHTML = '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'; return t; };
 
+// ---------- "Add to home screen" card: only for the parent, only in a browser (never inside the staff app) ----------
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; if (home) drawHome(); });
+window.addEventListener('appinstalled', () => { installPrompt = null; localStorage.setItem('family-install-hidden', '1'); if (home) drawHome(); });
+const standalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function installCard() {
+  if (EMBED || isHelper() || standalone() || localStorage.getItem('family-install-hidden')) return null;
+  const hide = () => { localStorage.setItem('family-install-hidden', '1'); drawHome(); };
+  const steps = isIOS
+    ? el('ol', { class: 'install-steps' }, el('li', {}, 'Open this page in Safari.'), el('li', {}, 'Tap the Share button (the square with an arrow).'), el('li', {}, 'Tap Add to Home Screen, then Add.'))
+    : installPrompt ? null
+    : el('ol', { class: 'install-steps' }, el('li', {}, 'Open your browser menu (⋮ or ⋯).'), el('li', {}, 'Tap Install app or Add to Home screen.'));
+  return el('div', { class: 'card install' },
+    el('img', { src: 'icon-192.png', alt: '', class: 'install-icon' }),
+    el('div', { class: 'install-text' },
+      el('h3', {}, 'Add Family Circle to your home screen'),
+      el('p', { class: 'small' }, 'It opens like an app, straight to this page, and you stay signed in.'),
+      steps,
+      installPrompt ? el('button', { class: 'btn small', onclick: async () => { installPrompt.prompt(); await installPrompt.userChoice.catch(() => null); installPrompt = null; drawHome(); } }, 'Install') : null,
+      el('button', { class: 'link', style: 'margin-left:8px;font-size:14px', onclick: hide }, installPrompt ? 'Not now' : 'Got it')));
+}
+
 let notesOpen = false;
 function drawHome() {
   const now = new Date();
@@ -208,6 +231,7 @@ function drawHome() {
     upcoming.length > 6 ? el('p', { class: 'small' }, 'And ' + (upcoming.length - 6) + ' more on the calendar.') : null);
 
   draw(
+    installCard(),
     actions,
     waiting.length ? el('p', { class: 'section-label' }, isHelper() ? 'Waiting for your answer' : 'New times for you') : null,
     ...waiting.map((v) => answerCard(v)),

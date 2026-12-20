@@ -38,7 +38,7 @@ No names or family details are in this repository. People are added in the app b
 ## Where it's defined
 
 `supabase/migrations/20261220020000_family_area.sql`, tested in `tests/*_family_area_test.sql`.
-Page: `web/family/` (`family.js`, `family.css`). One screen, no tabs: action tiles, answers waiting, next visit, month calendar, coming up, notes, open times; the gear holds hours, people and setup. Staff button: `countFamily()`, `#open-family` and `#family-page` in `web/staff/`.
+Page: `web/family/` (`family.js`, `family.css`). One screen, no tabs: action tiles, answers waiting, next visit, month calendar, coming up, notes, open times; the gear holds hours, people and setup. Only the parent, in a browser (never in the staff app), sees an "Add to home screen" card until it is installed or dismissed. Staff button: `countFamily()`, `#open-family` and `#family-page` in `web/staff/`.
 
 Limit added in `20261220040000_family_three_people.sql`.
 
