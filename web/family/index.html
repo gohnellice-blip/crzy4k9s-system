@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Family Circle</title>
+  <link rel="stylesheet" href="family.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Family Circle">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#8fa58a">
+</head>
+<!-- A private family page (not part of the salon's client site). Who can see what is decided by
+     the database (public.family_* functions); this page only draws what it is given. -->
+<body>
+  <header class="top">
+    <div class="moon" aria-hidden="true"></div>
+    <h1 id="title">Family Circle</h1>
+    <p id="subtitle">Care times and notes</p>
+  </header>
+
+  <main id="signin" class="body" hidden>
+    <div class="card">
+      <h2>Sign in</h2>
+      <p class="small">This page is private to our family. Type the email you were added with and we'll send a code.</p>
+      <form id="email-form">
+        <label class="field-label" for="email">Email</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <button class="btn" type="submit" id="send-code">Email me a code</button>
+      </form>
+      <form id="code-form" hidden>
+        <p id="code-sent" class="small"></p>
+        <label class="field-label" for="code">Code</label>
+        <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10">
+        <button class="btn" type="submit">Sign in</button>
+      </form>
+      <p id="signin-error" class="error" hidden></p>
+    </div>
+  </main>
+
+  <main id="app" class="body" hidden></main>
+
+  <nav id="tabs" class="tabs" hidden aria-label="Sections">
+    <button data-tab="home" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9H4z"/></svg>Home</button>
+    <button data-tab="times"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M9 3v4M15 3v4"/></svg>Times</button>
+    <button data-tab="notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H10l-5 4z"/></svg>Notes <span id="notes-dot" class="dot-new" hidden></span></button>
+    <button data-tab="family"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-3 3-5 6-5s6 2 6 5M12 20c0-3 2-5 4-5s6 2 6 5"/></svg>Family</button>
+  </nav>
+
+  <div id="sheet-wrap" class="sheet-wrap" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <div class="sheet-head"><h2 id="sheet-title"></h2><button id="sheet-close" class="link" aria-label="Close">Close</button></div>
+      <div id="sheet-body"></div>
+    </div>
+  </div>
+  <script type="module" src="family.js"></script>
+</body>
+</html>

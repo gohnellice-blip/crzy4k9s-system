@@ -146,6 +146,7 @@ async function enter() {
   personalClientIds = new Set((ps.data || []).map((r) => r.personal_client_id).filter(Boolean));
   loadMessages();
   countTexts();
+  countFamily();
   await Promise.all([loadWorkDays(), loadSignup()]);
   $('who').textContent = 'Signed in as ' + me.display_name;
   // TEST reviewer login (Dec 16): look-only, pretend TEST clients only. Buttons that change things will refuse.
@@ -3699,19 +3700,20 @@ $('tab-today').addEventListener('click', () => { closePages(); day = todayInToro
 // They sit UNDER the client/visit cards and the pop-up sheets, so whatever opens from them shows on top,
 // and the bottom tabs stay visible. HOME closes them.
 function setTabOn(which) {
-  for (const [id, k] of [['tab-today', 'home'], ['open-clients', 'clients'], ['open-texts', 'texts'], ['open-more', 'more']]) $(id).classList.toggle('on', which === k);
+  for (const [id, k] of [['tab-today', 'home'], ['open-clients', 'clients'], ['open-texts', 'texts'], ['open-family', 'family'], ['open-more', 'more']]) $(id).classList.toggle('on', which === k);
 }
-const openPageName = () => (!$('clients-page').hidden ? 'clients' : !$('more-page').hidden ? 'more' : 'home');
+const openPageName = () => (!$('clients-page').hidden ? 'clients' : !$('more-page').hidden ? 'more' : !$('family-page').hidden ? 'family' : 'home');
 function openPage(which) {
   closeFullScreens();
   $('clients-page').hidden = which !== 'clients';
   $('more-page').hidden = which !== 'more';
+  $('family-page').hidden = which !== 'family';
   document.body.classList.add('page-open');
   setTabOn(which);
 }
 function closePages() {
   if (isAcct()) return;
-  $('clients-page').hidden = true; $('more-page').hidden = true;
+  $('clients-page').hidden = true; $('more-page').hidden = true; $('family-page').hidden = true;
   document.body.classList.remove('page-open');
   setTabOn(document.body.classList.contains('tabs-over') ? 'texts' : 'home');
 }
@@ -3744,6 +3746,26 @@ async function loadClientList() {
         c.last_done ? 'last visit ' + shortDate.format(new Date(c.last_done)) : '',
         c.next_at && !c.last_done ? 'first visit ' + shortDate.format(new Date(c.next_at)) : ''].filter(Boolean).join(' · ')))));
 }
+// 👪 FAMILY: the private family area, drawn by /family/ in its own look (same sign-in, so no second login).
+// The tab only shows for staff who are family helpers (or before anyone is set up). The database decides;
+// family_badge never returns client information, and family pages never touch client tables.
+async function countFamily() {
+  if (!me || isAcct() || me.role === 'reviewer') return;
+  const { data } = await db.rpc('family_badge');
+  const show = !!(data && (data.member || data.can_set_up));
+  $('open-family').hidden = !show;
+  $('open-family').closest('nav').classList.toggle('four', !show);
+  $('open-family').closest('nav').classList.toggle('five', show);
+  const n = data?.count || 0;
+  $('family-count').hidden = !n; $('family-count').textContent = n;
+}
+$('open-family').addEventListener('click', () => {
+  openPage('family');
+  const f = $('family-frame');
+  if (!f.src) f.src = '../family/?in=staff';
+  else f.contentWindow?.postMessage('family-refresh', location.origin);
+  setTimeout(countFamily, 4000);
+});
 // ☰ MORE: Notifications first, then Skin & Coat School, Reports, Blocked clients, Settings.
 function showMore(which) {
   if (isAcct()) which = 'reports';
@@ -5729,9 +5751,9 @@ async function openTextThread(t) {
 $('open-texts').addEventListener('click', () => openTexts());
 $('close-texts').addEventListener('click', closeFullScreens);
 // Any other tab closes Texts / Learn first, then does its usual job.
-for (const id of ['tab-today', 'open-clients', 'open-more'])
+for (const id of ['tab-today', 'open-clients', 'open-family', 'open-more'])
   $(id).addEventListener('click', () => { if (document.body.classList.contains('tabs-over')) closeFullScreens(); }, true);
-setInterval(() => { if (me && !document.hidden) countTexts(); }, 60000);
+setInterval(() => { if (me && !document.hidden) { countTexts(); countFamily(); } }, 60000);
 
 // Called from an appointment: "Ready for pickup", or open that client's texts.
 // Every button text: show the exact words first, then send.

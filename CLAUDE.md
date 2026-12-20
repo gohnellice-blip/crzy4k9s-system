@@ -41,4 +41,5 @@ anything about business rules, wording, prices or status. Never restate a busine
 - `docs/backup-plan.md`: backups, test restore, and the list of secrets (names only).
 - `docs/test-reviewer-login.md`: the look-only TEST reviewer role.
 - `docs/accountant-login.md`: the look-only accountant role (Reports only, emailed-code sign-in, names on unless switched off).
+- `docs/family-area.md`: the private family area (its own page at `/family/`, FAMILY tab for helpers), walled off from client data.
 - `docs/archive/`: old docs kept for history; don't rely on them.
