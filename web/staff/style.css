@@ -1507,12 +1507,21 @@ body.accountant .page { bottom: 0; }
 .from-profile p { margin: 6px 0 0; }
 .fp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .fp-chip { font: 500 0.8rem "Fredoka", sans-serif; border: 1.5px solid #000; border-radius: 999px; padding: 2px 9px; }
+.fp-map { max-width: 260px; margin: 4px 0 6px; border: 1px solid #000; border-radius: 10px; background: #fff; }
+.fp-map svg { display: block; width: 100%; height: auto; }
 .fp-remember { border: 2px solid #d60613; border-radius: 10px; padding: 8px 10px; margin-top: 8px; }
 .fp-remember p { margin: 2px 0 0; }
 
-/* ---------- FAMILY tab (Dec 20): the family area in its own look, inside the staff app ---------- */
+/* ---------- Family area (Dec 20): round button beside the logo; the page opens in its own look ---------- */
 .family-page iframe { flex: 1; width: 100%; border: 0; background: #f8f4ec; }
 /* Next year's schedule draft (Dec 20) */
 .draft-unit { margin: 4px 0; }
 .draft-unit summary { cursor: pointer; }
 .draft-unit .line.small { padding-left: 14px; }
+.cal-right { display: inline-flex; align-items: center; gap: 8px; }
+.family-btn { all: unset; box-sizing: border-box; position: relative; flex: none; width: 34px; height: 34px; border-radius: 999px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; background: #8fa58a; color: #fff; }
+.family-btn[hidden] { display: none; }
+.family-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
+.family-btn:focus-visible { outline: 2px solid var(--black); outline-offset: 2px; }
+.family-btn .badge { position: absolute; top: -4px; right: -4px; font-size: 10px; }

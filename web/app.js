@@ -2810,8 +2810,6 @@ async function showProfile() {
 // Every pet gets the same look; the family picks the banner. No cat vs dog pattern (Ellice, Dec 19).
 let profilePetId = null;
 let profileTab = "about";
-const GENTLE_SPOTS = [["ears", "Ears", 262, 8], ["face", "Face", 254, 46], ["tail", "Tail", 14, 34], ["back", "Back", 136, 40],
-  ["tummy", "Tummy", 136, 86], ["front_paws", "Front paws", 212, 122], ["back_paws", "Back paws", 78, 122], ["hips", "Hips", 76, 62]];
 const PET_BANNERS = [["spots", "Spots"], ["paws", "Paw prints"], ["plain", "Plain"]];
 function petAgeWords(dateText) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText || ""); if (!m) return "";
@@ -2826,7 +2824,17 @@ function petDay(dateText) {
   return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString("en-CA", { month: "long", day: "numeric" });
 }
 function gentleWords(spots) {
-  return (spots || []).map((k) => (GENTLE_SPOTS.find((g) => g[0] === k) || [k, k])[1]).join(", ");
+  return (spots || []).map((k) => window.CrzyAssess.areaName(k)).join(", ");
+}
+// A pet's gentle marks as [{ x, y, area }] (saved as 'x|y|area').
+function gentleMarksOf(pet) {
+  return (pet.gentleMarks || []).map(function (m) { const p = String(m).split("|"); return { x: +p[0], y: +p[1], area: p[2] }; });
+}
+// The outline with the marks, and a numbered list of where they are.
+function gentleMap(pet, marks, cls) {
+  const map = bookEl("div", cls || "pp-outline");
+  map.innerHTML = window.CrzyAssess.petOutline(pet.species, marks, pet.name + "'s spots to be gentle with");
+  return map;
 }
 function syncProfileSave() {
   const save = document.querySelector("#profile-form button[type=submit]");
@@ -2920,7 +2928,13 @@ function drawPetAbout(panel, pet) {
       bookEl("p", "hint", "Shauntra and Ellice see this at every visit."));
     panel.append(rem);
   }
-  row("Spots to be gentle with", gentleWords(pet.gentleSpots));
+  const marks = gentleMarksOf(pet);
+  if (marks.length) {
+    panel.append(bookEl("p", "pp-label", "Spots to be gentle with"), gentleMap(pet, marks, "pp-outline pp-outline-view"));
+    const ol = bookEl("ol", "pp-mark-list");
+    marks.forEach((m) => ol.append(bookEl("li", null, window.CrzyAssess.areaName(m.area))));
+    panel.append(ol);
+  } else row("Spots to be gentle with", gentleWords(pet.gentleSpots));
   row("Birthday", petDay(pet.birthDate));
   row("Gotcha day", petDay(pet.gotchaDate));
   if (!pet.likes && !pet.relax && !pet.remember && !(pet.gentleSpots || []).length) {
@@ -2932,23 +2946,44 @@ function drawPetAbout(panel, pet) {
 }
 function drawPetCustomize(panel, pet) {
   panel.append(ppTitle("Customize " + pet.name));
-  const draft = { photo: pet.photo || "", banner: pet.banner || "spots", traits: (pet.traits || []).slice(), gentleSpots: (pet.gentleSpots || []).slice() };
+  const draft = { photo: pet.photo || "", banner: pet.banner || "spots", traits: (pet.traits || []).slice(), marks: gentleMarksOf(pet) };
   // Look: photo + banner + nickname
   panel.append(bookEl("p", "pp-label", "Profile photo"));
   const photoRow = bookEl("div", "pp-photo-pick");
-  panel.append(photoRow, bookEl("p", "hint", "Pick one of " + pet.name + "'s photos. Add new ones under Notes and photos for us below."));
+  const photoStatus = bookEl("p", "status"); photoStatus.hidden = true; photoStatus.setAttribute("role", "status");
+  const markPhoto = function () {
+    photoRow.querySelectorAll(".pp-thumb").forEach((x) => x.setAttribute("aria-pressed", x.dataset.path === draft.photo ? "true" : "false"));
+  };
+  const addThumb = function (path, url, first) {
+    const b = bookEl("button", "pp-thumb"); b.type = "button"; b.dataset.path = path; b.setAttribute("aria-label", "Use this photo");
+    const img = document.createElement("img"); img.alt = ""; img.src = url; b.append(img);
+    b.addEventListener("click", function () { draft.photo = draft.photo === path ? "" : path; markPhoto(); });
+    const iconBtn = photoRow.querySelector(".pp-thumb-icon");
+    if (first && iconBtn) iconBtn.after(b); else photoRow.append(b);
+  };
+  // The plain icon is always a choice (no photo).
+  const iconBtn = bookEl("button", "pp-thumb pp-thumb-icon"); iconBtn.type = "button"; iconBtn.dataset.path = ""; iconBtn.setAttribute("aria-label", "No photo, use the plain icon");
+  iconBtn.append(speciesIcon(pet.species === "cat"));
+  iconBtn.addEventListener("click", function () { draft.photo = ""; markPhoto(); });
+  photoRow.append(iconBtn);
+  const upBtn = bookEl("label", "pp-upload");
+  const upInput = document.createElement("input"); upInput.type = "file"; upInput.accept = "image/*"; upInput.className = "file-input"; upInput.setAttribute("data-file-input", "");
+  upBtn.append(upInput, bookEl("span", null, "Upload a photo"));
+  const upHint = bookEl("p", "hint", "Choose any photo of " + pet.name + " from your phone or computer. Only your family and our team can see it.");
+  const signin = bookEl("p", "hint", "To upload a photo, sign in with your email."); signin.setAttribute("data-needs-signin", "");
+  upInput.addEventListener("change", async function () {
+    const file = upInput.files[0]; if (!file) return;
+    photoStatus.hidden = true; upBtn.classList.add("is-busy"); upBtn.lastChild.textContent = "Uploading…";
+    const got = await sendProfilePhoto(pet, file, photoStatus);
+    upBtn.classList.remove("is-busy"); upBtn.lastChild.textContent = "Upload a photo"; upInput.value = "";
+    if (!got) return;
+    addThumb(got.path, got.url, true); draft.photo = got.path; markPhoto();
+    photoStatus.textContent = "Added. Save " + pet.name + "'s profile to use it."; photoStatus.hidden = false;
+  });
+  panel.append(photoRow, upBtn, signin, photoStatus, upHint);
   petPhotoChoices(pet).then(function (list) {
-    if (!list.length) { photoRow.append(bookEl("p", "hint", "No photos yet.")); return; }
-    list.forEach(function (ph) {
-      const b = bookEl("button", "pp-thumb"); b.type = "button"; b.setAttribute("aria-label", "Use this photo");
-      b.setAttribute("aria-pressed", draft.photo === ph.path ? "true" : "false");
-      const img = document.createElement("img"); img.alt = ""; img.src = ph.url; b.append(img);
-      b.addEventListener("click", function () {
-        draft.photo = draft.photo === ph.path ? "" : ph.path;
-        photoRow.querySelectorAll(".pp-thumb").forEach((x) => x.setAttribute("aria-pressed", x === b && draft.photo ? "true" : "false"));
-      });
-      photoRow.append(b);
-    });
+    list.forEach((ph) => addThumb(ph.path, ph.url, false));
+    markPhoto();
   });
   panel.append(bookEl("p", "pp-label", "Banner"));
   const bannerRow = bookEl("div", "pp-banner-pick");
@@ -2989,27 +3024,40 @@ function drawPetCustomize(panel, pet) {
   panel.append(field("What helps " + pet.name + " relax", relax));
   const rem = document.createElement("textarea"); rem.id = "pp-remember"; rem.className = "book-textarea"; rem.rows = 3; rem.maxLength = 500; rem.value = pet.remember || "";
   panel.append(field("Please remember", rem, "Shauntra and Ellice see this at every visit. Health or medication questions are best for your vet."));
-  // Gentle spots
+  // Gentle spots: the client taps anywhere on the outline (Ellice, Dec 20).
   panel.append(bookEl("p", "pp-label", "Spots to be gentle with"),
-    bookEl("p", "hint", "Tap where " + pet.name + " doesn't like to be handled. For anything sore or new, please check with your vet first."));
-  const map = bookEl("div", "pp-outline");
-  map.innerHTML = '<svg viewBox="0 0 340 170" aria-hidden="true" fill="none" stroke="#000" stroke-width="2.5"><ellipse cx="160" cy="88" rx="95" ry="40"/><circle cx="275" cy="58" r="30"/><path d="M290 36l14-16M262 34l-6-20"/><path d="M82 120v34M118 124v30M200 124v30M236 120v34"/><path d="M66 78l-36-26"/></svg>';
-  const picked = bookEl("p", "pp-value");
-  const drawSpots = function () {
-    map.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", draft.gentleSpots.indexOf(b.dataset.spot) > -1 ? "true" : "false"));
-    picked.textContent = "Picked: " + (gentleWords(draft.gentleSpots) || "none");
+    bookEl("p", "hint", "Tap the picture where " + pet.name + " doesn't like to be handled. Tap a mark again to remove it. For anything sore or new, please check with your vet first."));
+  const mapBox = bookEl("div", "pp-outline pp-outline-edit");
+  const markList = bookEl("ol", "pp-mark-list");
+  const markNote = bookEl("p", "hint");
+  const drawMarks = function () {
+    mapBox.innerHTML = window.CrzyAssess.petOutline(pet.species, draft.marks, "Tap where " + pet.name + " needs a gentle touch");
+    markList.replaceChildren(...draft.marks.map(function (m, i) {
+      const li = bookEl("li", null, window.CrzyAssess.areaName(m.area) + " ");
+      const rm = bookEl("button", "link-button", "Remove"); rm.type = "button"; rm.setAttribute("aria-label", "Remove mark " + (i + 1));
+      rm.addEventListener("click", function () { draft.marks.splice(i, 1); drawMarks(); });
+      li.append(rm); return li;
+    }));
+    markNote.textContent = draft.marks.length ? "" : "No marks yet.";
   };
-  GENTLE_SPOTS.forEach(function (g) {
-    const b = bookEl("button", "pp-spot"); b.type = "button"; b.dataset.spot = g[0]; b.setAttribute("aria-label", g[1]);
-    b.style.left = (g[2] / 340 * 100) + "%"; b.style.top = (g[3] / 170 * 100) + "%";
-    b.addEventListener("click", function () {
-      const i = draft.gentleSpots.indexOf(g[0]);
-      if (i > -1) draft.gentleSpots.splice(i, 1); else draft.gentleSpots.push(g[0]);
-      drawSpots();
-    });
-    map.append(b);
+  mapBox.addEventListener("click", function (e) {
+    const svg = mapBox.querySelector("svg"); if (!svg) return;
+    const r = svg.getBoundingClientRect();
+    const x = Math.round((e.clientX - r.left) / r.width * 400), y = Math.round((e.clientY - r.top) / r.height * 240);
+    const near = draft.marks.findIndex((m) => Math.hypot(m.x - x, m.y - y) < 14);
+    if (near > -1) { draft.marks.splice(near, 1); drawMarks(); return; }
+    // Only taps on the pet count (body, tail or far legs).
+    const pt = svg.createSVGPoint ? svg.createSVGPoint() : null;
+    if (pt && svg.querySelector("path").isPointInFill) {
+      pt.x = x; pt.y = y;
+      const onPet = Array.from(svg.querySelectorAll("path.pp-body, path.pp-body-tail, path.pp-body-far")).some((p) => p.isPointInFill(pt) || p.isPointInStroke(pt));
+      if (!onPet) { markNote.textContent = "Tap on " + pet.name + " in the picture."; return; }
+    }
+    if (draft.marks.length >= 12) { markNote.textContent = "That's the most marks we can keep. Remove one to add another."; return; }
+    draft.marks.push({ x: Math.max(0, Math.min(400, x)), y: Math.max(0, Math.min(240, y)), area: window.CrzyAssess.areaAt(pet.species, x, y) });
+    drawMarks();
   });
-  panel.append(map, picked); drawSpots();
+  panel.append(mapBox, markList, markNote); drawMarks();
   // Save (only what changed)
   const status = bookEl("p", "status"); status.hidden = true; status.setAttribute("role", "status");
   const save = bookEl("button", "pill", "SAVE " + pet.name.toUpperCase() + "'S PROFILE"); save.type = "button";
@@ -3024,7 +3072,8 @@ function drawPetCustomize(panel, pet) {
     if (relax.value.trim() !== (pet.relax || "")) p.relax = relax.value.trim();
     if (rem.value.trim() !== (pet.remember || "")) p.remember = rem.value.trim();
     if (!same(draft.traits, pet.traits || [])) p.traits = draft.traits;
-    if (!same(draft.gentleSpots, pet.gentleSpots || [])) p.gentleSpots = draft.gentleSpots;
+    const packed = draft.marks.map((m) => m.x + "|" + m.y + "|" + m.area);
+    if (packed.join(",") !== (pet.gentleMarks || []).join(",")) p.gentleMarks = packed;
     if (draft.banner !== (pet.banner || "spots")) p.banner = draft.banner;
     if (draft.photo !== (pet.photo || "")) p.photo = draft.photo;
     if (Object.keys(p).length === 2) { profileTab = "about"; redrawPets(); return; }
@@ -3050,7 +3099,7 @@ async function petPhotoChoices(pet) {
   const token = await accessToken();
   if (!token) return [];
   if (!uploadsInfo) { try { uploadsInfo = await callSystem("site_uploads", { p_code: LINK_CODE }, 20000); } catch (e) { uploadsInfo = { ok: false }; } }
-  const mine = uploadsInfo && uploadsInfo.ok ? uploadsInfo.items.filter((u) => u.pet === pet.id && u.kind === "photo" && u.path && !/\.pdf$/i.test(u.path)).map((u) => u.path) : [];
+  const mine = uploadsInfo && uploadsInfo.ok ? uploadsInfo.items.filter((u) => u.pet === pet.id && (u.kind === "photo" || u.kind === "profile_photo") && u.path && !/\.pdf$/i.test(u.path)).map((u) => u.path) : [];
   const fromUs = (await petReports()).filter((rc) => rc.pet === pet.name).flatMap((rc) => rc.photos || []);
   const paths = fromUs.concat(mine).filter((x, i, a) => a.indexOf(x) === i).slice(0, 24);
   const urls = await Promise.all(paths.map((path) => signedUrl(path, token)));
@@ -3154,7 +3203,7 @@ async function loadUploads() {
   const token = await accessToken();
   const names = { note: "📝 Note", photo: "📷 Photo", vaccine_proof: "💉 Rabies proof", vet_call: "📞 Asked us to call your vet" };
   document.querySelectorAll("[data-uploads-for]").forEach(async function (list) {
-    const items = uploadsInfo.items.filter((u) => u.pet === list.dataset.uploadsFor).slice(0, 12);
+    const items = uploadsInfo.items.filter((u) => u.pet === list.dataset.uploadsFor && u.kind !== "profile_photo").slice(0, 12);
     list.replaceChildren(...items.map(function (u) {
       const row = bookEl("div", "upload-row");
       row.append(bookEl("span", "hint", names[u.kind] + " · " + u.date), u.note ? bookEl("p", null, u.note) : "");
@@ -3210,6 +3259,28 @@ async function sendFiles(pet, files, kind, note, status) {
     note = "";  // the note goes with the first photo only
   }
   return true;
+}
+// A photo just for the profile picture (Dec 20): private folder, not sent to a visit.
+async function sendProfilePhoto(pet, file, status) {
+  const fail = function (msg) { status.textContent = msg; status.hidden = false; return null; };
+  const token = await accessToken();
+  if (!uploadsInfo || !uploadsInfo.ok) { try { uploadsInfo = await callSystem("site_uploads", { p_code: LINK_CODE }, 20000); } catch (e) { uploadsInfo = { ok: false }; } }
+  if (!token || !uploadsInfo.signedIn) return fail("Please sign in with your email to upload a photo.");
+  if (!/^image\//.test(file.type)) return fail("Please choose a photo.");
+  if (file.size > 25 * 1024 * 1024) return fail("That photo is too big. Please try a smaller one.");
+  const blob = await shrinkImage(file);
+  if (blob === file && !/^image\/(jpeg|png|webp)$/.test(file.type)) return fail("Sorry, we couldn't open that photo. Please try a JPG or PNG.");
+  const path = uploadsInfo.clientId + "/" + pet.id + "/profile-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".jpg";
+  let r;
+  try {
+    r = await fetch(SUPABASE_URL + "/storage/v1/object/pet-uploads/" + path, { method: "POST",
+      headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + token, "Content-Type": blob.type || "image/jpeg", "x-upsert": "false" }, body: blob });
+  } catch (e) { r = { ok: false }; }
+  if (!r.ok) return fail("Sorry, that photo didn't upload. Please try again.");
+  const saved = await callSystem("site_add_upload", { p: { code: LINK_CODE, pet: pet.id, kind: "profile_photo", path: path } }, 20000).catch(() => ({ ok: false }));
+  if (!saved.ok) return fail("Sorry, that didn't save. Please try again.");
+  loadUploads();
+  return { path: path, url: URL.createObjectURL(blob) };
 }
 function fileInput(accept) {
   const f = document.createElement("input"); f.type = "file"; f.accept = accept; f.multiple = accept.indexOf("pdf") === -1;
@@ -5889,9 +5960,11 @@ async function showCare() {
   }
   parts.push(bookEl("p", "text-block", "We never ask about your income and you never need to explain. We look at what your pet needs, and the pets who need care most are seen first."));
   if (!d.known) {
-    parts.push(bookEl("p", "book-label", "How to apply"),
-      bookEl("p", "text-block", "Applying is done from your own client page, so we know which pet it is for."),
-      careGo("I'M A CLIENT: SIGN IN", "screen-returning", "pill"),
+    parts.push(bookEl("p", "book-label", "Who can apply"),
+      bookEl("p", "text-block", "Care Within Reach is for pets who aren't on a regular paid grooming schedule with us. New families and families we've seen before are both welcome."),
+      bookEl("p", "book-label", "How to apply"),
+      bookEl("p", "text-block", "We need your pet on file first, so we know who the application is for. Then come back to this page to apply."),
+      careGo("I'VE BEEN HERE BEFORE: SIGN IN", "screen-returning", "pill"),
       careGo("I'M NEW: ADD MY PET FIRST", "screen-pet-type"));
     body.replaceChildren(...parts); return;
   }
@@ -5990,7 +6063,7 @@ async function showCare() {
       send.disabled = false;
       const why = { off: "This page isn't open right now. Please text or call us at (905) 960-2142.",
         paused: "Our list is full right now, so we aren't taking new applications. Please check back.",
-        notfound: "Please open this page from your own client link, or sign in first.",
+        notfound: "Please sign in first, so we know which pet this is for.",
         call: "Please text or call us at (905) 960-2142 about this.",
         pet: "Please choose which pet this is for.", pick: "Please choose what you would pay for a visit.",
         honour: "Please tick the line about regular grooming being out of reach.", sign: "Please tick that you agree to the form, and type your name to sign.",

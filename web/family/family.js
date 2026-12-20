@@ -59,6 +59,10 @@ const WORDS = {
   email_needed: 'Type an email address.',
   name_needed: 'Type a name (up to 40 letters).',
   helper_is_staff: 'Pick who this helper is in the staff list.',
+  all_weeks_taken: 'Every one of those weeks already has family time booked, so nothing new was added.',
+  weeks_1_to_26: 'A repeat can run up to 26 weeks. Pick an earlier end date.',
+  family_full_helpers: 'There are already two helpers. Only three people can use this.',
+  family_full_parent: 'There is already a parent. Only three people can use this.',
 };
 const say = (err) => { const m = err?.message || String(err); return WORDS[m] || m; };
 async function rpc(fn, args) {
@@ -158,7 +162,7 @@ function needsMe(v) {
 function visitRow(v) {
   return el('button', { class: 'visit', onclick: () => openVisit(v) },
     el('div', { class: 'when' }, span(v.starts_at, v.ends_at), pill(v.status)),
-    el('div', { class: 'small' }, who(v.helper_id), v.place ? ' · ' + v.place : '', v.note ? ' · "' + v.note + '"' : ''));
+    el('div', { class: 'small' }, who(v.helper_id), v.series_id ? ' · weekly' : '', v.place ? ' · ' + v.place : '', v.note ? ' · "' + v.note + '"' : ''));
 }
 
 function drawHome() {
@@ -174,13 +178,50 @@ function drawHome() {
       el('div', { class: 'when' }, span(next.starts_at, next.ends_at)),
       el('div', { class: 'small' }, [next.place, 'Confirmed'].filter(Boolean).join(' · '))) : null,
     el('button', { class: 'btn', onclick: () => { tab = 'times'; render(); } }, isHelper() ? 'Offer a time' : 'Ask for time'),
-    el('div', { class: 'card', style: 'margin-top:14px' }, el('h2', {}, 'Coming up'),
-      upcoming.length ? upcoming.map(visitRow) : el('p', { class: 'muted' }, 'Nothing booked yet.')),
+    monthCard(),
+    el('div', { class: 'card' }, el('h2', {}, 'Coming up'),
+      upcoming.length ? upcoming.slice(0, 8).map(visitRow) : el('p', { class: 'muted' }, 'Nothing booked yet.'),
+      upcoming.length > 8 ? el('p', { class: 'small' }, 'And ' + (upcoming.length - 8) + ' more: see the calendar above.') : null),
     el('div', { class: 'card' }, el('h2', {}, 'Latest notes'),
       latest.length ? latest.map(noteRow) : el('p', { class: 'muted' }, 'No notes yet.'),
       el('button', { class: 'link', onclick: () => { tab = 'notes'; render(); } }, 'All notes ›')),
     home.info?.body ? el('div', { class: 'card' }, el('h2', {}, 'Good to know'), el('p', { class: 'pre small' }, home.info.body.slice(0, 280) + (home.info.body.length > 280 ? '…' : ''))) : null,
   );
+}
+
+// ---------- month calendar (overview) ----------
+let monthAt = null; // 'YYYY-MM' shown
+function monthCard() {
+  const today = torontoParts(Date.now()).date;
+  if (!monthAt) monthAt = today.slice(0, 7);
+  const [y, m] = monthAt.split('-').map(Number);
+  const first = new Date(Date.UTC(y, m - 1, 1)); const daysIn = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const byDay = new Map();
+  for (const v of live()) { const k = torontoParts(v.starts_at).date; if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(v); }
+  const label = new Intl.DateTimeFormat('en-CA', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(first);
+  const step = (d) => { const t = new Date(Date.UTC(y, m - 1 + d, 1)); monthAt = t.toISOString().slice(0, 7); drawHome(); };
+  const cells = [];
+  for (let i = 0; i < first.getUTCDay(); i++) cells.push(el('span', { class: 'cal-cell empty' }));
+  for (let d = 1; d <= daysIn; d++) {
+    const k = `${monthAt}-${String(d).padStart(2, '0')}`; const vs = byDay.get(k) || [];
+    cells.push(el('button', { class: 'cal-cell' + (k === today ? ' today' : '') + (vs.length ? ' has' : ''), 'aria-label': k + (vs.length ? ', ' + vs.length + ' care time' + (vs.length > 1 ? 's' : '') : ''),
+      onclick: () => dayList(k, vs) },
+      el('span', { class: 'cal-num' }, d),
+      el('span', { class: 'cal-dots' }, ...vs.slice(0, 3).map((v) => el('span', { class: 'dot' + (v.status === 'confirmed' ? '' : ' ring'), style: 'background:' + (v.status === 'confirmed' ? colorOf(v.helper_id) : 'transparent') + ';border-color:' + colorOf(v.helper_id) })))));
+  }
+  return el('div', { class: 'card', style: 'margin-top:14px' },
+    el('div', { class: 'cal-head' }, el('button', { class: 'link', 'aria-label': 'Previous month', onclick: () => step(-1) }, '‹'), el('h2', {}, label),
+      el('button', { class: 'link', 'aria-label': 'Next month', onclick: () => step(1) }, '›')),
+    el('div', { class: 'cal-grid' }, ...['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((x) => el('span', { class: 'cal-dow' }, x)), ...cells),
+    el('p', { class: 'small', style: 'margin:8px 0 0' }, 'Filled dot = confirmed · ring = waiting for an answer. Tap a day to see it.'));
+}
+function dayList(k, vs) {
+  const d = new Date(k + 'T12:00:00');
+  sheet(new Intl.DateTimeFormat('en-CA', { weekday: 'long', month: 'long', day: 'numeric' }).format(d),
+    vs.length ? el('div', { class: 'card' }, ...vs.map((v) => el('button', { class: 'visit', onclick: () => openVisit(v) },
+      el('div', { class: 'when' }, time(v.starts_at) + ' to ' + time(v.ends_at), pill(v.status)),
+      el('div', { class: 'small' }, who(v.helper_id), v.series_id ? ' · weekly' : '', v.place ? ' · ' + v.place : '')))) : el('p', { class: 'muted' }, 'Nothing booked this day.'),
+    el('button', { class: 'btn', onclick: () => { closeSheet(); askSheet({ onDay: k }); } }, isHelper() ? 'Offer a time this day' : 'Ask for time this day'));
 }
 
 function answerCard(v) {
@@ -213,6 +254,11 @@ function openVisit(v) {
     try { await rpc('family_answer', { p_visit: v.id, p_action: 'cancel', p_reply: reply.value || null }); closeSheet(); await refresh(); }
     catch (err) { toast(say(err)); }
   };
+  const cancelRest = async () => {
+    if (!confirm('Cancel this time and every later one in this weekly repeat?')) return;
+    try { await rpc('family_answer', { p_visit: v.id, p_action: 'cancel_rest', p_reply: reply.value || null }); closeSheet(); await refresh(); }
+    catch (err) { toast(say(err)); }
+  };
   sheet('Care time',
     el('div', {}, who(v.helper_id), pill(v.status)),
     el('p', { class: 'when' }, span(v.starts_at, v.ends_at)),
@@ -222,7 +268,8 @@ function openVisit(v) {
     el('p', { class: 'small' }, 'Asked by ' + (member(v.asked_by)?.name || 'family')),
     needsMe(v) ? answerCard(v) : null,
     !isHelper() && ['asked', 'confirmed'].includes(v.status) ? el('button', { class: 'btn soft', onclick: () => askSheet({ change: v }) }, 'Change the time') : null,
-    mine && ['asked', 'suggested', 'confirmed'].includes(v.status) ? el('div', {}, reply, el('button', { class: 'btn soft', onclick: cancel }, 'Cancel this time')) : null,
+    mine && ['asked', 'suggested', 'confirmed'].includes(v.status) ? el('div', {}, reply, el('button', { class: 'btn soft', onclick: cancel }, 'Cancel this time'),
+      v.series_id ? el('button', { class: 'btn soft', onclick: cancelRest }, 'Cancel this and the rest of the repeat') : null) : null,
   );
 }
 
@@ -258,13 +305,13 @@ async function drawTimes() {
 }
 
 // One sheet for: parent asks, parent changes a time, helper offers.
-function askSheet({ window: w = null, change = null }) {
+function askSheet({ window: w = null, change = null, onDay = null }) {
   const helperMode = isHelper();
   const startAt = change ? change.starts_at : w ? w.starts_at : null;
   let endAt = change ? change.ends_at : w ? new Date(Math.min(new Date(w.ends_at), new Date(w.starts_at).getTime() + 3 * 3600000)).toISOString() : null;
   const s = startAt ? torontoParts(startAt) : torontoParts(Date.now() + 86400000);
   const e = endAt ? torontoParts(endAt) : { time: '' };
-  const dateIn = el('input', { type: 'date', value: s.date });
+  const dateIn = el('input', { type: 'date', value: onDay || s.date });
   const startIn = el('input', { type: 'time', value: startAt ? s.time : '09:00', step: 900 });
   const endIn = el('input', { type: 'time', value: endAt ? e.time : '12:00', step: 900 });
   const helperSel = helperMode || change ? null : el('select', {},
@@ -272,7 +319,29 @@ function askSheet({ window: w = null, change = null }) {
     ...helpers().map((h) => el('option', { value: h.id, selected: (w ? w.helper_id : pick) === h.id }, h.name)));
   const placeSel = el('select', {}, ...['', 'Our place', 'Your place', 'Other'].map((p) => el('option', { value: p, selected: change?.place === p }, p || 'Where (optional)')));
   const noteIn = el('textarea', { placeholder: 'Anything they should know (optional)' }, change?.note || '');
-  const weeks = helperMode || change ? null : el('select', {}, ...[1, 2, 3, 4, 6, 8, 12].map((n) => el('option', { value: n }, n === 1 ? 'Just this once' : 'Every week for ' + n + ' weeks')));
+  // Weekly repeat (parent and helpers): every week on the same day and time, until a date. Weeks that
+  // already have family time with that helper are skipped by the database.
+  const repeatOn = change ? null : el('input', { type: 'checkbox', style: 'width:auto;margin-right:8px' });
+  const untilIn = change ? null : el('input', { type: 'date' });
+  const untilWrap = change ? null : el('div', { hidden: true }, el('label', { class: 'field-label' }, 'Until'), untilIn);
+  const repeatNote = el('p', { class: 'small', hidden: true });
+  const weeksFor = () => {
+    if (!repeatOn?.checked || !untilIn.value) return 1;
+    const days = Math.round((Date.parse(untilIn.value) - Date.parse(dateIn.value)) / 86400000);
+    return Math.max(1, Math.floor(days / 7) + 1);
+  };
+  const showRepeat = () => {
+    if (!repeatOn) return;
+    untilWrap.hidden = !repeatOn.checked;
+    if (repeatOn.checked && !untilIn.value) {
+      const d = new Date(dateIn.value + 'T12:00:00'); d.setDate(d.getDate() + 7 * 9); untilIn.value = d.toISOString().slice(0, 10);
+    }
+    const n = weeksFor();
+    repeatNote.hidden = !repeatOn.checked;
+    repeatNote.textContent = n > 26 ? 'That is ' + n + ' weeks. A repeat can run up to 26 weeks.'
+      : 'Every ' + DAYS[new Date(dateIn.value + 'T12:00:00').getDay()] + ', ' + n + ' week' + (n === 1 ? '' : 's') + '. Weeks that already have family time are skipped.';
+  };
+  repeatOn?.addEventListener('change', showRepeat); untilIn?.addEventListener('change', showRepeat); dateIn.addEventListener('change', showRepeat);
   const agreed = helperMode ? el('input', { type: 'checkbox', style: 'width:auto;margin-right:8px' }) : null;
   const msg = el('p', { class: 'error', hidden: true });
   const go = el('button', { class: 'btn' }, change ? 'Send the new time' : helperMode ? 'Offer this time' : 'Send request');
@@ -281,10 +350,12 @@ function askSheet({ window: w = null, change = null }) {
     try {
       const a = zoned(dateIn.value, startIn.value); let b = zoned(dateIn.value, endIn.value);
       if (new Date(b) <= new Date(a)) b = new Date(new Date(b).getTime() + 86400000).toISOString(); // overnight
+      const n = weeksFor(); let made = null;
       if (change) await rpc('family_answer', { p_visit: change.id, p_action: 'change', p_starts: a, p_ends: b, p_reply: noteIn.value || null });
-      else if (helperMode) await rpc('family_offer', { p_starts: a, p_ends: b, p_place: placeSel.value || null, p_note: noteIn.value || null, p_agreed: agreed.checked });
-      else await rpc('family_ask', { p_helper: helperSel.value || null, p_starts: a, p_ends: b, p_place: placeSel.value || null, p_note: noteIn.value || null, p_weeks: Number(weeks.value) });
+      else if (helperMode) made = await rpc('family_offer', { p_starts: a, p_ends: b, p_place: placeSel.value || null, p_note: noteIn.value || null, p_agreed: agreed.checked, p_weeks: n });
+      else made = await rpc('family_ask', { p_helper: helperSel.value || null, p_starts: a, p_ends: b, p_place: placeSel.value || null, p_note: noteIn.value || null, p_weeks: n });
       closeSheet(); tab = 'home'; await refresh();
+      if (made && n > 1) toast('Added ' + made.length + ' of ' + n + ' weeks.' + (made.length < n ? ' ' + (n - made.length) + ' already had family time and were skipped.' : ''));
     } catch (err) { msg.textContent = say(err); msg.hidden = false; }
     go.disabled = false;
   });
@@ -294,7 +365,8 @@ function askSheet({ window: w = null, change = null }) {
     el('div', { class: 'two' }, el('div', {}, el('label', { class: 'field-label' }, 'From'), startIn), el('div', {}, el('label', { class: 'field-label' }, 'To'), endIn)),
     change ? null : el('label', { class: 'field-label' }, 'Where'), change ? null : placeSel,
     el('label', { class: 'field-label' }, change ? 'Note (optional)' : 'Note'), noteIn,
-    weeks ? el('label', { class: 'field-label' }, 'Repeat') : null, weeks,
+    repeatOn ? el('label', { class: 'small', style: 'display:flex;align-items:center;margin-top:12px' }, repeatOn, 'Repeat every week') : null,
+    untilWrap, repeatNote,
     agreed ? el('label', { class: 'small', style: 'display:flex;align-items:center;margin-top:10px' }, agreed, 'We already agreed on this (add it as confirmed)') : null,
     msg, go);
 }
@@ -399,11 +471,16 @@ function setupCard() {
   return card;
 }
 function drawSetup(card, a) {
-  const role = el('select', {}, el('option', { value: 'parent' }, 'Parent (signs in here by email code)'), el('option', { value: 'helper' }, 'Helper (staff login)'));
+  // Three places at most (two helpers, one parent); the database enforces it too.
+  const hasParent = a.members.some((m) => m.role === 'parent');
+  const helperCount = a.members.filter((m) => m.role === 'helper').length;
+  const full = hasParent && helperCount >= 2;
+  const role = el('select', {}, hasParent ? null : el('option', { value: 'parent' }, 'Parent (signs in here by email code)'), helperCount >= 2 ? null : el('option', { value: 'helper' }, 'Helper (staff login)'));
   const name = el('input', { placeholder: 'Name to show', maxlength: 40 });
   const email = el('input', { type: 'email', placeholder: 'Their email' });
   const staffSel = el('select', { hidden: true }, ...a.staff.map((s) => el('option', { value: s.id }, s.name)));
-  role.addEventListener('change', () => { email.hidden = role.value !== 'parent'; staffSel.hidden = role.value !== 'helper'; });
+  const sync = () => { email.hidden = role.value !== 'parent'; staffSel.hidden = role.value !== 'helper'; };
+  role.addEventListener('change', sync); sync();
   const msg = el('p', { class: 'error', hidden: true });
   const add = async () => {
     msg.hidden = true;
@@ -420,9 +497,10 @@ function drawSetup(card, a) {
     ...a.members.map((m) => el('div', { style: 'display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-top:1px solid var(--line)' },
       el('div', {}, el('strong', {}, m.name), el('div', { class: 'small' }, m.role === 'helper' ? 'Helper' : 'Parent · ' + m.email + (m.signed_in ? ' · signed in' : ' · not signed in yet'))),
       m.id === me()?.id ? null : el('button', { class: 'link', onclick: () => remove(m) }, 'Switch off'))),
-    el('p', { class: 'section-label' }, 'Add someone'), role, el('div', { style: 'margin-top:8px' }, name), el('div', { style: 'margin-top:8px' }, email, staffSel),
-    el('button', { class: 'btn small', onclick: add }, 'Add'), msg,
-    el('p', { class: 'small' }, 'A parent opens app.crzy4k9s.ca/family/ and signs in with this email. Nobody else gets in.'));
+    ...(full ? [el('p', { class: 'small' }, 'All three places are filled (two helpers and one parent). Nobody else can get in. To change someone, switch them off first.')]
+      : [el('p', { class: 'section-label' }, 'Add someone'), role, el('div', { style: 'margin-top:8px' }, name), el('div', { style: 'margin-top:8px' }, email, staffSel),
+        el('button', { class: 'btn small', onclick: add }, 'Add'), msg,
+        el('p', { class: 'small' }, 'Only three people can use this: two helpers and one parent. A parent opens app.crzy4k9s.ca/family/ and signs in with this email.')]));
 }
 
 // Before anyone is set up: a staff member adds themselves as the first helper.
