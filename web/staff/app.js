@@ -5328,6 +5328,19 @@ $('personal-save').addEventListener('click', async () => {
   const from = $('personal-from').value, to = $('personal-to').value;
   if (!from || !to || to <= from) { $('personal-msg').textContent = 'The end time has to be after the start time.'; return; }
   const at = (hhmm) => new Date(torontoMidnight(day).getTime() + (Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))) * 60000).toISOString();
+  // Fable round 3 (Dec 20): personal time over booked visits never goes in quietly. Staff see who is booked first;
+  // those visits stay booked until someone moves or cancels them (each move or cancel texts the client as usual).
+  const { data: clash } = await db.from('appointments')
+    .select('starts_at, clients ( first_name, last_name ), appointment_items ( pets ( name ) ), appointment_staff!inner ( staff_id )')
+    .eq('appointment_staff.staff_id', personalWho).in('status', ['booked', 'requested'])
+    .lt('starts_at', at(to)).gt('ends_at', at(from)).order('starts_at');
+  if (clash && clash.length) {
+    const t = (d) => new Date(d).toLocaleTimeString('en-CA', { timeZone: TZ, hour: 'numeric', minute: '2-digit' });
+    const who = clash.map((v) => t(v.starts_at) + ' ' + [v.clients?.first_name, v.clients?.last_name].filter(Boolean).join(' ')
+      + ' (' + [...new Set((v.appointment_items || []).map((i) => i.pets?.name).filter(Boolean))].join(' & ') + ')').join(' · ');
+    if (!await ask('This time covers ' + clash.length + ' booked visit' + (clash.length === 1 ? '' : 's') + '\n\n' + who
+      + '. Those clients have not been told. Save the personal time anyway? The visits stay booked until you move or cancel them (that texts the client).')) return;
+  }
   const { error } = await db.from('time_off').insert({ staff_id: personalWho, starts_at: at(from), ends_at: at(to), reason: $('personal-reason').value.trim() || null });
   if (error) { $('personal-msg').textContent = error.message; return; }
   $('personal').hidden = true; $('personal-reason').value = '';
