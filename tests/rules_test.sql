@@ -128,3 +128,10 @@ select pg_temp.expect_error('visitors are refused', $$select count(*) from publi
 select pg_temp.expect_error('visitors cannot preview a cancellation',
   $$select * from public.cancellation_preview('a0000000-0000-0000-0000-00000000000a')$$, '42501');
 reset role;
+
+-- Fable round 3, L1 (Dec 20): a "told us" time in the future counts as now.
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+select pg_temp.check('L1: a future "told us" time never cuts the notice',
+  (select told_at <= now() + interval '1 second' from public.cancellation_preview(
+     (select id from public.appointments where status = 'booked' and starts_at > now() order by starts_at limit 1), now() + interval '30 hours')));
+reset request.jwt.claim.sub;
