@@ -217,6 +217,7 @@ function showScreen(id) {
   if (id === "screen-book" && !returning) id = "screen-returning";
   if (id === "screen-book" && returning && returning.staff) id = "screen-work";
   if (id === "screen-book") showBooking();
+  else clearSameDay();   // leaving booking ends "another pet for the same day"
   if ((id === "screen-profile" || id === "screen-visits") && (!returning || returning.staff)) id = "screen-returning";
   if (id === "screen-profile") showProfile();
   if (id === "screen-visits") showVisits();
@@ -1863,7 +1864,7 @@ document.getElementById("agree-form").addEventListener("submit", async function 
 // Clients never see the service menu. They answer a few questions; the system
 // (site_recommend) picks the service, or suggests a free consultation / a call
 // whenever there's any doubt.
-const book = { options: null, pet: null, a: {}, trail: [], service: null, serviceName: "", from: null, move: null, vip: null, touchUp: null, touchUpInfo: null, pickPet: null };
+const book = { options: null, pet: null, a: {}, trail: [], service: null, serviceName: "", from: null, move: null, vip: null, touchUp: null, touchUpInfo: null, pickPet: null, sameDay: null };
 const dayLabel = new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const timeLabel = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return (h % 12 || 12) + ":" + String(m).padStart(2, "0") + (h < 12 ? " a.m." : " p.m."); };
 const dollars = (n) => "$" + Number(n).toFixed(2);
@@ -2152,9 +2153,12 @@ function drawStep() {
   box.replaceChildren();
 
   if (step === "pet") {
-    box.append(stepTitle("Who's coming in?"));
+    // Two pets, one trip (Dec 20): after booking one pet, "Book another pet for the same day" comes back here.
+    const same = book.sameDay;
+    box.append(stepTitle(same ? "Who else is coming in on " + dayLabel.format(new Date(same.date + "T12:00:00Z")) + "?" : "Who's coming in?"));
+    if (same) box.append(bookEl("p", "hint", "We'll show " + same.day + " first, so both visits can be on the same trip."));
     const pets = bookEl("div", "button-stack book-choices");
-    book.options.pets.forEach(function (p) {
+    book.options.pets.filter(function (p) { return !same || same.booked.indexOf(p.id) === -1; }).forEach(function (p) {
       const b = bookEl("button", "pill choice book-choice", (p.species === "cat" ? "🐱 " : "🐶 ") + p.name);
       b.type = "button";
       if (pet && pet.id === p.id) b.setAttribute("aria-pressed", "true");
@@ -2420,13 +2424,14 @@ function callMeButton() {
   });
   return b;
 }
+function clearSameDay() { try { book.sameDay = null; } catch (e) { /* booking not set up yet */ } }
 function finishBooking(parts) {
   saveDraft("book", null); saveDraft("addpet", null);
   refreshHomeLater = true;
-  book.trail = ["pet"]; book.a = {}; book.options = null; book.vip = null; book.touchUp = null;
+  book.trail = ["pet"]; book.a = {}; book.options = null; book.vip = null; book.touchUp = null; book.sameDay = null;
   const box = document.getElementById("book-step");
   const done = bookEl("div", "book-confirm");
-  done.append(...parts);
+  done.append(...parts.filter(Boolean));
   const home = bookEl("button", "pill", "BACK TO MY PAGE");
   home.type = "button";
   home.addEventListener("click", function () { location.hash = "screen-returning"; });
@@ -2438,6 +2443,8 @@ function finishBooking(parts) {
 
 function showTimes() {
   document.getElementById("book-times-area").hidden = false;
+  // Second pet for the same trip: start on that week, with that day shown first.
+  if (book.sameDay && !book.move && book.sameDay.date >= isoDay(0)) { book.from = book.sameDay.date; loadTimes(false); return; }
   book.from = isoDay(0);
   loadTimes(true);
 }
@@ -2473,13 +2480,26 @@ async function loadTimes(skipAhead, startedFrom) {
   if (!open.length) {
     box.replaceChildren(bookEl("p", "status", skipAhead
       ? "We don't have an open time for this in the next 2 months. Call or text us and we'll find a spot for you."
-      : "No open times this week. Tap \"Later\" to see the next week."), callMeButton());
+      : book.sameDay && !book.move && book.sameDay.date === book.from
+        ? "We don't have a time for " + book.pet.name + " that week. Tap \"Earlier\" or \"Later\" to see other weeks."
+        : "No open times this week. Tap \"Later\" to see the next week."), callMeButton());
     return;
   }
   const skipped = book.from !== firstWeek
     ? [bookEl("p", "hint", "Next openings start " + dayLabel.format(new Date(open[0].date + "T12:00:00Z")) + ".")] : [];
   // Suggested times (Dec 10): the best few for the pet and our schedule, shown first. Not for moves (same groomer rules).
-  const best = book.move ? [] : (r.best || []);
+  let best = book.move ? [] : (r.best || []);
+  // Second pet for the same trip: star the same time as the first pet (the other groomer may be free)
+  // and the first opening after it. Any time that day still works; the database checks every time as usual.
+  const same = !book.move && book.sameDay ? book.sameDay : null;
+  const sameOpen = same ? open.find((x) => x.date === same.date) : null;
+  if (same && sameOpen) {
+    best = [];
+    if (sameOpen.times.indexOf(same.start) !== -1) best.push({ date: same.date, time: same.start });
+    const after = sameOpen.times.find((x) => x > same.start);
+    if (after) best.push({ date: same.date, time: after });
+    if (!best.length) best = [{ date: same.date, time: sameOpen.times[0] }];
+  }
   const bestSet = new Set(best.map((b) => b.time));
   const timeButton = function (d, t, starred) {
     const b = bookEl("button", "book-time" + (starred ? " best" : ""), (starred ? "⭐ " : "") + timeLabel(t.slice(11)));
@@ -2489,10 +2509,12 @@ async function loadTimes(skipAhead, startedFrom) {
     return b;
   };
   const parts = [...skipped];
+  if (same && !sameOpen && same.date === book.from) parts.push(bookEl("p", "hint", "We don't have a time for " + book.pet.name + " on " + same.day + ". Here are the other openings that week."));
   if (best.length) {
     const pick = bookEl("div", "book-best");
-    pick.append(bookEl("div", "book-day-name", "⭐ Suggested times"),
-      bookEl("p", "hint", "Our top picks for " + book.pet.name + ". Any time below works too."));
+    pick.append(bookEl("div", "book-day-name", same && sameOpen ? "⭐ Same trip as " + same.pet : "⭐ Suggested times"),
+      bookEl("p", "hint", same && sameOpen ? "The closest times to " + same.pet + "'s visit on " + same.day + ". Any time below works too."
+        : "Our top picks for " + book.pet.name + ". Any time below works too."));
     const row = bookEl("div", "book-times");
     best.forEach(function (b) {
       const d = open.find((x) => x.date === b.date);
@@ -2610,12 +2632,25 @@ function pickBookTime(day, t, button) {
       if (r.error === "fees") book.options = null;
       return;
     }
+    // Two pets, one trip (Dec 20): offer the other pets for the same day.
+    const sameTrip = { date: day.date, start: t, pet: book.pet.name, day: dayLabel.format(new Date(day.date + "T12:00:00Z")),
+      booked: (book.sameDay && book.sameDay.date === day.date ? book.sameDay.booked : []).concat([book.pet.id]) };
+    const others = (book.options && book.options.pets || []).filter(function (x) { return sameTrip.booked.indexOf(x.id) === -1 && x.rabies !== "not_vaccinated"; });
+    let another = null;
+    if (others.length) {
+      another = bookEl("button", "skip", "BOOK ANOTHER PET FOR " + sameTrip.day.toUpperCase());
+      another.type = "button";
+      another.addEventListener("click", function () {
+        book.sameDay = sameTrip; book.pet = null; book.a = {}; book.trail = ["pet"]; book.options = null;
+        document.getElementById("book-step").replaceChildren(); showBooking(); window.scrollTo(0, 0);
+      });
+    }
     finishBooking([
       bookEl("p", "book-confirm-title", r.status === "booked" ? "✓ You're booked!" : "✓ Request sent!"),
       bookEl("p", null, r.pet + " · " + r.service + ", " + r.when + "."),
       bookEl("p", null, r.status === "booked" ? "See you then! It's on your appointments now." : "We'll confirm it shortly. You'll see the answer under Notifications on your page."),
       bookEl("p", "hint", "Anything you'd like us to see first? Add a note or photo under My details & pets."),
-      arrivingBox(r.pet)]);
+      arrivingBox(r.pet), another]);
   });
 }
 
