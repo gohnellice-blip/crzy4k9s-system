@@ -2779,29 +2779,306 @@ async function showProfile() {
   }
   { const box = petsBox;
   if (!profile.pets.length) box.append(bookEl("p", "text-block", "No pets on file yet. Add one when you book."));
-  profile.pets.forEach(function (pet) {
-    const ph3 = document.createElement("h3"); ph3.className = "section-title";
-    ph3.textContent = (pet.species === "cat" ? "🐱 " : "🐶 ") + pet.name; box.append(ph3);
-    const br = comboInput("pf-breed-" + pet.id, "breeds", pet.species, true); br.value = pet.breed;
-    box.append(field("Breed", br, "Not listed? Just type it in."));
-    const w = makeInput("pf-weight-" + pet.id, "number", { min: "0.5", max: "250", step: "0.1", inputmode: "decimal" }, true); w.value = pet.weight == null ? "" : pet.weight;
-    box.append(field("Weight (lb)", w));
-    const bd = makeInput("pf-birth-" + pet.id, "date", {}, false); bd.max = new Date().toISOString().slice(0, 10); bd.value = pet.birthDate || "";
-    box.append(field("Birthday", bd, pet.birthDate ? null : (pet.ageNote ? "On file: " + pet.ageNote + ". Add a birthday if you know it." : null)));
-    const v = comboInput("pf-vet-" + pet.id, "vets", null, true); v.value = pet.vet;
-    box.append(field("Veterinary clinic", v, "Not listed? Just type it in."));
-    const rab = rabiesChoice("pf-rabies-" + pet.id);
-    const map = { vaccinated: "yes", vet_note: "vet_note", not_vaccinated: "no" };
-    if (map[pet.rabies]) rab.querySelector("#pf-rabies-" + pet.id + "-" + map[pet.rabies]).checked = true;
-    box.append(rab);
-    if (pet.rabies !== "vaccinated") box.append(rabiesProofBox(pet));
-    box.append(uploadsBox(pet));
-    box.append(petGoneBox(pet));
-  });
+  else drawPetProfile(box);
   }
   setUpCombos();
+  syncProfileSave();
   form.hidden = false;
   loadUploads();
+}
+
+// ---------- Pet profile (Dec 20, Ellice's OK on the plan + mock-ups) ----------
+// One pet at a time: switcher, profile card, then tabs. The Health tab holds the details form
+// (breed, weight, birthday, vet, rabies) that the page's Save button sends, as before.
+// Every pet gets the same look; the family picks the banner. No cat vs dog pattern (Ellice, Dec 19).
+let profilePetId = null;
+let profileTab = "about";
+const GENTLE_SPOTS = [["ears", "Ears", 262, 8], ["face", "Face", 254, 46], ["tail", "Tail", 14, 34], ["back", "Back", 136, 40],
+  ["tummy", "Tummy", 136, 86], ["front_paws", "Front paws", 212, 122], ["back_paws", "Back paws", 78, 122], ["hips", "Hips", 76, 62]];
+const PET_BANNERS = [["spots", "Spots"], ["paws", "Paw prints"], ["plain", "Plain"]];
+function petAgeWords(dateText) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText || ""); if (!m) return "";
+  const born = new Date(+m[1], +m[2] - 1, +m[3]), now = new Date();
+  let months = (now.getFullYear() - born.getFullYear()) * 12 + now.getMonth() - born.getMonth() - (now.getDate() < born.getDate() ? 1 : 0);
+  if (months < 0) return "";
+  if (months < 12) return months + (months === 1 ? " month" : " months");
+  const y = Math.floor(months / 12); return y + (y === 1 ? " year" : " years");
+}
+function petDay(dateText) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText || ""); if (!m) return "";
+  return new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString("en-CA", { month: "long", day: "numeric" });
+}
+function gentleWords(spots) {
+  return (spots || []).map((k) => (GENTLE_SPOTS.find((g) => g[0] === k) || [k, k])[1]).join(", ");
+}
+function syncProfileSave() {
+  const save = document.querySelector("#profile-form button[type=submit]");
+  if (save) save.hidden = profilePart === "pets";   // a pet's Health tab has its own Save, right under the fields
+}
+function petPhotoFrame(pet, cls) {
+  const frame = bookEl("span", cls);
+  const ph = bookEl("span", "pp-photo-empty"); ph.append(speciesIcon(pet.species === "cat")); frame.append(ph);
+  if (pet.photo) accessToken().then((t) => t && signedUrl(pet.photo, t)).then(function (url) {
+    if (!url) return;
+    const img = document.createElement("img"); img.alt = ""; img.src = url; img.className = "pp-photo-img";
+    frame.replaceChildren(img);
+  });
+  return frame;
+}
+function drawPetProfile(box) {
+  const pets = profile.pets;
+  if (!pets.some((p) => p.id === profilePetId)) profilePetId = pets[0].id;
+  const pet = pets.find((p) => p.id === profilePetId);
+  if (pets.length > 1) {
+    const sw = bookEl("div", "pp-switch"); sw.setAttribute("role", "group"); sw.setAttribute("aria-label", "Choose a pet");
+    pets.forEach(function (p) {
+      const b = bookEl("button", "pp-switch-pet"); b.type = "button";
+      b.setAttribute("aria-pressed", p.id === pet.id ? "true" : "false");
+      b.append(petPhotoFrame(p, "pp-switch-photo"), bookEl("span", null, p.name));
+      b.addEventListener("click", function () { if (p.id !== profilePetId) { profilePetId = p.id; profileTab = "about"; redrawPets(); } });
+      sw.append(b);
+    });
+    box.append(sw);
+  }
+  // Profile card
+  const card = bookEl("section", "pp-card");
+  card.append(bookEl("div", "pp-banner pp-banner-" + (pet.banner || "spots")));
+  const head = bookEl("div", "pp-head");
+  const words = bookEl("div", "pp-words");
+  if (returning && returning.vip) words.append(bookEl("span", "pp-vip", "VIP"));
+  words.append(bookEl("h3", "pp-name", pet.name));
+  if (pet.nickname) words.append(bookEl("p", "pp-nick", "aka " + pet.nickname));
+  head.append(petPhotoFrame(pet, "pp-photo"), words);
+  card.append(head);
+  const sub = [pet.breed, petAgeWords(pet.birthDate) || pet.ageNote, pet.weight ? pet.weight + " lb" : ""].filter(Boolean).join(" · ");
+  if (sub) card.append(bookEl("p", "pp-sub", sub));
+  if ((pet.traits || []).length) {
+    const chips = bookEl("div", "pp-chips");
+    pet.traits.forEach((t) => chips.append(bookEl("span", "pp-chip", t)));
+    card.append(chips);
+  }
+  const cust = bookEl("button", "pp-customize", "Customize " + pet.name + "'s profile"); cust.type = "button";
+  cust.addEventListener("click", function () { profileTab = "customize"; redrawPets(); });
+  card.append(cust);
+  box.append(card);
+  // Tabs
+  const tabs = bookEl("div", "pp-tabs"); tabs.setAttribute("role", "tablist");
+  [["about", "About"], ["visits", "Visits"], ["coat", "Skin and coat"], ["photos", "Photos"], ["health", "Health"]].forEach(function (t) {
+    const b = bookEl("button", null, t[1]); b.type = "button"; b.setAttribute("role", "tab");
+    b.setAttribute("aria-selected", profileTab === t[0] ? "true" : "false");
+    b.addEventListener("click", function () { profileTab = t[0]; redrawPets(); });
+    tabs.append(b);
+  });
+  box.append(tabs);
+  const panel = bookEl("section", "pp-panel");
+  box.append(panel);
+  if (profileTab === "customize") drawPetCustomize(panel, pet);
+  else if (profileTab === "visits") drawPetReports(panel, pet, "summaries");
+  else if (profileTab === "coat") drawPetReports(panel, pet, "assessments");
+  else if (profileTab === "photos") drawPetPhotos(panel, pet);
+  else if (profileTab === "health") drawPetHealth(panel, pet);
+  else drawPetAbout(panel, pet);
+  box.append(uploadsBox(pet));
+  box.append(petGoneBox(pet));
+}
+function redrawPets() {
+  const box = document.getElementById("profile-fields").firstElementChild;
+  if (!box) return;
+  box.replaceChildren();
+  drawPetProfile(box);
+  setUpCombos();
+  syncProfileSave();
+  loadUploads();
+}
+function ppTitle(text) { return bookEl("h3", "pp-title", text); }
+function drawPetAbout(panel, pet) {
+  panel.append(ppTitle("About " + pet.name));
+  const row = (label, value) => { if (value) panel.append(bookEl("p", "pp-label", label), bookEl("p", "pp-value", value)); };
+  row("Favourite things", pet.likes);
+  row("What helps them relax", pet.relax);
+  if (pet.remember) {
+    const rem = bookEl("div", "pp-remember");
+    rem.append(bookEl("p", "pp-remember-title", "Please remember"), bookEl("p", null, pet.remember),
+      bookEl("p", "hint", "Shauntra and Ellice see this at every visit."));
+    panel.append(rem);
+  }
+  row("Spots to be gentle with", gentleWords(pet.gentleSpots));
+  row("Birthday", petDay(pet.birthDate));
+  row("Gotcha day", petDay(pet.gotchaDate));
+  if (!pet.likes && !pet.relax && !pet.remember && !(pet.gentleSpots || []).length) {
+    panel.append(bookEl("p", "hint", "Tell us a little about " + pet.name + ": favourite things, what helps them relax, and anything we should always remember."));
+    const go = bookEl("button", "skip", "Add " + pet.name + "'s details"); go.type = "button";
+    go.addEventListener("click", function () { profileTab = "customize"; redrawPets(); });
+    panel.append(go);
+  }
+}
+function drawPetCustomize(panel, pet) {
+  panel.append(ppTitle("Customize " + pet.name));
+  const draft = { photo: pet.photo || "", banner: pet.banner || "spots", traits: (pet.traits || []).slice(), gentleSpots: (pet.gentleSpots || []).slice() };
+  // Look: photo + banner + nickname
+  panel.append(bookEl("p", "pp-label", "Profile photo"));
+  const photoRow = bookEl("div", "pp-photo-pick");
+  panel.append(photoRow, bookEl("p", "hint", "Pick one of " + pet.name + "'s photos. Add new ones under Notes and photos for us below."));
+  petPhotoChoices(pet).then(function (list) {
+    if (!list.length) { photoRow.append(bookEl("p", "hint", "No photos yet.")); return; }
+    list.forEach(function (ph) {
+      const b = bookEl("button", "pp-thumb"); b.type = "button"; b.setAttribute("aria-label", "Use this photo");
+      b.setAttribute("aria-pressed", draft.photo === ph.path ? "true" : "false");
+      const img = document.createElement("img"); img.alt = ""; img.src = ph.url; b.append(img);
+      b.addEventListener("click", function () {
+        draft.photo = draft.photo === ph.path ? "" : ph.path;
+        photoRow.querySelectorAll(".pp-thumb").forEach((x) => x.setAttribute("aria-pressed", x === b && draft.photo ? "true" : "false"));
+      });
+      photoRow.append(b);
+    });
+  });
+  panel.append(bookEl("p", "pp-label", "Banner"));
+  const bannerRow = bookEl("div", "pp-banner-pick");
+  PET_BANNERS.forEach(function (bn) {
+    const b = bookEl("button", "pp-banner-opt"); b.type = "button"; b.setAttribute("aria-pressed", draft.banner === bn[0] ? "true" : "false");
+    b.append(bookEl("span", "pp-banner pp-banner-" + bn[0]), bookEl("span", null, bn[1]));
+    b.addEventListener("click", function () { draft.banner = bn[0]; bannerRow.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false")); });
+    bannerRow.append(b);
+  });
+  panel.append(bannerRow);
+  const nick = makeInput("pp-nick", "text", { maxlength: "40" }, false); nick.value = pet.nickname || "";
+  panel.append(field("Nickname (optional)", nick));
+  const gotcha = makeInput("pp-gotcha", "date", {}, false); gotcha.max = new Date().toISOString().slice(0, 10); gotcha.value = pet.gotchaDate || "";
+  panel.append(field("Gotcha day (optional)", gotcha, "The day " + pet.name + " came home."));
+  // Personality
+  panel.append(bookEl("p", "pp-label", pet.name + "'s personality"), bookEl("p", "hint", "Pick up to 4."));
+  const traitRow = bookEl("div", "pp-chips");
+  const count = bookEl("p", "hint");
+  const choices = (profile.traitChoices || []).concat((pet.traits || []).filter((t) => (profile.traitChoices || []).indexOf(t) === -1));
+  const drawTraits = function () {
+    traitRow.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", draft.traits.indexOf(b.textContent) > -1 ? "true" : "false"); });
+    count.textContent = draft.traits.length + " of 4 picked";
+  };
+  choices.forEach(function (t) {
+    const b = bookEl("button", "pp-chip-btn", t); b.type = "button";
+    b.addEventListener("click", function () {
+      const i = draft.traits.indexOf(t);
+      if (i > -1) draft.traits.splice(i, 1); else if (draft.traits.length < 4) draft.traits.push(t);
+      drawTraits();
+    });
+    traitRow.append(b);
+  });
+  panel.append(traitRow, count); drawTraits();
+  // About
+  const likes = makeInput("pp-likes", "text", { maxlength: "160" }, false); likes.value = pet.likes || "";
+  panel.append(field("Favourite things", likes));
+  const relax = makeInput("pp-relax", "text", { maxlength: "160" }, false); relax.value = pet.relax || "";
+  panel.append(field("What helps " + pet.name + " relax", relax));
+  const rem = document.createElement("textarea"); rem.id = "pp-remember"; rem.className = "book-textarea"; rem.rows = 3; rem.maxLength = 500; rem.value = pet.remember || "";
+  panel.append(field("Please remember", rem, "Shauntra and Ellice see this at every visit. Health or medication questions are best for your vet."));
+  // Gentle spots
+  panel.append(bookEl("p", "pp-label", "Spots to be gentle with"),
+    bookEl("p", "hint", "Tap where " + pet.name + " doesn't like to be handled. For anything sore or new, please check with your vet first."));
+  const map = bookEl("div", "pp-outline");
+  map.innerHTML = '<svg viewBox="0 0 340 170" aria-hidden="true" fill="none" stroke="#000" stroke-width="2.5"><ellipse cx="160" cy="88" rx="95" ry="40"/><circle cx="275" cy="58" r="30"/><path d="M290 36l14-16M262 34l-6-20"/><path d="M82 120v34M118 124v30M200 124v30M236 120v34"/><path d="M66 78l-36-26"/></svg>';
+  const picked = bookEl("p", "pp-value");
+  const drawSpots = function () {
+    map.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", draft.gentleSpots.indexOf(b.dataset.spot) > -1 ? "true" : "false"));
+    picked.textContent = "Picked: " + (gentleWords(draft.gentleSpots) || "none");
+  };
+  GENTLE_SPOTS.forEach(function (g) {
+    const b = bookEl("button", "pp-spot"); b.type = "button"; b.dataset.spot = g[0]; b.setAttribute("aria-label", g[1]);
+    b.style.left = (g[2] / 340 * 100) + "%"; b.style.top = (g[3] / 170 * 100) + "%";
+    b.addEventListener("click", function () {
+      const i = draft.gentleSpots.indexOf(g[0]);
+      if (i > -1) draft.gentleSpots.splice(i, 1); else draft.gentleSpots.push(g[0]);
+      drawSpots();
+    });
+    map.append(b);
+  });
+  panel.append(map, picked); drawSpots();
+  // Save (only what changed)
+  const status = bookEl("p", "status"); status.hidden = true; status.setAttribute("role", "status");
+  const save = bookEl("button", "pill", "SAVE " + pet.name.toUpperCase() + "'S PROFILE"); save.type = "button";
+  const cancel = bookEl("button", "link-button", "Cancel"); cancel.type = "button";
+  cancel.addEventListener("click", function () { profileTab = "about"; redrawPets(); });
+  save.addEventListener("click", async function () {
+    const same = (a, b) => a.length === b.length && a.every((x) => b.indexOf(x) > -1);
+    const p = { code: LINK_CODE, pet: pet.id };
+    if ((nick.value.trim()) !== (pet.nickname || "")) p.nickname = nick.value.trim();
+    if (gotcha.value !== (pet.gotchaDate || "")) p.gotchaDate = gotcha.value;
+    if (likes.value.trim() !== (pet.likes || "")) p.likes = likes.value.trim();
+    if (relax.value.trim() !== (pet.relax || "")) p.relax = relax.value.trim();
+    if (rem.value.trim() !== (pet.remember || "")) p.remember = rem.value.trim();
+    if (!same(draft.traits, pet.traits || [])) p.traits = draft.traits;
+    if (!same(draft.gentleSpots, pet.gentleSpots || [])) p.gentleSpots = draft.gentleSpots;
+    if (draft.banner !== (pet.banner || "spots")) p.banner = draft.banner;
+    if (draft.photo !== (pet.photo || "")) p.photo = draft.photo;
+    if (Object.keys(p).length === 2) { profileTab = "about"; redrawPets(); return; }
+    save.disabled = true; status.hidden = true;
+    let r;
+    try { r = await callSystem("site_save_pet_profile", { p: p }, 20000); } catch (e) { r = { ok: false }; }
+    save.disabled = false;
+    if (!r.ok) { status.textContent = r.message || "Sorry, that didn't save. Please try again."; status.hidden = false; return; }
+    profile.pets = r.pets; profile.traitChoices = r.traitChoices || profile.traitChoices;
+    profileTab = "about"; redrawPets();
+  });
+  panel.append(status, save, cancel);
+}
+// The pet's own photos: ones the family sent, and ones from sent visit summaries (both need a proper sign-in to show).
+let petReportsCache = null;
+async function petReports() {
+  if (!petReportsCache) {
+    try { petReportsCache = await callSystem("site_reports", { p_code: LINK_CODE }, 20000); } catch (e) { petReportsCache = { ok: false }; }
+  }
+  return petReportsCache.ok ? petReportsCache.reports : [];
+}
+async function petPhotoChoices(pet) {
+  const token = await accessToken();
+  if (!token) return [];
+  if (!uploadsInfo) { try { uploadsInfo = await callSystem("site_uploads", { p_code: LINK_CODE }, 20000); } catch (e) { uploadsInfo = { ok: false }; } }
+  const mine = uploadsInfo && uploadsInfo.ok ? uploadsInfo.items.filter((u) => u.pet === pet.id && u.kind === "photo" && u.path && !/\.pdf$/i.test(u.path)).map((u) => u.path) : [];
+  const fromUs = (await petReports()).filter((rc) => rc.pet === pet.name).flatMap((rc) => rc.photos || []);
+  const paths = fromUs.concat(mine).filter((x, i, a) => a.indexOf(x) === i).slice(0, 24);
+  const urls = await Promise.all(paths.map((path) => signedUrl(path, token)));
+  return paths.map((path, i) => ({ path: path, url: urls[i] })).filter((x) => x.url);
+}
+function drawPetPhotos(panel, pet) {
+  panel.append(ppTitle("Photos"));
+  const grid = bookEl("div", "pp-photo-grid");
+  const msg = bookEl("p", "hint", "Loading…");
+  panel.append(grid, msg);
+  petPhotoChoices(pet).then(function (list) {
+    msg.textContent = list.length ? "After-groom photos from your visit summaries, and photos you've sent us. To change the profile photo, tap Customize." : (uploadsInfo && uploadsInfo.signedIn === false ? "Sign in with your email to see photos." : "No photos yet.");
+    list.forEach(function (ph) { const img = document.createElement("img"); img.alt = pet.name; img.src = ph.url; img.className = "pp-grid-img"; grid.append(img); });
+  });
+}
+function drawPetReports(panel, pet, which) {
+  panel.append(ppTitle(which === "assessments" ? "Skin and coat" : "Visits"));
+  if (which === "assessments") panel.append(bookEl("p", "hint", "What we saw at the groom, not a diagnosis. Anything new or sore is one for your vet."));
+  const list = bookEl("div");
+  panel.append(list);
+  showReportCards(list, { pet: pet.name, only: which }).then(function (shown) {
+    if (!shown) list.append(bookEl("p", "hint", which === "assessments" ? "No skin and coat assessment yet." : "No visit summaries yet."));
+    if (which === "summaries") {
+      const all = bookEl("button", "skip", "All visits and balance"); all.type = "button";
+      all.addEventListener("click", function () { location.hash = "screen-visits"; });
+      panel.append(all);
+    }
+  });
+}
+function drawPetHealth(panel, pet) {
+  panel.append(ppTitle("Health and details"));
+  const box = panel;
+  const br = comboInput("pf-breed-" + pet.id, "breeds", pet.species, true); br.value = pet.breed;
+  box.append(field("Breed", br, "Not listed? Just type it in."));
+  const w = makeInput("pf-weight-" + pet.id, "number", { min: "0.5", max: "250", step: "0.1", inputmode: "decimal" }, true); w.value = pet.weight == null ? "" : pet.weight;
+  box.append(field("Weight (lb)", w));
+  const bd = makeInput("pf-birth-" + pet.id, "date", {}, false); bd.max = new Date().toISOString().slice(0, 10); bd.value = pet.birthDate || "";
+  box.append(field("Birthday", bd, pet.birthDate ? null : (pet.ageNote ? "On file: " + pet.ageNote + ". Add a birthday if you know it." : null)));
+  const v = comboInput("pf-vet-" + pet.id, "vets", null, true); v.value = pet.vet;
+  box.append(field("Veterinary clinic", v, "Not listed? Just type it in."));
+  const rab = rabiesChoice("pf-rabies-" + pet.id);
+  const map = { vaccinated: "yes", vet_note: "vet_note", not_vaccinated: "no" };
+  if (map[pet.rabies]) rab.querySelector("#pf-rabies-" + pet.id + "-" + map[pet.rabies]).checked = true;
+  box.append(rab);
+  if (pet.rabies !== "vaccinated") box.append(rabiesProofBox(pet));
+  { const hs = bookEl("button", "pill pp-health-save", "SAVE CHANGES"); hs.type = "submit"; box.append(hs); }   // submits the page form, like My details
 }
 
 // ---------- Notes, photos and rabies proof (photos need a proper sign-in) ----------
@@ -2977,10 +3254,12 @@ document.getElementById("profile-form").addEventListener("submit", async functio
   try { r = await callSystem("site_update_profile", { p: data }, 20000); } catch (e) { r = { ok: false }; }
   button.disabled = false;
   const errors = { phone: "That phone number doesn't look right.", emergency_phone: "The emergency contact's phone doesn't look right.", email: "That email doesn't look right.", address: ADDRESS_MESSAGE };
-  if (!r.ok) { msg.textContent = errors[r.error] || "Sorry, that didn't save. Please try again."; msg.hidden = false; return; }
+  // On a pet's Health tab the message goes right under its Save button (the page's own Save is hidden there).
+  const nearSave = function (text) { const hs = document.querySelector(".pp-health-save"); if (hs) { const m = bookEl("p", "status", text); m.setAttribute("role", "status"); hs.after(m); } };
+  if (!r.ok) { msg.textContent = errors[r.error] || "Sorry, that didn't save. Please try again."; msg.hidden = false; nearSave(msg.textContent); return; }
   book.options = null;  // booking uses the new weight, etc.
   await showProfile();
-  msg.textContent = "✓ Saved. Thank you!"; msg.hidden = false;
+  msg.textContent = "✓ Saved. Thank you!"; msg.hidden = false; nearSave(msg.textContent);
 });
 
 // ---------------- Visits & balance (read only) ----------------
@@ -3014,16 +3293,22 @@ async function showVisits() {
 
 // Visit summaries from the groomer (newest first). Every one stays visible (plan 15: no newest-10 limit).
 const RC_LABELS = { coat: "Coat", skin: "Skin", ears: "Ears", eyes: "Eyes", nails: "Nails", sanitary: "Sanitary area", mood: "How they did" };
-async function showReportCards(list) {
+// opts (pet profile tabs): { pet: name, only: "assessments" | "summaries" }. Returns true when it showed something.
+async function showReportCards(list, opts) {
+  opts = opts || {};
   let r;
   try { r = await callSystem("site_reports", { p_code: LINK_CODE }, 20000); } catch (e) { r = { ok: false }; }
-  if (!r.ok || !r.reports.length) return;
+  if (r.ok && opts.pet) r.reports = r.reports.filter((rc) => rc.pet === opts.pet);
+  if (!r.ok || !r.reports.length) return false;
   const token = await accessToken();
   const fmt = new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   // Skin and coat assessments (SH-16) get their own heading and look, above the visit summaries.
   const CA = window.CrzyAssess;
-  const assessments = CA ? r.reports.filter((rc) => CA.isAssessment(rc.checks)) : [];
-  const summaries = r.reports.filter((rc) => assessments.indexOf(rc) === -1);
+  let assessments = CA ? r.reports.filter((rc) => CA.isAssessment(rc.checks)) : [];
+  let summaries = r.reports.filter((rc) => assessments.indexOf(rc) === -1);
+  if (opts.only === "assessments") summaries = [];
+  if (opts.only === "summaries") assessments = [];
+  if (!assessments.length && !summaries.length) return false;
   if (assessments.length) list.append(bookEl("h3", "section-title", assessments.length === 1 ? "Skin and coat assessment" : "Skin and coat assessments"));
   assessments.forEach(function (rc, i) {
     const card = document.createElement("details");
@@ -3052,7 +3337,7 @@ async function showReportCards(list) {
     card.append(row, prMsg);
     list.append(card);
   });
-  if (!summaries.length) return;
+  if (!summaries.length) return true;
   list.append(bookEl("h3", "section-title", "Visit summaries"));
   summaries.forEach(function (rc, i) {
     const card = document.createElement("details");
@@ -3086,6 +3371,7 @@ async function showReportCards(list) {
     card.append(learn);
     list.append(card);
   });
+  return true;
 }
 
 // ---------------- New client → first booking ----------------

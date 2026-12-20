@@ -1501,3 +1501,11 @@ body.accountant .page { bottom: 0; }
 .sp-box textarea, .sp-box input[type=date], .sp-box input[type=time] { font: inherit; width: 100%; max-width: 320px; box-sizing: border-box; }
 .sp-dates { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .sp-dates:empty { display: none; }
+
+/* From the client's profile (pet profiles, Dec 20) on the visit page. */
+.from-profile { border: 1.5px solid var(--black, #000); border-radius: 12px; padding: 10px 12px; margin: 6px 0 10px; background: #fff; }
+.from-profile p { margin: 6px 0 0; }
+.fp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.fp-chip { font: 500 0.8rem "Fredoka", sans-serif; border: 1.5px solid #000; border-radius: 999px; padding: 2px 9px; }
+.fp-remember { border: 2px solid #d60613; border-radius: 10px; padding: 8px 10px; margin-top: 8px; }
+.fp-remember p { margin: 2px 0 0; }

@@ -1950,6 +1950,18 @@ async function awaySection(a, section) {
       pick('Travel after', after, (m) => { after = m; })),
     saved);
 }
+// "From the client's profile" (pet profiles, Dec 20): what the family wrote on their pet page. Clients see this; staff-only notes stay below.
+const GENTLE_NAMES = { ears: 'ears', face: 'face', tail: 'tail', back: 'back', tummy: 'tummy', hips: 'hips', front_paws: 'front paws', back_paws: 'back paws' };
+function fromProfile(p) {
+  const traits = p.traits || [], spots = p.gentle_spots || [];
+  if (!p.remember && !p.relax && !traits.length && !spots.length) return null;
+  return el('div', { class: 'from-profile' },
+    el('div', { class: 'mini-label' }, "From the client's profile"),
+    traits.length ? el('div', { class: 'fp-chips' }, ...traits.map((t) => el('span', { class: 'fp-chip' }, t))) : null,
+    p.remember ? el('div', { class: 'fp-remember' }, el('strong', {}, 'Please remember'), el('p', {}, p.remember)) : null,
+    spots.length ? el('p', {}, el('strong', {}, 'Gentle with: '), spots.map((k) => GENTLE_NAMES[k] || k).join(', ')) : null,
+    p.relax ? el('p', {}, el('strong', {}, 'Helps them relax: '), p.relax) : null);
+}
 async function openDetail(id) {
   document.querySelectorAll('.sheet-back').forEach((b) => b.remove());   // the visit sheet hands over to the full page
   const box = $('detail');
@@ -1961,7 +1973,7 @@ async function openDetail(id) {
              visit_help ( staff_id, started_at, ended_at ),
              clients ( id, first_name, last_name, phone, email, address, alternate_contact, text_consent, staff_notes, text_alt_name, text_alt_phone, text_alt_on, text_alt_access ),
              appointment_items ( id, description, notes, quoted_price, final_price, planned_minutes, pet_id, service_id,
-               pets ( id, name, species, breed, weight_lbs, birth_date, age_note, coat_type, estimate_hold, needs_both_groomers,
+               pets ( id, name, species, breed, weight_lbs, birth_date, age_note, coat_type, estimate_hold, needs_both_groomers, remember, relax, likes, traits, gentle_spots,
                       pet_health ( vet_clinic, vet_notes, rabies_status, rabies_expires ),
                       pet_care_notes ( kind, body, created_at ) ) ),
              appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) )`)
@@ -2061,6 +2073,7 @@ async function openDetail(id) {
     if (rcBtn) isPaidConsult(a, p).then((yes) => { if (yes) rcBtn.replaceWith(el('button', { class: 'd-btn rc-open as-open', onclick: () => openAssessment(a, p, rcSlot) }, 'Skin and coat assessment for the client')); });
     const sub = [p.breed, p.weight_lbs ? p.weight_lbs + ' lb' : null].filter(Boolean).join(' · ');
     return section(el('span', {}, p.name, sub ? el('small', {}, sub) : null),
+      fromProfile(p),
       notes.length ? el('div', { class: 'care-notes' }, ...notes.map((n) =>
         el('div', { class: 'care-note' }, el('span', {}, NOTE_NAMES[n.kind] || 'Note'), n.body.replace(/^(DaySmart checkboxes: |From DaySmart: )/, ''))))
         : el('p', { class: 'muted' }, 'No notes for ' + p.name + '.'),
