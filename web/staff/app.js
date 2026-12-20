@@ -6588,16 +6588,54 @@ $('texts-search').addEventListener('input', () => {
   }, 250);
 });
 
-// Closed today (weather / emergency): cancels every booked visit that day with no fee and texts each client.
+// Closed today (weather, emergency, a groomer off sick). Ellice, Dec 20: pets already with us must never be cancelled.
+// Staff pick whole salon or one groomer, see the day's visits, and only the ticked ones are cancelled (no fee, "closed" text).
+// Visits that already started, checked in or are ready can't be ticked; the database refuses them too.
 async function closeThisDay() {
-  const reason = prompt('Mark the salon closed on ' + day + '? Every booked appointment that day is cancelled with NO fee and each client gets a text.\n\nShort reason for the text (e.g. "snowstorm"):');
-  if (!reason || !reason.trim()) return;
-  if (!await ask('Last check: cancel ALL booked appointments on ' + day + ' (' + reason.trim() + ') and text the clients?')) return;
-  const { data, error } = await db.rpc('staff_close_day', { p_day: day, p_reason: reason.trim() });
-  if (error) { tell(error.message); return; }
-  await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {});
-  tell(data + ' appointment(s) cancelled and texted.');
-  load();
+  if (!staffList.length) staffList = (await db.from('staff').select('id, display_name').eq('active', true).order('display_name')).data || [];
+  const who = segPick([['', 'Whole salon'], ...staffList.map((s) => [s.id, s.display_name + ' only'])], '');
+  const reason = el('input', { type: 'text', maxlength: '80', placeholder: 'e.g. snowstorm' });
+  const list = el('div', { class: 'close-list' });
+  const msg = el('p', { class: 'error' });
+  const dayLabel = new Intl.DateTimeFormat('en-CA', { timeZone: TZ, weekday: 'long', month: 'long', day: 'numeric' })
+    .format(new Date(day + 'T12:00:00'));
+  let rows = [];
+  let shownFor = null;
+  const draw = async () => {
+    shownFor = who.value;
+    list.replaceChildren(el('p', { class: 'muted' }, 'Looking…'));
+    const { data, error } = await db.rpc('staff_close_day_preview', { p_day: day, p_staff: who.value || null });
+    if (error) { list.replaceChildren(el('p', { class: 'error' }, error.message)); return; }
+    rows = (data || []).map((v) => {
+      const box = el('input', { type: 'checkbox' });
+      box.checked = !!v.suggested; box.disabled = !v.can_close;
+      const why = v.in_salon ? 'already here: never cancelled' : (v.started ? 'already started' : (v.shared ? 'shared with both groomers' : ''));
+      return { v, box, node: el('label', { class: 'tick close-row' + (v.can_close ? '' : ' muted') }, box,
+        el('span', {}, timeFmt.format(new Date(v.starts_at)) + ' · ' + (v.pets || 'Visit') + ' (' + v.client + ') · ' + (v.groomers || ''),
+          why ? el('small', {}, ' · ' + why) : null)) };
+    });
+    list.replaceChildren(...(rows.length ? rows.map((r) => r.node) : [el('p', { class: 'muted' }, 'No booked visits that day. Closing just blocks the rest of the day.')]));
+  };
+  who.node.addEventListener('click', () => { if (who.value !== shownFor) draw(); });
+  const close = sheet('Close ' + dayLabel,
+    el('p', { class: 'line' }, 'Ticked visits are cancelled with no fee, never count against the family, and each family gets one "so sorry, we have to close today" text. The rest of the day is blocked so nobody books it online.'),
+    el('p', { class: 'mini-label' }, 'Who is closing'), who.node,
+    el('p', { class: 'mini-label' }, 'Short reason for the text'), reason,
+    el('p', { class: 'mini-label' }, 'Visits that day (untick any to keep)'), list, msg,
+    el('button', { class: 'primary', onclick: async () => {
+      msg.textContent = '';
+      if (!reason.value.trim()) { msg.textContent = 'Add a short reason for the text.'; return; }
+      const ids = rows.filter((r) => r.box.checked && !r.box.disabled).map((r) => r.v.id);
+      const kept = rows.filter((r) => !r.box.checked || r.box.disabled).length;
+      if (!await ask('Cancel ' + ids.length + ' visit(s) and text those families (' + reason.value.trim() + ')?' + (kept ? '\n\n' + kept + ' visit(s) stay booked.' : ''))) return;
+      const { data, error } = await db.rpc('staff_close_day', { p_day: day, p_reason: reason.value.trim(), p_staff: who.value || null, p_appointments: ids });
+      if (error) { msg.textContent = error.message; return; }
+      await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {});
+      close();
+      tell(data + ' visit(s) cancelled and texted. The rest of the day is blocked; remove that personal time on the calendar to open it again.');
+      load();
+    } }, 'Close and text'));
+  draw();
 }
 $('close-day').addEventListener('click', closeThisDay);
 
