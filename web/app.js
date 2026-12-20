@@ -1619,7 +1619,11 @@ document.getElementById("welcome-go").addEventListener("click", async function (
   } catch (e) { error.textContent = "Sorry, that didn't work. Please try again, or call us at (905) 960-2142."; error.hidden = false; }
 });
 const PREF_DAYS = [["mon", "Monday"], ["tue", "Tuesday"], ["wed", "Wednesday"], ["thu", "Thursday"], ["fri", "Friday"], ["sat", "Saturday"]];
-const PREF_WHEN = [["morning", "MORNING (9–12)"], ["midday", "MIDDAY (12–2)"], ["after2", "AFTER 2"]];
+const PREF_WHEN = [["morning", "MORNING (9–12)"], ["midday", "MIDDAY (12–3)"], ["afternoon", "AFTERNOON (3–5)"], ["evening", "EVENING (5 PM OR LATER)"]];
+// Old answers saved as "after 2" show as Afternoon + Evening (Dec 20).
+const prefWhenNow = (list) => (list || []).flatMap((w) => (w === "after2" ? ["afternoon", "evening"] : [w]));
+const radioPick = (name, value) => document.querySelectorAll("input[name=" + name + "]").forEach((r) => { r.checked = value != null && r.value === String(value); });
+const radioGet = (name) => (document.querySelector("input[name=" + name + "]:checked") || {}).value;
 function prefChip(type, name, value, text, checked) {
   const label = bookEl("label", "chip"); const input = document.createElement("input");
   input.type = type; input.name = name; input.value = value; input.checked = Boolean(checked);
@@ -1634,6 +1638,10 @@ function drawPrefsQuick() {
     b.setAttribute("aria-pressed", on ? "true" : "false");
   });
   document.getElementById("prefs-anytime-note").hidden = !prefsQuick.time;
+  // Evening picked (or a late earliest time): say that evenings are nail trims and quick visits.
+  const late = (document.getElementById("prefs-earliest").value || "") >= "15:00"
+    || Array.from(document.querySelectorAll("#prefs-days input[value=evening]:checked")).some((x) => x.closest(".chip-row") && !x.closest(".chip-row").hidden);
+  document.getElementById("prefs-evening-note").hidden = !late;
   document.querySelectorAll("#prefs-days .prefs-day").forEach(function (wrap) {
     const cb = wrap.querySelector("input[name=prefs-day]");
     wrap.querySelector(".chip-row").hidden = !cb.checked || prefsQuick.time;
@@ -1641,7 +1649,7 @@ function drawPrefsQuick() {
 }
 function showPrefs() {
   const n = returning.needs, p = n.prefs || {};
-  const had = {}; (p.days || []).forEach((d) => { had[d.day] = d.when || []; });
+  const had = {}; (p.days || []).forEach((d) => { had[d.day] = prefWhenNow(d.when); });
   const box = document.getElementById("prefs-days");
   box.replaceChildren(...PREF_DAYS.map(([day, label]) => {
     const wrap = bookEl("div", "prefs-day");
@@ -1659,7 +1667,9 @@ function showPrefs() {
   // Saved before as every weekday / every time? Show the switches on.
   const days = p.days || [];
   prefsQuick.day = ["mon", "tue", "wed", "thu", "fri"].every((d) => d in had);
-  prefsQuick.time = days.length > 0 && days.every((d) => PREF_WHEN.every(([w]) => (d.when || []).indexOf(w) !== -1));
+  prefsQuick.time = days.length > 0 && days.every((d) => PREF_WHEN.every(([w]) => prefWhenNow(d.when).indexOf(w) !== -1));
+  document.getElementById("prefs-earliest").value = (p.earliest_time || "").slice(0, 5);
+  radioPick("prefs-firm", p.firm); radioPick("prefs-spacing", p.spacing); radioPick("prefs-holiday", p.holiday);
   document.querySelectorAll("input[name=prefs-often]").forEach((r) => { r.checked = r.value === p.how_often; });
   const cats = (n.pet_names || []).filter((pet) => pet.species === "cat");
   const alt = document.getElementById("prefs-alternate");
@@ -1689,6 +1699,8 @@ document.getElementById("prefs-quick").addEventListener("click", function (event
   drawPrefsQuick();
 });
 document.getElementById("prefs-earlier").addEventListener("change", drawPrefsQuick);
+document.getElementById("prefs-earliest").addEventListener("change", drawPrefsQuick);
+document.getElementById("prefs-days").addEventListener("change", drawPrefsQuick);
 document.getElementById("prefs-form").addEventListener("submit", async function (event) {
   event.preventDefault();
   const error = document.getElementById("prefs-error");
@@ -1703,6 +1715,8 @@ document.getElementById("prefs-form").addEventListener("submit", async function 
   try {
     const result = await callSystem("site_onboard", { p: { code: LINK_CODE, kind: "prefs", days: days, howOften: often,
       sameGroomer: true, earlierOk: document.getElementById("prefs-earlier").checked,
+      earliestTime: document.getElementById("prefs-earliest").value || "",
+      firm: radioGet("prefs-firm") ?? null, spacing: radioGet("prefs-spacing") ?? null, holiday: radioGet("prefs-holiday") ?? null,
       alternate: Array.from(document.querySelectorAll("input[name=prefs-alt]:checked")).map((c) => c.value),
       notes: document.getElementById("prefs-notes").value.trim() } }, 20000);
     if (!result.ok) { error.textContent = "Please check your answers and try again."; error.hidden = false; return; }

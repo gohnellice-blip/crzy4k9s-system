@@ -6021,7 +6021,7 @@ function scheduleProfileSection(c) {
   (async () => {
     const [{ data: prof, error }, { data: pref }, sug] = await Promise.all([
       db.from('schedule_profiles').select('*').eq('client_id', c.id).maybeSingle(),
-      db.from('client_preferences').select('days, how_often, notes').eq('client_id', c.id).maybeSingle(),
+      db.from('client_preferences').select('days, how_often, notes, earliest_time, firm, spacing, holiday').eq('client_id', c.id).maybeSingle(),
       db.rpc('staff_schedule_suggest', { p_client: c.id })]);
     if (error) { box.replaceChildren(el('p', { class: 'error' }, error.message)); return; }
     const f = {
@@ -6059,6 +6059,10 @@ function scheduleProfileSection(c) {
       const theirs = pref ? el('p', { class: 'muted' }, 'Their own answers at sign-up: '
         + ((pref.days || []).map((d) => (SP_DAY_WORD[d.day] || d.day) + (d.when?.length ? ' ' + d.when.map((w) => ({ after2: 'after 2' })[w] || w).join('/') : '')).join(', ') || 'any day')
         + (pref.how_often ? ' · ' + (pref.how_often === 'help' ? 'help me choose' : 'every ' + pref.how_often + ' weeks') : '')
+        + (pref.earliest_time ? ' · not before ' + spTime(pref.earliest_time.slice(0, 5)) : '')
+        + (pref.firm === true ? ' · only these times' : pref.firm === false ? ' · flexible' : '')
+        + (pref.spacing ? ' · ' + (pref.spacing === 'exact' ? 'keep spacing exact' : 'a week either way is fine') : '')
+        + (pref.holiday ? ' · if closed: ' + ({ same_week: 'another day that week', next_week: 'same day and time the week after', either: 'either' })[pref.holiday] : '')
         + (pref.notes ? ' · "' + pref.notes + '"' : '')) : null;
       const usual = el('input', { type: 'time', step: 900, value: f.usual });
       usual.addEventListener('change', () => { f.usual = usual.value; });
