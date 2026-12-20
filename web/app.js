@@ -136,7 +136,9 @@ function arrivingLines(pet) {
   return [
     "Arriving: our door stays locked, even during business hours, so please ring the bell when you drop off and when you pick up.",
     "Pick-up: we'll text you as soon as " + (pet || "your pet") + " is ready to go home. Please plan to come within the hour after that text, so " + (pet || "your pet") + " isn't left waiting for you.",
-    "What to bring: just treats, if you like. We have toys, blankets and beds here."
+    "What to bring: just treats, if you like. We have toys, blankets and beds here.",
+    // Ellice, Dec 20 (her "YES"): staff never give medication.
+    "Medication: we don't give medication. Please give any medication before your visit."
   ];
 }
 function arrivingBox(pet) {
@@ -2877,6 +2879,8 @@ async function showProfile() {
   box.append(field("New emergency contact's phone", phoneInput("pf-emergency-phone", false)));
   const textsCard = document.createElement("div"); textsCard.className = "texts-card";
   box.append(textsCard); drawTextsCard(textsCard);
+  const photoCard = document.createElement("div"); photoCard.className = "texts-card";
+  box.append(photoCard); drawPhotoCard(photoCard);
   }
   { const box = petsBox;
   if (!profile.pets.length) box.append(bookEl("p", "text-block", "No pets on file yet. Add one when you book."));
@@ -6602,6 +6606,22 @@ function offersAnswer(box) {
 /* ---------------- Text reminders (Me tab) ---------------- */
 // On by default. Switching them off needs a tick: no reminders means the client keeps track,
 // and the cancellation policy still applies.
+// Photos (Ellice, Dec 20, "sure keep list of who says yes"): an optional yes, never ticked for them, untick any time.
+async function drawPhotoCard(card) {
+  let r; try { r = await callSystem("site_photo_ok", { p: { code: LINK_CODE } }, 15000); } catch (e) { r = { ok: false }; }
+  if (!r.ok) { card.replaceChildren(); return; }
+  const lab = document.createElement("label"); lab.className = "check";
+  const tick = document.createElement("input"); tick.type = "checkbox"; tick.checked = !!r.on;
+  lab.append(tick, document.createTextNode(" You can share photos of my pet on your website and social media."));
+  const err = bookEl("p", "status error", "Sorry, that didn't save. Please try again."); err.hidden = true;
+  tick.addEventListener("change", async function () {
+    tick.disabled = true; err.hidden = true;
+    let s; try { s = await callSystem("site_photo_ok", { p: { code: LINK_CODE, on: tick.checked } }, 15000); } catch (e) { s = { ok: false }; }
+    tick.disabled = false;
+    if (!s.ok) { tick.checked = !tick.checked; err.hidden = false; }
+  });
+  card.replaceChildren(bookEl("h3", "section-title", "Photos"), lab, bookEl("p", "hint", "Optional. You can change this any time."), err);
+}
 async function drawTextsCard(card) {
   card.replaceChildren(bookEl("p", "status", "Loading…"));
   let t;  // reassigned when the second number changes
