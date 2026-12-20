@@ -1,21 +1,21 @@
--- Care Within Reach: confirm by 48 hours, and the family is always told (Ellice, Dec 19 evening: "they dont cancel
+-- Care Within Reach: confirm before the visit, and the family is always told (Ellice, Dec 19 evening: "they dont cancel
 -- or confirm at 48 hrs? send text saying they missed, theyre bottom of schedule ... no changes should happen without
 -- relative client(s) being made aware").
 --
 -- Plain English:
 --   * A program visit counts as confirmed when they reply C (the usual "Confirmed" reply), when they took it by
---     replying YES to an offer, when it was booked less than 48 hours ahead, or when staff tap "Confirmed by phone".
---   * 60 hours before an unconfirmed program visit, a text asks them to reply C by the 48-hour mark.
---   * At 48 hours with no answer, the visit is released: it counts as a missed visit, the spot can go to the next
---     pet (automatic offers, when on), and they get a text saying so, with what it means for them and a line asking
---     them to tell us if an emergency or something out of their control got in the way.
---   * Any missed visit (no-show, or a cancel or move with under 48 hours' notice) now gets a text too.
---   * A place that ends after a second miss gets a text saying so (and that the visits booked ahead were cancelled).
---     A place staff end for another reason still gives staff a to-do to phone the family.
---   * Forgive takes a reason (kept on file) and puts a waiting pet back where it was on the list.
---   * Releasing at 48 hours acts on client visits, so it has its own switch, OFF until the system goes live
---     (her standing rule, Dec 19). The texts go out only when texting is live, like every other text.
--- Wording of the four new texts: awaiting her OK. Nothing here changes a price or a fee. Safe to run twice.
+--     replying YES to an offer, when it was booked less than the confirm time ahead, or when staff tap "Confirmed by phone".
+--   * nudge_hours (60) before an unconfirmed program visit, one text asks them to reply C by the confirm time.
+--   * At confirm_hours (48) with no answer, the visit is released: it counts as a missed visit, the spot can go to the
+--     next pet (automatic offers, when on), and the miss text says so. Both times are settings, so her final choice
+--     is a settings change. This part has its own switch (confirm_release), OFF until the system goes live.
+--   * Every missed visit (no-show, cancel or move with under 48 hours' notice, or released) now gets her approved
+--     miss text (B2, Dec 20). A second miss ends the place and the text lists the visits being cancelled (B3);
+--     those visits are held 2 days so a Forgive can still save them, then cancelled quietly.
+--   * A place staff end for another reason: visits cancelled now, quietly, with a to-do to phone the family.
+--   * Forgive takes a reason (kept on file), puts a waiting pet back where it was on the list, and reopens a place
+--     that ended on misses (as it was, inside the 2-day hold).
+-- Texts go out only when texting is live, like every other text. Nothing here changes a price or a fee. Safe to run twice.
 
 -- 1. Columns and settings
 alter table public.care_visits add column if not exists confirmed_at timestamptz;
@@ -23,6 +23,9 @@ alter table public.care_visits add column if not exists confirmed_by uuid refere
 alter table public.care_visits add column if not exists nudged_at timestamptz;
 alter table public.care_visits add column if not exists released_at timestamptz;
 alter table public.care_members add column if not exists listed_before_miss timestamptz;
+-- A place that ends on misses keeps its booked visits for 2 days, so a Forgive can still save them.
+alter table public.care_members add column if not exists hold_until timestamptz;
+alter table public.care_members add column if not exists status_before_end text;
 
 create table if not exists public.care_forgives (
   id uuid primary key default gen_random_uuid(),
@@ -43,39 +46,46 @@ update public.app_settings set value = value
   || case when value ? 'nudge_hours' then '{}'::jsonb else '{"nudge_hours": 60}'::jsonb end
  where key = 'care_program';
 
--- 2. The four texts (added only if missing). {message} is filled in by the system.
+-- 2. Two texts (added only if missing). {message} is filled in by the system. The miss text is her approved
+--    wording (B2/B3, Dec 20): "We missed {pet} today. This counts as a missed visit, so {pet} moves to the bottom
+--    of the Care Within Reach list." / "...place in the program has ended, and these visits are cancelled: {dates}."
+--    plus "If an emergency or something outside your control got in the way, reply and tell us what happened and
+--    we'll take a look." The nudge is awaiting her OK.
 update public.app_settings set value = value
   || case when value ? 'care_confirm_nudge' then '{}'::jsonb else jsonb_build_object('care_confirm_nudge',
        'Hi {first}! Please reply C by {message}to confirm {pets}''s Care Within Reach visit on {day} at {time}. If we don''t hear back by then, the spot goes to the next pet waiting and it counts as a missed visit. Can''t make it? Reply and let us know. - Crzy4k9s & Cats 2') end
-  || case when value ? 'care_released' then '{}'::jsonb else jsonb_build_object('care_released',
-       'Hi {first}, we didn''t hear back to confirm {pets}''s Care Within Reach visit on {day} at {time}, so the spot has gone to the next pet waiting and it counts as a missed visit. {message}If an emergency or something out of your control got in the way, reply and tell us what happened and we''ll look at it. - Crzy4k9s & Cats 2') end
   || case when value ? 'care_missed' then '{}'::jsonb else jsonb_build_object('care_missed',
-       'Hi {first}, {pets}''s Care Within Reach visit on {day} counts as a missed visit. {message}If an emergency or something out of your control got in the way, reply and tell us what happened and we''ll look at it. - Crzy4k9s & Cats 2') end
-  || case when value ? 'care_place_ended' then '{}'::jsonb else jsonb_build_object('care_place_ended',
-       'Hi {first}, {message}If an emergency or something out of your control got in the way, reply and tell us what happened. Thank you for being part of Care Within Reach. - Crzy4k9s & Cats 2') end
+       'Hi {first}! {message}If an emergency or something outside your control got in the way, reply and tell us what happened and we''ll take a look. - Crzy4k9s & Cats 2') end
  where key = 'text_templates';
 
--- 3. Counting a miss, in one place. Returns the line for the text about what it means.
-create or replace function private.care_apply_miss(p_member uuid)
-returns text language plpgsql security definer set search_path = '' as $$
-declare m public.care_members; lim int := coalesce((private.care_settings() ->> 'miss_limit')::int, 2); pet_name text;
+-- 3. Counting a miss, in one place, with the text to the family. p_opening says what happened.
+drop function if exists private.care_apply_miss(uuid);
+create or replace function private.care_apply_miss(p_member uuid, p_opening text, p_appt uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare m public.care_members; lim int := coalesce((private.care_settings() ->> 'miss_limit')::int, 2); pet_name text; dates text; said text;
 begin
   select * into m from public.care_members where id = p_member for update;
-  if m.id is null or m.status in ('ended', 'declined') then return null; end if;
+  if m.id is null or m.status in ('ended', 'declined') then return; end if;
   select name into pet_name from public.pets where id = m.pet_id;
   if m.misses + 1 >= lim then
     update public.care_members set misses = misses + 1, status = 'ended', ended_reason = 'Missed ' || (m.misses + 1) || ' visits',
            ended_at = now(), updated_at = now() where id = m.id;
-    return '';   -- the "place ended" text follows
+    select string_agg(trim(to_char(a.starts_at at time zone 'America/Toronto', 'Mon FMDD')), ', ' order by a.starts_at) into dates
+      from public.care_visits v join public.appointments a on a.id = v.appointment_id
+     where v.member_id = m.id and v.kind = 'maintenance' and a.status = 'booked' and a.starts_at > now();
+    said := p_opening || ' This counts as a second missed visit, so ' || pet_name || '''s place in the program has ended'
+            || case when dates is not null then ', and these visits are cancelled: ' || dates || '.' else '.' end;
+  else
+    update public.care_members set misses = misses + 1, listed_before_miss = coalesce(listed_before_miss, listed_at),
+           listed_at = case when status = 'ongoing' then listed_at else now() end, updated_at = now() where id = m.id;
+    said := p_opening || ' This counts as a missed visit, so '
+            || case when m.status = 'ongoing' then 'one more missed visit would end ' || pet_name || '''s place in the program.'
+                    else pet_name || ' moves to the bottom of the Care Within Reach list.' end;
   end if;
-  update public.care_members set misses = misses + 1, listed_before_miss = coalesce(listed_before_miss, listed_at),
-         listed_at = case when status = 'ongoing' then listed_at else now() end, updated_at = now() where id = m.id;
-  return case when m.status = 'ongoing'
-              then 'One more missed visit would end ' || pet_name || '''s place in the program. '
-              else pet_name || ' has moved to the bottom of the waiting list. ' end;
+  perform private.queue_text('care_missed', p_appt, m.client_id, now(), said);
 end;
 $$;
-revoke all on function private.care_apply_miss(uuid) from public, anon, authenticated;
+revoke all on function private.care_apply_miss(uuid, text, uuid) from public, anon, authenticated;
 
 -- 4. Missed visits count by themselves (same rules as 20261219020000), now with a text to the family.
 create or replace function private.care_on_change()
@@ -99,10 +109,12 @@ begin
   if new.salon_asked or new.source = 'daysmart' then return new; end if;
   if (new.kind = 'no_show' or (new.kind in ('cancelled', 'moved') and coalesce(new.notice_hours, 999) < 48)) and not v.miss_counted then
     update public.care_visits set miss_counted = true where appointment_id = v.appointment_id;
-    said := private.care_apply_miss(m.id);
-    if said <> '' then   -- '' = the place ended, and that text says it
-      perform private.queue_text('care_missed', v.appointment_id, m.client_id, now(), said);
-    end if;
+    select p.name into said from public.pets p where p.id = m.pet_id;
+    perform private.care_apply_miss(m.id,
+      case when new.kind = 'no_show' then 'We missed ' || said || ' today.'
+           else said || '''s Care Within Reach visit on ' || trim(to_char(coalesce(new.old_starts_at, (select a.starts_at from public.appointments a where a.id = new.appointment_id)) at time zone 'America/Toronto', 'FMDay, Mon FMDD'))
+                || ' was ' || case when new.kind = 'moved' then 'moved' else 'cancelled' end || ' with less than 48 hours'' notice.' end,
+      v.appointment_id);
   end if;
   if new.kind = 'cancelled' and coalesce(new.notice_hours, 999) < 48 then
     begin
@@ -149,7 +161,13 @@ returns int language plpgsql security definer set search_path = '' as $$
 declare s jsonb := private.care_settings(); hrs numeric; nudge numeric; r record; n int := 0; said text;
         old_nt text; by_loc timestamp; today date := (now() at time zone 'America/Toronto')::date;
 begin
-  if not coalesce((s ->> 'confirm_release')::boolean, false) then return 0; end if;
+  -- Places that ended on misses: after the 2-day hold, cancel the visits booked ahead (the family was already told).
+  for r in select id from public.care_members where status = 'ended' and hold_until is not null and hold_until <= now() for update skip locked loop
+    perform private.care_cancel_ahead(r.id);
+    update public.care_members set hold_until = null where id = r.id;
+    n := n + 1;
+  end loop;
+  if not coalesce((s ->> 'confirm_release')::boolean, false) then return n; end if;
   hrs := coalesce((s ->> 'confirm_hours')::numeric, 48);
   nudge := coalesce((s ->> 'nudge_hours')::numeric, 60);
   for r in
@@ -179,10 +197,10 @@ begin
       update public.appointments set status = 'cancelled', cancelled_at = now(),
              cancel_reason = 'Care Within Reach: not confirmed by ' || hrs || ' hours' where id = r.appointment_id;
       perform set_config('app.no_texts', old_nt, true);
-      said := private.care_apply_miss(r.member_id);
-      if said is null or said <> '' then
-        perform private.queue_text('care_released', r.appointment_id, r.client_id, now(), coalesce(said, ''));
-      end if;
+      perform private.care_apply_miss(r.member_id,
+        'We didn''t hear back to confirm ' || (select p.name from public.care_members cm join public.pets p on p.id = cm.pet_id where cm.id = r.member_id)
+        || '''s Care Within Reach visit on ' || trim(to_char(r.starts_at at time zone 'America/Toronto', 'FMDay, Mon FMDD'))
+        || ', so the spot has gone to the next pet waiting.', r.appointment_id);
       if r.kind <> 'maintenance' then
         begin perform private.care_offer_next(r.appointment_id); exception when others then null; end;
       end if;
@@ -200,15 +218,17 @@ do $$ begin
   end if;
 end $$;
 
--- 7. A place that ends: same as 20261219084000, plus a text when it ended after a second miss.
-create or replace function private.care_on_end()
-returns trigger language plpgsql security definer set search_path = '' as $$
-declare old_nt text := coalesce(current_setting('app.no_texts', true), ''); n int := 0; r record; pet_name text; who text;
+-- 7. A place that ends. Ended on misses: the family was just texted the dates, and the visits are held 2 days so a
+--    Forgive can save them, then cancelled quietly. Ended by staff for another reason: cancelled now, quietly, and
+--    staff get a to-do to phone the family (same as 20261219084000).
+create or replace function private.care_cancel_ahead(p_member uuid)
+returns int language plpgsql security definer set search_path = '' as $$
+declare old_nt text := coalesce(current_setting('app.no_texts', true), ''); n int := 0; r record; pet_name text; who text; m public.care_members;
 begin
-  if new.status not in ('ended', 'declined') or old.status in ('ended', 'declined') then return new; end if;
+  select * into m from public.care_members where id = p_member;
   perform set_config('app.no_texts', 'on', true);
   for r in select a.id from public.care_visits v join public.appointments a on a.id = v.appointment_id
-            where v.member_id = new.id and v.kind = 'maintenance' and a.status = 'booked' and a.starts_at > now()
+            where v.member_id = p_member and v.kind = 'maintenance' and a.status = 'booked' and a.starts_at > now()
             for update of a loop
     update public.care_visits set miss_counted = true where appointment_id = r.id;
     update public.appointments set status = 'cancelled', cancelled_at = now(),
@@ -218,21 +238,28 @@ begin
     n := n + 1;
   end loop;
   perform set_config('app.no_texts', old_nt, true);
-  select p.name, btrim(c.first_name || ' ' || coalesce(c.last_name, '')) into pet_name, who
-    from public.pets p join public.clients c on c.id = p.client_id where p.id = new.pet_id;
-  if new.status = 'ended' and coalesce(new.ended_reason, '') like 'Missed %' then
-    perform private.queue_text('care_place_ended', null, new.client_id, now(),
-      pet_name || '''s place in Care Within Reach has ended after a second missed visit'
-      || case when exists (select 1 from public.care_visits v where v.member_id = new.id and v.released_at > now() - interval '1 minute')
-              then ', because the last visit wasn''t confirmed 48 hours ahead' else '' end
-      || case when n > 0 then ', and the monthly visits booked ahead have been cancelled.' else '.' end);
-  end if;
   if n > 0 then
+    select p.name, btrim(c.first_name || ' ' || coalesce(c.last_name, '')) into pet_name, who
+      from public.pets p join public.clients c on c.id = p.client_id where p.id = m.pet_id;
     insert into public.tasks (title, every_days, priority, notes, active)
     values (left('Phone ' || who || ' about ' || pet_name || '''s Care Within Reach place ending', 200), null, 'high',
             left(n || ' booked program visit' || case when n = 1 then ' was' else 's were' end
-                 || ' cancelled. Reason: ' || coalesce(new.ended_reason, 'ended')
-                 || case when coalesce(new.ended_reason, '') like 'Missed %' then ' (they were texted).' else ' (no text was sent).' end, 500), true);
+                 || ' cancelled. Reason: ' || coalesce(m.ended_reason, 'ended')
+                 || case when coalesce(m.ended_reason, '') like 'Missed %' then ' (they were texted the dates).' else ' (no text was sent).' end, 500), true);
+  end if;
+  return n;
+end;
+$$;
+revoke all on function private.care_cancel_ahead(uuid) from public, anon, authenticated;
+
+create or replace function private.care_on_end()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  if new.status not in ('ended', 'declined') or old.status in ('ended', 'declined') then return new; end if;
+  if new.status = 'ended' and coalesce(new.ended_reason, '') like 'Missed %' then
+    update public.care_members set hold_until = now() + interval '2 days', status_before_end = old.status where id = new.id;
+  else
+    perform private.care_cancel_ahead(new.id);
   end if;
   return new;
 end;
@@ -276,8 +303,10 @@ begin
     update public.care_members set misses = greatest(misses - 1, 0),
            listed_at = case when misses <= 1 and listed_before_miss is not null then listed_before_miss else listed_at end,
            listed_before_miss = case when misses <= 1 then null else listed_before_miss end,
-           -- a place that ended on misses opens again on the waiting list (same as "Restore" on a visit)
-           status = case when status = 'ended' and ended_reason like 'Missed %' then 'waiting' else status end,
+           -- a place that ended on misses opens again: as it was if still inside the 2-day hold, else on the waiting list
+           status = case when status = 'ended' and ended_reason like 'Missed %'
+                         then case when hold_until > now() then coalesce(status_before_end, 'waiting') else 'waiting' end else status end,
+           hold_until = case when status = 'ended' and ended_reason like 'Missed %' then null else hold_until end,
            ended_reason = case when status = 'ended' and ended_reason like 'Missed %' then null else ended_reason end,
            ended_at = case when status = 'ended' and ended_reason like 'Missed %' then null else ended_at end,
            updated_at = now() where id = m.id;

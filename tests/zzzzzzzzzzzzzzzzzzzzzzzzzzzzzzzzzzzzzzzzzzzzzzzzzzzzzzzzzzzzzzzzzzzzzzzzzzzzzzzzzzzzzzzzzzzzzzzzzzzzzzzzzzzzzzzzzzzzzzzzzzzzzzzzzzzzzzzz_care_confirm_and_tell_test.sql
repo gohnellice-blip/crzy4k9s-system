@@ -81,8 +81,8 @@ select pg_temp.check('CT5: not confirmed by 48 hours: the visit is released and 
   and (select released_at is not null and miss_counted from public.care_visits where appointment_id = '30000000-0000-0000-0000-0000000c0a03')
   and (select misses = 1 and status = 'ongoing' from public.care_members where id = (select id from ict where k = 'm')));
 select pg_temp.check('CT6: the family is texted why, what it means and how to tell us about an emergency, with no second "cancelled" text',
-  exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000c0a03' and template = 'care_released'
-           and body like 'Hi Confirm, we didn''t hear back to confirm TEST Purr''s Care Within Reach visit on %counts as a missed visit. One more missed visit would end TEST Purr''s place in the program. If an emergency%')
+  exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000c0a03' and template = 'care_missed'
+           and body like 'Hi Confirm! We didn''t hear back to confirm TEST Purr''s Care Within Reach visit on %, so the spot has gone to the next pet waiting. This counts as a missed visit, so one more missed visit would end TEST Purr''s place in the program. If an emergency or something outside your control got in the way, reply and tell us what happened and we''ll take a look. - Crzy4k9s & Cats 2')
   and not exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000c0a03' and template = 'cancelled'));
 select pg_temp.visit('30000000-0000-0000-0000-0000000c0a04', 'm', '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001', 30, 'maintenance', interval '1 hour');
 select pg_temp.check('CT7: a visit booked less than 48 hours ahead counts as confirmed',
@@ -104,23 +104,35 @@ update public.appointments set status = 'no_show' where id = '30000000-0000-0000
 reset role;
 select pg_temp.check('CT9: a no-show texts the family that it counts, and what one more miss would mean',
   exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000c0a04' and template = 'care_missed'
-           and body like 'Hi Confirm, TEST Purr''s Care Within Reach visit on % counts as a missed visit. One more missed visit would end%If an emergency%'));
+           and body like 'Hi Confirm! We missed TEST Purr today. This counts as a missed visit, so one more missed visit would end TEST Purr''s place in the program. If an emergency%'));
 select pg_temp.visit('30000000-0000-0000-0000-0000000c0a05', 'm', '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001', 40, 'maintenance');
 select pg_temp.visit('30000000-0000-0000-0000-0000000c0a06', 'm', '10000000-0000-0000-0000-0000000c0001', '20000000-0000-0000-0000-0000000c0001', 24 * 28, 'maintenance');
 select private.care_confirm_tick();
-select pg_temp.check('CT10: the second miss ends the place, cancels the visits booked ahead, and sends one "place ended" text',
-  (select status = 'ended' and misses = 2 from public.care_members where id = (select id from ict where k = 'm'))
-  and (select status = 'cancelled' from public.appointments where id = '30000000-0000-0000-0000-0000000c0a06')
-  and (select count(*) from public.messages where client_id = '10000000-0000-0000-0000-0000000c0001' and template = 'care_place_ended'
-         and body like 'Hi Confirm, TEST Purr''s place in Care Within Reach has ended after a second missed visit, because the last visit wasn''t confirmed 48 hours ahead, and the monthly visits booked ahead have been cancelled. If an emergency%') = 1
+select pg_temp.check('CT10: the second miss ends the place with one text that lists the visits being cancelled; they are held 2 days',
+  (select status = 'ended' and misses = 2 and hold_until > now() + interval '47 hours' and status_before_end = 'ongoing' from public.care_members where id = (select id from ict where k = 'm'))
+  and (select status = 'booked' from public.appointments where id = '30000000-0000-0000-0000-0000000c0a06')
+  and (select count(*) from public.messages where client_id = '10000000-0000-0000-0000-0000000c0001' and template = 'care_missed'
+         and appointment_id = '30000000-0000-0000-0000-0000000c0a05'
+         and body like 'Hi Confirm! We didn''t hear back to confirm TEST Purr''s % This counts as a second missed visit, so TEST Purr''s place in the program has ended, and these visits are cancelled: %' || trim(to_char((now() + interval '28 days') at time zone 'America/Toronto', 'Mon FMDD')) || '. If an emergency%') = 1
   and not exists (select 1 from public.messages where appointment_id in ('30000000-0000-0000-0000-0000000c0a05', '30000000-0000-0000-0000-0000000c0a06')
-                   and template in ('care_released', 'cancelled'))
-  and exists (select 1 from public.tasks where title like 'Phone TEST Confirm%' and notes like '%(they were texted).'));
+                   and template = 'cancelled'));
 set role authenticated;
 select public.staff_care_action((select id from ict where k = 'm'), 'forgive', 'TEST family emergency');
 reset role;
-select pg_temp.check('CT11: Forgive on a place that ended on misses opens it again on the waiting list',
-  (select status = 'waiting' and misses = 1 and ended_reason is null from public.care_members where id = (select id from ict where k = 'm')));
+select pg_temp.check('CT11: Forgive inside the 2 days puts the place back as it was, with its visits still booked',
+  (select status = 'ongoing' and misses = 1 and ended_reason is null and hold_until is null from public.care_members where id = (select id from ict where k = 'm'))
+  and (select status = 'booked' from public.appointments where id = '30000000-0000-0000-0000-0000000c0a06'));
+-- Another miss ends it again; this time nobody forgives, and after 2 days the visits are cancelled quietly.
+set role authenticated;
+update public.appointments set status = 'no_show' where id = '30000000-0000-0000-0000-0000000c0a02';
+reset role;
+update public.care_members set hold_until = now() - interval '1 minute' where id = (select id from ict where k = 'm');
+select private.care_confirm_tick();
+select pg_temp.check('CT11b: after the 2 days, the visits booked ahead are cancelled with no more texts, and staff get a to-do',
+  (select status = 'cancelled' from public.appointments where id = '30000000-0000-0000-0000-0000000c0a06')
+  and (select status = 'ended' and hold_until is null from public.care_members where id = (select id from ict where k = 'm'))
+  and not exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000c0a06' and status <> 'cancelled')
+  and exists (select 1 from public.tasks where title like 'Phone TEST Confirm%' and notes like '%(they were texted the dates).'));
 
 -- A waiting pet's Care Day not confirmed: bottom of the list, and Forgive puts it back where it was.
 update public.care_members set listed_at = now() - interval '30 days' where id = (select id from ict where k = 'w');
@@ -128,8 +140,8 @@ select pg_temp.visit('30000000-0000-0000-0000-0000000c0b01', 'w', '10000000-0000
 select private.care_confirm_tick();
 select pg_temp.check('CT12: a waiting pet that misses goes to the bottom of the list, and the text says so',
   (select misses = 1 and listed_at > now() - interval '1 minute' from public.care_members where id = (select id from ict where k = 'w'))
-  and exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000c0b01' and template = 'care_released'
-               and body like '%TEST Mitt has moved to the bottom of the waiting list. If an emergency%'));
+  and exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000c0b01' and template = 'care_missed'
+               and body like '%This counts as a missed visit, so TEST Mitt moves to the bottom of the Care Within Reach list. If an emergency%'));
 set role authenticated;
 select public.staff_care_action((select id from ict where k = 'w'), 'forgive', 'TEST car broke down');
 reset role;
