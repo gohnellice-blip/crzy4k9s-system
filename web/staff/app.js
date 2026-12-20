@@ -1954,15 +1954,18 @@ async function awaySection(a, section) {
 // "From the client's profile" (pet profiles, Dec 20): what the family wrote on their pet page. Clients see this; staff-only notes stay below.
 function fromProfile(p) {
   const traits = p.traits || [], spots = p.gentle_spots || [], marks = p.gentle_marks || [];
-  if (!p.remember && !p.relax && !traits.length && !spots.length) return null;
+  if (!p.remember && !p.relax && !p.bio && !traits.length && !spots.length) return null;
   const CA = window.CrzyAssess;
   let map = null;
   if (marks.length) { map = el('div', { class: 'fp-map' }); map.innerHTML = CA.petOutline(p.species, marks, p.name + ': spots to be gentle with'); }
   return el('div', { class: 'from-profile' },
     el('div', { class: 'mini-label' }, "From the client's profile"),
     traits.length ? el('div', { class: 'fp-chips' }, ...traits.map((t) => el('span', { class: 'fp-chip' }, t))) : null,
+    p.bio ? el('p', { class: 'fp-bio' }, '\u201c' + p.bio + '\u201d') : null,
     p.remember ? el('div', { class: 'fp-remember' }, el('strong', {}, 'Please remember'), el('p', {}, p.remember)) : null,
-    marks.length ? el('p', {}, el('strong', {}, 'Gentle with: '), marks.map((m, i) => (i + 1) + '. ' + CA.areaName(String(m).split('|')[2]).toLowerCase()).join(', '))
+    // Each mark with what the family noticed there (round 3): "Back paw, left side: chewing or licking it · new this month".
+    marks.length ? el('div', {}, el('strong', {}, 'Gentle with:'), el('ol', { class: 'fp-marks' },
+        ...marks.map((m, i) => el('li', {}, CA.gentleLine(String(m).split('|')[2], (p.gentle_notes || [])[i])))))
       : spots.length ? el('p', {}, el('strong', {}, 'Gentle with: '), spots.map((k) => CA.areaName(k).toLowerCase()).join(', ')) : null,
     map,
     p.relax ? el('p', {}, el('strong', {}, 'Helps them relax: '), p.relax) : null);
@@ -1978,7 +1981,7 @@ async function openDetail(id) {
              visit_help ( staff_id, started_at, ended_at ),
              clients ( id, first_name, last_name, phone, email, address, alternate_contact, text_consent, staff_notes, text_alt_name, text_alt_phone, text_alt_on, text_alt_access ),
              appointment_items ( id, description, notes, quoted_price, final_price, planned_minutes, pet_id, service_id,
-               pets ( id, name, species, breed, weight_lbs, birth_date, age_note, coat_type, estimate_hold, needs_both_groomers, remember, relax, likes, traits, gentle_spots, gentle_marks,
+               pets ( id, name, species, breed, weight_lbs, birth_date, age_note, coat_type, estimate_hold, needs_both_groomers, remember, relax, likes, traits, gentle_spots, gentle_marks, gentle_notes, bio,
                       pet_health ( vet_clinic, vet_notes, rabies_status, rabies_expires ),
                       pet_care_notes ( kind, body, created_at ) ) ),
              appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) )`)

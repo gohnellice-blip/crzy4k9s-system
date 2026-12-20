@@ -102,12 +102,49 @@
     return best;
   }
   function areaName(k) { return GENTLE_NAMES[k] || k; }
+  // ---------- what the family noticed at each gentle mark (round 3, Dec 20). Observations only, never a diagnosis. ----------
+  const GENTLE_ONE = { ears: 'Ear', face: 'Face', sides: 'Side', hips: 'Hip', front_legs: 'Front leg', back_legs: 'Back leg', front_paws: 'Front paw', back_paws: 'Back paw' };
+  // Areas that come in a left and a right.
+  function gentlePaired(area) { return Object.prototype.hasOwnProperty.call(GENTLE_ONE, area); }
+  const WHY_WORDS = { no_touch: "Doesn't like it touched", sore: 'Sore or tender lately', lump: 'Lump or bump we know about', other: 'Something else',
+    chewing: 'Chewing or licking it', pulls_away: 'Pulls it away', favouring: 'Favouring it', nails_hard: 'Nail trims are hard',
+    scratching: 'Scratching or head shaking', ear_care: 'On ear care from the vet', stiff: 'Stiff getting up', old_injury: 'Old injury or surgery',
+    eyes_water: 'Eyes water', itchy: 'Itchy or red skin', ticklish: 'Ticklish' };
+  const WHY_BY_AREA = { front_paws: ['chewing', 'pulls_away', 'favouring', 'nails_hard'], back_paws: ['chewing', 'pulls_away', 'favouring', 'nails_hard'],
+    front_legs: ['favouring', 'stiff', 'old_injury'], back_legs: ['favouring', 'stiff', 'old_injury'], hips: ['stiff', 'old_injury', 'chewing'],
+    tail: ['chewing', 'old_injury'], ears: ['scratching', 'ear_care'], face: ['eyes_water', 'scratching'],
+    neck: ['itchy'], chest: ['itchy'], back: ['itchy', 'chewing'], sides: ['itchy', 'ticklish'], tummy: ['itchy', 'ticklish'] };
+  // The choices for an area: its own first, then the ones every area has.
+  function whyChoices(area) { return (WHY_BY_AREA[area] || []).concat(['no_touch', 'sore', 'lump', 'other']); }
+  function whyWord(key, area) {
+    if (key === 'favouring') return /paws$/.test(area) ? 'Favouring this paw' : /legs$/.test(area) ? 'Favouring this leg' : 'Favouring it';
+    return WHY_WORDS[key] || key;
+  }
+  const SINCE_WORDS = { 'new': 'New this month', months: 'A few months', always: 'Always been this way' };
+  function sinceWord(k) { return SINCE_WORDS[k] || ''; }
+  // "Back paw, left side" / "Ears, both sides" / "Tummy".
+  function gentlePlace(area, side) {
+    if (!gentlePaired(area) || !side) return areaName(area);
+    return side === 'both' ? areaName(area) + ', both sides' : GENTLE_ONE[area] + ', ' + side + ' side';
+  }
+  // One line: "Back paw, left side: chewing or licking it · new this month · "since the snow"".
+  function gentleLine(area, n) {
+    n = n || {};
+    const bits = [];
+    const why = (n.why || []).map(function (k) { return whyWord(k, area).toLowerCase(); }).join(', ');
+    if (sinceWord(n.since)) bits.push(sinceWord(n.since).toLowerCase());
+    if (n.note) bits.push('"' + n.note + '"');
+    return gentlePlace(area, n.side) + (why ? ': ' + why : '') + (bits.length ? ' · ' + bits.join(' · ') : '');
+  }
+  // Worth a gentle "check with your vet" line.
+  function gentleVetWorthy(n) { return !!n && (n.since === 'new' || (n.why || []).some(function (k) { return ['sore', 'lump', 'favouring'].indexOf(k) > -1; })); }
   // marks: [{ x, y }] (or 'x|y|area' strings). Numbered dots in the brand red.
-  function petOutline(species, marks, label) {
+  // sel (optional): the number (from 0) of the mark being edited, drawn larger with a black ring.
+  function petOutline(species, marks, label, sel) {
     const sh = PROFILE_SHAPES[species === 'cat' ? 'cat' : 'dog'];
     const dots = (marks || []).map(function (m, i) {
       if (typeof m === 'string') { const p = m.split('|'); m = { x: +p[0], y: +p[1] }; }
-      return '<g class="pp-mark"><circle cx="' + m.x + '" cy="' + m.y + '" r="9" fill="#d60613" stroke="#fff" stroke-width="2"/>' +
+      return '<g class="pp-mark"><circle cx="' + m.x + '" cy="' + m.y + '" r="' + (i === sel ? 12 : 9) + '" fill="#d60613" stroke="' + (i === sel ? '#111' : '#fff') + '" stroke-width="' + (i === sel ? 3 : 2) + '"/>' +
         '<text x="' + m.x + '" y="' + (m.y + 4) + '" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="system-ui, sans-serif">' + (i + 1) + '</text></g>';
     }).join('');
     return '<svg class="pp-outline-svg" viewBox="0 0 400 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + esc(label || ((species === 'cat' ? 'Cat' : 'Dog') + ' outline')) + '">' +
@@ -200,6 +237,6 @@
     (document.head || document.documentElement).appendChild(st);
   }
 
-  window.CrzyAssess = { options: options, outlineSvg: outlineSvg, petOutline: petOutline, areaAt: areaAt, areaName: areaName, parseMarks: parseMarks, packMarks: packMarks, html: html, print: print,
+  window.CrzyAssess = { options: options, outlineSvg: outlineSvg, petOutline: petOutline, areaAt: areaAt, areaName: areaName, gentlePaired: gentlePaired, whyChoices: whyChoices, whyWord: whyWord, sinceWord: sinceWord, gentlePlace: gentlePlace, gentleLine: gentleLine, gentleVetWorthy: gentleVetWorthy, parseMarks: parseMarks, packMarks: packMarks, html: html, print: print,
     css: CSS, isAssessment: isAssessment, signature: signature, NOTHING: NOTHING, TITLE: 'Skin and coat assessment' };
 })();

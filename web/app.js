@@ -2835,6 +2835,7 @@ async function showProfile() {
   // Only the open tab's boxes are on the page (so the other tab's boxes can't block saving).
   box.append(profilePart === "pets" ? petsBox : meBox);
   { const box = meBox;
+  if (profile.card) box.append(familyCard());
   const ph = phoneInput("pf-phone", true); ph.value = profile.phone; box.append(field("Phone number", ph));
   const em = makeInput("pf-email", "email", { maxlength: "200", autocomplete: "email" }, true); em.value = profile.email;
   box.append(field("Email", em, "This is also the email you sign in with."));
@@ -2862,7 +2863,86 @@ async function showProfile() {
 // Every pet gets the same look; the family picks the banner. No cat vs dog pattern (Ellice, Dec 19).
 let profilePetId = null;
 let profileTab = "about";
-const PET_BANNERS = [["spots", "Spots"], ["paws", "Paw prints"], ["plain", "Plain"]];
+// Banners (round 3, Dec 20): 12 patterns, any of them for any pet (no cat vs dog look), in the family's colour.
+const PET_BANNERS = [["spots", "Spots"], ["paws", "Paw prints"], ["beans", "Little beans"], ["bones", "Bones"], ["fish", "Fish"], ["yarn", "Yarn"],
+  ["balls", "Tennis balls"], ["hearts", "Hearts"], ["stars", "Stars"], ["peekcat", "Peek-a-boo cat"], ["peekpup", "Peek-a-boo pup"], ["plain", "Plain"]];
+// Every colour the database accepts; BANNER_OFFER is the set the screens offer (Ellice's pick).
+const BANNER_COLOURS = { red: ["Red", "#d60613"], black: ["Black", "#111111"], purple: ["Purple", "#6b2fa0"], darkred: ["Dark red", "#a8040f"],
+  plum: ["Plum", "#5b1f5e"], lavender: ["Lavender", "#8f72bf"], grey: ["Grey", "#6b6b70"], navy: ["Navy", "#1f3a68"], teal: ["Teal", "#0f766e"],
+  green: ["Green", "#2f7d32"], orange: ["Orange", "#d9640a"], gold: ["Gold", "#b8860b"], brown: ["Brown", "#7a4a24"] };
+const BANNER_OFFER = ["red", "purple", "black", "navy", "teal", "green", "orange", "gold", "brown", "grey"];
+const BANNER_PAW = '<path d="M0 4c-6 0-11 5-11 9.5 0 3.5 3 5 6 4.5 2-.3 3.4-1 5-1s3 .7 5 1c3 .5 6-1 6-4.5C11 9 6 4 0 4z"/><ellipse cx="-9.5" cy="-2" rx="3.2" ry="4.2"/><ellipse cx="-3.6" cy="-7.5" rx="3.4" ry="4.6"/><ellipse cx="3.6" cy="-7.5" rx="3.4" ry="4.6"/><ellipse cx="9.5" cy="-2" rx="3.2" ry="4.2"/>';
+const BANNER_BEAN = '<path d="M0 1c-6 0-9 4.5-9 8s3 5 9 5 9-1.5 9-5-3-8-9-8z"/><circle cx="-8" cy="-4" r="2.9"/><circle cx="-3" cy="-8.5" r="3"/><circle cx="3" cy="-8.5" r="3"/><circle cx="8" cy="-4" r="2.9"/>';
+const BANNER_BONE = '<rect x="-9" y="-2.2" width="18" height="4.4"/><circle cx="-9" cy="-2.6" r="3"/><circle cx="-9" cy="2.6" r="3"/><circle cx="9" cy="-2.6" r="3"/><circle cx="9" cy="2.6" r="3"/>';
+const BANNER_FISH = '<ellipse rx="9" ry="5"/><path d="M7 0l8-6v12z"/><circle cx="-4.5" cy="-1" r="1.4" fill="#fff"/>';
+const BANNER_HEART = '<path d="M0 3C-6-3-10 2-6 6L0 11 6 6C10 2 6-3 0 3z"/>';
+const BANNER_STAR = '<path d="M0-8 2.4-2.5 8.5-2.5 3.6 1.3 5.4 7.5 0 4-5.4 7.5-3.6 1.3-8.5-2.5-2.4-2.5z"/>';
+const BANNER_BALL = '<circle r="8"/><path d="M-7-4c4 2 4 6 0 8M7-4c-4 2-4 6 0 8"/>';
+function bannerTile(key, c) {
+  const g = (a, b) => '<g fill="' + c + '"><g transform="' + a + '">' + b + '</g>';
+  switch (key) {
+    case "paws": return g("translate(16 17) rotate(70) scale(.7)", BANNER_PAW) + '<g transform="translate(44 38) rotate(110) scale(.7)">' + BANNER_PAW + "</g></g>";
+    case "beans": return g("translate(16 18) rotate(-15) scale(.8)", BANNER_BEAN) + '<g transform="translate(44 40) rotate(20) scale(.8)">' + BANNER_BEAN + "</g></g>";
+    case "bones": return g("translate(17 15) rotate(-25)", BANNER_BONE) + '<g transform="translate(44 39) rotate(20)">' + BANNER_BONE + "</g></g>";
+    case "fish": return g("translate(16 15)", BANNER_FISH) + '<g transform="translate(44 40) scale(-1 1)">' + BANNER_FISH + "</g></g>";
+    case "hearts": return g("translate(16 12)", BANNER_HEART) + '<g transform="translate(44 34) scale(.8)">' + BANNER_HEART + "</g></g>";
+    case "stars": return g("translate(16 16)", BANNER_STAR) + '<g transform="translate(44 40) scale(.65)">' + BANNER_STAR + "</g></g>";
+    case "balls": return '<g fill="none" stroke="' + c + '" stroke-width="2"><g transform="translate(16 16)">' + BANNER_BALL + '</g><g transform="translate(44 40)">' + BANNER_BALL + "</g></g>";
+    case "yarn": return '<g transform="translate(20 22)"><circle r="10" fill="' + c + '"/><path d="M-8-4c5 2 11 2 16 0M-9 2c6 2 12 2 18 0M-4-9c-2 6-2 12 0 18" stroke="#fff" stroke-width="1.4" fill="none"/><path d="M9 6c6 6 14 2 18 10s10 10 16 6" stroke="' + c + '" stroke-width="1.6" fill="none"/></g>';
+    case "peekcat": return '<path d="M12 54V38l3-12 8 7h14l8-7 3 12v16z" fill="' + c + '"/><circle cx="24" cy="42" r="3" fill="#fff"/><circle cx="36" cy="42" r="3" fill="#fff"/><circle cx="24" cy="42.5" r="1.4" fill="#111"/><circle cx="36" cy="42.5" r="1.4" fill="#111"/>';
+    case "peekpup": return '<path d="M16 54V40a14 12 0 0 1 28 0v14z" fill="' + c + '"/><ellipse cx="15" cy="42" rx="4.5" ry="9" transform="rotate(15 15 42)" fill="' + c + '"/><ellipse cx="45" cy="42" rx="4.5" ry="9" transform="rotate(-15 45 42)" fill="' + c + '"/><circle cx="25" cy="43" r="3" fill="#fff"/><circle cx="35" cy="43" r="3" fill="#fff"/><circle cx="25" cy="43.5" r="1.4" fill="#111"/><circle cx="35" cy="43.5" r="1.4" fill="#111"/>';
+    case "plain": return '<rect y="49" width="60" height="5" fill="' + c + '"/>';
+    default: return '<g fill="' + c + '"><ellipse cx="10" cy="12" rx="6" ry="4.5"/><ellipse cx="38" cy="30" rx="4" ry="3"/><ellipse cx="52" cy="10" rx="5" ry="3.5"/><ellipse cx="22" cy="44" rx="3.5" ry="3"/><ellipse cx="50" cy="47" rx="2.5" ry="2.5"/></g>';
+  }
+}
+let bannerSeq = 0;
+function bannerColour(key) { return (BANNER_COLOURS[key] || BANNER_COLOURS.red)[1]; }
+// The banner as an element (cls sets its size). width = how wide the picture is drawn, in tile units.
+function bannerEl(key, colour, cls, width) {
+  const id = "pb" + (++bannerSeq), w = width || 360;
+  const box = bookEl("div", cls || "pp-banner");
+  box.setAttribute("aria-hidden", "true");
+  box.innerHTML = '<svg viewBox="0 0 ' + w + ' 54" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="' + id +
+    '" width="60" height="54" patternUnits="userSpaceOnUse">' + bannerTile(PET_BANNERS.some((b) => b[0] === key) ? key : "spots", bannerColour(colour)) +
+    '</pattern></defs><rect width="' + w + '" height="54" fill="#fff"/><rect width="' + w + '" height="54" fill="url(#' + id + ')"/></svg>';
+  return box;
+}
+// Banner + colour pickers (pet Customize and the family card). draft: { banner, colour }.
+function bannerPickers(draft, onChange) {
+  const wrap = bookEl("div", "pp-look-pick");
+  const grid = bookEl("div", "pp-banner-pick");
+  const colours = bookEl("div", "pp-colour-pick");
+  const draw = function () {
+    grid.replaceChildren(...PET_BANNERS.map(function (bn) {
+      const b = bookEl("button", "pp-banner-opt"); b.type = "button"; b.setAttribute("aria-pressed", draft.banner === bn[0] ? "true" : "false");
+      b.append(bannerEl(bn[0], draft.colour, "pp-banner pp-banner-mini", 120), bookEl("span", null, bn[1]));
+      b.addEventListener("click", function () { draft.banner = bn[0]; draw(); if (onChange) onChange(); });
+      return b;
+    }));
+    const offer = BANNER_OFFER.concat(BANNER_OFFER.indexOf(draft.colour) > -1 || !BANNER_COLOURS[draft.colour] ? [] : [draft.colour]);
+    colours.replaceChildren(...offer.map(function (k) {
+      const b = bookEl("button", "pp-colour-opt"); b.type = "button"; b.setAttribute("aria-pressed", draft.colour === k ? "true" : "false");
+      const dot = bookEl("span", "pp-colour-dot"); dot.style.background = BANNER_COLOURS[k][1];
+      b.append(dot, bookEl("span", null, BANNER_COLOURS[k][0]));
+      b.addEventListener("click", function () { draft.colour = k; draw(); if (onChange) onChange(); });
+      return b;
+    }));
+  };
+  draw();
+  wrap.append(bookEl("p", "pp-label", "Banner"), bookEl("p", "hint", "Any banner fits any pet."), grid, bookEl("p", "pp-label", "Colour"), colours);
+  return wrap;
+}
+// A little celebration on the card in the week of a birthday or gotcha day (shown only, never texted).
+function petCelebration(pet) {
+  const near = function (d) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d || ""); if (!m) return false;
+    const now = new Date(); now.setHours(0, 0, 0, 0);
+    return [-1, 0, 1].some(function (dy) { const day = new Date(now.getFullYear() + dy, +m[2] - 1, +m[3]); return Math.abs(day - now) <= 3 * 86400000; });
+  };
+  if (near(pet.birthDate)) return "Happy birthday week, " + pet.name + "!";
+  if (near(pet.gotchaDate)) return "Happy gotcha day week, " + pet.name + "!";
+  return "";
+}
 function petAgeWords(dateText) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateText || ""); if (!m) return "";
   const born = new Date(+m[1], +m[2] - 1, +m[3]), now = new Date();
@@ -2879,8 +2959,13 @@ function gentleWords(spots) {
   return (spots || []).map((k) => window.CrzyAssess.areaName(k)).join(", ");
 }
 // A pet's gentle marks as [{ x, y, area }] (saved as 'x|y|area').
+// Each mark also carries what the family noticed there (round 3): side, why, since, note.
 function gentleMarksOf(pet) {
-  return (pet.gentleMarks || []).map(function (m) { const p = String(m).split("|"); return { x: +p[0], y: +p[1], area: p[2] }; });
+  const notes = pet.gentleNotes || [];
+  return (pet.gentleMarks || []).map(function (m, i) {
+    const p = String(m).split("|"), n = notes[i] || {};
+    return { x: +p[0], y: +p[1], area: p[2], side: n.side || "", why: (n.why || []).slice(), since: n.since || "", note: n.note || "" };
+  });
 }
 // The outline with the marks, and a numbered list of where they are.
 function gentleMap(pet, marks, cls) {
@@ -2919,7 +3004,8 @@ function drawPetProfile(box) {
   }
   // Profile card
   const card = bookEl("section", "pp-card");
-  card.append(bookEl("div", "pp-banner pp-banner-" + (pet.banner || "spots")));
+  card.style.setProperty("--pp-accent", bannerColour(pet.bannerColour));
+  card.append(bannerEl(pet.banner || "spots", pet.bannerColour || "red"));
   const head = bookEl("div", "pp-head");
   const words = bookEl("div", "pp-words");
   if (returning && returning.vip) words.append(bookEl("span", "pp-vip", "VIP"));
@@ -2927,11 +3013,16 @@ function drawPetProfile(box) {
   if (pet.nickname) words.append(bookEl("p", "pp-nick", "aka " + pet.nickname));
   head.append(petPhotoFrame(pet, "pp-photo"), words);
   card.append(head);
+  const party = petCelebration(pet);
+  if (party) card.append(bookEl("p", "pp-party", party));
+  if (pet.bio) card.append(bookEl("p", "pp-bio", "\u201c" + pet.bio + "\u201d"));
   const sub = [pet.breed, petAgeWords(pet.birthDate) || pet.ageNote, pet.weight ? pet.weight + " lb" : ""].filter(Boolean).join(" · ");
   if (sub) card.append(bookEl("p", "pp-sub", sub));
   if ((pet.traits || []).length) {
+    // The first 4 picked show on the card; the rest are on the About tab.
     const chips = bookEl("div", "pp-chips");
-    pet.traits.forEach((t) => chips.append(bookEl("span", "pp-chip", t)));
+    pet.traits.slice(0, 4).forEach((t) => chips.append(bookEl("span", "pp-chip", t)));
+    if (pet.traits.length > 4) chips.append(bookEl("span", "pp-chip pp-chip-more", "+" + (pet.traits.length - 4) + " more"));
     card.append(chips);
   }
   const cust = bookEl("button", "pp-customize", "Customize " + pet.name + "'s profile"); cust.type = "button";
@@ -2972,6 +3063,7 @@ function ppTitle(text) { return bookEl("h3", "pp-title", text); }
 function drawPetAbout(panel, pet) {
   panel.append(ppTitle("About " + pet.name));
   const row = (label, value) => { if (value) panel.append(bookEl("p", "pp-label", label), bookEl("p", "pp-value", value)); };
+  if ((pet.traits || []).length > 4) row("Personality", pet.traits.join(", "));
   row("Favourite things", pet.likes);
   row("What helps them relax", pet.relax);
   if (pet.remember) {
@@ -2984,7 +3076,7 @@ function drawPetAbout(panel, pet) {
   if (marks.length) {
     panel.append(bookEl("p", "pp-label", "Spots to be gentle with"), gentleMap(pet, marks, "pp-outline pp-outline-view"));
     const ol = bookEl("ol", "pp-mark-list");
-    marks.forEach((m) => ol.append(bookEl("li", null, window.CrzyAssess.areaName(m.area))));
+    marks.forEach((m) => ol.append(bookEl("li", null, window.CrzyAssess.gentleLine(m.area, m))));
     panel.append(ol);
   } else row("Spots to be gentle with", gentleWords(pet.gentleSpots));
   row("Birthday", petDay(pet.birthDate));
@@ -2998,8 +3090,8 @@ function drawPetAbout(panel, pet) {
 }
 function drawPetCustomize(panel, pet) {
   panel.append(ppTitle("Customize " + pet.name));
-  const draft = { photo: pet.photo || "", banner: pet.banner || "spots", traits: (pet.traits || []).slice(), marks: gentleMarksOf(pet) };
-  // Look: photo + banner + nickname
+  const draft = { photo: pet.photo || "", banner: pet.banner || "spots", colour: pet.bannerColour || "red", traits: (pet.traits || []).slice(), marks: gentleMarksOf(pet) };
+  // Look: photo, banner + colour, nickname, their own line
   panel.append(bookEl("p", "pp-label", "Profile photo"));
   const photoRow = bookEl("div", "pp-photo-pick");
   const photoStatus = bookEl("p", "status"); photoStatus.hidden = true; photoStatus.setAttribute("role", "status");
@@ -3037,38 +3129,16 @@ function drawPetCustomize(panel, pet) {
     list.forEach((ph) => addThumb(ph.path, ph.url, false));
     markPhoto();
   });
-  panel.append(bookEl("p", "pp-label", "Banner"));
-  const bannerRow = bookEl("div", "pp-banner-pick");
-  PET_BANNERS.forEach(function (bn) {
-    const b = bookEl("button", "pp-banner-opt"); b.type = "button"; b.setAttribute("aria-pressed", draft.banner === bn[0] ? "true" : "false");
-    b.append(bookEl("span", "pp-banner pp-banner-" + bn[0]), bookEl("span", null, bn[1]));
-    b.addEventListener("click", function () { draft.banner = bn[0]; bannerRow.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b ? "true" : "false")); });
-    bannerRow.append(b);
-  });
-  panel.append(bannerRow);
+  panel.append(bannerPickers(draft));
   const nick = makeInput("pp-nick", "text", { maxlength: "40" }, false); nick.value = pet.nickname || "";
   panel.append(field("Nickname (optional)", nick));
+  const bio = makeInput("pp-bio", "text", { maxlength: "120" }, false); bio.value = pet.bio || "";
+  bio.placeholder = "Hi, I'm " + pet.name + ". Belly rubs, please!";
+  if (profile.traitGroups) panel.append(field("A line from " + pet.name + " (optional)", bio, "Shows on " + pet.name + "'s card, in their own words."));
   const gotcha = makeInput("pp-gotcha", "date", {}, false); gotcha.max = new Date().toISOString().slice(0, 10); gotcha.value = pet.gotchaDate || "";
   panel.append(field("Gotcha day (optional)", gotcha, "The day " + pet.name + " came home."));
-  // Personality
-  panel.append(bookEl("p", "pp-label", pet.name + "'s personality"), bookEl("p", "hint", "Pick up to 4."));
-  const traitRow = bookEl("div", "pp-chips");
-  const count = bookEl("p", "hint");
-  const choices = (profile.traitChoices || []).concat((pet.traits || []).filter((t) => (profile.traitChoices || []).indexOf(t) === -1));
-  const drawTraits = function () {
-    traitRow.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", draft.traits.indexOf(b.textContent) > -1 ? "true" : "false"); });
-    count.textContent = draft.traits.length + " of 4 picked";
-  };
-  choices.forEach(function (t) {
-    const b = bookEl("button", "pp-chip-btn", t); b.type = "button";
-    b.addEventListener("click", function () {
-      const i = draft.traits.indexOf(t);
-      if (i > -1) draft.traits.splice(i, 1); else if (draft.traits.length < 4) draft.traits.push(t);
-      drawTraits();
-    });
-    traitRow.append(b);
-  });
-  panel.append(traitRow, count); drawTraits();
+  // Personality (round 3): grouped and folded, a search box, up to 8 (the first 4 show on the card).
+  panel.append(traitPicker(pet, draft));
   // About
   const likes = makeInput("pp-likes", "text", { maxlength: "160" }, false); likes.value = pet.likes || "";
   panel.append(field("Favourite things", likes));
@@ -3076,57 +3146,34 @@ function drawPetCustomize(panel, pet) {
   panel.append(field("What helps " + pet.name + " relax", relax));
   const rem = document.createElement("textarea"); rem.id = "pp-remember"; rem.className = "book-textarea"; rem.rows = 3; rem.maxLength = 500; rem.value = pet.remember || "";
   panel.append(field("Please remember", rem, "Shauntra and Ellice see this at every visit. Health or medication questions are best for your vet."));
-  // Gentle spots: the client taps anywhere on the outline (Ellice, Dec 20).
+  // Gentle spots: the client taps anywhere on the outline (Ellice, Dec 20), then says what's going on there (round 3).
   panel.append(bookEl("p", "pp-label", "Spots to be gentle with"),
-    bookEl("p", "hint", "Tap the picture where " + pet.name + " doesn't like to be handled. Tap a mark again to remove it. For anything sore or new, please check with your vet first."));
-  const mapBox = bookEl("div", "pp-outline pp-outline-edit");
-  const markList = bookEl("ol", "pp-mark-list");
-  const markNote = bookEl("p", "hint");
-  const drawMarks = function () {
-    mapBox.innerHTML = window.CrzyAssess.petOutline(pet.species, draft.marks, "Tap where " + pet.name + " needs a gentle touch");
-    markList.replaceChildren(...draft.marks.map(function (m, i) {
-      const li = bookEl("li", null, window.CrzyAssess.areaName(m.area) + " ");
-      const rm = bookEl("button", "link-button", "Remove"); rm.type = "button"; rm.setAttribute("aria-label", "Remove mark " + (i + 1));
-      rm.addEventListener("click", function () { draft.marks.splice(i, 1); drawMarks(); });
-      li.append(rm); return li;
-    }));
-    markNote.textContent = draft.marks.length ? "" : "No marks yet.";
-  };
-  mapBox.addEventListener("click", function (e) {
-    const svg = mapBox.querySelector("svg"); if (!svg) return;
-    const r = svg.getBoundingClientRect();
-    const x = Math.round((e.clientX - r.left) / r.width * 400), y = Math.round((e.clientY - r.top) / r.height * 240);
-    const near = draft.marks.findIndex((m) => Math.hypot(m.x - x, m.y - y) < 14);
-    if (near > -1) { draft.marks.splice(near, 1); drawMarks(); return; }
-    // Only taps on the pet count (body, tail or far legs).
-    const pt = svg.createSVGPoint ? svg.createSVGPoint() : null;
-    if (pt && svg.querySelector("path").isPointInFill) {
-      pt.x = x; pt.y = y;
-      const onPet = Array.from(svg.querySelectorAll("path.pp-body, path.pp-body-tail, path.pp-body-far")).some((p) => p.isPointInFill(pt) || p.isPointInStroke(pt));
-      if (!onPet) { markNote.textContent = "Tap on " + pet.name + " in the picture."; return; }
-    }
-    if (draft.marks.length >= 12) { markNote.textContent = "That's the most marks we can keep. Remove one to add another."; return; }
-    draft.marks.push({ x: Math.max(0, Math.min(400, x)), y: Math.max(0, Math.min(240, y)), area: window.CrzyAssess.areaAt(pet.species, x, y) });
-    drawMarks();
-  });
-  panel.append(mapBox, markList, markNote); drawMarks();
+    bookEl("p", "hint", "Tap the picture where " + pet.name + " needs a gentle touch. We'll ask what's going on."));
+  panel.append(gentleEditor(pet, draft));
   // Save (only what changed)
   const status = bookEl("p", "status"); status.hidden = true; status.setAttribute("role", "status");
   const save = bookEl("button", "pill", "SAVE " + pet.name.toUpperCase() + "'S PROFILE"); save.type = "button";
   const cancel = bookEl("button", "link-button", "Cancel"); cancel.type = "button";
   cancel.addEventListener("click", function () { profileTab = "about"; redrawPets(); });
   save.addEventListener("click", async function () {
-    const same = (a, b) => a.length === b.length && a.every((x) => b.indexOf(x) > -1);
+    const same = (a, b) => a.length === b.length && a.every((x, i) => b[i] === x);
     const p = { code: LINK_CODE, pet: pet.id };
     if ((nick.value.trim()) !== (pet.nickname || "")) p.nickname = nick.value.trim();
+    if (profile.traitGroups && bio.value.trim() !== (pet.bio || "")) p.bio = bio.value.trim();
     if (gotcha.value !== (pet.gotchaDate || "")) p.gotchaDate = gotcha.value;
     if (likes.value.trim() !== (pet.likes || "")) p.likes = likes.value.trim();
     if (relax.value.trim() !== (pet.relax || "")) p.relax = relax.value.trim();
     if (rem.value.trim() !== (pet.remember || "")) p.remember = rem.value.trim();
     if (!same(draft.traits, pet.traits || [])) p.traits = draft.traits;
     const packed = draft.marks.map((m) => m.x + "|" + m.y + "|" + m.area);
-    if (packed.join(",") !== (pet.gentleMarks || []).join(",")) p.gentleMarks = packed;
+    const notes = draft.marks.map((m) => ({ side: m.side || "", why: m.why || [], since: m.since || "", note: (m.note || "").trim() }));
+    const oldNotes = gentleMarksOf(pet).map((m) => ({ side: m.side, why: m.why, since: m.since, note: m.note }));
+    if (packed.join(",") !== (pet.gentleMarks || []).join(",") || JSON.stringify(notes) !== JSON.stringify(oldNotes)) {
+      p.gentleMarks = packed;
+      if (profile.traitGroups) p.gentleNotes = notes;
+    }
     if (draft.banner !== (pet.banner || "spots")) p.banner = draft.banner;
+    if (profile.traitGroups && draft.colour !== (pet.bannerColour || "red")) p.bannerColour = draft.colour;
     if (draft.photo !== (pet.photo || "")) p.photo = draft.photo;
     if (Object.keys(p).length === 2) { profileTab = "about"; redrawPets(); return; }
     save.disabled = true; status.hidden = true;
@@ -3134,10 +3181,280 @@ function drawPetCustomize(panel, pet) {
     try { r = await callSystem("site_save_pet_profile", { p: p }, 20000); } catch (e) { r = { ok: false }; }
     save.disabled = false;
     if (!r.ok) { status.textContent = r.message || "Sorry, that didn't save. Please try again."; status.hidden = false; return; }
-    profile.pets = r.pets; profile.traitChoices = r.traitChoices || profile.traitChoices;
+    keepProfilePage(r);
     profileTab = "about"; redrawPets();
   });
   panel.append(status, save, cancel);
+}
+// Family card (round 3, Dec 20): the household's own card at the top of My details.
+let familyEditing = false;
+function familyDefaultName() {
+  const names = (profile.pets || []).map((p) => p.name);
+  if (!names.length) return "Our family";
+  if (names.length === 1) return names[0] + "'s family";
+  return "The " + names.slice(0, -1).join(", ") + " and " + names[names.length - 1] + " crew";
+}
+function familyPhotoFrame(path) {
+  const frame = bookEl("span", "pp-photo fc-photo");
+  const ph = bookEl("span", "pp-photo-empty"); ph.append(speciesIcon((profile.pets[0] || {}).species === "cat")); frame.append(ph);
+  if (path) accessToken().then((t) => t && signedUrl(path, t)).then(function (url) {
+    if (!url) return;
+    const img = document.createElement("img"); img.alt = ""; img.src = url; img.className = "pp-photo-img";
+    frame.replaceChildren(img);
+  });
+  return frame;
+}
+function familyCard() {
+  const c = profile.card;
+  const card = bookEl("section", "pp-card fc-card");
+  card.style.setProperty("--pp-accent", bannerColour(c.colour));
+  const draw = function () {
+    card.replaceChildren();
+    card.append(bannerEl(c.banner || "spots", c.colour || "red"));
+    const head = bookEl("div", "pp-head");
+    const words = bookEl("div", "pp-words");
+    words.append(bookEl("h3", "pp-name fc-name", c.name || familyDefaultName()));
+    head.append(familyPhotoFrame(c.photo), words);
+    card.append(head);
+    if ((profile.pets || []).length) {
+      const row = bookEl("div", "pp-switch fc-pets");
+      profile.pets.forEach(function (p) {
+        const b = bookEl("button", "pp-switch-pet"); b.type = "button"; b.setAttribute("aria-label", "Open " + p.name + "'s profile");
+        b.append(petPhotoFrame(p, "pp-switch-photo"), bookEl("span", null, p.name));
+        b.addEventListener("click", function () { profilePetId = p.id; profileTab = "about"; profilePart = "pets"; showScreen("screen-profile"); });
+        row.append(b);
+      });
+      card.append(row);
+    }
+    if (!familyEditing) {
+      const cust = bookEl("button", "pp-customize", "Customize our family card"); cust.type = "button";
+      cust.addEventListener("click", function () { familyEditing = true; draw(); });
+      card.append(cust);
+      return;
+    }
+    // Editing
+    const draft = { banner: c.banner || "spots", colour: c.colour || "red", photo: c.photo || "" };
+    const ed = bookEl("div", "fc-edit");
+    const name = makeInput("fc-name", "text", { maxlength: "40" }, false); name.value = c.name || ""; name.placeholder = familyDefaultName();
+    ed.append(field("Our card's name (optional)", name, "Leave it blank to use your pets' names."));
+    ed.append(bannerPickers(draft));
+    ed.append(bookEl("p", "pp-label", "Family photo (optional)"));
+    const status = bookEl("p", "status"); status.hidden = true; status.setAttribute("role", "status");
+    const upBtn = bookEl("label", "pp-upload");
+    const upInput = document.createElement("input"); upInput.type = "file"; upInput.accept = "image/*"; upInput.className = "file-input"; upInput.setAttribute("data-file-input", "");
+    upBtn.append(upInput, bookEl("span", null, draft.photo ? "Change the photo" : "Upload a photo"));
+    const rmPhoto = bookEl("button", "link-button", "Remove the photo"); rmPhoto.type = "button"; rmPhoto.hidden = !draft.photo;
+    rmPhoto.addEventListener("click", function () { draft.photo = ""; rmPhoto.hidden = true; status.textContent = "Photo removed. Save to keep this."; status.hidden = false; });
+    upInput.addEventListener("change", async function () {
+      const file = upInput.files[0]; if (!file) return;
+      status.hidden = true; upBtn.classList.add("is-busy"); upBtn.lastChild.textContent = "Uploading\u2026";
+      const got = await sendFamilyPhoto(file, status);
+      upBtn.classList.remove("is-busy"); upBtn.lastChild.textContent = "Change the photo"; upInput.value = "";
+      if (!got) return;
+      draft.photo = got; rmPhoto.hidden = false;
+      status.textContent = "Added. Save to use it."; status.hidden = false;
+    });
+    ed.append(upBtn, rmPhoto, bookEl("p", "hint", "Only your family and our team can see it. To upload, sign in with your email."), status);
+    const save = bookEl("button", "pill", "SAVE OUR CARD"); save.type = "button";
+    const cancel = bookEl("button", "link-button", "Cancel"); cancel.type = "button";
+    cancel.addEventListener("click", function () { familyEditing = false; draw(); });
+    save.addEventListener("click", async function () {
+      const p = { code: LINK_CODE };
+      if (name.value.trim() !== (c.name || "")) p.name = name.value.trim();
+      if (draft.banner !== (c.banner || "spots")) p.banner = draft.banner;
+      if (draft.colour !== (c.colour || "red")) p.colour = draft.colour;
+      if (draft.photo !== (c.photo || "")) p.photo = draft.photo;
+      if (Object.keys(p).length > 1) {
+        save.disabled = true; status.hidden = true;
+        let r;
+        try { r = await callSystem("site_save_family_card", { p: p }, 20000); } catch (e) { r = { ok: false }; }
+        save.disabled = false;
+        if (!r.ok) { status.textContent = r.message || "Sorry, that didn't save. Please try again."; status.hidden = false; return; }
+        keepProfilePage(r);
+        Object.assign(c, profile.card);
+      }
+      familyEditing = false;
+      card.style.setProperty("--pp-accent", bannerColour(c.colour));
+      draw();
+    });
+    ed.append(save, cancel);
+    card.append(ed);
+  };
+  draw();
+  return card;
+}
+async function sendFamilyPhoto(file, status) {
+  const fail = function (msg) { status.textContent = msg; status.hidden = false; return null; };
+  const token = await accessToken();
+  if (!uploadsInfo || !uploadsInfo.ok) { try { uploadsInfo = await callSystem("site_uploads", { p_code: LINK_CODE }, 20000); } catch (e) { uploadsInfo = { ok: false }; } }
+  if (!token || !uploadsInfo.signedIn) return fail("Please sign in with your email to upload a photo.");
+  if (!/^image\//.test(file.type)) return fail("Please choose a photo.");
+  if (file.size > 25 * 1024 * 1024) return fail("That photo is too big. Please try a smaller one.");
+  const blob = await shrinkImage(file);
+  if (blob === file && !/^image\/(jpeg|png|webp)$/.test(file.type)) return fail("Sorry, we couldn't open that photo. Please try a JPG or PNG.");
+  const path = uploadsInfo.clientId + "/family/family-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + ".jpg";
+  let r;
+  try {
+    r = await fetch(SUPABASE_URL + "/storage/v1/object/pet-uploads/" + path, { method: "POST",
+      headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + token, "Content-Type": blob.type || "image/jpeg", "x-upsert": "false" }, body: blob });
+  } catch (e) { r = { ok: false }; }
+  if (!r.ok) return fail("Sorry, that photo didn't upload. Please try again.");
+  return path;
+}
+// What the save functions hand back is the whole page again.
+function keepProfilePage(r) {
+  profile.pets = r.pets; profile.traitChoices = r.traitChoices || profile.traitChoices;
+  if (r.traitGroups) profile.traitGroups = r.traitGroups;
+  if (r.traitSpecies) profile.traitSpecies = r.traitSpecies;
+  if (r.card) profile.card = r.card;
+}
+// Personality words: picked row on top, a search box, then folded groups (only one open at a time).
+function traitPicker(pet, draft) {
+  const max = profile.traitGroups ? 8 : 4;
+  const speciesOk = (t) => !profile.traitSpecies || !profile.traitSpecies[t] || profile.traitSpecies[t] === pet.species;
+  let groups = (profile.traitGroups || [{ key: "all", name: "Personality", hint: "", words: profile.traitChoices || [] }])
+    .map((g) => ({ key: g.key, name: g.name, hint: g.hint, words: (g.words || []).filter(speciesOk) }));
+  const known = groups.flatMap((g) => g.words);
+  const extra = (pet.traits || []).filter((t) => known.indexOf(t) === -1);
+  if (extra.length) groups = groups.concat([{ key: "older", name: "Picked before", hint: "Words that are no longer on the list", words: extra }]);
+  let open = groups.length === 1 ? groups[0].key : "", q = "";
+  const box = bookEl("div", "pp-traits");
+  const pickedBox = bookEl("div", "pp-picked");
+  const search = makeInput("pp-trait-search", "search", { maxlength: "40", autocomplete: "off" }, false);
+  search.placeholder = "Try dryer, treats, shy";
+  const list = bookEl("div", "pp-groups");
+  const full = bookEl("p", "hint"); full.setAttribute("role", "status");
+  const flip = function (t) {
+    const i = draft.traits.indexOf(t);
+    if (i > -1) draft.traits.splice(i, 1);
+    else if (draft.traits.length < max) draft.traits.push(t);
+    else { full.textContent = "That's " + max + ". Remove one to add another."; return; }
+    full.textContent = ""; draw();
+  };
+  const draw = function () {
+    pickedBox.replaceChildren(bookEl("p", "pp-picked-title", "Picked: " + draft.traits.length + " of " + max));
+    const row = bookEl("div", "pp-chips");
+    draft.traits.forEach(function (t, i) {
+      const b = bookEl("button", "pp-chip-btn" + (i < 4 ? " on-card" : ""), t + " \u00d7"); b.type = "button"; b.setAttribute("aria-label", "Remove " + t);
+      b.addEventListener("click", function () { flip(t); });
+      row.append(b);
+    });
+    pickedBox.append(draft.traits.length ? row : bookEl("p", "hint", "Nothing picked yet."));
+    const needle = q.trim().toLowerCase();
+    list.replaceChildren(...groups.map(function (g) {
+      const words = g.words.filter((t) => !needle || t.toLowerCase().indexOf(needle) > -1);
+      if (needle && !words.length) return document.createTextNode("");
+      const isOpen = needle ? true : open === g.key;
+      const n = g.words.filter((t) => draft.traits.indexOf(t) > -1).length;
+      const wrap = bookEl("div", "pp-group");
+      const head = bookEl("button", "pp-group-head"); head.type = "button"; head.setAttribute("aria-expanded", isOpen ? "true" : "false");
+      const names = bookEl("span", "pp-group-names");
+      names.append(bookEl("span", "pp-group-name", g.name), bookEl("span", "pp-group-hint", needle ? words.length + (words.length === 1 ? " match" : " matches") : g.hint));
+      head.append(names, bookEl("span", "pp-group-count", n ? n + " picked" : ""), bookEl("span", "pp-group-sign", isOpen ? "\u2013" : "+"));
+      head.addEventListener("click", function () { open = open === g.key ? "" : g.key; q = ""; search.value = ""; draw(); });
+      wrap.append(head);
+      if (isOpen) {
+        const chips = bookEl("div", "pp-chips pp-group-words");
+        words.forEach(function (t) {
+          const b = bookEl("button", "pp-chip-btn", t); b.type = "button"; b.setAttribute("aria-pressed", draft.traits.indexOf(t) > -1 ? "true" : "false");
+          b.addEventListener("click", function () { flip(t); });
+          chips.append(b);
+        });
+        wrap.append(chips);
+      }
+      return wrap;
+    }));
+  };
+  search.addEventListener("input", function () { q = search.value; draw(); });
+  box.append(bookEl("p", "pp-label", pet.name + "'s personality"),
+    bookEl("p", "hint", max > 4 ? "Pick up to " + max + ". The first 4 (dark) show on " + pet.name + "'s card; Shauntra and Ellice see them all." : "Pick up to 4."),
+    pickedBox, field("Find a word", search), list, full,
+    bookEl("p", "hint", "Don't see it? Write it in \u201cPlease remember\u201d below."));
+  draw();
+  return box;
+}
+// Gentle spots: tap the outline; each mark opens a small card for which side, what's going on, since when and a note.
+function gentleEditor(pet, draft) {
+  const CA = window.CrzyAssess;
+  const withDetails = !!profile.traitGroups;   // the database keeps details once round 3 is live
+  let sel = draft.marks.length ? 0 : -1;
+  const box = bookEl("div", "pp-gentle");
+  const mapBox = bookEl("div", "pp-outline pp-outline-edit");
+  const markRow = bookEl("div", "pp-chips pp-mark-pick");
+  const markNote = bookEl("p", "hint"); markNote.setAttribute("role", "status");
+  const card = bookEl("section", "pp-spot-card");
+  const chipRow = function (label, items, isOn, onTap) {
+    const wrap = bookEl("div", "pp-spot-row");
+    wrap.append(bookEl("p", "pp-spot-q", label));
+    const row = bookEl("div", "pp-chips");
+    items.forEach(function (it) {
+      const b = bookEl("button", "pp-chip-btn", it[1]); b.type = "button"; b.setAttribute("aria-pressed", isOn(it[0]) ? "true" : "false");
+      b.addEventListener("click", function () { onTap(it[0]); drawCard(); drawList(); });
+      row.append(b);
+    });
+    wrap.append(row);
+    return wrap;
+  };
+  const drawMap = function () {
+    mapBox.innerHTML = CA.petOutline(pet.species, draft.marks, "Tap where " + pet.name + " needs a gentle touch", sel);
+  };
+  const drawList = function () {
+    markRow.replaceChildren(...draft.marks.map(function (m, i) {
+      const b = bookEl("button", "pp-chip-btn pp-mark-btn", (i + 1) + ". " + CA.gentlePlace(m.area, m.side)); b.type = "button";
+      b.setAttribute("aria-pressed", i === sel ? "true" : "false");
+      b.addEventListener("click", function () { sel = i; drawAll(); });
+      return b;
+    }));
+    markNote.textContent = draft.marks.length ? "" : "No marks yet.";
+  };
+  const drawCard = function () {
+    card.replaceChildren(); card.hidden = sel < 0;
+    if (sel < 0) return;
+    const m = draft.marks[sel];
+    const top = bookEl("div", "pp-spot-top");
+    const rm = bookEl("button", "link-button", "Remove"); rm.type = "button"; rm.setAttribute("aria-label", "Remove mark " + (sel + 1));
+    rm.addEventListener("click", function () { draft.marks.splice(sel, 1); sel = draft.marks.length ? Math.min(sel, draft.marks.length - 1) : -1; drawAll(); });
+    top.append(bookEl("p", "pp-spot-title", (sel + 1) + ". " + CA.gentlePlace(m.area, m.side)), rm);
+    card.append(top);
+    if (!withDetails) return;
+    if (CA.gentlePaired(m.area)) card.append(chipRow("Which side?", [["left", "Left side"], ["right", "Right side"], ["both", "Both sides"]],
+      (k) => m.side === k, (k) => { m.side = m.side === k ? "" : k; }));
+    card.append(chipRow("What's going on? (pick any)", CA.whyChoices(m.area).map((k) => [k, CA.whyWord(k, m.area)]),
+      (k) => m.why.indexOf(k) > -1, (k) => { const i = m.why.indexOf(k); if (i > -1) m.why.splice(i, 1); else m.why.push(k); }));
+    card.append(chipRow("Since when?", [["new", CA.sinceWord("new")], ["months", CA.sinceWord("months")], ["always", CA.sinceWord("always")]],
+      (k) => m.since === k, (k) => { m.since = m.since === k ? "" : k; }));
+    const note = makeInput("pp-spot-note", "text", { maxlength: "120" }, false); note.value = m.note || "";
+    note.addEventListener("input", function () { m.note = note.value; });
+    card.append(field("Anything else? (optional)", note));
+    if (CA.gentleVetWorthy(m)) card.append(bookEl("p", "pp-spot-vet", "Thanks for telling us. For anything new or sore, please check with your vet first. We'll be extra gentle there and tell you what we notice."));
+  };
+  const drawAll = function () { drawMap(); drawList(); drawCard(); };
+  mapBox.addEventListener("click", function (e) {
+    const svg = mapBox.querySelector("svg"); if (!svg) return;
+    const r = svg.getBoundingClientRect();
+    const x = Math.round((e.clientX - r.left) / r.width * 400), y = Math.round((e.clientY - r.top) / r.height * 240);
+    const near = draft.marks.findIndex((m) => Math.hypot(m.x - x, m.y - y) < 14);
+    if (near > -1) { sel = near; drawAll(); return; }   // tapping a mark opens its card (Remove is on the card)
+    // Only taps on the pet count (body, tail or far legs).
+    const pt = svg.createSVGPoint ? svg.createSVGPoint() : null;
+    let far = false;
+    if (pt && svg.querySelector("path").isPointInFill) {
+      pt.x = x; pt.y = y;
+      const hit = (q) => Array.from(svg.querySelectorAll(q)).some((p) => p.isPointInFill(pt) || p.isPointInStroke(pt));
+      far = hit("path.pp-body-far") && !hit("path.pp-body");
+      if (!hit("path.pp-body, path.pp-body-tail, path.pp-body-far")) { markNote.textContent = "Tap on " + pet.name + " in the picture."; return; }
+    }
+    if (draft.marks.length >= 12) { markNote.textContent = "That's the most marks we can keep. Remove one to add another."; return; }
+    const area = CA.areaAt(pet.species, x, y);
+    // The grey legs are the far (right) side; the near legs and paws are the left side. The family can change it.
+    const side = /legs$|paws$/.test(area) ? (far ? "right" : "left") : "";
+    draft.marks.push({ x: Math.max(0, Math.min(400, x)), y: Math.max(0, Math.min(240, y)), area: area, side: side, why: [], since: "", note: "" });
+    sel = draft.marks.length - 1;
+    drawAll();
+  });
+  box.append(mapBox, markNote, markRow, card);
+  drawAll();
+  return box;
 }
 // The pet's own photos: ones the family sent, and ones from sent visit summaries (both need a proper sign-in to show).
 let petReportsCache = null;
