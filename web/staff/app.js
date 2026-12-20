@@ -967,6 +967,7 @@ async function openClient(id, tab) {
         + (c.text_alt_access === 'full' ? ' · full access' : ' · texts only'), 'wide') : null,
       fact('Email (for e-Transfers)', c.email, 'wide')),
       el('button', { class: 'd-btn c-edit', onclick: () => editClient(c, () => again('details')) }, '✏️ Edit contact details')),
+    scheduleProfileSection(c),
     blockSection(c, name, () => again('details')),
     section('Sign-up', signupMissing.has(c.id)
       ? el('div', {}, signupBadge(c.id), el('p', { class: 'muted' }, 'They finish it when they sign in on the client site.'))
@@ -5991,6 +5992,101 @@ function missedLine(m) {
   return m.total + ' in the last 12 months (' + [m.no_shows ? m.no_shows + ' no-show' + (m.no_shows > 1 ? 's' : '') : '',
     m.late ? m.late + ' late cancel' + (m.late > 1 ? 's' : '') + ' / move' + (m.late > 1 ? 's' : '') : ''].filter(Boolean).join(', ') + ')';
 }
+// 🗓 Scheduling profile (Dec 19): how this household can come in, so next year's schedule can be built strictest
+// clients first. Staff only. "Suggested from past visits" fills the form; nothing is saved until Save.
+const SP_DAYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat']];
+const SP_TIMES = [['morning', 'Morning (9–12)'], ['midday', 'Midday (12–3)'], ['after3', '3 PM or later']];
+const SP_DAY_WORD = Object.fromEntries(SP_DAYS.map(([k]) => [k, { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' }[k]]));
+function spTime(hhmm) {
+  if (!hhmm) return '';
+  const [h, m] = hhmm.split(':').map(Number);
+  return (h % 12 || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' AM' : ' PM');
+}
+function scheduleProfileSection(c) {
+  const box = el('div', {}, el('p', { class: 'muted' }, 'Loading...'));
+  const sec = el('section', { class: 'd-box sp-box' }, el('h3', {}, '🗓 Scheduling profile'), box);
+  (async () => {
+    const [{ data: prof, error }, { data: pref }, sug] = await Promise.all([
+      db.from('schedule_profiles').select('*').eq('client_id', c.id).maybeSingle(),
+      db.from('client_preferences').select('days, how_often, notes').eq('client_id', c.id).maybeSingle(),
+      db.rpc('staff_schedule_suggest', { p_client: c.id })]);
+    if (error) { box.replaceChildren(el('p', { class: 'error' }, error.message)); return; }
+    const f = {
+      days: new Set(prof?.days || []), times: new Set(prof?.times || []), usual: (prof?.usual_time || '').slice(0, 5),
+      firm: !!prof?.firm, often: prof?.how_often || '', spacing: prof?.spacing || '', holiday: prof?.holiday || '',
+      dates: [...(prof?.set_dates || [])], notes: prof?.notes || '' };
+    const chipSet = (opts, set) => el('div', { class: 'chips' }, ...opts.map(([k, label]) => {
+      const b = el('button', { class: 'chip' + (set.has(k) ? ' on' : ''), type: 'button', 'aria-pressed': String(set.has(k)) }, label);
+      b.addEventListener('click', () => { set.has(k) ? set.delete(k) : set.add(k); b.classList.toggle('on', set.has(k)); b.setAttribute('aria-pressed', String(set.has(k))); });
+      return b;
+    }));
+    const pickOne = (opts, key) => el('div', { class: 'chips' }, ...opts.map(([k, label]) => {
+      const b = el('button', { class: 'chip' + (String(f[key]) === String(k) ? ' on' : ''), type: 'button' }, label);
+      b.addEventListener('click', () => { f[key] = String(f[key]) === String(k) ? '' : k; draw(); });
+      return b;
+    }));
+    const msg = el('p', { class: 'status' });
+    const draw = () => {
+      const s = sug?.data;
+      // What past visits say, in one line staff can accept.
+      const sugBox = s && s.visits > 0 ? el('div', { class: 'sp-suggest' },
+        el('div', { class: 'mini-label' }, 'Suggested from ' + s.visits + ' past visit' + (s.visits === 1 ? '' : 's') + ' (last 18 months)'),
+        el('p', { class: 'line' }, 'Usually ' + (SP_DAY_WORD[s.topDay] || s.topDay) + (s.usualTime ? ' at ' + spTime(s.usualTime) : '')
+          + ' (' + Math.round(s.dayShare * 100) + '% on that day)' + (s.howOften ? ', about every ' + s.howOften + ' weeks' : '')
+          + (s.saturdays ? ', ' + s.saturdays + ' on Saturdays' : '') + (s.groomer ? ', mostly with ' + s.groomer : '') + '.'
+          + (s.looksFirm ? ' Looks firm: same day and time nearly every visit.' : '')),
+        (s.pets || []).length > 1 ? el('p', { class: 'muted' }, s.pets.map((p) => p.name + ': ' + (p.weeks ? 'every ' + p.weeks + ' wk' : 'no rhythm yet') + ', ' + p.visits + ' visits').join(' · ')) : null,
+        el('button', { class: 'chip', type: 'button', onclick: () => {
+          f.days = new Set(s.days || []); f.times = new Set(s.times || []); f.usual = s.usualTime || '';
+          if (s.howOften) f.often = s.howOften; if (s.looksFirm) f.firm = true;
+          msg.textContent = 'Filled in from past visits. Check it, then Save.'; draw();
+        } }, 'Use this'))
+        : el('p', { class: 'muted' }, 'No visits in the last 18 months to suggest from.');
+      const theirs = pref ? el('p', { class: 'muted' }, 'Their own answers at sign-up: '
+        + ((pref.days || []).map((d) => (SP_DAY_WORD[d.day] || d.day) + (d.when?.length ? ' ' + d.when.map((w) => ({ after2: 'after 2' })[w] || w).join('/') : '')).join(', ') || 'any day')
+        + (pref.how_often ? ' · ' + (pref.how_often === 'help' ? 'help me choose' : 'every ' + pref.how_often + ' weeks') : '')
+        + (pref.notes ? ' · "' + pref.notes + '"' : '')) : null;
+      const usual = el('input', { type: 'time', step: 900, value: f.usual });
+      usual.addEventListener('change', () => { f.usual = usual.value; });
+      const datesBox = el('div', { class: 'sp-dates' }, ...f.dates.map((d, i) => el('span', { class: 'badge-chip' },
+        shortDate.format(new Date(d + 'T12:00:00Z')), ' ',
+        el('button', { class: 'link', type: 'button', 'aria-label': 'Remove date', onclick: () => { f.dates.splice(i, 1); draw(); } }, '✕'))));
+      const addDate = el('input', { type: 'date' });
+      addDate.addEventListener('change', () => { if (addDate.value && !f.dates.includes(addDate.value)) { f.dates.push(addDate.value); f.dates.sort(); } draw(); });
+      const notes = el('textarea', { rows: 2, maxlength: 1000, placeholder: 'e.g. every other Friday only, needs the same time' }, f.notes);
+      notes.addEventListener('input', () => { f.notes = notes.value; });
+      const save = el('button', { class: 'd-btn', type: 'button' }, prof ? 'Save changes' : 'Save profile');
+      save.addEventListener('click', async () => {
+        save.disabled = true; msg.textContent = 'Saving...';
+        const row = { client_id: c.id, days: [...f.days], times: [...f.times], usual_time: f.usual || null, firm: f.firm,
+          how_often: f.often ? Number(f.often) : null, spacing: f.spacing || null, holiday: f.holiday || null,
+          set_dates: f.dates, notes: f.notes.trim() || null };
+        const { error: e } = await db.from('schedule_profiles').upsert(row, { onConflict: 'client_id' });
+        save.disabled = false;
+        msg.textContent = e ? e.message : '✓ Saved.';
+      });
+      box.replaceChildren(...[sugBox, theirs,
+        el('div', { class: 'mini-label' }, 'Days that work'), chipSet(SP_DAYS, f.days),
+        el('div', { class: 'mini-label' }, 'Times that work'), chipSet(SP_TIMES, f.times),
+        el('label', { class: 'mini-label' }, 'Usual start time (optional)'), usual,
+        el('div', { class: 'mini-label' }, 'How firm is that?'),
+        el('div', { class: 'chips' },
+          el('button', { class: 'chip' + (f.firm ? ' on' : ''), type: 'button', onclick: () => { f.firm = true; draw(); } }, 'Only these days and times'),
+          el('button', { class: 'chip' + (!f.firm ? ' on' : ''), type: 'button', onclick: () => { f.firm = false; draw(); } }, 'Best, but flexible')),
+        el('div', { class: 'mini-label' }, 'How often'), pickOne([2, 3, 4, 5, 6].map((w) => [w, w + ' wk']), 'often'),
+        el('div', { class: 'mini-label' }, 'Spacing'), pickOne([['exact', 'Keep it exact'], ['week_either', 'A week either way is OK']], 'spacing'),
+        el('div', { class: 'mini-label' }, 'If we\'re closed on their day'),
+        pickOne([['same_week', 'Another day that week'], ['next_week', 'Same day and time, week after'], ['either', 'Either is fine']], 'holiday'),
+        el('div', { class: 'mini-label' }, 'Set dates (if they need specific dates)'), datesBox, addDate,
+        el('div', { class: 'mini-label' }, 'Notes'), notes,
+        el('div', { class: 'rc-buttons' }, save), msg,
+        prof?.updated_at ? el('p', { class: 'muted' }, 'Last saved ' + shortDate.format(new Date(prof.updated_at))) : null].filter(Boolean));
+    };
+    draw();
+  })();
+  return sec;
+}
+
 function blockSection(c, name, after) {
   const fact = (label, value, cls = '') => el('div', { class: 'fact ' + cls }, el('span', {}, label), el('strong', {}, value || '—'));
   const box = el('section', { class: 'd-box' }, el('h3', {}, 'Online booking'), el('p', { class: 'muted' }, 'Checking…'));

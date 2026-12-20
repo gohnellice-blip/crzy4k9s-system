@@ -1494,3 +1494,10 @@ body.accountant .page { bottom: 0; }
 /* Dec 19: Ready asks when you started; rabies line sits right above Ready. */
 .rabies-block { flex: 1 1 100%; margin: 0; padding: 10px 12px; border: 2px solid var(--red); border-radius: 12px; font-size: 14px; }
 .rabies-block b { color: #b0040f; }
+
+/* 🗓 Scheduling profile on the client page (Dec 19) */
+.sp-suggest { background: #f7f5fb; border-radius: 12px; padding: 10px 12px; margin: 0 0 6px; }
+.sp-suggest .mini-label { margin-top: 0; }
+.sp-box textarea, .sp-box input[type=date], .sp-box input[type=time] { font: inherit; width: 100%; max-width: 320px; box-sizing: border-box; }
+.sp-dates { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.sp-dates:empty { display: none; }
