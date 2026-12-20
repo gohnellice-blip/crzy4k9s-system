@@ -5304,10 +5304,11 @@ async function showSettings() {
   // Shauntra sees and can change these too (Ellice, Dec 18: never lock Shauntra out). The look-only reviewer does not.
   if (!me || me.role === 'reviewer') { box.replaceChildren(); return; }
   box.replaceChildren(el('p', { class: 'muted' }, 'Loading...'));
-  const [modeBox, satBox, rabiesBox, acctBox] = await Promise.all([bookingModeControl(), openSaturdaysControl(), rabiesStopControl(), accountantControl()]);
+  const [modeBox, satBox, closedBox, rabiesBox, acctBox] = await Promise.all([bookingModeControl(), openSaturdaysControl(), closedDaysControl(), rabiesStopControl(), accountantControl()]);
   box.replaceChildren(
     el('section', { class: 'd-box' }, modeBox),
     el('section', { class: 'd-box' }, satBox),
+    el('section', { class: 'd-box' }, closedBox),
     el('section', { class: 'd-box' }, rabiesBox),
     el('section', { class: 'd-box' }, acctBox),
     el('p', { class: 'line' }, 'Texting on/off and test mode are at the top of Texts.'));
@@ -5412,6 +5413,39 @@ async function loadRequests() {
   if (error) { $('request-list').replaceChildren(el('p', { class: 'error' }, error.message)); return; }
   if (!data.length) { $('request-list').replaceChildren(el('p', { class: 'muted' }, 'Nothing waiting. 🎉')); return; }
   $('request-list').replaceChildren(...data.map(requestCard));
+}
+
+// Closed days (Dec 20): planned closures. Each one blocks every groomer all day; the year builder skips them.
+async function closedDaysControl() {
+  const box = el('details', { class: 'card mode-box' });
+  const msg = el('p', { class: 'error' });
+  const list = el('div');
+  const draw = async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const { data, error } = await db.from('closed_days').select('day, reason').gte('day', today).order('day');
+    if (error) { msg.textContent = error.message; return; }
+    list.replaceChildren(...((data || []).length ? data.map((d) => el('div', { class: 'line-item small' },
+      el('span', {}, shortDate.format(new Date(d.day + 'T12:00:00')) + '  ·  ' + d.reason),
+      el('button', { class: 'link', onclick: async () => {
+        const { error: e } = await db.rpc('staff_closed_day_remove', { p_day: d.day });
+        msg.textContent = e ? e.message : ''; draw();
+      } }, 'Remove')))
+      : [el('p', { class: 'muted' }, 'No closed days coming up.')]));
+  };
+  const date = el('input', { type: 'date' });
+  const why = el('input', { placeholder: 'Reason (e.g. Civic Holiday)' });
+  const add = el('button', { class: 'd-btn', onclick: async () => {
+    if (!date.value) { msg.textContent = 'Pick the date.'; return; }
+    const { error } = await db.rpc('staff_closed_day_add', { p_day: date.value, p_reason: why.value });
+    msg.textContent = error ? error.message : '';
+    if (!error) { date.value = ''; why.value = ''; }
+    draw();
+  } }, 'Add closed day');
+  await draw();
+  box.append(el('summary', {}, '🚫 Closed days'),
+    el('p', { class: 'muted' }, 'Holidays and days off for the whole salon. Nobody can book these days online, and next year\'s schedule skips them. Weather or emergency today? Use "Closed today" on the calendar instead (it texts the clients).'),
+    list, el('div', { class: 'sat-add' }, date, why, add), msg);
+  return box;
 }
 
 // Open Saturdays (Ellice's nail days): the only Saturdays clients can book, and only inside these times.
