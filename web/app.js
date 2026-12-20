@@ -130,7 +130,7 @@ function allPolicies() {
 function arrivingLines(pet) {
   return [
     "Arriving: our door stays locked, even during business hours, so please ring the bell when you drop off and when you pick up.",
-    "Pick-up: we'll text you when " + (pet || "your pet") + " is ready, and you'll have an hour to pick up.",
+    "Pick-up: we'll text you as soon as " + (pet || "your pet") + " is ready to go home. Please plan to come within the hour after that text, so " + (pet || "your pet") + " isn't left waiting for you.",
     "What to bring: just treats, if you like. We have toys, blankets and beds here."
   ];
 }
@@ -5521,7 +5521,7 @@ async function showFund() {
   if (!n || !n.on) { body.replaceChildren(line("We couldn't load that just now. Please try again, or text or call us at (905) 960-2142.")); return; }
   const card = bookEl("div", "about-card gc-box ao-box");
   card.append(bookEl("h4", "ao-group", "Care Within Reach"),
-    line("Some families need a hand to keep their pet comfortable. We groom those pets either way. If you're in a place to help, you can cover part of the cost, so we can keep doing it and do more of it."),
+    line("Some families need a hand to keep their pet comfortable. Every month, we set aside time to help these pets."),
     fundBar(n));
   if (Number(n.waiting) > 0) card.append(line(n.waiting + (Number(n.waiting) === 1 ? " pet is" : " pets are") + " waiting for a place right now.", "ao-note"));
   const how = bookEl("div", "about-card gc-box ao-box");
