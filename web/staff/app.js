@@ -2045,6 +2045,11 @@ async function openDetail(id) {
     if (h?.vet_notes) alerts.push(el('div', { class: 'alert health' }, '⚕ ' + p.name + ': ' + h.vet_notes));
   }
   if (a.notes) alerts.push(el('div', { class: 'alert note' }, '📝 ' + a.notes));
+  // Left behind (Dec 20): anything this family left with us and hasn't got back yet.
+  const lb = (await db.from('appointments').select('id, left_behind, left_behind_at').eq('client_id', a.client_id)
+    .not('left_behind', 'is', null).is('left_behind_returned_at', null).order('left_behind_at', { ascending: false }).limit(5)).data || [];
+  for (const x of lb) alerts.push(el('div', { class: 'alert note' }, '🎒 Left with us: ' + x.left_behind + ' (' + shortDate.format(new Date(x.left_behind_at)) + ') ',
+    el('button', { class: 'mini', onclick: async () => { const r = await db.rpc('staff_left_behind_returned', { p_appointment: x.id }); if (r.error) tell(r.error.message); else openDetail(a.id); } }, 'Given back')));
   if (a.pickup_phone) alerts.push(el('div', { class: 'alert note' }, '👋 Picking up: ' + a.pickup_name + ', ' + a.pickup_phone + ' (gets the ready text)'));
   // Rewards: members get their perks; others see how close they are.
   const rw = (await db.rpc('staff_rewards', { p_client: a.client_id })).data;
@@ -2115,6 +2120,7 @@ async function openDetail(id) {
     : null;
 
   const awayBox = kind === 'personal' && a.status === 'booked' ? await awaySection(a, section) : null;
+  const reportBox = kind !== 'personal' && ['booked', 'done'].includes(a.status) ? await reportSection(a, pets, section) : null;
   const changeLog = await visitHistory(a, section);
 
   // Visit things only (screen 3, Dec 12). Calm layout (Ellice OK'd Dec 18): who/when → Here (+ I helped) → 5 icons →
@@ -2125,9 +2131,71 @@ async function openDetail(id) {
   const card = el('div', { class: 'detail-card k-' + kind }, head,
     steps || helped ? el('div', { class: 'd-main' + (steps ? '' : ' only-help') }, steps, helped) : null, actions,
     alerts.length ? el('div', { class: 'alerts' }, ...alerts) : null, awayBox, vipBox,
-    services, ...petBoxes, fromClient, changes, foldBox(timesBox, timesMissing), foldBox(changeLog, false));
+    services, ...petBoxes, fromClient, changes, reportBox, foldBox(timesBox, timesMissing), foldBox(changeLog, false));
   box.replaceChildren(card);
   box.scrollTop = 0;
+}
+// ---------- Incident and left behind (Dec 20, Ellice's OK) ----------
+// Incident: a staff-only written record (what happened, vet needed, when and how the family was told). Never deleted.
+// Left behind: a note on the visit, a chip on the family's next visit until it's given back, and an optional text.
+const TOLD_WORD = { in_person: 'in person', phone: 'by phone', text: 'by text' };
+async function reportSection(a, pets, section) {
+  const inc = (await db.from('incidents').select('id, what, vet_needed, told_how, told_at, happened_at, pet_id').eq('appointment_id', a.id).order('happened_at')).data || [];
+  const lbRow = (await db.from('appointments').select('left_behind, left_behind_returned_at').eq('id', a.id).single()).data || {};
+  const petName = (id) => pets.find((p) => p.id === id)?.name;
+  const told = (x) => x.told_at ? 'Family told ' + TOLD_WORD[x.told_how] + ', ' + changeWhen.format(new Date(x.told_at)) : null;
+  const rows = inc.map((x) => el('div', { class: 'incident-row' },
+    el('p', {}, el('strong', {}, '⚠ ' + changeWhen.format(new Date(x.happened_at)) + (petName(x.pet_id) ? ' · ' + petName(x.pet_id) : '')), ' ', x.what),
+    x.vet_needed ? el('p', { class: 'line' }, 'Vet care needed.') : null,
+    told(x) ? el('p', { class: 'line' }, told(x)) : el('p', { class: 'line' }, 'Family not told yet: ',
+      ...Object.entries(TOLD_WORD).map(([k, w]) => el('button', { class: 'mini', onclick: async () => {
+        const r = await db.rpc('staff_incident_told', { p_incident: x.id, p_told_how: k }); if (r.error) tell(r.error.message); else openDetail(a.id); } }, 'Told ' + w)))));
+  return section('Incident or left behind',
+    ...rows,
+    lbRow.left_behind ? el('p', { class: 'line' }, '🎒 Left with us: ' + lbRow.left_behind + (lbRow.left_behind_returned_at ? ' · given back' : '')) : null,
+    el('div', { class: 'btn-row' },
+      el('button', { class: 'secondary', onclick: () => incidentSheet(a, pets) }, '⚠ Record an incident'),
+      el('button', { class: 'secondary', onclick: () => leftBehindSheet(a) }, '🎒 Left behind')));
+}
+function incidentSheet(a, pets) {
+  const what = el('textarea', { rows: '4', maxlength: '2000', placeholder: 'What happened, where, what you did (e.g. nail quicked, back left, stopped with styptic powder)' });
+  const pet = pets.length > 1 ? segPick(pets.map((p) => [p.id, p.name]), pets[0].id) : null;
+  const vet = el('input', { type: 'checkbox' });
+  const how = segPick([['', 'Not yet'], ['in_person', 'In person'], ['phone', 'Phone'], ['text', 'Text']], '');
+  const msg = el('p', { class: 'error' });
+  const close = sheet('⚠ Record an incident',
+    el('p', { class: 'line' }, 'Staff only. Keep it factual: families can ask to see their file. Saved with your name and the time, and never deleted.'),
+    pet ? el('p', { class: 'mini-label' }, 'Pet') : null, pet ? pet.node : null,
+    el('p', { class: 'mini-label' }, 'What happened'), what,
+    el('label', { class: 'check' }, vet, ' Vet care needed'),
+    el('p', { class: 'mini-label' }, 'Family told'), how.node, msg,
+    el('button', { class: 'primary', onclick: async () => {
+      msg.textContent = '';
+      const r = await db.rpc('staff_incident_add', { p_appointment: a.id, p_pet: pet ? pet.value : (pets[0]?.id || null),
+        p_what: what.value, p_vet_needed: vet.checked, p_told_how: how.value || null });
+      if (r.error) { msg.textContent = r.error.message; return; }
+      close(); openDetail(a.id);
+    } }, 'Save'));
+}
+function leftBehindSheet(a) {
+  const item = el('input', { type: 'text', maxlength: '120', placeholder: 'e.g. blue leash' });
+  const msg = el('p', { class: 'error' });
+  const save = async (text) => {
+    msg.textContent = '';
+    let r = await db.rpc('staff_left_behind', { p_appointment: a.id, p_item: item.value, p_text: false });
+    if (!r.error && text) {
+      r = await db.rpc('staff_left_behind', { p_appointment: a.id, p_item: item.value, p_text: true });
+      if (!r.error) await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {});
+    }
+    if (r.error) { msg.textContent = (text ? 'Saved, but the text didn\'t go: ' : '') + r.error.message; return; }
+    close(); openDetail(a.id);
+  };
+  const close = sheet('🎒 Left behind',
+    el('p', { class: 'line' }, 'It shows on their next visit until you tap Given back. The text says: "Hi {first}, {pets} left their {item} with us. We\'ll keep it safe for your next visit, or pick it up anytime we\'re open."'),
+    el('p', { class: 'mini-label' }, 'What was left'), item, msg,
+    el('div', { class: 'btn-row' },
+      el('button', { class: 'primary', onclick: () => save(true) }, 'Save and text them'),
+      el('button', { class: 'secondary', onclick: () => save(false) }, 'Save only')));
 }
 // ---------- 🔁 Book again: last service and price filled in; pick how many weeks, then the day, then the time ----------
 // Full service is pre-booked 6 weeks out at most; nails, monthly and Puppies & Kittens 2 are 4 (Ellice, Dec 14).
@@ -2619,8 +2687,21 @@ function editControls(a, pets, opts = {}) {
       refresh();
     }
     let method = 'debit';
+    // Cash rounds to the nickel (no pennies in Canada since 2013; CRA GI-131: round the total after HST, the HST
+    // itself doesn't change). Picking Cash fills in the rounded amount; a 1-2 cent difference is never a tip or "short".
+    const nickel = (x) => Math.round(Math.round(x * 100) / 5) * 5 / 100;
+    const cashLine = el('p', { class: 'line', hidden: true });
+    const showCash = () => {
+      cashLine.hidden = method !== 'cash';
+      if (method !== 'cash') return;
+      const due = Math.max(0, billNow() - gc.used() + Number(tip.value || 0));
+      amount.value = nickel(due).toFixed(2);
+      cashLine.textContent = '🪙 Cash is rounded to the nickel: ' + money(nickel(due)) + ' (bill ' + money(due) + ').';
+    };
     const seg = el('div', { class: 'seg' }, ...PAY_METHODS.map(([v, t]) =>
-      el('button', { 'data-v': v, class: v === method ? 'on' : '', onclick: (e) => { method = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget); } }, t)));
+      el('button', { 'data-v': v, class: v === method ? 'on' : '', onclick: (e) => { method = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget); showCash(); } }, t)));
+    tip.addEventListener('input', showCash);
+    for (const t of feeTicks) t.c.addEventListener('change', showCash);
     const note = el('input', { placeholder: 'Note (optional)' });
     const shortBox = el('div', { class: 'goodwill-box short-box', hidden: true });
     box(el('p', {}, el('strong', {}, '💳 Cash out')),
@@ -2639,7 +2720,7 @@ function editControls(a, pets, opts = {}) {
       el('label', { class: 'mini-label' }, 'Amount paid, tip included (not counting the gift card)', amount),
       el('p', { class: 'line' }, 'No tip typed? Anything paid over the bill is saved as the tip.'),
       el('p', { class: 'line' }, '💸 Paying by e-Transfer? Cash out as e-Transfer now: the Interac email confirms it when it arrives (tips are fine), and you hear about it if it never comes.'),
-      el('p', { class: 'mini-label' }, 'How'), seg, note, shortBox,
+      el('p', { class: 'mini-label' }, 'How'), seg, cashLine, note, shortBox,
       el('button', { class: 'primary', onclick: async () => {
         msg.textContent = ''; shortBox.hidden = true;
         const gcProblem = gc.problem();
@@ -2656,6 +2737,13 @@ function editControls(a, pets, opts = {}) {
         }
         const pay = { amount: Number(amount.value), method, note: note.value || null };
         if (tip.value !== '') pay.tip = Number(tip.value);
+        // Cash rounding: within 2 cents of the bill is the nickel, not a tip and not money owing.
+        const cashRounded = method === 'cash' && !gwOn.checked
+          && Math.abs(pay.amount + gc.used() - (pay.tip || 0) - billNow()) <= 0.024 && Math.abs(pay.amount + gc.used() - (pay.tip || 0) - billNow()) > 0.004;
+        if (cashRounded) {
+          if (pay.tip === undefined) pay.tip = 0;
+          pay.note = [pay.note, 'Cash rounded to the nickel'].filter(Boolean).join(' · ');
+        }
         // A tip bigger than what was paid over the bill asks first; staff can always say yes (Ellice, Dec 18).
         if (pay.tip > 0 && !gwOn.checked && pay.tip > pay.amount + gc.used() - billNow() + 0.004
             && !await ask('The tip (' + money(pay.tip) + ') is more than what was paid over the bill (' + money(billNow()) + ').\n\nOK = save the tip as typed. Cancel = fix the amount paid.')) return;
@@ -2673,7 +2761,7 @@ function editControls(a, pets, opts = {}) {
         }
         // Paid less than the bill: say so and let staff choose. Never a hard stop (Ellice, Dec 18).
         const short = Math.round((billNow() - (pay.amount + gc.used() - (pay.tip || 0))) * 100) / 100;
-        if (short > 0.004 && !gwOn.checked) {
+        if (short > 0.004 && !gwOn.checked && !cashRounded) {
           const leaveOwing = () => {
             // Fees the payment doesn't reach stay owing as they are; any part left over becomes a new balance.
             let rem = short;
@@ -3821,6 +3909,7 @@ $('more-back').addEventListener('click', () => showMore('home'));
 $('open-notifs').addEventListener('click', () => showMore('notifs'));
 $('open-settings').addEventListener('click', () => showMore('settings'));
 $('open-blocked').addEventListener('click', () => showBlocked());
+$('open-photos').addEventListener('click', () => showPhotoList());
 $('open-needed').addEventListener('click', () => showStillNeeded());
 $('open-rabies-list').addEventListener('click', () => openRabiesList());
 $('open-reports').addEventListener('click', () => showMore('reports'));
@@ -6473,6 +6562,22 @@ function blockSection(c, name, after) {
 
 // More > Blocked clients: who's blocked (and why), plus "To review": 3+ missed visits in 12 months.
 // The system never blocks anyone by itself.
+// Photo yes list (Dec 20, Ellice: "keep list of who says yes"): families who said we may share photos of their pet.
+async function showPhotoList() {
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading…'), closeBtn()));
+  const { data, error } = await db.rpc('staff_photo_ok_list');
+  if (error) { box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'error' }, error.message), closeBtn())); return; }
+  const list = data || [];
+  box.replaceChildren(el('div', { class: 'detail-card' },
+    el('div', { class: 'c-title' }, el('h2', {}, '📷 Photo yes list'), closeBtn()),
+    el('p', { class: 'muted' }, 'Families who said yes to sharing photos of their pet on our website and social media. They can untick it any time on their page, so check here before posting.'),
+    el('section', { class: 'd-box' }, el('h3', {}, 'Said yes (' + list.length + ')'),
+      ...(list.length ? list.map((x) => el('button', { class: 'c-visit', onclick: () => openClient(x.id, 'details') },
+        el('span', { class: 'c-visit-when' }, x.name), el('span', { class: 'c-visit-what' }, x.pets || ''),
+        el('span', { class: 'c-visit-end' }, x.since ? shortDate.format(new Date(x.since)) : ''))) : [el('p', { class: 'line' }, 'Nobody yet.')]))));
+}
 async function showBlocked() {
   const box = $('detail');
   box.hidden = false; document.body.classList.add('detail-open');
