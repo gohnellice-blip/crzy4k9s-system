@@ -7,7 +7,9 @@
 -- * Banners: 12 to pick from (was 3), each in red, black or purple.
 --   Any banner fits any pet: nothing is picked for a pet because it is a
 --   cat or a dog. Pets already set up keep their banner, in red. The
---   database accepts 13 colour names; the page decides which it offers.
+--   database accepts 16 colour names; the page decides which it offers.
+--   Pink is fine here (Ellice, Dec 20): banner colours are the family's own
+--   pick for their own page, not the salon's branding.
 -- * A short line for each pet's card, written by the family ("Hi, I'm...").
 -- * Each gentle spot can say which side, what the family has noticed
 --   (picked from a fixed list, never a diagnosis), since when, and a short
@@ -27,7 +29,7 @@ alter table public.pets add constraint pets_banner_known check (banner in ('spot
   'yarn', 'balls', 'hearts', 'stars', 'peekcat', 'peekpup'));
 alter table public.pets add column if not exists banner_colour text not null default 'red';
 do $$ begin
-  alter table public.pets add constraint pets_banner_colour_known check (banner_colour in ('red', 'black', 'purple', 'darkred', 'plum', 'lavender', 'grey', 'navy', 'teal', 'green', 'orange', 'gold', 'brown'));
+  alter table public.pets add constraint pets_banner_colour_known check (banner_colour in ('red', 'black', 'purple', 'darkred', 'plum', 'lavender', 'grey', 'navy', 'teal', 'green', 'orange', 'gold', 'brown', 'pink', 'sky', 'mint'));
 exception when duplicate_object then null; end $$;
 comment on column public.pets.banner_colour is 'Colour of the pet''s profile banner (family''s pick). The page decides which colours it offers.';
 
@@ -80,7 +82,7 @@ do $$ begin
     'yarn', 'balls', 'hearts', 'stars', 'peekcat', 'peekpup'));
 exception when duplicate_object then null; end $$;
 do $$ begin
-  alter table public.clients add constraint clients_card_colour_known check (card_colour in ('red', 'black', 'purple', 'darkred', 'plum', 'lavender', 'grey', 'navy', 'teal', 'green', 'orange', 'gold', 'brown'));
+  alter table public.clients add constraint clients_card_colour_known check (card_colour in ('red', 'black', 'purple', 'darkred', 'plum', 'lavender', 'grey', 'navy', 'teal', 'green', 'orange', 'gold', 'brown', 'pink', 'sky', 'mint'));
 exception when duplicate_object then null; end $$;
 comment on column public.clients.card_name is 'Name the family picked for their card on My details (blank = their pets'' names).';
 comment on column public.clients.card_photo_path is 'Family photo for their card: a file in their own private folder (client_id/family/...).';
@@ -197,7 +199,7 @@ begin
   if p ? 'banner' and not coalesce(p ->> 'banner', '') = any (banners) then
     return jsonb_build_object('ok', false, 'error', 'banner', 'message', 'Please pick a banner.');
   end if;
-  if p ? 'bannerColour' and coalesce(p ->> 'bannerColour', '') not in ('red', 'black', 'purple', 'darkred', 'plum', 'lavender', 'grey', 'navy', 'teal', 'green', 'orange', 'gold', 'brown') then
+  if p ? 'bannerColour' and coalesce(p ->> 'bannerColour', '') not in ('red', 'black', 'purple', 'darkred', 'plum', 'lavender', 'grey', 'navy', 'teal', 'green', 'orange', 'gold', 'brown', 'pink', 'sky', 'mint') then
     return jsonb_build_object('ok', false, 'error', 'bannerColour', 'message', 'Please pick a colour.');
   end if;
   if p ? 'gotchaDate' and nullif(p ->> 'gotchaDate', '') is not null
@@ -257,7 +259,7 @@ begin
   if p ? 'banner' and not coalesce(p ->> 'banner', '') = any (array['spots', 'paws', 'plain', 'beans', 'bones', 'fish', 'yarn', 'balls', 'hearts', 'stars', 'peekcat', 'peekpup']) then
     return jsonb_build_object('ok', false, 'error', 'banner', 'message', 'Please pick a banner.');
   end if;
-  if p ? 'colour' and coalesce(p ->> 'colour', '') not in ('red', 'black', 'purple', 'darkred', 'plum', 'lavender', 'grey', 'navy', 'teal', 'green', 'orange', 'gold', 'brown') then
+  if p ? 'colour' and coalesce(p ->> 'colour', '') not in ('red', 'black', 'purple', 'darkred', 'plum', 'lavender', 'grey', 'navy', 'teal', 'green', 'orange', 'gold', 'brown', 'pink', 'sky', 'mint') then
     return jsonb_build_object('ok', false, 'error', 'colour', 'message', 'Please pick a colour.');
   end if;
   if p ? 'photo' then
