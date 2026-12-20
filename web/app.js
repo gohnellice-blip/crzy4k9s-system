@@ -311,7 +311,6 @@ function updatePublicNav(id) {
   document.getElementById("public-doors").hidden =
     !visitor || ["screen-about", "screen-services", "screen-feed", "screen-policies", "screen-how", "screen-callback"].indexOf(id) === -1;
   document.getElementById("public-new").textContent = newClientAt ? "CONTINUE MY PET'S QUESTIONS" : "I'M NEW HERE";
-  document.getElementById("post-back").textContent = visitor ? "‹ All posts" : "‹ Home";
 }
 document.getElementById("public-new").addEventListener("click", function () {
   goTo(newClientAt || "screen-pet-type");
@@ -331,9 +330,13 @@ document.getElementById("brand-home").addEventListener("click", function (event)
   const home = returning && returning.staff ? "screen-work" : "screen-returning";
   if (home !== currentScreenId()) goTo(home);
 });
+// Back to the list of posts, staying in Skin and Coat School (the School tab tapped while reading).
+// A post opened from another screen has no list behind it, so it just closes in place.
 function backToAllPosts() {
   if (!reading()) return;
-  if (history.state && history.state.post) history.back(); else closePost();
+  if (history.state && history.state.post && !history.state.outside) { history.back(); return; }
+  closePost();
+  if (history.state && history.state.outside) history.replaceState(null, "", location.href);
 }
 
 // Highlight any answer the client already picked.
@@ -350,7 +353,7 @@ function acctTab(event) {
   if (!b) return;
   if (b.dataset.part) profilePart = b.dataset.part;
   if (b.dataset.acct === "screen-book") { book.move = null; book.vip = null; book.touchUp = null; }
-  if (b.dataset.acct === "screen-feed" && reading()) { history.back(); return; }
+  if (b.dataset.acct === "screen-feed" && reading()) { backToAllPosts(); return; }
   if (location.hash === "#" + b.dataset.acct) showScreen(b.dataset.acct);  // My details ↔ Pets on the same screen
   else location.replace("#" + b.dataset.acct);
 }
@@ -3375,11 +3378,7 @@ function drawDashboard() {
   if (post) {
     document.getElementById("dash-learn-title").textContent = forSide(post.title, "all");   // {pets} becomes "pets"
     document.getElementById("dash-learn-go").onclick = function () {
-      goTo("screen-feed");
-      setTimeout(function () {
-        const item = Array.prototype.find.call(document.querySelectorAll("#feed-list .post"), (d) => d.dataset.title === post.title);
-        if (item) openPost(item, true);
-      }, 60);
+      openPostByTitle(post.title);
     };
   }
 }
@@ -4767,16 +4766,16 @@ function openPost(item, addToHistory) {
   if (addToHistory) history.pushState({ post: item.dataset.title }, "", location.href);
   window.scrollTo(0, 0);
 }
-function closePost() {
+function closePost(stayPut) {
   const screen = document.getElementById("screen-feed");
   if (!screen || !reading()) return;
   Array.prototype.forEach.call(document.querySelectorAll("#feed-list .post.reading"), function (d) { d.classList.remove("reading"); d.open = false; });
   screen.classList.remove("reading");
-  window.scrollTo(0, listScroll);
+  if (!stayPut) window.scrollTo(0, listScroll);
 }
 // The phone's back button (or ours) while reading: back to the list. Forward again: the post.
 window.addEventListener("popstate", function (event) {
-  if (currentScreenId() !== "screen-feed") return;
+  if (currentScreenId() !== "screen-feed") { closePost(true); return; }   // left the School: next visit starts at the list
   const want = event.state && event.state.post;
   if (!want) {
     closePost();
@@ -4788,12 +4787,17 @@ window.addEventListener("popstate", function (event) {
   const item = Array.prototype.find.call(document.querySelectorAll("#feed-list .post"), function (d) { return d.dataset.title === want; });
   if (item) openPost(item, false);
 });
-// Back from a post: clients go Home (Ellice, Dec 6). Visitors go back to the list of posts, so they
-// don't lose it (Dec 14); the menu above has Home.
+// Back from a post goes back one step, for everyone (Ellice, Dec 20): to the topic, search or
+// front page it was opened from, or to the screen it was linked from (welcome, About us, menu, Home).
+// The phone's own back button does the same.
 document.getElementById("post-back").addEventListener("click", function () {
-  if (isVisitor()) { backToAllPosts(); return; }
+  const s = history.state;
+  if (s && s.post) {
+    if (s.outside) depth = Math.max(0, depth - 1);   // leaving Skin and Coat School: undo goTo's step
+    history.back();
+    return;
+  }
   closePost();
-  goTo(returning ? "screen-returning" : "screen-welcome");
 });
 
 /* ---------------- Photo viewer (gallery) ---------------- */
@@ -4945,9 +4949,13 @@ function openPostByTitle(title) {
   document.getElementById("feed-search").value = "";
   filterFeed();
   goTo("screen-feed");
+  // Opened from another screen: the post takes the School's own history step (no list behind it),
+  // so Back returns straight to the screen it was linked from.
   setTimeout(function () {
     const item = Array.prototype.find.call(document.querySelectorAll("#feed-list .post"), function (d) { return d.dataset.title === title; });
-    if (item) openPost(item, true);
+    if (!item) return;
+    openPost(item, false);
+    history.replaceState({ post: title, outside: true }, "", location.href);
   }, 60);
 }
 // Links to posts that don't exist yet stay hidden (e.g. the cat self-grooming post).
