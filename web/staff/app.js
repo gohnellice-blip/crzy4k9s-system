@@ -5459,7 +5459,7 @@ function requestCard(r) {
   const waited = hours < 1 ? 'just now' : hours < 48 ? hours + ' hr ago' : Math.round(hours / 24) + ' days ago';
   const line = (label, v) => (v ? el('div', { class: 'line' }, el('strong', {}, label + ': '), String(v)) : null);
   const card = el('article', { class: 'card req req-' + r.kind },
-    el('div', { class: 'req-top' }, el('span', { class: 'req-kind' }, d.lateTwice ? '🕒 Late twice' : d.priceCheck ? '💲 Price check' : d.timeOpened ? '⏰ A time opened' : (KIND_LABEL[r.kind] || r.kind)), el('span', { class: 'muted' }, waited)),
+    el('div', { class: 'req-top' }, el('span', { class: 'req-kind' }, d.lateTwice ? '🕒 Late twice' : d.movedThrice ? '🔁 Moved 3 times' : d.priceCheck ? '💲 Price check' : d.timeOpened ? '⏰ A time opened' : (KIND_LABEL[r.kind] || r.kind)), el('span', { class: 'muted' }, waited)),
     el('div', { class: 'pet' }, who || 'No name given'),
     line('Phone', r.clients?.phone || d.phone),
     line(d.lateTwice ? 'Visits' : 'Appointment', d.summary), line('Notice', d.notice),
