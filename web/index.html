@@ -1040,6 +1040,7 @@
         <h2 tabindex="-1">When do you like to come in?</h2>
         <p class="text-block"><b>Already have visits booked?</b> They stay just as they are. This just helps us plan the rest of the year, on the same day and time whenever possible. Your pet sees the same groomer for every groom: it's how we work, so they get to know each other and we can track their skin and coat closely.</p>
         <form id="prefs-form" class="form" novalidate>
+          <p id="prefs-deadline" class="hint prefs-deadline" hidden></p>
           <h3 class="section-title">Which days work for you?</h3>
           <p class="hint">Tick every day that works, then pick the times that suit you on each day. Or tap ANY DAY and ANY TIME to skip the ticking.</p>
           <div class="chip-row" id="prefs-quick">
@@ -1103,6 +1104,9 @@
       <div id="ret-found" class="dash" hidden>
         <!-- Home is a dashboard: short cards, details one tap away (Ellice, Dec 6). Filled in by app.js. -->
         <div class="dash-head"><h2 id="dash-hello" class="dash-hello" tabindex="-1">Welcome back!</h2><span id="dash-vip-chip" class="dash-vip-chip" hidden>VIP</span></div>
+
+        <!-- Next year's visits (Dec 20): the published year to look over and confirm. Hidden unless there is one. -->
+        <div id="year-box" class="dash-card year-box" hidden></div>
 
         <!-- Ready when you are (plan 15): things only the client can answer (an annual schedule to look over, a new time to pick).
              Shown only when there's something. Looks different on purpose: soft red tint, numbered rows, never a demand. -->

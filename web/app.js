@@ -1648,6 +1648,7 @@ function drawPrefsQuick() {
   });
 }
 function showPrefs() {
+  showYear();   // fills the preference deadline line (Dec 20)
   const n = returning.needs, p = n.prefs || {};
   const had = {}; (p.days || []).forEach((d) => { had[d.day] = prefWhenNow(d.when); });
   const box = document.getElementById("prefs-days");
@@ -3767,6 +3768,7 @@ function showAppointments() {
   drawNextVisit(visible);
   showNotifications();
   showPlans();
+  showYear();
   showRewards();
   drawHomeTiles();
 }
@@ -4005,6 +4007,57 @@ async function showRewards() {
   more.append(how);
   body.append(more);
   box.replaceChildren(card);
+  box.hidden = false;
+}
+
+// ---------------- Next year's visits (Dec 20): confirm the published year, and the preference deadline ----------------
+// Wording approved by Ellice (Dec 19). site_year_status gives the deadline (VIPs get the earlier one) and the year.
+async function showYear() {
+  const box = document.getElementById("year-box"), dl = document.getElementById("prefs-deadline");
+  if (!LINK_CODE || (returning && returning.staff)) { box.hidden = true; return; }
+  let r;
+  try { r = await callSystem("site_year_status", { p_code: LINK_CODE }, 20000); } catch (e) { r = { ok: false }; }
+  if (!r.ok) { box.hidden = true; return; }
+  if (dl) {
+    if (r.deadline) {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(r.deadline);
+      const d = new Date(+m[1], +m[2] - 1, +m[3]);
+      const pets = petWords(((returning && returning.pets) || []).map((p) => p.name));
+      dl.textContent = "Please tell us by " + d.toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })
+        + ", so we can plan " + (pets === "your pet" ? "your pet's" : pets + "'s") + " year and save your spots.";
+      dl.hidden = false;
+    } else dl.hidden = true;
+  }
+  const y = r.year;
+  if (!y || !y.visits.length) { box.hidden = true; return; }
+  const list = bookEl("ul", "book-reasons");
+  const shown = y.visits.slice(0, 6);
+  shown.forEach((v) => list.append(bookEl("li", null, v.when + (v.pets ? " · " + v.pets : ""))));
+  const more = bookEl("button", "skip", "SHOW ALL " + y.visits.length + " VISITS"); more.type = "button";
+  more.hidden = y.visits.length <= shown.length;
+  more.addEventListener("click", () => { list.replaceChildren(...y.visits.map((v) => bookEl("li", null, v.when + (v.pets ? " · " + v.pets : "")))); more.hidden = true; });
+  const parts = [bookEl("p", "book-confirm-title", "Your visits for the year"), list, more];
+  if (y.confirmed) {
+    parts.push(bookEl("p", "hint", "✓ Confirmed. Thank you! Need to move one? Tap it in your appointments."));
+  } else {
+    const msg = bookEl("p", "status"); msg.hidden = true;
+    const yes = bookEl("button", "pill", "CONFIRM THESE DATES"); yes.type = "button";
+    const move = bookEl("button", "skip", "MOVE A VISIT"); move.type = "button";
+    yes.addEventListener("click", async () => {
+      yes.disabled = true;
+      let a;
+      try { a = await callSystem("site_year_confirm", { p_code: LINK_CODE }, 20000); } catch (e) { a = { ok: false }; }
+      if (!a.ok) { msg.textContent = "Sorry, that didn't go through. Please try again or call us."; msg.hidden = false; yes.disabled = false; return; }
+      showYear();
+    });
+    move.addEventListener("click", () => {
+      msg.textContent = "Tap the visit you'd like to move in your appointments, then pick a new time. Then come back and confirm the rest.";
+      msg.hidden = false;
+      const t = document.querySelector(".dash-next-card"); if (t) t.scrollIntoView({ behavior: "smooth" });
+    });
+    parts.push(bookEl("p", "hint", "Please look them over and tap Confirm, or move any that don't work."), yes, move, msg);
+  }
+  box.replaceChildren(...parts);
   box.hidden = false;
 }
 
