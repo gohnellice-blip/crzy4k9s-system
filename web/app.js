@@ -5960,9 +5960,11 @@ async function showCare() {
   }
   parts.push(bookEl("p", "text-block", "We never ask about your income and you never need to explain. We look at what your pet needs, and the pets who need care most are seen first."));
   if (!d.known) {
-    parts.push(bookEl("p", "book-label", "How to apply"),
-      bookEl("p", "text-block", "Applying is done from your own client page, so we know which pet it is for."),
-      careGo("I'M A CLIENT: SIGN IN", "screen-returning", "pill"),
+    parts.push(bookEl("p", "book-label", "Who can apply"),
+      bookEl("p", "text-block", "Care Within Reach is for pets who aren't on a regular paid grooming schedule with us. New families and families we've seen before are both welcome."),
+      bookEl("p", "book-label", "How to apply"),
+      bookEl("p", "text-block", "We need your pet on file first, so we know who the application is for. Then come back to this page to apply."),
+      careGo("I'VE BEEN HERE BEFORE: SIGN IN", "screen-returning", "pill"),
       careGo("I'M NEW: ADD MY PET FIRST", "screen-pet-type"));
     body.replaceChildren(...parts); return;
   }
@@ -6061,7 +6063,7 @@ async function showCare() {
       send.disabled = false;
       const why = { off: "This page isn't open right now. Please text or call us at (905) 960-2142.",
         paused: "Our list is full right now, so we aren't taking new applications. Please check back.",
-        notfound: "Please open this page from your own client link, or sign in first.",
+        notfound: "Please sign in first, so we know which pet this is for.",
         call: "Please text or call us at (905) 960-2142 about this.",
         pet: "Please choose which pet this is for.", pick: "Please choose what you would pay for a visit.",
         honour: "Please tick the line about regular grooming being out of reach.", sign: "Please tick that you agree to the form, and type your name to sign.",
