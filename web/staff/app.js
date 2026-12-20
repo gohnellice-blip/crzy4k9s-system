@@ -5554,9 +5554,17 @@ async function yearDraftControl() {
           const { error: e } = await db.rpc('staff_year_confirm_for', { p_draft: id, p_client: x.client });
           msg.textContent = e ? e.message : ''; draw();
         } }, 'Confirmed by phone'), ' ',
-        el('button', { class: 'link', onclick: async () => {
-          if (!await ask('Release ' + x.name + '\'s times? Their ' + x.visits + ' visits from this schedule are cancelled with no fee and no text. Phone them first.')) return;
+        !x.notice ? el('button', { class: 'link', onclick: async () => {
+          if (!await ask('Send ' + x.name + ' the final notice? They get a text asking them to confirm within 3 days, or their times will be released.')) return;
+          const { data: d, error: e } = await db.rpc('staff_year_notice', { p_draft: id, p_client: x.client });
+          if (!e) await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {});
+          msg.textContent = e ? e.message : 'Final notice sent: they have until ' + dayName(d + 'T12:00:00') + '.'; draw();
+        } }, 'Final notice')
+        : !x.canRelease ? el('span', { class: 'muted' }, 'Notice sent · can release after ' + dayName(x.releaseAfter + 'T12:00:00'))
+        : el('button', { class: 'link', onclick: async () => {
+          if (!await ask('Release ' + x.name + '\'s times? Their ' + x.visits + ' visits from this schedule are cancelled with no fee, and they get one text saying so.')) return;
           const { error: e } = await db.rpc('staff_year_release', { p_draft: id, p_client: x.client });
+          if (!e) await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {});
           msg.textContent = e ? e.message : ''; draw();
         } }, 'Release these times')));
     return [el('h4', {}, '✅ Confirmations'),
