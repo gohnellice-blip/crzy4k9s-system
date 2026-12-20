@@ -8,8 +8,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--cream); color: var(--text);
   font: 16px/1.45 'Nunito', 'Quicksand', 'Segoe UI Rounded', 'Segoe UI', system-ui, -apple-system, sans-serif; }
-body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
-body.embedded { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+body { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 h1, h2, h3 { font-family: Georgia, 'Times New Roman', serif; font-weight: 600; margin: 0; }
 button { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
@@ -76,14 +75,6 @@ textarea { min-height: 90px; resize: vertical; }
 .note.new .text { font-weight: 700; }
 .pre { white-space: pre-wrap; }
 
-.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; background: var(--card);
-  border-top: 1px solid var(--line); padding: 4px max(8px, calc(50% - 280px)) calc(4px + env(safe-area-inset-bottom)); }
-.tabs button { position: relative; flex: 1; border: 0; background: none; cursor: pointer; display: flex; flex-direction: column;
-  align-items: center; gap: 2px; padding: 6px 0 4px; font-size: 12px; color: var(--soft); border-radius: 14px; }
-.tabs svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-.tabs button.on { color: var(--deep); font-weight: 700; background: var(--sage-l); }
-.dot-new { position: absolute; top: 4px; right: calc(50% - 18px); width: 9px; height: 9px; border-radius: 50%; background: var(--clay); }
-
 .sheet-wrap { position: fixed; inset: 0; z-index: 20; background: rgba(91,84,72,.35); display: flex; align-items: flex-end; justify-content: center; }
 .sheet { background: var(--cream); width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto; border-radius: 26px 26px 0 0;
   padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); }
@@ -105,3 +96,54 @@ textarea { min-height: 90px; resize: vertical; }
 .cal-num { font-size: 14px; font-weight: 700; }
 .cal-dots { display: flex; gap: 2px; }
 .cal-dots .dot { width: 7px; height: 7px; border: 1.5px solid transparent; box-sizing: border-box; }
+
+/* ---------- one screen (no tabs) ---------- */
+.top { padding-right: 76px; }
+.top-btn { position: absolute; right: 70px; top: calc(24px + env(safe-area-inset-top)); width: 36px; height: 36px; border-radius: 50%;
+  border: 0; background: rgba(255,255,255,.22); color: #fff; cursor: pointer; display: grid; place-items: center; }
+body.embedded .top-btn { top: 18px; }
+.top-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.top .moon { right: 20px; }
+@media (min-width: 900px) { #app.body { max-width: 1040px; } .dash { display: grid; grid-template-columns: 1.1fr 1fr; gap: 16px; align-items: start; } }
+
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 2px 0 14px; }
+.tile { position: relative; border: 1px solid var(--line); background: var(--card); border-radius: 22px; padding: 14px 6px 12px; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
+.tile:first-child { background: var(--deep); border-color: var(--deep); color: #fff; }
+.tile-ico { width: 40px; height: 40px; border-radius: 50%; background: var(--sage-l); display: grid; place-items: center; color: var(--deep); }
+.tile:first-child .tile-ico { background: rgba(255,255,255,.2); color: #fff; }
+.tile-ico svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.badge { position: absolute; top: 8px; right: 12px; min-width: 20px; height: 20px; border-radius: 999px; background: var(--clay); color: #fff; font-size: 12px; display: grid; place-items: center; padding: 0 5px; }
+
+.hero { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; border: 0; cursor: pointer; margin-bottom: 14px;
+  background: linear-gradient(135deg, var(--sage-l) 0%, var(--clay-l) 100%); border-radius: 24px; padding: 16px; }
+.hero.empty { cursor: default; }
+.hero-text { flex: 1; min-width: 0; }
+.eyebrow { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
+.hero-when { font-family: Georgia, serif; font-size: 21px; font-weight: 600; margin: 2px 0 4px; }
+.hero-who { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 14px; }
+.chev { font-size: 28px; color: var(--soft); }
+.hero .dateblk { width: 62px; padding: 8px 0; }
+.hero .dateblk .dd { font-size: 26px; }
+
+.dateblk { flex: none; width: 50px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 5px 0; display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.dateblk .mo { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--clay); font-weight: 800; }
+.dateblk .dd { font-family: Georgia, serif; font-size: 20px; font-weight: 600; }
+.dateblk .wd { font-size: 11px; color: var(--soft); }
+.avatar { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 800; flex: none; vertical-align: middle; }
+.avatar.big { width: 30px; height: 30px; font-size: 14px; }
+
+.up-list { display: flex; flex-direction: column; gap: 8px; }
+.up { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 0; background: var(--cream); border-radius: 18px; padding: 8px 10px; cursor: pointer; }
+.up-text { flex: 1; min-width: 0; }
+.up .when { font-weight: 700; }
+.up .pill { margin-left: 0; }
+
+.note-compose { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 10px; }
+.note-box { min-height: 46px; flex: 1; }
+.note-compose .btn.small { margin: 0; }
+.bubbles .note { border: 0; background: var(--cream); border-radius: 18px 18px 18px 6px; padding: 8px 12px; margin-bottom: 8px; }
+.bubbles .note.new { background: var(--clay-l); }
+.open-days { display: flex; flex-direction: column; }
+.open-day .day { margin-top: 8px; }
+.card h2 { margin-bottom: 8px; }
