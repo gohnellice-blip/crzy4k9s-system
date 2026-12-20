@@ -3089,13 +3089,15 @@ function manageControls(a) {
     const msg = el('p', { class: 'error' });
     const passReady = (await db.rpc('staff_vip_pass_ready', { p_appointment: a.id })).data === true;
     const why = (await db.rpc('no_show_preview', { p_appointment: a.id })).data?.reason;   // paste-in 93
+    // Care Within Reach visit (Dec 20): never a fee; the missed-visit text goes out on its own, so no fee text.
+    const { data: careNs } = await db.from('care_visits').select('appointment_id').eq('appointment_id', a.id).maybeSingle();
     panel.replaceChildren(el('div', { class: 'confirm' },
-      el('p', { class: 'fee-reason' }, why || 'No-show: the full estimate is recorded as a fee.'),
-      el('p', { class: 'muted' }, 'The fee is added to the client\'s next visit.'),
+      el('p', { class: 'fee-reason' }, careNs ? 'Care Within Reach visit: no fee. It counts as a missed visit, and they get the missed-visit text.' : (why || 'No-show: the full estimate is recorded as a fee.')),
+      careNs ? null : el('p', { class: 'muted' }, 'The fee is added to the client\'s next visit.'),
       el('button', { class: 'secondary', onclick: async () => {
         const r = await db.rpc('mark_no_show', { p_appointment: a.id });
         if (r.error) { msg.textContent = r.error.message; return; }
-        if (a.clients?.phone) await sendTemplate(a, 'no_show');
+        if (a.clients?.phone && !careNs) await sendTemplate(a, 'no_show');
         closeDetail(); load();
       } }, 'Yes, no-show'),
       // VIPs: once a year, a no-show is forgiven if they got back to us the same day (Ellice, Dec 6). No text is sent.
@@ -3111,7 +3113,7 @@ function manageControls(a) {
         if (r.error) { msg.textContent = r.error.message; return; }
         closeDetail(); load();
       } }, 'They got back to us today: one-time courtesy, no fee') : null,
-      el('button', { class: 'secondary', onclick: () => noFeePanel('noshow') }, 'No fee this time'),
+      careNs ? null : el('button', { class: 'secondary', onclick: () => noFeePanel('noshow') }, 'No fee this time'),
       el('button', { class: 'link', onclick: () => panel.replaceChildren() }, 'Never mind'), msg));
   }
   // Opened from the visit sheet's Move / Cancel / No-show / Late: open that panel straight away.
