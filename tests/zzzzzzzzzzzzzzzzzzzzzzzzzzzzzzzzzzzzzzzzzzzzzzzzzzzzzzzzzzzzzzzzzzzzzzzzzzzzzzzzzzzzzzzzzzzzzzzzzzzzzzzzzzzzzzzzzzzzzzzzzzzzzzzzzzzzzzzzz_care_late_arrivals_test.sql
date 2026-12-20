@@ -80,7 +80,7 @@ select pg_temp.check('LA5: no notice and no room: a missed visit, no fee, and th
   and (select misses = 1 from public.care_members where id = (select id from ila where k = 'm'))
   and not exists (select 1 from public.balances where appointment_id = '30000000-0000-0000-0000-0000000d0a03')
   and (select count(*) = 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000d0a03' and template = 'care_missed'
-         and body like 'Hi Tardy! We weren''t able to fit TEST Paws in today because of the late arrival. This counts as a missed visit, so one more missed visit would end TEST Paws''s place in the program. If an emergency%')
+         and body like 'Hi Tardy! We weren''t able to fit TEST Paws in today because of the late arrival. This counts as a missed visit, so one more missed visit would end TEST Paws''s place in the program. If something truly beyond your control%')
   and not exists (select 1 from public.messages where appointment_id = '30000000-0000-0000-0000-0000000d0a03' and template = 'cancelled'));
 
 -- Staff can say they told us (by phone) even without a text.
