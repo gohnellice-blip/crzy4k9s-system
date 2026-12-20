@@ -1977,11 +1977,11 @@ async function openDetail(id) {
   box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading...')));
   const { data: a, error } = await db.from('appointments')
     .select(`id, client_id, starts_at, ends_at, status, notes, source, cancel_reason,
-             pickup_name, pickup_phone, away_before_min, away_after_min, arrived_at, ready_at, picked_up_at, pickup_due_at, start_reason,
+             pickup_name, pickup_phone, away_before_min, away_after_min, arrived_at, ready_at, picked_up_at, pickup_due_at, start_reason, flea_check_at, fleas_found,
              visit_help ( staff_id, started_at, ended_at ),
              clients ( id, first_name, last_name, phone, email, address, alternate_contact, text_consent, staff_notes, text_alt_name, text_alt_phone, text_alt_on, text_alt_access ),
              appointment_items ( id, description, notes, quoted_price, final_price, planned_minutes, pet_id, service_id,
-               pets ( id, name, species, breed, weight_lbs, birth_date, age_note, coat_type, estimate_hold, needs_both_groomers, remember, relax, likes, traits, gentle_spots, gentle_marks, gentle_notes, bio,
+               pets ( id, name, species, breed, weight_lbs, birth_date, age_note, coat_type, estimate_hold, needs_both_groomers, remember, relax, likes, traits, gentle_spots, gentle_marks, gentle_notes, bio, fleas_found_at, fleas_cleared_at,
                       pet_health ( vet_clinic, vet_notes, rabies_status, rabies_expires ),
                       pet_care_notes ( kind, body, created_at ) ) ),
              appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) )`)
@@ -2035,7 +2035,8 @@ async function openDetail(id) {
     digits ? dIcon('📞', 'Call', { href: 'tel:' + digits }) : null,
     digits ? dIcon('💬', 'Text…', { onclick: textMenu }) : null,
     a.appointment_items.some((i) => i.pet_id) && a.status !== 'requested' ? dIcon('🔁', 'Book again', { onclick: () => bookAgain(a) }) : null,
-    dIcon('👤', 'Client', { onclick: () => openClient(a.client_id, 'visits') }));
+    dIcon('👤', 'Client', { onclick: () => openClient(a.client_id, 'visits') }),
+    a.status === 'done' && window.CrzyReceipt ? dIcon('🧾', 'Receipt', { onclick: () => printReceipt(a.id) }) : null);
 
   // 3. Alerts first, so nothing important is buried.
   const alerts = [];
@@ -2045,6 +2046,10 @@ async function openDetail(id) {
     if (h?.vet_notes) alerts.push(el('div', { class: 'alert health' }, '⚕ ' + p.name + ': ' + h.vet_notes));
   }
   if (a.notes) alerts.push(el('div', { class: 'alert note' }, '📝 ' + a.notes));
+  // Fleas (Dec 20): a pet who had fleas can't be booked again until staff confirm they were treated.
+  for (const p of pets) if (fleaHeld(p)) alerts.push(el('div', { class: 'alert health' },
+    '🚫 ' + p.name + ': fleas found ' + shortDate.format(new Date(p.fleas_found_at)) + '. No new bookings until treated. ',
+    el('button', { class: 'mini', onclick: () => fleasClearedSheet(p, () => openDetail(a.id)) }, 'Treated: OK to book')));
   // Left behind (Dec 20): anything this family left with us and hasn't got back yet.
   const lb = (await db.from('appointments').select('id, left_behind, left_behind_at').eq('client_id', a.client_id)
     .not('left_behind', 'is', null).is('left_behind_returned_at', null).order('left_behind_at', { ascending: false }).limit(5)).data || [];
@@ -2127,13 +2132,61 @@ async function openDetail(id) {
   // alerts → VIP to do → today's services → pet notes + visit summary → what the client sent → change it → times, history (folded).
   // Client, pets' facts, coming up, past visits, plan the year and VIP status live on the client page (Client).
   const steps = stepsBox(a, again), helped = helpChips(a, again);
+  const fleaBox = kind !== 'personal' && ['booked', 'done'].includes(a.status) && pets.length ? fleaCheckBox(a, again) : null;
   const timesMissing = !a.arrived_at && !a.ready_at && new Date(a.ends_at) < new Date();
   const card = el('div', { class: 'detail-card k-' + kind }, head,
-    steps || helped ? el('div', { class: 'd-main' + (steps ? '' : ' only-help') }, steps, helped) : null, actions,
+    steps || helped ? el('div', { class: 'd-main' + (steps ? '' : ' only-help') }, steps, helped) : null, fleaBox, actions,
     alerts.length ? el('div', { class: 'alerts' }, ...alerts) : null, awayBox, vipBox,
     services, ...petBoxes, fromClient, changes, reportBox, foldBox(timesBox, timesMissing), foldBox(changeLog, false));
   box.replaceChildren(card);
   box.scrollTop = 0;
+}
+// ---------- Flea check at check-in (Dec 20, Ellice: "check for fleas at check in") ----------
+// Staff only. Fleas found: stop, keep the pet apart, family picks up, close the rest of the day (her protocol, never public).
+const fleaHeld = (p) => !!p.fleas_found_at && (!p.fleas_cleared_at || new Date(p.fleas_cleared_at) < new Date(p.fleas_found_at));
+function fleaCheckBox(a, again) {
+  const save = async (found) => {
+    if (found && !await ask('Fleas found?\n\nThis marks the pet: no new bookings until you confirm they were treated. Then: stop the groom, keep the pet apart, text the family to pick up, and use Close a day for the rest of today.')) return;
+    const r = await db.rpc('staff_flea_check', { p_appointment: a.id, p_found: found });
+    if (r.error) tell(r.error.message); else again();
+  };
+  if (a.flea_check_at) return el('div', { class: 'flea-row' + (a.fleas_found ? ' found' : '') },
+    a.fleas_found ? '🚫 Fleas found at check-in (' + timeFmt.format(new Date(a.flea_check_at)) + ')' : '✓ Flea check done (' + timeFmt.format(new Date(a.flea_check_at)) + ')');
+  if (a.status !== 'booked') return null;
+  return el('div', { class: 'flea-row' }, el('span', {}, 'Flea check'),
+    el('button', { class: 'mini', onclick: () => save(false) }, 'No fleas'),
+    el('button', { class: 'mini', onclick: () => save(true) }, 'Fleas found'));
+}
+function fleasClearedSheet(p, after) {
+  const how = segPick([['Vet record', 'Vet record'], ['Family told us', 'Family told us'], ['Checked clear', 'Checked clear']], 'Vet record');
+  const msg = el('p', { class: 'error' });
+  const close = sheet('Treated: OK to book ' + p.name,
+    el('p', { class: 'line' }, 'How do you know ' + p.name + ' was treated?'), how.node, msg,
+    el('button', { class: 'primary', onclick: async () => {
+      const r = await db.rpc('staff_fleas_cleared', { p_pet: p.id, p_how: how.value });
+      if (r.error) { msg.textContent = r.error.message; return; }
+      close(); after();
+    } }, 'Save'));
+}
+// Receipt (Dec 20): business name, address, phone and the GST/HST number once it's saved in Settings.
+async function printReceipt(id) {
+  const w = window.CrzyReceipt.open();
+  const r = await db.rpc('staff_receipt', { p_appointment: id });
+  if (r.error || !r.data) { if (w) w.close(); tell(r.error ? r.error.message : 'No payment recorded on this visit yet.'); return; }
+  if (!window.CrzyReceipt.print(r.data, w)) tell('The print window was blocked. Allow pop-ups for this site, then tap Receipt again.');
+}
+async function hstControl() {
+  const wrap = el('div', {});
+  const st = (await db.from('app_settings').select('value').eq('key', 'business').maybeSingle()).data?.value || {};
+  const input = el('input', { type: 'text', maxlength: '30', placeholder: 'e.g. 123456789 RT0001', value: st.hst_number || '' });
+  const note = el('p', { class: 'line' }, st.hst_number ? 'Shown on every receipt.' : 'Not saved yet. Receipts leave the line off until you add it.');
+  wrap.append(el('p', { class: 'mini-label' }, 'GST/HST number (on receipts)'),
+    el('div', { class: 'acct-link' }, input, el('button', { class: 'secondary', onclick: async () => {
+      const r = await db.rpc('staff_set_hst_number', { p_number: input.value });
+      note.textContent = r.error ? 'Not saved: ' + r.error.message : (input.value.trim() ? 'Saved. Shown on every receipt.' : 'Cleared. Receipts leave the line off.');
+      note.className = 'line' + (r.error ? ' error' : '');
+    } }, 'Save')), note);
+  return wrap;
 }
 // ---------- Incident and left behind (Dec 20, Ellice's OK) ----------
 // Incident: a staff-only written record (what happened, vet needed, when and how the family was told). Never deleted.
@@ -5480,7 +5533,7 @@ async function showSettings() {
   // Shauntra sees and can change these too (Ellice, Dec 18: never lock Shauntra out). The look-only reviewer does not.
   if (!me || me.role === 'reviewer') { box.replaceChildren(); return; }
   box.replaceChildren(el('p', { class: 'muted' }, 'Loading...'));
-  const [modeBox, satBox, closedBox, yearBox, rabiesBox, acctBox] = await Promise.all([bookingModeControl(), openSaturdaysControl(), closedDaysControl(), yearDraftControl(), rabiesStopControl(), accountantControl()]);
+  const [modeBox, satBox, closedBox, yearBox, rabiesBox, acctBox, hstBox] = await Promise.all([bookingModeControl(), openSaturdaysControl(), closedDaysControl(), yearDraftControl(), rabiesStopControl(), accountantControl(), hstControl()]);
   box.replaceChildren(
     el('section', { class: 'd-box' }, modeBox),
     el('section', { class: 'd-box' }, satBox),
@@ -5488,6 +5541,7 @@ async function showSettings() {
     el('section', { class: 'd-box' }, yearBox),
     el('section', { class: 'd-box' }, rabiesBox),
     el('section', { class: 'd-box' }, acctBox),
+    el('section', { class: 'd-box' }, hstBox),
     el('p', { class: 'line' }, 'Texting on/off and test mode are at the top of Texts.'));
 }
 // Accountant login (SH-30): type her email (she signs in with an emailed code, no password), remove it, names on/off.
