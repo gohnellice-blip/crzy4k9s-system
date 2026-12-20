@@ -1049,6 +1049,15 @@
           </div>
           <p id="prefs-anytime-note" class="hint" hidden>Any time works on every day you tick. Tap ANY TIME again to pick times yourself.</p>
           <div id="prefs-days"></div>
+          <p id="prefs-evening-note" class="hint" hidden>Evenings are for nail trims and quick visits. Full grooms start by 3 PM.</p>
+          <label for="prefs-earliest">Earliest you can arrive (optional)</label>
+          <input type="time" id="prefs-earliest" min="09:00" max="20:00" step="900">
+          <h3 class="section-title">How set are these times?</h3>
+          <div class="chip-row" id="prefs-firm">
+            <label class="chip"><input type="radio" name="prefs-firm" value="true"><span>THESE ARE THE ONLY TIMES THAT WORK</span></label>
+            <label class="chip"><input type="radio" name="prefs-firm" value="false"><span>THESE ARE BEST, BUT I CAN BE FLEXIBLE</span></label>
+          </div>
+          <p class="hint">Telling us helps us save the spots for clients who can't move.</p>
           <h3 class="section-title">How often?</h3>
           <div class="chip-row" id="prefs-often">
             <label class="chip"><input type="radio" name="prefs-often" value="2"><span>EVERY 2 WEEKS</span></label>
@@ -1059,6 +1068,17 @@
             <label class="chip"><input type="radio" name="prefs-often" value="help"><span>HELP ME CHOOSE</span></label>
           </div>
           <p class="hint">Every 4 weeks keeps coats, skin and nails easiest to care for. Full service grooming is booked every 2, 3, 4, 5 or 6 weeks.</p>
+          <h3 class="section-title">Keeping to the schedule</h3>
+          <div class="chip-row" id="prefs-spacing">
+            <label class="chip"><input type="radio" name="prefs-spacing" value="exact"><span>KEEP IT EXACT</span></label>
+            <label class="chip"><input type="radio" name="prefs-spacing" value="week_either"><span>A WEEK EITHER WAY IS FINE</span></label>
+          </div>
+          <h3 class="section-title">If we're closed on your usual day</h3>
+          <div class="chip-row" id="prefs-holiday">
+            <label class="chip"><input type="radio" name="prefs-holiday" value="same_week"><span>ANOTHER DAY THAT SAME WEEK</span></label>
+            <label class="chip"><input type="radio" name="prefs-holiday" value="next_week"><span>SAME DAY AND TIME THE WEEK AFTER</span></label>
+            <label class="chip"><input type="radio" name="prefs-holiday" value="either"><span>EITHER IS FINE</span></label>
+          </div>
           <label class="tick"><input type="checkbox" id="prefs-earlier"><span>If an earlier spot opens up, let me know</span></label>
           <div id="prefs-alternate"></div>
           <label for="prefs-notes">Anything else we should know? (optional)</label>
