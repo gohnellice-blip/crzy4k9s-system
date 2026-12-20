@@ -528,7 +528,7 @@ $('find-client').addEventListener('input', () => { clearTimeout(findTimer); find
 // ---------- 👤 The CLIENT page (screen 3, Dec 12): one top card + 4 tabs ----------
 // Top: name, pets, the badges that matter, Call · Text · + Book. Tabs: Visits · Pets · Notes · Details.
 // Everything about the client and pets lives here; the visit page keeps only visit things.
-const UP_NAMES = { note: '📝 Note', photo: '📷 Photo', vaccine_proof: '💉 Rabies proof', vet_call: '📞 Call their vet to confirm rabies' };
+const UP_NAMES = { note: '📝 Note', photo: '📷 Photo', profile_photo: 'Profile photo', vaccine_proof: '💉 Rabies proof', vet_call: '📞 Call their vet to confirm rabies' };
 const RABIES_WORDS = { vaccinated: '✓ Vaccinated', vet_note: '✓ Vet note (can\'t vaccinate)', not_vaccinated: '✖ Not vaccinated', unknown: 'Not on file' };
 // ---------- 💉 Rabies verified by staff (Dec 17) ----------
 // A record counts only once staff verify it (clinic call, certificate photo, or in person) with a valid-until date.
@@ -938,7 +938,7 @@ async function openClient(id, tab) {
       noteFilter = k; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget); draw();
     } }, label)));
     // Photos and rabies proof the client sent (last 4 months).
-    if (pets.length) db.from('pet_uploads').select('id, pet_id, kind, path, note, created_at').in('pet_id', pets.map((p) => p.id))
+    if (pets.length) db.from('pet_uploads').select('id, pet_id, kind, path, note, created_at').in('pet_id', pets.map((p) => p.id)).neq('kind', 'profile_photo')
       .gte('created_at', new Date(Date.now() - 120 * 86400000).toISOString()).order('created_at', { ascending: false }).limit(20)
       .then(async ({ data }) => {
         if (!data?.length) return;
@@ -1952,15 +1952,19 @@ async function awaySection(a, section) {
     saved);
 }
 // "From the client's profile" (pet profiles, Dec 20): what the family wrote on their pet page. Clients see this; staff-only notes stay below.
-const GENTLE_NAMES = { ears: 'ears', face: 'face', tail: 'tail', back: 'back', tummy: 'tummy', hips: 'hips', front_paws: 'front paws', back_paws: 'back paws' };
 function fromProfile(p) {
-  const traits = p.traits || [], spots = p.gentle_spots || [];
+  const traits = p.traits || [], spots = p.gentle_spots || [], marks = p.gentle_marks || [];
   if (!p.remember && !p.relax && !traits.length && !spots.length) return null;
+  const CA = window.CrzyAssess;
+  let map = null;
+  if (marks.length) { map = el('div', { class: 'fp-map' }); map.innerHTML = CA.petOutline(p.species, marks, p.name + ': spots to be gentle with'); }
   return el('div', { class: 'from-profile' },
     el('div', { class: 'mini-label' }, "From the client's profile"),
     traits.length ? el('div', { class: 'fp-chips' }, ...traits.map((t) => el('span', { class: 'fp-chip' }, t))) : null,
     p.remember ? el('div', { class: 'fp-remember' }, el('strong', {}, 'Please remember'), el('p', {}, p.remember)) : null,
-    spots.length ? el('p', {}, el('strong', {}, 'Gentle with: '), spots.map((k) => GENTLE_NAMES[k] || k).join(', ')) : null,
+    marks.length ? el('p', {}, el('strong', {}, 'Gentle with: '), marks.map((m, i) => (i + 1) + '. ' + CA.areaName(String(m).split('|')[2]).toLowerCase()).join(', '))
+      : spots.length ? el('p', {}, el('strong', {}, 'Gentle with: '), spots.map((k) => CA.areaName(k).toLowerCase()).join(', ')) : null,
+    map,
     p.relax ? el('p', {}, el('strong', {}, 'Helps them relax: '), p.relax) : null);
 }
 async function openDetail(id) {
@@ -1974,7 +1978,7 @@ async function openDetail(id) {
              visit_help ( staff_id, started_at, ended_at ),
              clients ( id, first_name, last_name, phone, email, address, alternate_contact, text_consent, staff_notes, text_alt_name, text_alt_phone, text_alt_on, text_alt_access ),
              appointment_items ( id, description, notes, quoted_price, final_price, planned_minutes, pet_id, service_id,
-               pets ( id, name, species, breed, weight_lbs, birth_date, age_note, coat_type, estimate_hold, needs_both_groomers, remember, relax, likes, traits, gentle_spots,
+               pets ( id, name, species, breed, weight_lbs, birth_date, age_note, coat_type, estimate_hold, needs_both_groomers, remember, relax, likes, traits, gentle_spots, gentle_marks,
                       pet_health ( vet_clinic, vet_notes, rabies_status, rabies_expires ),
                       pet_care_notes ( kind, body, created_at ) ) ),
              appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) )`)
@@ -1986,7 +1990,7 @@ async function openDetail(id) {
     db.from('balances').select('kind, amount, reason, created_at').eq('client_id', a.client_id).eq('status', 'open'),
     // Notes and photos the client sent about these pets (this visit, or the last 4 months).
     pets.length ? db.from('pet_uploads').select('id, pet_id, appointment_id, kind, path, note, created_at')
-      .in('pet_id', pets.map((p) => p.id)).gte('created_at', new Date(Date.now() - 120 * 86400000).toISOString())
+      .in('pet_id', pets.map((p) => p.id)).neq('kind', 'profile_photo').gte('created_at', new Date(Date.now() - 120 * 86400000).toISOString())
       .order('created_at', { ascending: false }).limit(30) : Promise.resolve({ data: [] }),
   ]);
   const upList = ups.data || [];
