@@ -1721,6 +1721,8 @@ document.getElementById("prefs-form").addEventListener("submit", async function 
       notes: document.getElementById("prefs-notes").value.trim() } }, 20000);
     if (!result.ok) { error.textContent = "Please check your answers and try again."; error.hidden = false; return; }
     returning.needs = result;
+    // Changed from a pet's Visits tab: stay on the pet profile.
+    if (event.target.closest("#screen-profile")) { parkPrefsForm(); redrawPets(); return; }
     if (checkinNeeded()) showCheckin(); else afterCheckin();
     window.scrollTo(0, 0);
   } catch (e) { error.textContent = "Sorry, that didn't save. Please try again, or call us at (905) 960-2142."; error.hidden = false; }
@@ -2770,6 +2772,7 @@ async function showProfile() {
   try { profile = await callSystem("site_profile", { p_code: LINK_CODE }, 20000); } catch (e) { profile = { ok: false }; }
   document.getElementById("profile-loading").hidden = true;
   if (!profile.ok) { msg.textContent = "Sorry, we couldn't load your details. Please try again."; msg.hidden = false; form.hidden = false; return; }
+  parkPrefsForm();
   const box = document.getElementById("profile-fields");
   box.replaceChildren();
   const pluralPets = profile.pets.length === 1 ? "Your pet" : "Your pets";
@@ -2896,6 +2899,7 @@ function drawPetProfile(box) {
   box.append(petGoneBox(pet));
 }
 function redrawPets() {
+  parkPrefsForm();
   const box = document.getElementById("profile-fields").firstElementChild;
   if (!box) return;
   box.replaceChildren();
@@ -3062,9 +3066,56 @@ function drawPetPhotos(panel, pet) {
     list.forEach(function (ph) { const img = document.createElement("img"); img.alt = pet.name; img.src = ph.url; img.className = "pp-grid-img"; grid.append(img); });
   });
 }
+// "When we like to come in" (Dec 20): the household's booking preferences, on every pet's Visits tab.
+// Edit borrows the same form the check-in uses (#prefs-form), and puts it back afterwards.
+function parkPrefsForm() {
+  const f = document.getElementById("prefs-form"), home = document.getElementById("checkin-prefs");
+  if (f && home && !home.contains(f)) home.querySelector(".text-block").after(f);
+}
+function prefsSummary(p) {
+  const dayName = Object.fromEntries(PREF_DAYS.map(([d, l]) => [d, l.slice(0, 3)]));
+  const whenName = { morning: "mornings", midday: "midday", afternoon: "afternoons", evening: "evenings" };
+  const lines = [];
+  const days = p.days || [];
+  if (days.length) {
+    const whens = [...new Set(days.flatMap((d) => prefWhenNow(d.when)))];
+    lines.push(days.map((d) => dayName[d.day] || d.day).join(", ") + (whens.length && whens.length < 4 ? " · " + whens.map((w) => whenName[w] || w).join(", ") : " · any time"));
+  }
+  if (p.earliest_time) lines.push("Earliest arrival " + new Date("2000-01-01T" + p.earliest_time).toLocaleTimeString("en-CA", { hour: "numeric", minute: "2-digit" }));
+  if (p.firm === true) lines.push("These are the only times that work");
+  if (p.firm === false) lines.push("Best times, but flexible");
+  if (p.how_often && p.how_often !== "help") lines.push("Every " + p.how_often + " weeks");
+  if (p.spacing === "exact") lines.push("Keep the schedule exact");
+  if (p.spacing === "week_either") lines.push("A week either way is fine");
+  if (p.holiday) lines.push({ same_week: "Holiday closure: another day that same week", next_week: "Holiday closure: same day and time the week after", either: "Holiday closure: either is fine" }[p.holiday]);
+  return lines;
+}
+async function drawWhenCard(panel) {
+  const card = bookEl("div", "pp-when");
+  card.append(bookEl("p", "pp-remember-title", "When we like to come in"), bookEl("p", "hint", "For your whole household. Changing this never moves a visit that's already booked."));
+  panel.append(card);
+  let n;
+  try { n = await callSystem("site_needs", { p_code: LINK_CODE }, 20000); } catch (e) { n = null; }
+  if (!n || n.ok === false) { card.append(bookEl("p", "hint", "Sorry, we couldn't load this. Please try again.")); return; }
+  const lines = prefsSummary(n.prefs || {});
+  const list = bookEl("ul", "pp-when-list");
+  (lines.length ? lines : ["Not filled in yet"]).forEach((t) => list.append(bookEl("li", null, t)));
+  const edit = bookEl("button", "skip", lines.length ? "Change" : "Fill it in"); edit.type = "button";
+  edit.addEventListener("click", function () {
+    returning.needs = n;
+    showPrefs();
+    const f = document.getElementById("prefs-form");
+    const cancel = bookEl("button", "link-button pp-when-cancel", "Cancel"); cancel.type = "button";
+    cancel.addEventListener("click", function () { parkPrefsForm(); redrawPets(); });
+    list.remove(); edit.remove();
+    card.append(f, cancel);
+  });
+  card.append(list, edit);
+}
 function drawPetReports(panel, pet, which) {
   panel.append(ppTitle(which === "assessments" ? "Skin and coat" : "Visits"));
   if (which === "assessments") panel.append(bookEl("p", "hint", "What we saw at the groom, not a diagnosis. Anything new or sore is one for your vet."));
+  if (which === "summaries") drawWhenCard(panel);
   const list = bookEl("div");
   panel.append(list);
   showReportCards(list, { pet: pet.name, only: which }).then(function (shown) {
@@ -3244,6 +3295,7 @@ function petGoneBox(pet) {
   return wrap;
 }
 document.getElementById("profile-form").addEventListener("submit", async function (event) {
+  if (event.target !== event.currentTarget) return;   // the borrowed booking preferences form saves itself
   event.preventDefault();
   const form = event.target;
   const msg = document.getElementById("profile-msg");
