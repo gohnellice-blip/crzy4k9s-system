@@ -63,7 +63,7 @@ select pg_temp.check('PF d: the public numbers are totals only: care given $89.9
   (select (s.j ->> 'on')::boolean and (s.j ->> 'given')::numeric = (b.j ->> 'given')::numeric and (s.j ->> 'covered')::numeric = (b.j ->> 'covered')::numeric
           and (s.j ->> 'waiting')::int = (b.j ->> 'waiting')::int from s992 s, b992 b where s.k = 'fund')
   and (select (j ->> 'given')::numeric >= 89.99 and (j ->> 'covered')::numeric >= 25 and (j ->> 'waiting')::int >= 1 from b992)
-  and (select count(*) = 5 from s992 s, jsonb_object_keys(s.j) where s.k = 'fund'));
+  and (select count(*) = 6 from s992 s, jsonb_object_keys(s.j) where s.k = 'fund'));   -- on, year, given, given_estimate, covered, waiting
 select pg_temp.check('PF e: under $1, over $500, not a number, another client''s visit and a past visit are refused',
   (select count(*) = 2 from s992 where k in ('small', 'huge') and j ->> 'error' = 'amount')
   and (select j ->> 'error' = 'bad' from s992 where k = 'words')

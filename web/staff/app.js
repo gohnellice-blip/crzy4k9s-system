@@ -4707,6 +4707,16 @@ async function openCareFund() {
       el('p', { class: 'line' }, 'Off = clients see nothing. To add one in person: add the "Pay It Forward" line to their visit and type the amount.')),
     el('section', { class: 'd-box' }, el('h3', {}, String(data.year)),
       row('Care given (full value minus what families paid)', money(data.given)),
+      Number(data.given_estimate) > 0 ? row('Includes our estimate of earlier care', money(data.given_estimate)) : null,
+      el('button', { class: 'link', onclick: async () => {
+        const typed = prompt('Estimate of care given in ' + data.year + ' before it was recorded here (dollars, 0 to remove).\n\nIt is added to the recorded care given, the client page says it includes an estimate, and it stops counting on January 1.', String(Number(data.given_estimate) || 0));
+        if (typed === null) return;
+        const amount = Number(String(typed).replace(/[$,\s]/g, ''));
+        if (!Number.isFinite(amount) || amount < 0) { toast('Not changed: type a dollar amount, like 1020.'); return; }
+        const { error: err } = await db.from('app_settings').upsert({ key: 'care_given_estimate', value: { year: data.year, amount: Math.round(amount * 100) / 100 } });
+        if (err) { toast('Not changed: ' + err.message); return; }
+        toast('Estimate saved.'); openCareFund();
+      } }, 'Change the estimate of earlier care'),
       row('Covered by clients (' + data.gifts + (data.gifts === 1 ? ' gift)' : ' gifts)'), money(data.covered)),
       row('Promised on visits still to come', money(data.coming)),
       row('Pets waiting for a place', String(data.waiting)),

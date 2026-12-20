@@ -6006,9 +6006,11 @@ function fundBar(n) {
   bar.append(fill);
   const nums = bookEl("div", "fund-nums"), a = bookEl("span"), b = bookEl("span");
   a.append(bookEl("b", null, money(covered)), document.createTextNode("covered by our community"));
-  b.append(bookEl("b", null, money(given)), document.createTextNode("care given in " + n.year));
+  const estimated = Number(n.given_estimate) > 0;
+  b.append(bookEl("b", null, (estimated ? "about " : "") + money(Math.round(given))), document.createTextNode("care given in " + n.year));
   nums.append(a, b);
   wrap.append(bar, nums);
+  if (estimated) wrap.append(bookEl("p", "ao-note", "Care given includes our own estimate of the care we gave before we started recording it here, so the real number is likely higher."));
   return wrap;
 }
 async function showFund() {
