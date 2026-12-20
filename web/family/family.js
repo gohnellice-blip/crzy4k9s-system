@@ -59,6 +59,8 @@ const WORDS = {
   email_needed: 'Type an email address.',
   name_needed: 'Type a name (up to 40 letters).',
   helper_is_staff: 'Pick who this helper is in the staff list.',
+  family_full_helpers: 'There are already two helpers. Only three people can use this.',
+  family_full_parent: 'There is already a parent. Only three people can use this.',
 };
 const say = (err) => { const m = err?.message || String(err); return WORDS[m] || m; };
 async function rpc(fn, args) {
@@ -399,11 +401,16 @@ function setupCard() {
   return card;
 }
 function drawSetup(card, a) {
-  const role = el('select', {}, el('option', { value: 'parent' }, 'Parent (signs in here by email code)'), el('option', { value: 'helper' }, 'Helper (staff login)'));
+  // Three places at most (two helpers, one parent); the database enforces it too.
+  const hasParent = a.members.some((m) => m.role === 'parent');
+  const helperCount = a.members.filter((m) => m.role === 'helper').length;
+  const full = hasParent && helperCount >= 2;
+  const role = el('select', {}, hasParent ? null : el('option', { value: 'parent' }, 'Parent (signs in here by email code)'), helperCount >= 2 ? null : el('option', { value: 'helper' }, 'Helper (staff login)'));
   const name = el('input', { placeholder: 'Name to show', maxlength: 40 });
   const email = el('input', { type: 'email', placeholder: 'Their email' });
   const staffSel = el('select', { hidden: true }, ...a.staff.map((s) => el('option', { value: s.id }, s.name)));
-  role.addEventListener('change', () => { email.hidden = role.value !== 'parent'; staffSel.hidden = role.value !== 'helper'; });
+  const sync = () => { email.hidden = role.value !== 'parent'; staffSel.hidden = role.value !== 'helper'; };
+  role.addEventListener('change', sync); sync();
   const msg = el('p', { class: 'error', hidden: true });
   const add = async () => {
     msg.hidden = true;
@@ -420,9 +427,10 @@ function drawSetup(card, a) {
     ...a.members.map((m) => el('div', { style: 'display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-top:1px solid var(--line)' },
       el('div', {}, el('strong', {}, m.name), el('div', { class: 'small' }, m.role === 'helper' ? 'Helper' : 'Parent · ' + m.email + (m.signed_in ? ' · signed in' : ' · not signed in yet'))),
       m.id === me()?.id ? null : el('button', { class: 'link', onclick: () => remove(m) }, 'Switch off'))),
-    el('p', { class: 'section-label' }, 'Add someone'), role, el('div', { style: 'margin-top:8px' }, name), el('div', { style: 'margin-top:8px' }, email, staffSel),
-    el('button', { class: 'btn small', onclick: add }, 'Add'), msg,
-    el('p', { class: 'small' }, 'A parent opens app.crzy4k9s.ca/family/ and signs in with this email. Nobody else gets in.'));
+    ...(full ? [el('p', { class: 'small' }, 'All three places are filled (two helpers and one parent). Nobody else can get in. To change someone, switch them off first.')]
+      : [el('p', { class: 'section-label' }, 'Add someone'), role, el('div', { style: 'margin-top:8px' }, name), el('div', { style: 'margin-top:8px' }, email, staffSel),
+        el('button', { class: 'btn small', onclick: add }, 'Add'), msg,
+        el('p', { class: 'small' }, 'Only three people can use this: two helpers and one parent. A parent opens app.crzy4k9s.ca/family/ and signs in with this email.')]));
 }
 
 // Before anyone is set up: a staff member adds themselves as the first helper.

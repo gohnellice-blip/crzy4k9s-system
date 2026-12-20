@@ -192,15 +192,27 @@ select pg_temp.check('nothing family-related was deleted', (select count(*) from
 -- ---------- a second parent, and switching someone off ----------
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
 set role authenticated;
+select pg_temp.refused('three people at most: a second parent is refused',
+  $$select public.family_admin_save(null, 'parent', 'Parent Two', 'parent.two@example.ca')$$);
+reset role;
+insert into auth.users (id, email, email_confirmed_at) values ('00000000-0000-0000-0000-0000000000f3', 'third.staff@test', now()) on conflict (id) do nothing;
+insert into public.staff (id, display_name, role) values ('00000000-0000-0000-0000-0000000000f3', 'Third', 'groomer') on conflict (id) do nothing;
+set role authenticated;
+select pg_temp.refused('three people at most: a third helper is refused',
+  $$select public.family_admin_save(null, 'helper', 'Third', null, '00000000-0000-0000-0000-0000000000f3')$$);
+reset role;
+select pg_temp.refused('the limit holds on the table itself, not just the setup screen',
+  $$insert into family.members (role, display_name, email) values ('parent', 'X', 'x@example.ca')$$);
+set role authenticated;
+select public.family_admin_remove((select (r#>>'{me,id}')::uuid from fam_r where k = 'home'));
 select public.family_admin_save(null, 'parent', 'Parent Two', 'parent.two@example.ca');
 reset role;
 set request.jwt.claim.sub = '7e570000-0000-0000-0000-0000000fa003';
 set role authenticated;
-select pg_temp.check('a second parent can sign in too', (public.family_home()#>>'{me,role}') = 'parent');
+select pg_temp.check('switching the parent off frees the place for a new parent', (public.family_home()#>>'{me,role}') = 'parent');
 reset role;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
 set role authenticated;
-select public.family_admin_remove((select (r#>>'{me,id}')::uuid from fam_r where k = 'home'));
 reset role;
 set request.jwt.claim.sub = '7e570000-0000-0000-0000-0000000fa001';
 set role authenticated;

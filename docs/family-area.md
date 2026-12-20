@@ -14,6 +14,7 @@ No names or family details are in this repository. People are added in the app b
 | Tables | Schema `family` (members, hours, visits, notes, info). Not exposed by the data API; no table rights for `anon` or `authenticated`; RLS on with no policies. |
 | Access | Only through `public.family_*` functions. Each checks that the signed-in person is an active family member (setup: staff). |
 | Parent login | Made from an email staff add; signs in at /family/ with an emailed code. Never staff and never a client, so every salon function refuses it. A staff email can't be added as a parent. |
+| Three people only | Two helpers and one parent at most, enforced on the table itself (trigger `family_members_three`). Switching someone off frees their place. |
 | Helpers | Active staff (owner or groomer) added as helpers. The accountant and look-only reviewer logins never get the tab. |
 | Open times | Worked out in the database: a helper's family hours, minus grooming visits, breaks, time off and other family visits. Only start and end times leave it, never a client, pet or reason. |
 | Salon calendar | A confirmed family visit adds time off called "Personal" for that helper, so online booking skips it. Cancelling or changing the visit removes it. |
@@ -36,5 +37,7 @@ No names or family details are in this repository. People are added in the app b
 
 `supabase/migrations/20261220020000_family_area.sql`, tested in `tests/*_family_area_test.sql`.
 Page: `web/family/` (`family.js`, `family.css`). Staff tab: `countFamily()` and `#family-page` in `web/staff/`.
+
+Limit added in `20261220040000_family_three_people.sql`.
 
 Not built yet: email or phone reminders (the staff tab shows a count; the parent sees answers when they open the page).
