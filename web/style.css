@@ -2970,7 +2970,7 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .pp-banner-paws { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='54' viewBox='0 0 96 54'%3E%3Cg transform='translate(22 18) rotate(72) scale(.78)' fill='%23d60613'%3E%3Cpath d='M0 4c-6 0-11 5-11 9.5 0 3.5 3 5 6 4.5 2-.3 3.4-1 5-1s3 .7 5 1c3 .5 6-1 6-4.5C11 9 6 4 0 4z'/%3E%3Cellipse cx='-9.5' cy='-2' rx='3.2' ry='4.2' transform='rotate(-20 -9.5 -2)'/%3E%3Cellipse cx='-3.6' cy='-7.5' rx='3.4' ry='4.6' transform='rotate(-6 -3.6 -7.5)'/%3E%3Cellipse cx='3.6' cy='-7.5' rx='3.4' ry='4.6' transform='rotate(6 3.6 -7.5)'/%3E%3Cellipse cx='9.5' cy='-2' rx='3.2' ry='4.2' transform='rotate(20 9.5 -2)'/%3E%3C/g%3E%3Cg transform='translate(70 36) rotate(108) scale(.78)' fill='%23111'%3E%3Cpath d='M0 4c-6 0-11 5-11 9.5 0 3.5 3 5 6 4.5 2-.3 3.4-1 5-1s3 .7 5 1c3 .5 6-1 6-4.5C11 9 6 4 0 4z'/%3E%3Cellipse cx='-9.5' cy='-2' rx='3.2' ry='4.2' transform='rotate(-20 -9.5 -2)'/%3E%3Cellipse cx='-3.6' cy='-7.5' rx='3.4' ry='4.6' transform='rotate(-6 -3.6 -7.5)'/%3E%3Cellipse cx='3.6' cy='-7.5' rx='3.4' ry='4.6' transform='rotate(6 3.6 -7.5)'/%3E%3Cellipse cx='9.5' cy='-2' rx='3.2' ry='4.2' transform='rotate(20 9.5 -2)'/%3E%3C/g%3E%3C/svg%3E") left center / auto 100% repeat-x, #fff; }   /* real paw prints, red and black, walking across (Dec 20) */
 .pp-banner-plain { border-bottom: 4px solid var(--red); }
 .pp-head { display: flex; gap: 14px; align-items: flex-end; margin-top: -40px; }
-.pp-photo { width: 104px; height: 104px; flex-shrink: 0; border-radius: 50%; border: 3px solid var(--black); box-shadow: 0 4px 0 var(--red); background: #fff; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.pp-photo { width: 104px; height: 104px; flex-shrink: 0; border-radius: 50%; border: 3px solid var(--black); box-shadow: 0 4px 0 var(--pp-accent, var(--red)); background: #fff; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .pp-photo-img { width: 100%; height: 100%; object-fit: cover; }
 .pp-photo-empty .species-icon { width: 46px; height: 46px; fill: none; stroke: var(--black); stroke-width: 1.6; }
 .pp-switch-photo .species-icon { width: 30px; height: 30px; fill: none; stroke: var(--black); stroke-width: 1.6; }
@@ -3000,7 +3000,7 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .pp-thumb[aria-pressed="true"] { border: 3px solid var(--red); box-shadow: 0 3px 0 var(--red); }
 .pp-thumb img, .pp-grid-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pp-grid-img { aspect-ratio: 1; border: 2px solid var(--black); border-radius: 10px; }
-.pp-banner-pick { display: flex; gap: 8px; }
+.pp-banner-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .pp-banner-opt { flex: 1; padding: 0 0 6px; border: 1.5px solid var(--black); border-radius: 10px; overflow: hidden; background: #fff; cursor: pointer; font: 600 0.85rem "Fredoka", sans-serif; color: var(--black); }
 .pp-banner-opt .pp-banner { height: 34px; margin: 0 0 6px; border-bottom-width: 1.5px; }
 .pp-banner-opt[aria-pressed="true"] { border: 3px solid var(--red); }
@@ -3048,3 +3048,44 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .launch-note-steps li::before { content: counter(ln); position: absolute; left: 0; top: 0; width: 1.45rem; height: 1.45rem; border-radius: 50%;
   background: var(--red); color: #fff; font-family: 'Fredoka', sans-serif; font-weight: 700; font-size: 0.85rem; display: grid; place-items: center; }
 .launch-note > .pill { width: 100%; padding: 0.8rem 1rem; }
+
+/* Pet profiles round 3 (Dec 20): drawn banners in the family's colour, colour picker, bio line, celebration, grouped words, gentle spot card, family card. */
+.pp-banner svg { display: block; width: 100%; height: 100%; }
+.pp-banner-mini { height: 36px; margin: 0 0 6px; border-bottom-width: 1.5px; }
+.pp-banner-opt { min-height: 62px; }
+.pp-colour-pick { display: flex; flex-wrap: wrap; gap: 8px; }
+.pp-colour-opt { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 14px; border: 1.5px solid var(--black); border-radius: 999px; background: #fff;
+  color: var(--black); font: 600 0.9rem "Fredoka", sans-serif; cursor: pointer; }
+.pp-colour-opt[aria-pressed="true"] { border: 3px solid var(--black); box-shadow: 0 3px 0 var(--black); }
+.pp-colour-dot { width: 18px; height: 18px; border-radius: 50%; display: block; }
+.pp-bio { margin: 10px 0 0; font-style: italic; font-size: 1.02rem; }
+.pp-party { display: inline-block; margin: 10px 0 0; padding: 4px 12px; border-radius: 999px; background: var(--pp-accent, var(--red)); color: #fff; font: 600 0.9rem "Fredoka", sans-serif; }
+.pp-chip-more { border-style: dashed; }
+.pp-picked { border: 2px solid var(--black); box-shadow: 0 3px 0 var(--black); border-radius: 14px; padding: 10px 12px; margin: 8px 0 10px; }
+.pp-picked .pp-chips { margin-top: 6px; }
+.pp-picked-title { margin: 0; font: 600 0.95rem "Fredoka", sans-serif; }
+.pp-chip-btn.on-card { background: var(--black); color: #fff; }
+.pp-groups { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.pp-group { border: 1.5px solid var(--black); border-radius: 12px; overflow: hidden; }
+.pp-group-head { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 8px; padding: 8px 14px; background: #fff; border: 0; cursor: pointer; color: var(--black); text-align: left; }
+.pp-group-names { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.pp-group-name { font: 600 1rem "Fredoka", sans-serif; }
+.pp-group-hint { font-size: 0.78rem; color: #444; }
+.pp-group-count { font-size: 0.82rem; font-weight: 600; color: var(--red); }
+.pp-group-sign { font: 600 1.3rem "Fredoka", sans-serif; width: 18px; text-align: center; }
+.pp-group-words { margin: 0; padding: 2px 12px 12px; }
+.pp-mark-pick { margin-top: 8px; }
+.pp-mark-btn[aria-pressed="true"] { background: #fff; color: var(--black); border: 3px solid var(--red); }
+.pp-spot-card { border: 2px solid var(--black); box-shadow: 0 3px 0 var(--black); border-radius: 14px; padding: 12px 14px; margin-top: 10px; }
+.pp-spot-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pp-spot-title { margin: 0; font: 700 1.1rem "Fredoka", sans-serif; }
+.pp-spot-row { margin-top: 10px; }
+.pp-spot-row .pp-chips { margin-top: 4px; }
+.pp-spot-q { margin: 0; font: 600 0.95rem "Fredoka", sans-serif; }
+.pp-spot-vet { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid #ddd; font-size: 0.9rem; }
+.fc-card { margin-bottom: 18px; }
+.fc-photo .species-icon { width: 46px; height: 46px; fill: none; stroke: var(--black); stroke-width: 1.6; }
+.fc-name { font-size: 1.5rem; }
+.fc-pets { margin: 12px 0 0; }
+.fc-edit { margin-top: 12px; border-top: 1px solid #ddd; padding-top: 8px; }
+.fc-edit .pill { margin-top: 16px; }

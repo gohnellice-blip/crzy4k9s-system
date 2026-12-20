@@ -1506,6 +1506,9 @@ body.accountant .page { bottom: 0; }
 .from-profile { border: 1.5px solid var(--black, #000); border-radius: 12px; padding: 10px 12px; margin: 6px 0 10px; background: #fff; }
 .from-profile p { margin: 6px 0 0; }
 .fp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.fp-marks { margin: 4px 0 0; padding-left: 1.3rem; }
+.fp-marks li { margin: 2px 0; }
+.fp-bio { font-style: italic; }
 .fp-chip { font: 500 0.8rem "Fredoka", sans-serif; border: 1.5px solid #000; border-radius: 999px; padding: 2px 9px; }
 .fp-map { max-width: 260px; margin: 4px 0 6px; border: 1px solid #000; border-radius: 10px; background: #fff; }
 .fp-map svg { display: block; width: 100%; height: auto; }
