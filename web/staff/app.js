@@ -3701,6 +3701,8 @@ $('tab-today').addEventListener('click', () => { closePages(); day = todayInToro
 // and the bottom tabs stay visible. HOME closes them.
 function setTabOn(which) {
   for (const [id, k] of [['tab-today', 'home'], ['open-clients', 'clients'], ['open-texts', 'texts'], ['open-family', 'family'], ['open-more', 'more']]) $(id).classList.toggle('on', which === k);
+  // The family page sits over the calendar; HOME stays lit underneath it so the bottom bar looks the same.
+  if (which === 'family') $('tab-today').classList.add('on');
 }
 const openPageName = () => (!$('clients-page').hidden ? 'clients' : !$('more-page').hidden ? 'more' : !$('family-page').hidden ? 'family' : 'home');
 function openPage(which) {
@@ -3754,8 +3756,6 @@ async function countFamily() {
   const { data } = await db.rpc('family_badge');
   const show = !!(data && (data.member || data.can_set_up));
   $('open-family').hidden = !show;
-  $('open-family').closest('nav').classList.toggle('four', !show);
-  $('open-family').closest('nav').classList.toggle('five', show);
   const n = data?.count || 0;
   $('family-count').hidden = !n; $('family-count').textContent = n;
 }
@@ -5751,7 +5751,7 @@ async function openTextThread(t) {
 $('open-texts').addEventListener('click', () => openTexts());
 $('close-texts').addEventListener('click', closeFullScreens);
 // Any other tab closes Texts / Learn first, then does its usual job.
-for (const id of ['tab-today', 'open-clients', 'open-family', 'open-more'])
+for (const id of ['tab-today', 'open-clients', 'open-more'])
   $(id).addEventListener('click', () => { if (document.body.classList.contains('tabs-over')) closeFullScreens(); }, true);
 setInterval(() => { if (me && !document.hidden) { countTexts(); countFamily(); } }, 60000);
 
