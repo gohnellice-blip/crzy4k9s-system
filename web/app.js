@@ -702,8 +702,8 @@ function fillMenuPrices() {
 let servicesPet = "dog";
 // Dec 20: menu wording for the skin therapy and hydro ozone lines (her wording rules: no medical claims).
 const THERAPY_ABOUT = {
-  "Skin Therapy Bath": "A treatment bath for dry, itchy or irritated skin, in place of the regular bath: professional therapy products chosen for your dog's skin and left on to work, with triple oil where needed.",
-  "Skin Therapy Bath + Hydro Ozone": "The skin therapy bath, plus a warm hydro ozone soak (like a jacuzzi) for skin and stiff, sore joints.",
+  "Skin Therapy Bath": "A treatment bath for dry, itchy or irritated skin, in place of the regular bath: professional therapy products chosen for your dog's skin and left on to work, finished with triple oil, mineral mist and a soothing gel where the skin needs them.",
+  "Skin Therapy Bath + Hydro Ozone": "Everything in the skin therapy bath, plus a warm hydro ozone soak (like a jacuzzi) for skin and stiff, sore joints.",
   "Hydro Ozone Soak": "A warm hydro ozone soak after the regular bath, for healthy skin and coats.",
 }
 const SERVICE_ABOUT = {
