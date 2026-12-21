@@ -130,7 +130,32 @@ async function handleEvent(ev: any) {
     }
   } else if (type === "message.failed" || type === "message.undelivered") {
     if (id) await db.rpc("texts_status", { p_quo_id: id, p_status: "failed", p_error: res.errorMessage ?? res.error ?? type });
+  } else if (type === "call.missed" || type === "call.completed") {
+    // A call nobody answered becomes a "Missed call" note for staff. Answered calls and our own calls are skipped.
+    const missed = type === "call.missed"
+      || (res.direction === "incoming" && ["unanswered", "abandoned", "missed", "no-answer"].includes(res.status));
+    if (!id || !missed || (res.direction && res.direction !== "incoming")) return;
+    await db.rpc("calls_incoming", { p_call_id: id, p_from: callerOf(res, ctx), p_kind: "missed", p_at: res.createdAt ?? null });
+  } else if (type === "call.voicemail.completed") {
+    // The voicemail of a missed call: the note gets Quo's transcript (when it has one).
+    const callId = res.callId ?? res.call_id ?? null;
+    if (!callId) return;
+    await db.rpc("calls_incoming", {
+      p_call_id: callId, p_from: res.from ?? callerOf(res, ctx), p_kind: "voicemail", p_at: res.createdAt ?? null,
+      p_transcript: typeof res.transcript === "string" ? res.transcript : null,
+      p_url: typeof res.recordingUrl === "string" && res.recordingUrl.startsWith("https://") ? res.recordingUrl : null,
+      p_seconds: Number.isFinite(res.duration) ? Math.round(res.duration) : null,
+    });
   }
+}
+
+// The client's number on a call event: the "external" participant, or the call's "from".
+function callerOf(res: any, ctx: any): string | null {
+  const ext = ctx?.participants?.external ?? res?.participants?.external;
+  if (typeof ext === "string") return ext;
+  if (Array.isArray(ext) && ext.length) return typeof ext[0] === "string" ? ext[0] : ext[0]?.phoneNumber ?? ext[0]?.identifier ?? null;
+  if (ext && typeof ext === "object") return ext.phoneNumber ?? ext.identifier ?? null;
+  return res?.from ?? null;
 }
 
 Deno.serve(async (req) => {

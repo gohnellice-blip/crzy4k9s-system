@@ -7159,7 +7159,10 @@ function drawNotifs() {
     const cut2 = from ? -1 : body.indexOf(': ');
     const title = from ? (m.urgent ? 'Urgent from ' : 'From ') + from : cut2 > 0 && cut2 < 45 ? body.slice(0, cut2) : 'Automatic note';
     const sub = from ? m.body : cut2 > 0 && cut2 < 45 ? body.slice(cut2 + 2) : body;
-    item('notes', from ? 'notes' : 'client', (m.urgent ? 'urgent ' : '') + (from === 'Shauntra' ? 'from-shauntra' : from ? 'from-ellice' : ''), title, 0, sub,
+    // Missed calls and voicemails from Quo (Dec 21) get a Call back button that opens the phone's dialer.
+    const callBack = !from && /^(Missed call|Voicemail): /.test(m.body || '') ? (m.body.match(/\+1\d{10}/) || [])[0] : null;
+    item('notes', from ? 'notes' : callBack ? 'text' : 'client', (m.urgent ? 'urgent ' : '') + (from === 'Shauntra' ? 'from-shauntra' : from ? 'from-ellice' : ''), title, 0, sub,
+      callBack ? btn('Call back', () => { location.href = 'tel:' + callBack; }) : null,
       btn('Got it', async () => { await db.rpc('ack_staff_message', { p_id: m.id }); loadMessages(); }));
   }
   for (const t of needs.todos || []) item('todo', 'ready', '', t.title, 0, '', btn('Open', () => openTodos()));
