@@ -1544,3 +1544,9 @@ body.accountant .page { bottom: 0; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .incident-row { border-left: 3px solid #d60613; padding: 4px 0 4px 10px; margin: 6px 0; }
 .incident-row .mini { margin: 4px 6px 0 0; }
+/* Client customizing (Dec 21): goes by, finishing touches, how we like the cut. */
+.d-goes-by { font-size: 14px; margin: -6px 0 8px; }
+.fp-finish { margin: 6px 0 0; }
+.fp-cut { margin-top: 8px; }
+.fp-cut-photo img { display: block; width: 140px; height: 140px; object-fit: cover; border-radius: 10px; border: 1.5px solid var(--black, #000); margin: 4px 0; }
+.fp-cut p { margin: 4px 0 0; }

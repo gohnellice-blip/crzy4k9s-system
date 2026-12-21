@@ -3053,6 +3053,7 @@ async function showProfile() {
   box.append(profilePart === "pets" ? petsBox : meBox);
   { const box = meBox;
   if (profile.card) box.append(familyCard());
+  if (profile.callMe !== undefined) { const callCard = bookEl("div", "texts-card"); box.append(callCard); drawCallMeCard(callCard); }
   const ph = phoneInput("pf-phone", true); ph.value = profile.phone; box.append(field("Phone number", ph));
   const em = makeInput("pf-email", "email", { maxlength: "200", autocomplete: "email" }, true); em.value = profile.email;
   box.append(field("Email", em, "This is also the email you sign in with."));
@@ -3065,6 +3066,7 @@ async function showProfile() {
   box.append(textsCard); drawTextsCard(textsCard);
   const photoCard = document.createElement("div"); photoCard.className = "texts-card";
   box.append(photoCard); drawPhotoCard(photoCard);
+  if (profile.pickupPeople) { const pickCard = bookEl("div", "texts-card"); box.append(pickCard); drawPickupPeopleCard(pickCard); }
   }
   { const box = petsBox;
   if (!profile.pets.length) box.append(bookEl("p", "text-block", "No pets on file yet. Add one when you book."));
@@ -3300,6 +3302,12 @@ function drawPetAbout(panel, pet) {
     marks.forEach((m) => ol.append(bookEl("li", null, window.CrzyAssess.gentleLine(m.area, m))));
     panel.append(ol);
   } else row("Spots to be gentle with", gentleWords(pet.gentleSpots));
+  row("Finishing touches", finishWords(pet));
+  if (pet.cutPhoto || pet.cutNote) {
+    panel.append(bookEl("p", "pp-label", "How we like the cut"));
+    if (pet.cutPhoto) panel.append(cutPhotoEl(pet.cutPhoto));
+    if (pet.cutNote) panel.append(bookEl("p", "pp-value", pet.cutNote));
+  }
   row("Birthday", petDay(pet.birthDate));
   row("Gotcha day", petDay(pet.gotchaDate));
   if (!pet.likes && !pet.relax && !pet.remember && !(pet.gentleSpots || []).length) {
@@ -3367,6 +3375,36 @@ function drawPetCustomize(panel, pet) {
   panel.append(field("What helps " + pet.name + " relax", relax));
   const rem = document.createElement("textarea"); rem.id = "pp-remember"; rem.className = "book-textarea"; rem.rows = 3; rem.maxLength = 500; rem.value = pet.remember || "";
   panel.append(field("Please remember", rem, "Shauntra and Ellice see this at every visit. Health or medication questions are best for your vet."));
+  // Finishing touches + how we like the cut (Dec 21). Saved by their own function; only shown once the database has them.
+  const fin = { bandana: pet.bandana || "", scent: pet.scent || "", cutPhoto: pet.cutPhoto || "" };
+  let cutNote = null;
+  if (pet.bandana !== undefined) {
+    panel.append(bookEl("p", "pp-label", "Finishing touches"),
+      bookEl("p", "hint", "Every full visit ends with a bandana and a finishing spritz. Tell us if " + pet.name + " would rather skip either."));
+    panel.append(choiceRow("Bandana", [["", "No preference"], ["yes", "Yes, please"], ["no", "No bandana"]], fin, "bandana"));
+    panel.append(choiceRow("Finishing spritz", [["", "No preference"], ["regular", "Our usual spritz"], ["free", "Scent free"]], fin, "scent"));
+    panel.append(bookEl("p", "pp-label", "How we like the cut (optional)"),
+      bookEl("p", "hint", "Pick a photo of " + pet.name + " with a look you love, and add a note. Coat and skin health come first, so we may suggest something a little different."));
+    const cutRow = bookEl("div", "pp-photo-pick");
+    const markCut = () => cutRow.querySelectorAll(".pp-thumb").forEach((x) => x.setAttribute("aria-pressed", x.dataset.path === fin.cutPhoto ? "true" : "false"));
+    const none = bookEl("button", "pp-thumb pp-thumb-icon pp-thumb-none", "No photo"); none.type = "button"; none.dataset.path = "";
+    none.addEventListener("click", function () { fin.cutPhoto = ""; markCut(); });
+    cutRow.append(none);
+    panel.append(cutRow, bookEl("p", "hint", "Your photos of " + pet.name + " show here once you sign in with your email. Upload more under Profile photo above."));
+    petPhotoChoices(pet).then(function (list) {
+      list.forEach(function (ph) {
+        const b = bookEl("button", "pp-thumb"); b.type = "button"; b.dataset.path = ph.path; b.setAttribute("aria-label", "Use this photo for the cut");
+        const img = document.createElement("img"); img.alt = ""; img.src = ph.url; b.append(img);
+        b.addEventListener("click", function () { fin.cutPhoto = fin.cutPhoto === ph.path ? "" : ph.path; markCut(); });
+        cutRow.append(b);
+      });
+      markCut();
+    });
+    markCut();
+    cutNote = makeInput("pp-cut-note", "text", { maxlength: "160" }, false); cutNote.value = pet.cutNote || "";
+    cutNote.placeholder = "e.g. short body, fluffy ears, round face";
+    panel.append(field("A note about the cut", cutNote));
+  }
   // Gentle spots: the client taps anywhere on the outline (Ellice, Dec 20), then says what's going on there (round 3).
   panel.append(bookEl("p", "pp-label", "Spots to be gentle with"),
     bookEl("p", "hint", "Tap the picture where " + pet.name + " needs a gentle touch. We'll ask what's going on."));
@@ -3396,16 +3434,97 @@ function drawPetCustomize(panel, pet) {
     if (draft.banner !== (pet.banner || "spots")) p.banner = draft.banner;
     if (profile.traitGroups && draft.colour !== (pet.bannerColour || "red")) p.bannerColour = draft.colour;
     if (draft.photo !== (pet.photo || "")) p.photo = draft.photo;
-    if (Object.keys(p).length === 2) { profileTab = "about"; redrawPets(); return; }
+    const f = { code: LINK_CODE, pet: pet.id };
+    if (pet.bandana !== undefined) {
+      if (fin.bandana !== (pet.bandana || "")) f.bandana = fin.bandana;
+      if (fin.scent !== (pet.scent || "")) f.scent = fin.scent;
+      if (fin.cutPhoto !== (pet.cutPhoto || "")) f.cutPhoto = fin.cutPhoto;
+      if (cutNote && cutNote.value.trim() !== (pet.cutNote || "")) f.cutNote = cutNote.value.trim();
+    }
+    if (Object.keys(p).length === 2 && Object.keys(f).length === 2) { profileTab = "about"; redrawPets(); return; }
     save.disabled = true; status.hidden = true;
-    let r;
-    try { r = await callSystem("site_save_pet_profile", { p: p }, 20000); } catch (e) { r = { ok: false }; }
+    let r = { ok: true };
+    if (Object.keys(p).length > 2) { try { r = await callSystem("site_save_pet_profile", { p: p }, 20000); } catch (e) { r = { ok: false }; } }
+    if (r.ok && Object.keys(f).length > 2) { try { r = await callSystem("site_save_pet_finish", { p: f }, 20000); } catch (e) { r = { ok: false }; } }
     save.disabled = false;
     if (!r.ok) { status.textContent = r.message || "Sorry, that didn't save. Please try again."; status.hidden = false; return; }
     keepProfilePage(r);
     profileTab = "about"; redrawPets();
   });
   panel.append(status, save, cancel);
+}
+// Finishing touches in plain words ("No bandana · Scent free"), or "" when there's no preference.
+function finishWords(pet) {
+  return [pet.bandana === "yes" ? "Bandana, please" : pet.bandana === "no" ? "No bandana" : "",
+    pet.scent === "free" ? "Scent free" : pet.scent === "regular" ? "Our usual spritz" : ""].filter(Boolean).join(" · ");
+}
+function cutPhotoEl(path) {
+  const frame = bookEl("span", "pp-cut-photo");
+  accessToken().then((t) => t && signedUrl(path, t)).then(function (url) {
+    if (!url) { frame.remove(); return; }
+    const img = document.createElement("img"); img.alt = "How we like the cut"; img.src = url; frame.append(img);
+  });
+  return frame;
+}
+// A row of choice buttons that sets draft[key] (one at a time).
+function choiceRow(label, options, draft, key) {
+  const wrap = bookEl("div", "pp-choice");
+  const row = bookEl("div", "pp-chips"); row.setAttribute("role", "group"); row.setAttribute("aria-label", label);
+  const draw = function () {
+    row.replaceChildren(...options.map(function (o) {
+      const b = bookEl("button", "pp-chip-btn", o[1]); b.type = "button"; b.setAttribute("aria-pressed", draft[key] === o[0] ? "true" : "false");
+      b.addEventListener("click", function () { draft[key] = o[0]; draw(); });
+      return b;
+    }));
+  };
+  draw();
+  wrap.append(bookEl("p", "pp-sublabel", label), row);
+  return wrap;
+}
+// What we call you (Dec 21): the name the site greets them with. Texts keep the first name on file for now.
+function drawCallMeCard(card) {
+  const input = makeInput("pf-call-me", "text", { maxlength: "40" }, false); input.value = profile.callMe || "";
+  input.placeholder = (profile.name || "").replace(/^TEST\s+/i, "").split(/\s+/)[0] || "";
+  const status = bookEl("p", "status"); status.hidden = true; status.setAttribute("role", "status");
+  const save = bookEl("button", "skip", "SAVE"); save.type = "button";
+  save.addEventListener("click", async function () {
+    save.disabled = true; status.hidden = true;
+    let r; try { r = await callSystem("site_save_call_me", { p: { code: LINK_CODE, callMe: input.value.trim() } }, 15000); } catch (e) { r = { ok: false }; }
+    save.disabled = false;
+    status.textContent = r.ok ? "Saved." : "Sorry, that didn't save. Please try again."; status.hidden = false;
+    if (r.ok) keepProfilePage(r);
+  });
+  card.replaceChildren(bookEl("h3", "section-title", "What should we call you?"),
+    field("Your name, the way you like it (optional)", input, "We'll greet you with this here. Leave it blank to use the first name on file."), save, status);
+}
+// Saved pickup people (Dec 21): up to 4 regulars to choose from when someone else picks up.
+function drawPickupPeopleCard(card) {
+  const list = (profile.pickupPeople || []).map((x) => ({ name: x.name, phone: x.phone }));
+  const status = bookEl("p", "status"); status.hidden = true; status.setAttribute("role", "status");
+  const send = async function (next) {
+    let r; try { r = await callSystem("site_save_pickup_people", { p: { code: LINK_CODE, people: next } }, 15000); } catch (e) { r = { ok: false }; }
+    if (!r.ok) { status.textContent = r.message || "Sorry, that didn't save. Please try again."; status.hidden = false; return false; }
+    keepProfilePage(r); drawPickupPeopleCard(card); return true;
+  };
+  const rows = list.map(function (x, i) {
+    const row = bookEl("div", "pickup-person");
+    const rm = bookEl("button", "link-button", "Remove"); rm.type = "button";
+    rm.addEventListener("click", function () { send(list.filter((_, j) => j !== i)); });
+    row.append(bookEl("span", null, x.name + " · " + x.phone), rm);
+    return row;
+  });
+  const parts = [bookEl("h3", "section-title", "People who pick up"),
+    bookEl("p", "hint", "Save up to 4 people who sometimes pick up. When one of them is coming, pick them on your visit and we'll text them when your pet is ready.")];
+  parts.push(...rows);
+  if (list.length < 4) {
+    const name = makeInput("pp-pick-name", "text", { maxlength: "60", autocomplete: "off" }, false); name.placeholder = "Their name";
+    const phone = phoneInput("pp-pick-phone", false); phone.placeholder = "Their mobile number";
+    const add = bookEl("button", "skip", "ADD"); add.type = "button";
+    add.addEventListener("click", function () { send(list.concat([{ name: name.value.trim(), phone: phone.value.trim() }])); });
+    parts.push(name, phone, add);
+  }
+  parts.push(status);
+  card.replaceChildren(...parts);
 }
 // Family card (round 3, Dec 20): the household's own card at the top of My details.
 let familyEditing = false;
@@ -3528,6 +3647,8 @@ function keepProfilePage(r) {
   if (r.traitGroups) profile.traitGroups = r.traitGroups;
   if (r.traitSpecies) profile.traitSpecies = r.traitSpecies;
   if (r.card) profile.card = r.card;
+  if (r.callMe !== undefined) profile.callMe = r.callMe;
+  if (r.pickupPeople) profile.pickupPeople = r.pickupPeople;
   drawHomePets();   // Home shows the new look too
 }
 // Personality words: picked row on top, a search box, then folded groups (only one open at a time).
@@ -4410,6 +4531,7 @@ function drawHomePets() {
   const stale = !full || names(full.pets) !== homeKey;
   const pets = full ? full.pets : (returning.pets || []).map((p) => ({ id: p.id, name: p.name, breed: p.breed, species: /cat/i.test(p.type || p.species || "") ? "cat" : "dog" }));
   card.hidden = !pets.length;
+  if (full && full.callMe) document.getElementById("dash-hello").textContent = "Hi " + full.callMe + "!";
   // The family card heads the section (its banner and name); otherwise the plain title.
   const head = document.getElementById("dash-pets-head");
   const c = full && full.card;
@@ -4580,16 +4702,36 @@ function pickupBox(appt) {
       return;
     }
     box.append(b("SOMEONE ELSE PICKING UP?", "skip", function () {
+      const saved = (profile && profile.ok && profile.pickupPeople) || [];
       const name = document.createElement("input"); name.type = "text"; name.placeholder = "Their name"; name.maxLength = 60; name.autocomplete = "off";
       const phone = document.createElement("input"); phone.type = "tel"; phone.placeholder = "Their mobile number"; phone.autocomplete = "off";
       const err = bookEl("p", "status error"); err.hidden = true;
-      box.replaceChildren(bookEl("p", "hint", "We'll text them when your pet is ready for pickup."), name, phone,
+      const set = async function (nm, ph) {
+        let r; try { r = await callSystem("site_pickup", { p: { code: LINK_CODE, ticket: appt.ticket, name: nm, phone: ph } }, 15000); } catch (e) { r = { ok: false }; }
+        if (!r.ok) { err.textContent = r.error === "name" ? "Please add their name." : r.error === "phone" ? "Please check the mobile number (10 digits)." : "Sorry, that didn't save. Please try again."; err.hidden = false; return false; }
+        appt.pickup = { name: nm.trim(), phone: ph.trim() }; return true;
+      };
+      // Saved pickup people (Dec 21): one tap.
+      const picks = saved.map((x) => b(x.name, "skip pickup-saved", async function () { if (await set(x.name, x.phone)) draw(); }));
+      // Typed in: can be kept for next time (up to 4), only once My details has loaded the list.
+      let keep = null;
+      if (profile && profile.ok && profile.pickupPeople && saved.length < 4) {
+        keep = document.createElement("input"); keep.type = "checkbox";
+      }
+      const keepLab = keep ? bookEl("label", "check") : null;
+      if (keepLab) keepLab.append(keep, document.createTextNode(" Save them for next time"));
+      box.replaceChildren(bookEl("p", "hint", "We'll text them when your pet is ready for pickup."),
+        ...(picks.length ? [bookEl("p", "pp-label", "Your saved people"), ...picks, bookEl("p", "pp-label", "Or someone new")] : []),
+        name, phone, ...(keepLab ? [keepLab] : []),
         b("SAVE", "pill", async function () {
-          let r; try { r = await callSystem("site_pickup", { p: { code: LINK_CODE, ticket: appt.ticket, name: name.value, phone: phone.value } }, 15000); } catch (e) { r = { ok: false }; }
-          if (!r.ok) { err.textContent = r.error === "name" ? "Please add their name." : r.error === "phone" ? "Please check the mobile number (10 digits)." : "Sorry, that didn't save. Please try again."; err.hidden = false; return; }
-          appt.pickup = { name: name.value.trim(), phone: phone.value.trim() }; draw();
+          if (!(await set(name.value, phone.value))) return;
+          if (keep && keep.checked) {
+            const list = saved.concat([{ name: name.value.trim(), phone: phone.value.trim() }]);
+            try { const r = await callSystem("site_save_pickup_people", { p: { code: LINK_CODE, people: list } }, 15000); if (r.ok) keepProfilePage(r); } catch (e) { /* the visit is set either way */ }
+          }
+          draw();
         }), b("Never mind", "skip", draw), err);
-      name.focus();
+      if (!picks.length) name.focus();
     }));
   };
   draw();
