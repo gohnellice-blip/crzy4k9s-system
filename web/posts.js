@@ -24,6 +24,77 @@
 //   imageCat / imageDog: { src, alt } a different banner photo for that side
 
 const POSTS = [
+  // Dec 21: Ellice's skunk post from the old site (Sep 19, 2023), pasted in chat. Light edits for spelling, plus
+  // safety lines from Cornell's Riney Canine Health Center (mix fresh, never store, bleaching, when to call the vet).
+  {
+    "title": "Skunk SOS: what to do when your {pet} gets sprayed",
+    "topics": ["bathing"],
+    "date": "2023-09-19",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Out of consideration for the tenants living above our building, we don't accept freshly skunked pets. We have gathered some tips below to help!"
+      },
+      {
+        "h": "First: does your {pet} need the vet?"
+      },
+      {
+        "p": "Call your vet right away if your {pet} was sprayed in the eyes or mouth, was sprayed heavily or more than once, or was bitten or scratched by the skunk. If the eyes were sprayed, rinse them gently with cool water first."
+      },
+      {
+        "h": "Skunk remedy"
+      },
+      {
+        "p": "This homemade skunk remedy can be quite effective, but it can irritate the skin and eyes, so use caution when applying it and while it sits."
+      },
+      {
+        "list": [
+          "4 cups (1 quart) of 3% hydrogen peroxide",
+          "1/4 cup of baking soda",
+          "1 teaspoon of dishwashing liquid or shampoo"
+        ]
+      },
+      {
+        "p": "Mix it in an open bowl right before you use it. Never store it or put it in a closed bottle: it can burst. Throw away what's left."
+      },
+      {
+        "p": "Hydrogen peroxide will lighten a dark coat, and it bleaches towels and clothes too."
+      },
+      {
+        "h": "Don't rinse first!"
+      },
+      {
+        "p": "Use a towel to wipe any extra spray off the fur, then apply your skunk remedy, or conditioner, before any water. Skunk spray is an oil. Conditioner can help break this oil down so shampoo can wash it away."
+      },
+      {
+        "h": "Rest and repeat"
+      },
+      {
+        "p": "Apply the mixture, being careful to avoid the eyes, ears, mouth, bum and genitals. Let it sit while you watch the skin for irritation. Wipe it off and reapply as needed until you're happy with the result."
+      },
+      {
+        "h": "Shampoo"
+      },
+      {
+        "p": "Once you've finished your skunk treatment, or applied conditioner, rinse well and shampoo as normal."
+      },
+      {
+        "h": "Condition"
+      },
+      {
+        "p": "Be sure to condition! Conditioner helps keep breaking down any skunk spray that's left, smooths the hair, and protects the skin."
+      },
+      {
+        "p": "Over the next few days, call your vet if your {pet} seems weak or tired, stops eating, or their gums look brownish."
+      }
+    ],
+    "image": "",
+    "imageAlt": ""
+  },
   // Dec 20: hydro ozone and skin therapy post (her wording OK Dec 20 5:29 pm). Draft: /mnt/project-files/drafts/hydro_ozone_skin_therapy_post_draft_2026-12-20.md
   {
     "title": "Hydro ozone and skin therapy: helping skin restore itself",
@@ -3108,4 +3179,112 @@ const ASKED = [
   { q: "If you're not cutting the hair, what am I paying for?", post: "\"If you're not cutting the hair, what am I paying for?\"" },
   { q: "Why does matting happen?", post: "Matting isn't a length problem" },
   { q: "Worried about your {pet} at the groomer?", post: "Worried about your {pet} at the groomer?" },
+];
+
+// "What's going on with your {pet}?" on the Skin and Coat School front page (Ellice picked this layout, Dec 21):
+// tiles in everyday words for what pet parents notice at home. Tapping one opens a short helper page:
+// intro, "the short version", an optional "your vet first if" box, then the posts below (exact titles, in order).
+// icon: a key from TOPIC_ICONS or WORRY_ICONS in app.js. also: other worry keys to suggest. {pet} words work here too.
+// A tile hides on DOGS or CATS when none of its posts are for that side. We never diagnose: health goes to the vet.
+const WORRIES = [
+  {
+    key: "itchy", name: "Itchy or scratching", hint: "Licking paws, chewing, rubbing", icon: "itchy",
+    intro: "An itchy {pet} is an uncomfortable {pet}, and it's hard to watch. Here's what we know, and where grooming fits in.",
+    short: "Itch has many possible causes, and only your vet can tell you which one it is. What grooming can do is look after the skin: gentle products, a full rinse and a thorough dry. At every visit we look at the skin and tell you what we noticed.",
+    vet: "the scratching keeps them up, you see open sores, bald patches or redness, or it's getting worse. We're happy to work with your vet's plan.",
+    posts: ["Itchy feet and orange-brown nail beds", "Seasonal allergies vs. food allergies", "Skin changes we watch for", "Hydration spray"],
+    also: ["pests", "coat"],
+  },
+  {
+    key: "mats", name: "Knots and mats", hint: "Clumps, tangles, felted spots", icon: "matting",
+    intro: "Mats can build up quietly, even on a {pet} who gets brushed at home.",
+    short: "Mats start close to the skin, where they're hard to see, and they pull on the skin as they tighten. Coat length isn't the cause. Combing all the way to the skin between visits, and regular visits, stop them from forming.",
+    vet: "the skin under a mat looks red, wet or sore.",
+    posts: ["Matting isn't a length problem", "Combing over shaving, all day", "Why your {pet}'s hair matters"],
+    also: ["shedding", "haircut"],
+  },
+  {
+    key: "shedding", name: "Hair everywhere", hint: "Shedding, blowing coat", icon: "shedding",
+    intro: "Hair on the couch, the floor and your clothes? You're not alone.",
+    short: "Shedding is how a healthy coat renews itself, so the goal isn't to stop it. Taking out the loose undercoat during the bath and dry means less of it lands in your home, and less of it turns into mats.",
+    vet: "you see thin or bald patches, or the shedding suddenly changes a lot.",
+    posts: ["How do you stop shedding? You don't want to!", "Combing over shaving, all day", "Hydro-ozone therapy: why we love it"],
+    also: ["mats", "haircut"],
+  },
+  {
+    key: "pests", name: "Fleas or ticks", hint: "Found one? Start here", icon: "pests",
+    intro: "Finding a flea or a tick is upsetting. Here's what helps.",
+    short: "Fleas and ticks are a job for your vet's prevention plan. A bath washes some fleas off the coat, but most of a flea problem lives in the home, not on the pet. Ticks are around in Ontario even in winter.",
+    vet: "for a prevention plan, and right away if you find a tick attached or your {pet} seems unwell.",
+    posts: ["Fleas: why a flea bath isn't enough", "Ticks don't take winter off"],
+    also: ["itchy"],
+  },
+  {
+    key: "coat", name: "Smelly, greasy or dry", hint: "Coat feels off between visits", icon: "science",
+    intro: "When the coat feels or smells off, the skin underneath is usually telling us something.",
+    short: "Skin makes its own natural oil to protect itself. Bathing too often, bathing too little, or harsh products can all upset that balance. The right routine depends on your {pet}'s skin and coat, so we'll talk it through with you.",
+    vet: "the smell comes from the ears, the mouth or one spot on the skin, or the skin looks flaky, red or sore.",
+    posts: ["Too many baths, or too few?", "Short-haired dogs need baths too", "Triple oil, a.k.a. \"Liquid gold\"", "Hydration spray"],
+    also: ["often", "itchy"],
+  },
+  {
+    key: "nails", name: "Long nails", hint: "Clicking on the floor, snagging", icon: "nails",
+    intro: "Hear clicking on the floor? That's a sign the nails are getting long.",
+    short: "Long nails change how a {pet} stands and walks, and that can hurt. Regular trims keep them comfortable. Nails that are hard to keep short usually need trims more often, not bigger trims.",
+    vet: "a nail is broken or bleeding, or a toe looks swollen.",
+    posts: ["Long nails hurt", "Itchy feet and orange-brown nail beds", "\"But they seem fine\": how {pets} hide pain"],
+    also: ["older"],
+  },
+  {
+    key: "haircut", name: "Haircut or shave?", hint: "Hot weather, lion cuts, length", icon: "haircuts",
+    intro: "Thinking a shorter coat would be easier, or cooler? Here's what happens to the coat first.",
+    short: "Most {pets} don't need a haircut to be comfortable. The coat protects the skin from sun, heat and cold, and shaving can change how it grows back. We'll always tell you honestly whether a cut will help.",
+    posts: ["[[Most dogs don't need haircuts|Cats don't need haircuts!|Most pets don't need haircuts]]", "What a haircut does to the top coat", "Why we don't recommend lion cuts", "Health first, cute second", "Hand stripping isn't just for show dogs"],
+    also: ["mats", "shedding"],
+  },
+  {
+    key: "nervous", name: "Nervous or first groom", hint: "Worried how they'll do", icon: "life",
+    intro: "It's normal to worry. We groom one-on-one and go at your {pet}'s pace.",
+    short: "We take breaks when a pet needs them, and we stop if they're too stressed. You'll always hear how it went.",
+    posts: ["Worried about your {pet} at the groomer?", "Cats don't hate grooming!", "When a cat pants, we stop", "Our philosophy: do no harm, pets are family"],
+    also: ["young", "older"],
+  },
+  {
+    key: "face", name: "Eyes, ears or teeth", hint: "Hair in eyes, ears, breath", icon: "face",
+    intro: "Faces need gentle hands. Here's what we look after, and what goes to your vet.",
+    short: "We keep hair away from the eyes and look at the ears at every visit, and we tell you if something looks different. Teeth, breath and anything that looks sore are for your vet.",
+    vet: "eyes are red, squinting or weepy, ears smell or seem sore, or breath changes.",
+    posts: ["Hair in the eyes? Not on our watch", "Cosmetic teeth cleaning for {pets}: is it safe?", "\"But they seem fine\": how {pets} hide pain"],
+    also: ["older"],
+  },
+  {
+    key: "young", name: "New puppy or kitten", hint: "When to start, what to expect", icon: "young",
+    intro: "Congratulations! Early visits help set up a lifetime of calm grooming.",
+    short: "Short, gentle visits while they're young help them learn that grooming is calm and safe. Their coat also changes as they grow, so what they need changes too.",
+    posts: ["Puppy coat to adult coat: why we wait", "Worried about your {pet} at the groomer?", "Cats don't hate grooming!"],
+    also: ["nervous", "often"],
+  },
+  {
+    key: "older", name: "Getting older", hint: "Stiff, slower, hiding discomfort", icon: "older",
+    intro: "Older {pets} deserve extra patience, and they get it here.",
+    short: "Older {pets} often hide discomfort. We go slower, give more breaks, and tell you what we notice so you can check it with your vet.",
+    vet: "you notice new lumps, stiffness, or changes in how they eat, move or act.",
+    posts: ["\"But they seem fine\": how {pets} hide pain", "Long nails hurt", "Skin changes we watch for"],
+    also: ["nails", "nervous"],
+  },
+  {
+    key: "skunk", name: "Skunked!", hint: "Skunk SOS: what to do tonight", icon: "skunk",
+    intro: "Sprayed by a skunk? Take a breath. Here's what to do at home.",
+    short: "Out of consideration for the tenants above our building, we can't take freshly skunked pets. The post below has a home remedy and step-by-step tips.",
+    vet: "your {pet} was sprayed in the eyes or mouth, was sprayed heavily, or was bitten or scratched by the skunk.",
+    posts: ["Skunk SOS: what to do when your {pet} gets sprayed"],
+    also: ["coat"],
+  },
+  {
+    key: "often", name: "How often to groom", hint: "Every 4, 5, 6 weeks or more?", icon: "visit",
+    intro: "There's no one answer, but there is a right answer for your {pet}.",
+    short: "It depends on the coat, the skin and your routine at home. Regular visits are about keeping skin and coat healthy, not only a tidy look.",
+    posts: ["How often should my {pet} be groomed?", "\"If you're not cutting the hair, what am I paying for?\"", "Is professional grooming worth it for cats?", "Too many baths, or too few?"],
+    also: ["coat", "mats"],
+  },
 ];
