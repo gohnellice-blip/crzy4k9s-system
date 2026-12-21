@@ -8,7 +8,7 @@ insert into public.clients (id, first_name, phone, text_consent, link_code) valu
   ('10000000-0000-0000-0000-0000000074a1', 'Hana', '905-555-0741', true, 'HANAHANA74');
 select pg_temp.check('closed "hello" reply is Ellice''s shorter wording (no "quote", "as soon as they can", "bear with me")',
   (select value ->> 'after_hours' from public.app_settings where key = 'text_templates')
-    = 'Hi, I''m an automated helper Ellice designed to help 24/7! We''re closed right now, but I may still be able to help, so ask away! If I can''t, I''ll pass it along. Or text HUMAN with your question and Shauntra and Ellice will reply as soon as they can. (I''m still being tested, so please bear with me!)'
+    = 'Hi, I''m an automated helper Ellice designed to help 24/7! We''re closed right now, but I may still be able to help, so ask away! If I can''t, I''ll pass it along. Or text HUMAN with your question and Shauntra and Ellice will reply as soon as they can. (I''m still learning, so I may make mistakes.)'
   and (select value ->> 'busy' from public.app_settings where key = 'text_templates') like 'Hi, I''m an automated helper Ellice designed to help 24/7! We''re with pets right now%');
 select public.texts_incoming('+19055550741', 'hello', 'AC74a');
 select pg_temp.check('a client''s "hello" gets the hello reply right away (no quiet-hours wait), even at night',
