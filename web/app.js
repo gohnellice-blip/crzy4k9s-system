@@ -219,7 +219,7 @@ function showScreen(id) {
   if (id === "screen-book" && !returning) id = "screen-returning";
   if (id === "screen-book" && returning && returning.staff) id = "screen-work";
   if (id === "screen-book") showBooking();
-  else clearSameDay();   // leaving booking ends "another pet for the same day"
+  else clearHouse();   // leaving booking ends a household booking in progress
   if ((id === "screen-profile" || id === "screen-visits") && (!returning || returning.staff)) id = "screen-returning";
   if (id === "screen-profile") showProfile();
   if (id === "screen-visits") showVisits();
@@ -1913,7 +1913,7 @@ document.getElementById("agree-form").addEventListener("submit", async function 
 // Clients never see the service menu. They answer a few questions; the system
 // (site_recommend) picks the service, or suggests a free consultation / a call
 // whenever there's any doubt.
-const book = { options: null, pet: null, a: {}, trail: [], service: null, serviceName: "", from: null, move: null, vip: null, touchUp: null, touchUpInfo: null, pickPet: null, sameDay: null };
+const book = { options: null, pet: null, a: {}, trail: [], service: null, serviceName: "", from: null, move: null, vip: null, touchUp: null, touchUpInfo: null, pickPet: null, house: null };
 const dayLabel = new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const timeLabel = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return (h % 12 || 12) + ":" + String(m).padStart(2, "0") + (h < 12 ? " a.m." : " p.m."); };
 const dollars = (n) => "$" + Number(n).toFixed(2);
@@ -2200,20 +2200,44 @@ function drawStep() {
   const pet = book.pet;
   const name = pet ? pet.name : "";
   box.replaceChildren();
+  if (step === "housetimes" && !book.house) { book.trail = ["pet"]; return drawStep(); }
+  if (book.house && step !== "pet" && step !== "housetimes" && pet) {
+    const i = book.house.queue.indexOf(pet.id);
+    box.append(bookEl("p", "book-label", "Household visit · pet " + (i + 1) + " of " + book.house.queue.length));
+  }
 
   if (step === "pet") {
-    // Two pets, one trip (Dec 20): after booking one pet, "Book another pet for the same day" comes back here.
-    const same = book.sameDay;
-    box.append(stepTitle(same ? "Who else is coming in on " + dayLabel.format(new Date(same.date + "T12:00:00Z")) + "?" : "Who's coming in?"));
-    if (same) box.append(bookEl("p", "hint", "We'll show " + same.day + " first, so both visits can be on the same trip."));
+    // Household booking (Ellice, Dec 20): tick everyone who's coming, pick each one's visit, then one drop-off time.
+    const all = book.options.pets;
+    const many = all.length > 1;
+    if (book.house) book.house.done = [];
+    const picked = book.house ? book.house.queue.slice() : pet ? [pet.id] : [];
+    box.append(stepTitle("Who's coming in?"));
+    if (many) box.append(bookEl("p", "hint", "Tap everyone who's coming. Pets booked together share one drop-off time."));
     const pets = bookEl("div", "button-stack book-choices");
-    book.options.pets.filter(function (p) { return !same || same.booked.indexOf(p.id) === -1; }).forEach(function (p) {
+    const next = bookEl("button", "pill", "NEXT");
+    next.type = "button";
+    const nextHint = bookEl("p", "hint"); nextHint.hidden = true;
+    const refresh = function () {
+      next.disabled = !picked.length;
+      nextHint.hidden = picked.length <= 3;
+      nextHint.textContent = "We can book up to 3 pets together online. For more, please call or text us at (905) 960-2142.";
+      if (picked.length > 3) next.disabled = true;
+    };
+    all.forEach(function (p) {
       const b = bookEl("button", "pill choice book-choice", (p.species === "cat" ? "🐱 " : "🐶 ") + p.name);
       b.type = "button";
-      if (pet && pet.id === p.id) b.setAttribute("aria-pressed", "true");
+      if (picked.indexOf(p.id) !== -1) b.setAttribute("aria-pressed", "true");
       b.addEventListener("click", function () {
-        if (!book.pet || book.pet.id !== p.id) book.a = {};
-        book.pet = p; goStep(p.rabies === "not_vaccinated" ? "rabies" : "want");
+        if (!many) {
+          if (!book.pet || book.pet.id !== p.id) book.a = {};
+          book.house = null; book.pet = p; goStep(p.rabies === "not_vaccinated" ? "rabies" : "want");
+          return;
+        }
+        const i = picked.indexOf(p.id);
+        if (i === -1) picked.push(p.id); else picked.splice(i, 1);
+        b.setAttribute("aria-pressed", i === -1 ? "true" : "false");
+        refresh();
       });
       pets.append(b);
     });
@@ -2222,6 +2246,23 @@ function drawStep() {
     add.addEventListener("click", function () { goStep("addpet"); });
     pets.append(add);
     box.append(pets);
+    if (many) {
+      next.addEventListener("click", function () {
+        if (!picked.length || picked.length > 3) return;
+        // Keep the order they appear in, so "pet 1 of 2" matches the list.
+        const queue = all.map((p) => p.id).filter((id) => picked.indexOf(id) !== -1);
+        if (queue.length === 1) {
+          const p = all.find((x) => x.id === queue[0]);
+          if (!book.pet || book.pet.id !== p.id) book.a = {};
+          book.house = null; book.pet = p; goStep(p.rabies === "not_vaccinated" ? "rabies" : "want");
+          return;
+        }
+        book.house = { queue: queue, done: [] };
+        startHousePet();
+      });
+      refresh();
+      box.append(next, nextHint);
+    }
     return;
   }
 
@@ -2244,7 +2285,7 @@ function drawStep() {
       // 109: same as last time (pinned) · 4 kinds of visit · not sure.
       items = Object.assign({}, VISIT_TYPES, { unsure: WANTS.unsure });
       if (pet.lastService) items = Object.assign({ same: { label: "Same as last time", sub: "Last time: " + pet.lastService + " (re-checked for today's weight and price)" } }, items);
-      if (touchUpReady(pet)) items = Object.assign({ touchup: { label: "Touch-Up Visit", sub: "Nail trim and eye and ear cleaning between grooms" + (book.touchUpInfo.regular ? ", normally starting at " + dollars(book.touchUpInfo.regular) : "") + ": " + dollars(book.touchUpInfo.price) + " plus HST, one per grooming cycle." } }, items);
+      if (touchUpReady(pet) && !book.house) items = Object.assign({ touchup: { label: "Touch-Up Visit", sub: "Nail trim and eye and ear cleaning between grooms" + (book.touchUpInfo.regular ? ", normally starting at " + dollars(book.touchUpInfo.regular) : "") + ": " + dollars(book.touchUpInfo.price) + " plus HST, one per grooming cycle." } }, items);
     }
     box.append(choiceButtons(items, function (key) {
       if (VISIT_OPTIONS[key]) {
@@ -2338,6 +2379,14 @@ function drawStep() {
 
   if (step === "result") { drawResult(box); return; }
   if (step === "times") { drawTimesStep(box); return; }
+  if (step === "housetimes") {
+    box.append(stepTitle("Pick one drop-off time"));
+    box.append(bookEl("p", "hint", "Everyone comes in together at the time you pick."));
+    const sum = bookEl("div", "book-pick"); sum.id = "book-house-sum";
+    box.append(sum);
+    showTimes();
+    return;
+  }
 }
 function needsCoat() {
   const w = effectiveWant();
@@ -2392,7 +2441,7 @@ async function drawResult(box) {
       const opts = bookEl("div", "button-stack");
       if (r.consult) {
         const c = bookEl("button", "skip", "BOOK A COMPLIMENTARY MEET & GREET INSTEAD"); c.type = "button";
-        c.addEventListener("click", function () { book.service = r.consult.id; book.serviceName = r.consult.name; book.flags = []; book.instant = true; goStep("times"); });
+        c.addEventListener("click", function () { book.service = r.consult.id; book.serviceName = r.consult.name; book.flags = []; book.instant = true; book.house = null; goStep("times"); });
         opts.append(c);
       }
       opts.append(callMeButton());
@@ -2404,7 +2453,7 @@ async function drawResult(box) {
       note.append(bookEl("p", null, NEW_PET_NOTE.replaceAll("{pet}", book.pet.name)));
       if (r.consult) {
         const c = bookEl("button", "skip", "BOOK A COMPLIMENTARY MEET & GREET INSTEAD"); c.type = "button";
-        c.addEventListener("click", function () { book.service = r.consult.id; book.serviceName = r.consult.name; book.flags = []; book.instant = true; goStep("times"); });
+        c.addEventListener("click", function () { book.service = r.consult.id; book.serviceName = r.consult.name; book.flags = []; book.instant = true; book.house = null; goStep("times"); });
         note.append(c);
       }
       card.append(note);
@@ -2430,11 +2479,13 @@ async function drawResult(box) {
     }
     card.append(bookEl("p", "hint", "Estimates are shown with each time, before you book."));
     box.append(card);
+    if (book.house) { box.append(houseNextButton()); return; }
     showTimes();
     return;
   }
   // Any doubt: a look first.
   box.append(stepTitle("Let's take a quick look first"));
+  if (book.house) box.append(bookEl("p", "notice-box", "Because " + book.pet.name + " needs a look first, we can't book everyone together online. You can book " + book.pet.name + "'s look below on its own, or request a call and we'll plan the visit with you."));
   box.append(bookEl("p", "text-block", "So we can plan the safest, most comfortable visit for " + book.pet.name + ":"));
   const ul = bookEl("ul", "book-reasons");
   (r.reasons || []).forEach((k) => ul.append(bookEl("li", null, REASONS[k] || REASONS.talk)));
@@ -2443,7 +2494,7 @@ async function drawResult(box) {
   // Two kinds of consultation: the client always chooses.
   const pick = function (svc, label, cls, hint) {
     const c = bookEl("button", cls, label); c.type = "button";
-    c.addEventListener("click", function () { book.service = svc.id; book.serviceName = svc.name; book.flags = []; book.instant = true; goStep("times"); });
+    c.addEventListener("click", function () { book.service = svc.id; book.serviceName = svc.name; book.flags = []; book.instant = true; book.house = null; goStep("times"); });
     return [c, bookEl("p", "hint", hint)];
   };
   const specialistFirst = (r.reasons || []).some(function (k) { return k === "matting" || k === "matted_cat" || k === "coat" || k === "long_time" || k === "long_new"; });
@@ -2459,6 +2510,32 @@ function drawTimesStep(box) {
   box.append(stepTitle(book.serviceName + " for " + book.pet.name));
   showTimes();
 }
+// Household booking: save this pet's choice, then the next pet or the shared times.
+function houseNextButton() {
+  const h = book.house;
+  const idx = h.queue.indexOf(book.pet.id);
+  h.done = h.done.slice(0, idx);
+  const last = idx + 1 >= h.queue.length;
+  const nextPet = last ? null : book.options.pets.find((p) => p.id === h.queue[idx + 1]);
+  const b = bookEl("button", "pill", last ? "SEE TIMES FOR EVERYONE" : "NEXT: " + nextPet.name.toUpperCase());
+  b.type = "button";
+  b.addEventListener("click", function () {
+    h.done = h.done.slice(0, idx);
+    h.done.push({ pet: book.pet.id, name: book.pet.name, species: book.pet.species, service: book.service, serviceName: book.serviceName,
+      flags: (book.flags || []).slice(), instant: book.instant != null ? book.instant : book.pet.seen,
+      answers: answersText(), dontWant: (book.a.dontWant || "").trim(), lastGroom: book.a.lastGroom || "" });
+    if (last) goStep("housetimes"); else startHousePet();
+  });
+  return b;
+}
+function startHousePet() {
+  const h = book.house;
+  book.pet = book.options.pets.find((p) => p.id === h.queue[h.done.length]);
+  book.a = {}; book.flags = []; book.instant = null; book.service = null; book.serviceName = "";
+  book.trail = ["pet", book.pet.rabies === "not_vaccinated" ? "rabies" : "want"];
+  rememberBooking(); drawStep(); window.scrollTo(0, 0);
+}
+function houseActive() { return book.house && !book.move && book.trail[book.trail.length - 1] === "housetimes" ? book.house : null; }
 // One tap: we call them, with everything they've answered so far.
 function callMeButton() {
   const b = bookEl("button", "skip", "REQUEST A CALL INSTEAD");
@@ -2473,11 +2550,11 @@ function callMeButton() {
   });
   return b;
 }
-function clearSameDay() { try { book.sameDay = null; } catch (e) { /* booking not set up yet */ } }
+function clearHouse() { try { book.house = null; } catch (e) { /* booking not set up yet */ } }
 function finishBooking(parts) {
   saveDraft("book", null); saveDraft("addpet", null);
   refreshHomeLater = true;
-  book.trail = ["pet"]; book.a = {}; book.options = null; book.vip = null; book.touchUp = null; book.sameDay = null;
+  book.trail = ["pet"]; book.a = {}; book.options = null; book.vip = null; book.touchUp = null; book.house = null;
   const box = document.getElementById("book-step");
   const done = bookEl("div", "book-confirm");
   done.append(...parts.filter(Boolean));
@@ -2497,8 +2574,6 @@ function lastFrom() {
 }
 function showTimes() {
   document.getElementById("book-times-area").hidden = false;
-  // Second pet for the same trip: start on that week, with that day shown first.
-  if (book.sameDay && !book.move && book.sameDay.date >= isoDay(0)) { book.from = book.sameDay.date; loadTimes(false); return; }
   // Moving a visit from next year's schedule opens on that visit's own week (Dec 20).
   book.from = (book.move && book.move.loaded && book.move.loaded.windowFrom) || isoDay(0);
   loadTimes(true);
@@ -2519,12 +2594,25 @@ async function loadTimes(skipAhead, startedFrom) {
   document.getElementById("book-range").textContent = dayLabel.format(new Date(book.from + "T12:00:00Z")) + " – " + dayLabel.format(new Date(addIsoDays(book.from, 6) + "T12:00:00Z"));
   let r;
   const q = { p_code: LINK_CODE, p_pet: book.pet.id, p_service: book.service, p_from: book.from, p_days: 7 };
-  try {
+  const house = houseActive();
+  if (house) {
+    try {
+      r = await callSystem("site_household_times", { p: { code: LINK_CODE, pets: house.done.map((x) => ({ pet: x.pet, service: x.service })), from: book.from, days: 7 } }, 30000);
+    } catch (e) { r = { ok: false }; }
+    if (ask !== timesRequest) return;
+    if (!r.ok && ["call", "service", "too_many", "rabies"].indexOf(r.error) !== -1) {
+      box.replaceChildren(bookEl("p", "status", r.error === "rabies" ? RABIES_REQUIRED + " " + RABIES_NEXT
+        : "We can't book these visits together online. Please book each pet on its own, or request a call and we'll plan it with you."), callMeButton());
+      return;
+    }
+    if (r.ok) { house.info = r; drawHouseSummary(r); }
+  } else try {
     // Flagged answers never get a late end-of-day spot (paste-in 88); before 88 runs, ask the usual way.
     r = await callSystem("site_available_flagged", Object.assign({ p_flagged: Boolean(book.flags && book.flags.length) },
       book.move && book.move.ticket ? { p_move: book.move.ticket } : {}, q), 30000);   // 110: moving = same groomer, move estimate
     if (r && r.ok === undefined && r.code) r = await callSystem("site_available", q, 30000);
   } catch (e) { r = { ok: false }; }
+  if (house) r.best = [];
   if (ask !== timesRequest) return; // a newer search started (Earlier/Later/Back)
   if (!r.ok) { box.replaceChildren(bookEl("p", "status", "Sorry, we couldn't load times. Please try again.")); return; }
   const open = r.days.filter((d) => d.times.length);
@@ -2535,26 +2623,13 @@ async function loadTimes(skipAhead, startedFrom) {
   if (!open.length) {
     box.replaceChildren(bookEl("p", "status", skipAhead
       ? "We don't have an open time for this in the next 2 months. Call or text us and we'll find a spot for you."
-      : book.sameDay && !book.move && book.sameDay.date === book.from
-        ? "We don't have a time for " + book.pet.name + " that week. Tap \"Earlier\" or \"Later\" to see other weeks."
-        : "No open times this week. Tap \"Later\" to see the next week."), callMeButton());
+      : "No open times this week. Tap \"Later\" to see the next week."), callMeButton());
     return;
   }
   const skipped = book.from !== firstWeek
     ? [bookEl("p", "hint", "Next openings start " + dayLabel.format(new Date(open[0].date + "T12:00:00Z")) + ".")] : [];
   // Suggested times (Dec 10): the best few for the pet and our schedule, shown first. Not for moves (same groomer rules).
   let best = book.move ? [] : (r.best || []);
-  // Second pet for the same trip: star the same time as the first pet (the other groomer may be free)
-  // and the first opening after it. Any time that day still works; the database checks every time as usual.
-  const same = !book.move && book.sameDay ? book.sameDay : null;
-  const sameOpen = same ? open.find((x) => x.date === same.date) : null;
-  if (same && sameOpen) {
-    best = [];
-    if (sameOpen.times.indexOf(same.start) !== -1) best.push({ date: same.date, time: same.start });
-    const after = sameOpen.times.find((x) => x > same.start);
-    if (after) best.push({ date: same.date, time: after });
-    if (!best.length) best = [{ date: same.date, time: sameOpen.times[0] }];
-  }
   const bestSet = new Set(best.map((b) => b.time));
   const timeButton = function (d, t, starred) {
     const b = bookEl("button", "book-time" + (starred ? " best" : ""), (starred ? "⭐ " : "") + timeLabel(t.slice(11)));
@@ -2564,12 +2639,10 @@ async function loadTimes(skipAhead, startedFrom) {
     return b;
   };
   const parts = [...skipped];
-  if (same && !sameOpen && same.date === book.from) parts.push(bookEl("p", "hint", "We don't have a time for " + book.pet.name + " on " + same.day + ". Here are the other openings that week."));
   if (best.length) {
     const pick = bookEl("div", "book-best");
-    pick.append(bookEl("div", "book-day-name", same && sameOpen ? "⭐ Same trip as " + same.pet : "⭐ Suggested times"),
-      bookEl("p", "hint", same && sameOpen ? "The closest times to " + same.pet + "'s visit on " + same.day + ". Any time below works too."
-        : "Our top picks for " + book.pet.name + ". Any time below works too."));
+    pick.append(bookEl("div", "book-day-name", "⭐ Suggested times"),
+      bookEl("p", "hint", "Our top picks for " + book.pet.name + ". Any time below works too."));
     const row = bookEl("div", "book-times");
     best.forEach(function (b) {
       const d = open.find((x) => x.date === b.date);
@@ -2602,6 +2675,7 @@ function pickBookTime(day, t, button) {
   button.classList.add("on");
   book.suggested = button.dataset.suggested === "1";
   if (book.move) return pickMoveTime(day, t);
+  if (houseActive()) return pickHouseTime(day, t);
   // Instant or a request: the server's pet rules decide (paste-in 104); before 104 runs, only pets we've seen.
   const fees = book.options.fees || [];
   const instant = book.options.mode !== "approve" && (book.instant != null ? book.instant : book.pet.seen) && !(book.flags && book.flags.length) && fees.length < 2;
@@ -2687,25 +2761,115 @@ function pickBookTime(day, t, button) {
       if (r.error === "fees") book.options = null;
       return;
     }
-    // Two pets, one trip (Dec 20): offer the other pets for the same day.
-    const sameTrip = { date: day.date, start: t, pet: book.pet.name, day: dayLabel.format(new Date(day.date + "T12:00:00Z")),
-      booked: (book.sameDay && book.sameDay.date === day.date ? book.sameDay.booked : []).concat([book.pet.id]) };
-    const others = (book.options && book.options.pets || []).filter(function (x) { return sameTrip.booked.indexOf(x.id) === -1 && x.rabies !== "not_vaccinated"; });
-    let another = null;
-    if (others.length) {
-      another = bookEl("button", "skip", "BOOK ANOTHER PET FOR " + sameTrip.day.toUpperCase());
-      another.type = "button";
-      another.addEventListener("click", function () {
-        book.sameDay = sameTrip; book.pet = null; book.a = {}; book.trail = ["pet"]; book.options = null;
-        document.getElementById("book-step").replaceChildren(); showBooking(); window.scrollTo(0, 0);
-      });
-    }
     finishBooking([
       bookEl("p", "book-confirm-title", r.status === "booked" ? "✓ You're booked!" : "✓ Request sent!"),
       bookEl("p", null, r.pet + " · " + r.service + ", " + r.when + "."),
       bookEl("p", null, r.status === "booked" ? "See you then! It's on your appointments now." : "We'll confirm it shortly. You'll see the answer under Notifications on your page."),
       bookEl("p", "hint", "Anything you'd like us to see first? Add a note or photo under My details & pets."),
-      arrivingBox(r.pet), another]);
+      arrivingBox(r.pet)]);
+  });
+}
+
+// Household booking: who's coming, each pet's visit and estimate (for the first day shown).
+function drawHouseSummary(r) {
+  const sum = document.getElementById("book-house-sum");
+  if (!sum) return;
+  const lines = (r.pets || []).map(function (x) {
+    const d = book.house.done.find((y) => y.pet === x.pet) || {};
+    return bookEl("p", null, (d.species === "cat" ? "🐱 " : "🐶 ") + x.name + " · " + x.service
+      + (x.estimate == null ? " · estimate confirmed before the visit" : " · starting at " + dollars(x.estimate) + " plus HST")
+      + (x.timing ? " (" + x.timing + " pricing)" : ""));
+  });
+  sum.replaceChildren(...[...lines,
+    r.estimate != null ? bookEl("p", "book-confirm-title", "Together: starting at " + dollars(r.estimate) + " plus HST") : null,
+    bookEl("p", "hint", "Estimates are subject to change based on condition.")].filter(Boolean));
+}
+function pickHouseTime(day, t) {
+  const h = book.house;
+  const info = h.info || { pets: [] };
+  const names = h.done.map((x) => x.name);
+  const together = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
+  const fees = book.options.fees || [];
+  const flagged = h.done.filter((x) => x.flags.length);
+  const instant = book.options.mode !== "approve" && !flagged.length && fees.length < 2 && h.done.every((x) => x.instant);
+  const box = document.getElementById("book-confirm");
+  const notes = bookEl("textarea"); notes.rows = 2; notes.maxLength = 500; notes.placeholder = "Anything else we should know? (optional)";
+  const label = instant ? "BOOK IT" : "SEND BOOKING REQUEST";
+  const go = bookEl("button", "pill", label); go.type = "button";
+  const msg = bookEl("p", "status"); msg.hidden = true;
+  let ack = null, ackLabel = null;
+  if (flagged.length) {
+    ackLabel = bookEl("label", "tick ack-tick"); ack = document.createElement("input"); ack.type = "checkbox";
+    ackLabel.append(ack, bookEl("span", null, "I understand prices may be higher than these estimates, and that what I told you about "
+      + flagged.map((x) => x.name).join(" and ") + " may limit or change what can be safely done on the day. A complimentary meet & greet is available first if I'd prefer."));
+  }
+  let feeBox = null, feeAck = null;
+  if (fees.length) {
+    const feeTotal = fees.reduce((s, f) => s + Number(f.amount), 0);
+    feeBox = bookEl("div", "notice-box");
+    feeBox.append(bookEl("p", null, fees.length === 1
+      ? "You have a " + fees[0].what.toLowerCase() + " of " + dollars(fees[0].amount) + " (from " + fees[0].date + "). It will be added to this visit."
+      : "You have " + fees.length + " fees owing, " + dollars(feeTotal) + " in total. They will be added to this visit, and we'll confirm your booking with you shortly."));
+    const l = bookEl("label", "tick ack-tick"); feeAck = document.createElement("input"); feeAck.type = "checkbox";
+    l.append(feeAck, bookEl("span", null, "I understand " + (fees.length === 1 ? "this fee is" : "these fees are") + " added to this visit."));
+    feeBox.append(l);
+  }
+  const late = info.pets.filter((x) => x.timing);
+  let timingAck = null, timingLabel = null;
+  if (late.length) {
+    timingLabel = bookEl("label", "tick ack-tick"); timingAck = document.createElement("input"); timingAck.type = "checkbox";
+    timingLabel.append(timingAck, bookEl("span", null, "I understand the estimate for " + late.map((x) => x.name + " includes " + x.timing).join(", and ")
+      + " pricing, as it's been a while since the last visit."));
+  }
+  const earlier = bookEl("label", "tick");
+  const earlierBox = document.createElement("input"); earlierBox.type = "checkbox";
+  earlier.append(earlierBox, bookEl("span", null, "Let me know if an earlier time opens up"));
+  const list = bookEl("div");
+  info.pets.forEach(function (x) {
+    const d = h.done.find((y) => y.pet === x.pet) || {};
+    list.append(bookEl("p", null, (d.species === "cat" ? "🐱 " : "🐶 ") + x.name + " · " + x.service
+      + (x.estimate == null ? ": we'll confirm the estimate with you before the visit." : ": starting at " + dollars(x.estimate) + " plus HST.")));
+  });
+  box.replaceChildren(...[
+    bookEl("p", "book-confirm-title", together + ", together"),
+    bookEl("p", null, "Drop-off: " + dayLabel.format(new Date(day.date + "T12:00:00Z")) + " at " + timeLabel(t.slice(11))),
+    list,
+    bookEl("p", "hint", "Estimates are subject to change based on condition."),
+    notes, timingLabel, ackLabel, feeBox, earlier, go, msg].filter(Boolean));
+  box.hidden = false;
+  box.scrollIntoView({ behavior: "smooth", block: "center" });
+  go.addEventListener("click", async function () {
+    if (ack && !ack.checked) { msg.textContent = "Please tick the box about pricing and limitations first."; msg.hidden = false; return; }
+    if (feeAck && !feeAck.checked) { msg.textContent = "Please tick the box about the fee first."; msg.hidden = false; return; }
+    if (timingAck && !timingAck.checked) { msg.textContent = "Please tick the box about the estimate first."; msg.hidden = false; return; }
+    go.disabled = true; go.textContent = "Sending…";
+    const p = { code: LINK_CODE, start: t, notes: notes.value.trim(), earlier: earlierBox.checked,
+      feesOk: Boolean(feeAck && feeAck.checked), timingOk: Boolean(timingAck && timingAck.checked),
+      pets: h.done.map((x) => ({ pet: x.pet, service: x.service, flagged: x.flags.length > 0, answers: x.answers,
+        flagText: x.flags.map((f) => FLAG_TEXT[f]).join("; "), lastGroom: x.lastGroom, dontWant: x.dontWant })) };
+    let r;
+    try { r = await callSystem("site_book_household", { p: p }, 30000); } catch (e) { r = { ok: false }; }
+    if (!r.ok) {
+      msg.textContent = r.error === "taken" ? "Sorry, that time was just taken. Please pick another."
+        : r.error === "rabies" ? RABIES_REQUIRED + " " + RABIES_NEXT
+        : r.error === "blocked" ? BLOCKED_NOTE
+        : r.error === "noshow_fee" ? "There's a missed-appointment fee to pay before booking. Please text or call us at (905) 960-2142."
+        : r.error === "fees" ? "Your fees owing just changed. Please go back and pick the time again."
+        : r.error === "timing" ? "The estimate for " + (r.pet || "one of your pets") + " includes " + (r.timing || "Catch-up") + " pricing. Please pick the time again to see it and tick the box."
+        : r.error === "call" || r.error === "service" || r.error === "too_many" ? "We can't book these visits together online. Please book each pet on its own, or call us at (905) 960-2142."
+        : "Sorry, that didn't go through. Please try again or call us.";
+      msg.hidden = false; go.disabled = false; go.textContent = label;
+      if (r.error === "taken" || r.error === "timing") loadTimes();
+      if (r.error === "fees") book.options = null;
+      return;
+    }
+    finishBooking([
+      bookEl("p", "book-confirm-title", r.status === "booked" ? "✓ You're booked!" : "✓ Request sent!"),
+      bookEl("p", null, together + ", " + r.when + "."),
+      bookEl("p", null, "Please bring everyone in together at that time."),
+      bookEl("p", null, r.status === "booked" ? "See you then! It's on your appointments now." : "We'll confirm it shortly. You'll see the answer under Notifications on your page."),
+      bookEl("p", "hint", "Anything you'd like us to see first? Add a note or photo under My details & pets."),
+      arrivingBox("everyone")]);
   });
 }
 
