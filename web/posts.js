@@ -37,7 +37,7 @@ const POSTS = [
     ],
     "body": [
       {
-        "p": "Out of consideration for the tenants living above our building, we don't accept freshly skunked pets. We have gathered some tips below to help!"
+        "p": "If we can smell skunk when your {pet} arrives, we have to decline the visit. We do this out of consideration for the tenants who live above us: skunk smell gets stronger, travels and lingers. We have gathered some tips below to help you at home!"
       },
       {
         "h": "First: does your {pet} need the vet?"
@@ -3275,7 +3275,7 @@ const WORRIES = [
   {
     key: "skunk", name: "Skunked!", hint: "Skunk SOS: what to do tonight", icon: "skunk",
     intro: "Sprayed by a skunk? Take a breath. Here's what to do at home.",
-    short: "Out of consideration for the tenants above our building, we can't take freshly skunked pets. The post below has a home remedy and step-by-step tips.",
+    short: "If we can smell skunk when a pet arrives, we have to decline the visit, out of consideration for the tenants who live above us. The post below has a home remedy and step-by-step tips.",
     vet: "your {pet} was sprayed in the eyes or mouth, was sprayed heavily, or was bitten or scratched by the skunk.",
     posts: ["Skunk SOS: what to do when your {pet} gets sprayed"],
     also: ["coat"],
