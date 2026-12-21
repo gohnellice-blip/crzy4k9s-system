@@ -6066,14 +6066,21 @@ const TOPIC_ICONS = {
   life: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z",
   visit: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5",
 };
-// Extra icons for the "What's going on?" tiles (the rest reuse TOPIC_ICONS).
+// Icons for the "What's going on?" tiles, one per tile (redrawn Dec 21: paw, tick, eye, scissors...).
 const WORRY_ICONS = {
-  shedding: "M6 20c0-6 2-10 6-14M12 20c0-5 1-8 4-11M18 20c0-3 0-5 1-7",
-  pests: "M10 10a5 5 0 1 0 0-.1M14 14l6 6",
-  face: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 .1",
-  young: "M12 5a4 4 0 1 0 0 .1M6 20c1-4 3-6 6-6s5 2 6 6",
-  older: "M4 20h16M7 20V10M12 20V6M17 20v-7",
-  skunk: "M4 16c2-3 4-3 6 0s4 3 6 0 3-2 4-1M7 11c0-2 1-4 3-4M12 9c0-2 1-4 3-4M17 10c0-2 1-3 2-3",
+  itchy: "M9.34 13.86c-2.38 0.00 -4.26 2.62 -4.26 4.43 0.00 1.39 1.15 1.97 2.38 1.64 0.74 -0.16 1.23 -0.33 1.89 -0.33s1.15 0.16 1.89 0.33c1.23 0.33 2.38 -0.25 2.38 -1.64 0.00 -1.80 -1.89 -4.43 -4.26 -4.43zM5.21 12.38a0.95 0.95 0 1 1-1.90 0a0.95 0.95 0 1 1 1.90 0zM8.08 8.78a0.95 0.95 0 1 1-1.90 0a0.95 0.95 0 1 1 1.90 0zM12.51 8.78a0.95 0.95 0 1 1-1.90 0a0.95 0.95 0 1 1 1.90 0zM15.38 12.38a0.95 0.95 0 1 1-1.90 0a0.95 0.95 0 1 1 1.90 0zM17.5 3.5l-1.6 3.6M21 5l-2 4.2M22.5 9.5l-2 3",
+  mats: "M2.5 17c2.5 0 4-1.5 5.5-3.5M9.5 11.5c1-1.5 3-2.5 4.5-1.5 1.6 1.1.9 3.6-1 4.2-2 .6-3.6-.9-3-2.8M13 14.2c1.6 1.2 2.4 3 4.5 3.3 1.6.2 2.8-.5 4-1.5M3 8c2.3-.5 4.2.2 6 1.6M14 10c1.8-2 4-3.4 7-3.4",
+  shedding: "M5 21c2-5 1.5-10-1.5-15M10.5 21c1.5-6 1.2-11-1-17M15.5 21c.5-5 2-9 4.5-12M20 21c.2-1.8.8-3.3 1.8-4.5",
+  pests: "M16 14.5c0 3-1.8 5.5-4 5.5s-4-2.5-4-5.5S9.8 9 12 9s4 2.5 4 5.5zM10.5 9V7.2h3V9M8.3 12L5 10M8 15H4.5M8.4 18L5.5 20M15.7 12L19 10M16 15h3.5M15.6 18l2.9 2",
+  coat: "M12 3c3.2 4.2 5.6 7.4 5.6 10.6a5.6 5.6 0 0 1-11.2 0C6.4 10.4 8.8 7.2 12 3zM9.5 14.5a2.5 2.5 0 0 0 2.5 2.5",
+  nails: "M12.00 14.50c-2.90 0.00 -5.20 3.20 -5.20 5.40 0.00 1.70 1.40 2.40 2.90 2.00 0.90 -0.20 1.50 -0.40 2.30 -0.40s1.40 0.20 2.30 0.40c1.50 0.40 2.90 -0.30 2.90 -2.00 0.00 -2.20 -2.30 -5.40 -5.20 -5.40zM6.75 12.70a0.95 0.95 0 1 1-1.90 0a0.95 0.95 0 1 1 1.90 0zM10.25 8.30a0.95 0.95 0 1 1-1.90 0a0.95 0.95 0 1 1 1.90 0zM15.65 8.30a0.95 0.95 0 1 1-1.90 0a0.95 0.95 0 1 1 1.90 0zM19.15 12.70a0.95 0.95 0 1 1-1.90 0a0.95 0.95 0 1 1 1.90 0zM5.2 8.9l-.9-1.6M8.9 4.4l-.4-1.8M15.1 4.4l.4-1.8M18.8 8.9l.9-1.6",
+  haircut: "M8.5 6a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0zM8.5 18a2.5 2.5 0 1 1-5 0a2.5 2.5 0 1 1 5 0zM8 7.5L20 18M8 16.5L20 6",
+  nervous: "M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0zM7.5 9.3L10 8.2M16.5 9.3L14 8.2M9.2 11.8h.01M14.8 11.8h.01M8.5 16.5c1-1 2-1 3.5 0s2.5 1 3.5 0",
+  face: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0z",
+  young: "M9.34 13.86c-2.38 0.00 -4.26 2.62 -4.26 4.43 0.00 1.39 1.15 1.97 2.38 1.64 0.74 -0.16 1.23 -0.33 1.89 -0.33s1.15 0.16 1.89 0.33c1.23 0.33 2.38 -0.25 2.38 -1.64 0.00 -1.80 -1.89 -4.43 -4.26 -4.43zM5.21 12.38a0.95 0.95 0 1 1-1.90 0a0.95 0.95 0 1 1 1.90 0zM8.08 8.78a0.95 0.95 0 1 1-1.90 0a0.95 0.95 0 1 1 1.90 0zM12.51 8.78a0.95 0.95 0 1 1-1.90 0a0.95 0.95 0 1 1 1.90 0zM15.38 12.38a0.95 0.95 0 1 1-1.90 0a0.95 0.95 0 1 1 1.90 0zM19.5 2l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z",
+  older: "M12 12.5s-4.2-2.6-4.2-5.4a2.2 2.2 0 0 1 4.2-1 2.2 2.2 0 0 1 4.2 1c0 2.8-4.2 5.4-4.2 5.4zM2.5 15.5H6l3 1.8h4.2a1.5 1.5 0 0 1 0 3H9M2.5 21H7l5 .3 8.2-3.8a1.5 1.5 0 0 0-1.3-2.7L14.5 17",
+  skunk: "M7 21h10a3.5 3.5 0 0 0 .4-7 5 5 0 0 0-9.6-1.2A4.1 4.1 0 0 0 7 21zM8 8.5c-1-1.3 1-2.2 0-3.5s1-2.2 0-3.5M12.5 8.5c-1-1.3 1-2.2 0-3.5s1-2.2 0-3.5M17 8.5c-1-1.3 1-2.2 0-3.5s1-2.2 0-3.5",
+  often: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M9 15l2 2 4-4",
 };
 function topicsList() { return typeof TOPICS !== "undefined" ? TOPICS : []; }
 function worriesList() { return typeof WORRIES !== "undefined" ? WORRIES : []; }
@@ -6093,14 +6100,14 @@ function openFromHub(title) {
   item.hidden = false;
   openPost(item, true);
 }
-function topicIcon(key) {
+function topicIcon(key, worry) {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("class", "topic-ico");
   const path = document.createElementNS(ns, "path");
-  path.setAttribute("d", TOPIC_ICONS[key] || WORRY_ICONS[key] || TOPIC_ICONS.start);
+  path.setAttribute("d", (worry ? WORRY_ICONS[key] : TOPIC_ICONS[key]) || TOPIC_ICONS.start);
   svg.appendChild(path);
   return svg;
 }
@@ -6169,7 +6176,7 @@ function renderHub() {
     name.textContent = say(w.name);
     const hint = document.createElement("small");
     hint.textContent = say(w.hint);
-    tile.append(topicIcon(w.icon), name, hint);
+    tile.append(topicIcon(w.key, true), name, hint);
     tile.addEventListener("click", function () { showTopic("w:" + w.key, true); });
     tiles.appendChild(tile);
   });

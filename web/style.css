@@ -2909,6 +2909,7 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
   background: var(--white); color: var(--black); cursor: pointer; font: inherit;
 }
 .hub-worry b { font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 600; font-size: 1rem; line-height: 1.15; }
+.hub-worry .topic-ico { width: 32px; height: 32px; stroke-width: 2; margin-bottom: 2px; }
 .hub-worry small { color: #555555; font-size: 0.8rem; line-height: 1.3; }
 .hub-worry:hover, .hub-card:hover, .hub-row:hover { border-color: var(--red); }
 .hub-worry:focus-visible, .hub-card:focus-visible, .hub-row:focus-visible, .hub-q:focus-visible, .worry-chip:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
