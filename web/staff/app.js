@@ -776,7 +776,7 @@ async function openClient(id, tab) {
   const pick = 'id, starts_at, ends_at, status, notes, appointment_items ( description, notes, final_price, quoted_price, pet_id, service_id, pets ( id, name, species ) ), appointment_staff ( staff_id, staff ( display_name ) )';
   const [cl, up, past, fees, rwRes, vnotes, changes, acts] = await Promise.all([
     db.from('clients').select(`id, first_name, last_name, phone, email, address, alternate_contact, staff_notes, text_consent, text_stopped_at,
-        text_alt_name, text_alt_phone, text_alt_on, text_alt_access, status, blocked_at, inactive_reason, inactive_at,
+        text_alt_name, text_alt_phone, text_alt_on, text_alt_access, status, blocked_at, inactive_reason, inactive_at, call_me, pickup_people,
         pets ( id, name, species, breed, weight_lbs, birth_date, age_note, status, estimate_hold, needs_both_groomers, shauntra_ok, merged_into,
                pet_health ( vet_clinic, vet_notes, rabies_status, rabies_expires ),
                pet_care_notes ( kind, body, created_at ) )`).eq('id', id).single(),
@@ -959,6 +959,7 @@ async function openClient(id, tab) {
   // ---- Details ----
   const detailsTab = () => [
     section('Contact', el('div', { class: 'facts' },
+      c.call_me ? fact('Goes by', c.call_me) : null,
       fact('Phone', c.phone, c.phone ? '' : 'missing'),
       fact('Text reminders', c.text_consent ? 'On' : c.text_stopped_at ? 'Off (they replied STOP)' : 'Off'),
       offersFact(c.id),
@@ -966,7 +967,8 @@ async function openClient(id, tab) {
       fact('Emergency contact', c.alternate_contact, 'wide'),
       c.text_alt_phone ? fact('Also texts', c.text_alt_name + ', ' + c.text_alt_phone + (c.text_alt_on ? '' : ' (replied STOP)')
         + (c.text_alt_access === 'full' ? ' · full access' : ' · texts only'), 'wide') : null,
-      fact('Email (for e-Transfers)', c.email, 'wide')),
+      fact('Email (for e-Transfers)', c.email, 'wide'),
+      (c.pickup_people || []).length ? fact('Saved pickup people', c.pickup_people.map((x) => x.name + ', ' + x.phone).join(' · '), 'wide') : null),
       el('button', { class: 'd-btn c-edit', onclick: () => editClient(c, () => again('details')) }, '✏️ Edit contact details')),
     scheduleProfileSection(c),
     blockSection(c, name, () => again('details')),
@@ -1986,7 +1988,18 @@ async function awaySection(a, section) {
 // "From the client's profile" (pet profiles, Dec 20): what the family wrote on their pet page. Clients see this; staff-only notes stay below.
 function fromProfile(p) {
   const traits = p.traits || [], spots = p.gentle_spots || [], marks = p.gentle_marks || [];
-  if (!p.remember && !p.relax && !p.bio && !traits.length && !spots.length) return null;
+  const finish = [p.finish_bandana === 'yes' ? 'Bandana, please' : p.finish_bandana === 'no' ? 'No bandana' : '',
+    p.finish_scent === 'free' ? 'Scent free' : p.finish_scent === 'regular' ? 'Usual spritz' : ''].filter(Boolean).join(' · ');
+  if (!p.remember && !p.relax && !p.bio && !traits.length && !spots.length && !finish && !p.cut_photo_path && !p.cut_note) return null;
+  // How we like the cut (Dec 21): the family's chosen photo, signed for an hour.
+  let cut = null;
+  if (p.cut_photo_path || p.cut_note) {
+    const pic = el('div', { class: 'fp-cut-photo' });
+    if (p.cut_photo_path) db.storage.from('pet-uploads').createSignedUrl(p.cut_photo_path, 3600).then(({ data }) => {
+      if (data?.signedUrl) pic.append(el('img', { src: data.signedUrl, alt: 'How the family likes the cut' })); else pic.remove();
+    });
+    cut = el('div', { class: 'fp-cut' }, el('strong', {}, 'How we like the cut'), p.cut_photo_path ? pic : null, p.cut_note ? el('p', {}, p.cut_note) : null);
+  }
   const CA = window.CrzyAssess;
   let map = null;
   if (marks.length) { map = el('div', { class: 'fp-map' }); map.innerHTML = CA.petOutline(p.species, marks, p.name + ': spots to be gentle with'); }
@@ -2000,7 +2013,9 @@ function fromProfile(p) {
         ...marks.map((m, i) => el('li', {}, CA.gentleLine(String(m).split('|')[2], (p.gentle_notes || [])[i])))))
       : spots.length ? el('p', {}, el('strong', {}, 'Gentle with: '), spots.map((k) => CA.areaName(k).toLowerCase()).join(', ')) : null,
     map,
-    p.relax ? el('p', {}, el('strong', {}, 'Helps them relax: '), p.relax) : null);
+    p.relax ? el('p', {}, el('strong', {}, 'Helps them relax: '), p.relax) : null,
+    finish ? el('p', { class: 'fp-finish' }, el('strong', {}, 'Finishing touches: '), finish) : null,
+    cut);
 }
 async function openDetail(id) {
   document.querySelectorAll('.sheet-back').forEach((b) => b.remove());   // the visit sheet hands over to the full page
@@ -2011,9 +2026,10 @@ async function openDetail(id) {
     .select(`id, client_id, starts_at, ends_at, status, notes, source, cancel_reason,
              pickup_name, pickup_phone, away_before_min, away_after_min, arrived_at, ready_at, picked_up_at, pickup_due_at, start_reason, flea_check_at, fleas_found,
              visit_help ( staff_id, started_at, ended_at ),
-             clients ( id, first_name, last_name, phone, email, address, alternate_contact, text_consent, staff_notes, text_alt_name, text_alt_phone, text_alt_on, text_alt_access ),
+             clients ( id, first_name, last_name, phone, email, address, alternate_contact, text_consent, staff_notes, text_alt_name, text_alt_phone, text_alt_on, text_alt_access, call_me ),
              appointment_items ( id, description, notes, quoted_price, final_price, planned_minutes, pet_id, service_id,
                pets ( id, name, species, breed, weight_lbs, birth_date, age_note, coat_type, estimate_hold, needs_both_groomers, remember, relax, likes, traits, gentle_spots, gentle_marks, gentle_notes, bio, fleas_found_at, fleas_cleared_at,
+                      finish_bandana, finish_scent, cut_photo_path, cut_note,
                       pet_health ( vet_clinic, vet_notes, rabies_status, rabies_expires ),
                       pet_care_notes ( kind, body, created_at ) ) ),
              appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) )`)
@@ -2045,6 +2061,7 @@ async function openDetail(id) {
     el('div', { class: 'd-top-text' },
       el('h2', {}, ...(pets.length ? pets.flatMap((p, n) => [n ? ' · ' : null, ico(p.species === 'cat' ? 'cat' : 'dog', 'pet-ic'), p.name]) : ['No pet listed'])),
       el('div', { class: 'd-when' }, dateFmt.format(new Date(a.starts_at)) + '  ·  ' + timeFmt.format(new Date(a.starts_at)) + ' – ' + timeFmt.format(new Date(a.ends_at))),
+      c.call_me ? el('div', { class: 'd-goes-by' }, 'Client goes by ' + c.call_me) : null,
       el('div', { class: 'd-tags' }, kindTag(kind), ...a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean)
         .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n)))),
     closeBtn());
