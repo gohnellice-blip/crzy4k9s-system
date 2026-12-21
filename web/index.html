@@ -857,13 +857,6 @@
          times that pass every rule. Filled in by app.js. -->
     <section id="screen-book" class="screen" hidden>
       <h2 tabindex="-1">Book an appointment</h2>
-      <details class="pricing-notice" open>
-          <summary>💜 About our pricing</summary>
-          <p>Each visit is priced for the care and skill your pet's coat needs. Staying on schedule keeps it at its lowest.</p>
-          <p>Every price you see is an estimate. Estimates are subject to change based on condition.</p>
-          <p>Questions or concerns? We're always happy to talk them through. Call or text us at <a href="tel:+19059602142">(905) 960-2142</a> and we'll find what works for you and your pet.</p>
-          <button type="button" class="skip how-open" data-how>How we work, and why</button>
-        </details>
       <p id="book-loading" class="status">Loading…</p>
       <div id="book-step"></div>
       <div id="book-times-area" hidden>
@@ -877,6 +870,13 @@
         <div id="book-confirm" class="book-confirm" hidden></div>
       </div>
       <p id="book-error" class="status" hidden></p>
+      <details class="pricing-notice" open>
+          <summary>💜 About our pricing</summary>
+          <p>Each visit is priced for the care and skill your pet's coat needs. Staying on schedule keeps it at its lowest.</p>
+          <p>Every price you see is an estimate. Estimates are subject to change based on condition.</p>
+          <p>Questions or concerns? We're always happy to talk them through. Call or text us at <a href="tel:+19059602142">(905) 960-2142</a> and we'll find what works for you and your pet.</p>
+          <button type="button" class="skip how-open" data-how>How we work, and why</button>
+        </details>
       <button type="button" class="back" id="book-back">Back</button>
     </section>
 
@@ -911,8 +911,8 @@
         <button type="button" data-pet="dog">Dogs</button>
         <button type="button" data-pet="cat">Cats</button>
       </div>
-      <p class="hint svc-hint">Prices are estimates, plus HST. Estimates are subject to change based on condition, and we'll always ask you before any increase.</p>
       <div id="services-list"></div>
+      <p class="hint svc-hint">Prices are estimates, plus HST. Estimates are subject to change based on condition, and we'll always ask you before any increase.</p>
       <button type="button" id="services-book" class="pill" data-go="screen-book" hidden>BOOK A VISIT</button>
       <button type="button" class="welcome-link-btn gc-door-menu" data-go="screen-giftcards" data-gift-door hidden>GIFT CARDS</button>
       <button type="button" class="back" data-back>Back</button>
