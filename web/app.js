@@ -152,12 +152,15 @@ function policyGroupsCopy(open) {
   if (open) copy.querySelectorAll("details").forEach((d) => { d.open = true; });
   return copy;
 }
+// 7-day fix-up (Ellice approved the wording and the three places, Dec 20): Policies, every visit summary, Home for 7 days.
+const FIXUP_LINE = "Something not quite right? Let us know within 7 days and we'll fix it, no charge.";
 // Show one screen and hide the rest.
 function showPolicies() {
   const list = document.getElementById("policies-list");
   if (list.children.length) return;
   list.append(policyGroupsCopy(true));   // the read-only page shows the full wording
   list.append(bookEl("h3", "policies-title", "Arriving and pick-up"), arrivingBox());
+  list.append(bookEl("h3", "policies-title", "After your visit"), bookEl("p", "text-block", FIXUP_LINE));
   document.getElementById("policies-version").textContent = "Current version: " + POLICY_VERSION;
 }
 /* How we work, and why (Ellice approved the wording Dec 19). The wording lives once, in #how-body on its own page.
@@ -4010,6 +4013,19 @@ async function showVisits() {
     card.append(bookEl("p", "visit-date", fmt.format(new Date(v.date + "T12:00:00Z"))));
     (v.items || []).forEach((i) => card.append(bookEl("p", null, [i.pet, i.service].filter(Boolean).join(" · "))));
     if (v.paid != null) card.append(bookEl("p", "hint", "Paid " + dollars(v.paid)));
+    if (v.paid != null && v.id && window.CrzyReceipt) {
+      const rb = bookEl("button", "skip receipt-btn", "RECEIPT"); rb.type = "button";
+      const rm = bookEl("p", "hint"); rm.setAttribute("role", "status");
+      rb.addEventListener("click", async function () {
+        rb.disabled = true; rm.textContent = "";
+        const w = window.CrzyReceipt.open();
+        let x; try { x = await callSystem("site_receipt", { p: { code: LINK_CODE, visit: v.id } }, 20000); } catch (e) { x = { ok: false }; }
+        rb.disabled = false;
+        if (!x.ok) { if (w) w.close(); rm.textContent = "Sorry, we couldn't load that receipt. Please try again."; return; }
+        if (!window.CrzyReceipt.print(x.receipt, w)) rm.textContent = "Your browser blocked the print window. Please allow pop-ups for this site, then tap Receipt again.";
+      });
+      card.append(rb, rm);
+    }
     list.append(card);
   });
 }
@@ -4092,6 +4108,7 @@ async function showReportCards(list, opts) {
     const learn = bookEl("button", "link-button", "Learn more in Skin and Coat School"); learn.type = "button";
     learn.addEventListener("click", function () { location.hash = "screen-feed"; });
     card.append(learn);
+    card.append(bookEl("p", "hint fixup-line", FIXUP_LINE));
     list.append(card);
   });
   return true;
@@ -4416,9 +4433,28 @@ async function drawHomeTiles() {
   amt.textContent = owed ? dollars(r.balance) : "$0.00";
   sub.textContent = owed ? "Added to your next visit" : "Nothing owing. Thank you!";
   const last = (r.visits || []).slice().sort((a, b) => b.date.localeCompare(a.date))[0];
+  drawFixup(last);
   if (!last) { when.textContent = "None yet"; lastSub.textContent = "Your visits will show here"; return; }
   when.textContent = new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(last.date + "T12:00:00Z"));
   lastSub.textContent = (last.items || []).map((i) => [i.pet, i.service].filter(Boolean).join(" · ")).slice(0, 2).join(", ");
+}
+
+// Home: the 7-day fix-up reminder, for 7 days after the last finished visit (dates in Toronto).
+function drawFixup(last) {
+  const box = document.getElementById("dash-fixup");
+  if (!box) return;
+  box.hidden = true; box.replaceChildren();
+  if (!last) return;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date());   // YYYY-MM-DD
+  const by = new Date(last.date + "T12:00:00Z"); by.setUTCDate(by.getUTCDate() + 7);
+  const byDay = by.toISOString().slice(0, 10);
+  if (today > byDay || today < last.date) return;
+  const pets = Array.from(new Set((last.items || []).map((i) => i.pet).filter(Boolean)));
+  const who = pets.length ? petWords(pets) + "'s" : "your pet's";
+  const date = new Intl.DateTimeFormat("en-CA", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(by);
+  const a = bookEl("a", "skip", "TEXT US"); a.href = "sms:+19059602142";
+  box.append(bookEl("p", "text-block", "Something not quite right with " + who + " groom? Let us know by " + date + " and we'll fix it, no charge."), a);
+  box.hidden = false;
 }
 
 // "Ready when you are" (plan 15): only what the client can answer. One plain line each + one gentle button.

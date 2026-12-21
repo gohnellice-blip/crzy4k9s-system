@@ -2092,6 +2092,9 @@ body.has-tabs .feed-back {
 .pet-gone-panel { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
 .visit-card { border-top: 1px solid #e5e5e5; padding: 0.7rem 0; }
 .visit-card p { margin: 0.15rem 0; }
+.visit-card .receipt-btn { margin-top: 0.4rem; padding: 0.35rem 0.9rem; font-size: 0.8rem; }
+.fixup-line { margin-top: 0.6rem; }
+#dash-fixup .skip { margin-top: 0.4rem; display: inline-block; }
 .visit-date { font-weight: 700; }
 .book-confirm .tick { margin: 0.6rem 0; }
 #visits-list { text-align: left; width: 100%; }
