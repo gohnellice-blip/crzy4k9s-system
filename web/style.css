@@ -2949,8 +2949,7 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .feed-head p { margin: 0.4rem 0 0; color: #333333; line-height: 1.45; }
 
 /* One "What's going on?" helper page */
-.worry-read-head, .worry-after h4 { margin: 0; font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.1rem; font-weight: 600; }
-.worry-read-head { margin-top: 1.3rem; font-size: 1.25rem; font-weight: 700; }
+.worry-after h4 { margin: 0; font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.1rem; font-weight: 600; }
 .worry-after { width: 100%; max-width: 560px; box-sizing: border-box; margin-top: 1.2rem; }
 #screen-feed.reading .worry-after, #screen-feed.hub .worry-after { display: none; }
 .worry-also { display: flex; flex-wrap: wrap; gap: 8px; margin: 0.6rem 0 1.2rem; }

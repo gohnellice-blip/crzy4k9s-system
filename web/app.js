@@ -6055,7 +6055,14 @@ function buildFeed() {
 // account (staff see it). Visitors: also first name, email or mobile and a consent tick (never pre-ticked).
 // Wording is Ellice's (mock-up OK'd Dec 21); the database is site_lesson_interest.
 const LESSON_CONSENT = "Yes, Crzy4k9s & Cats 2 may contact me about lessons. I can unsubscribe at any time.";
-function lessonSignedIn() { return !!(LINK_CODE && returning && !returning.staff); }
+// A signed-in client never sees the name, contact or consent fields: their account already has them.
+// Signed in = their personal code is in the link or remembered on this device (Home may not have loaded yet).
+function lessonClientCode() {
+  if (STAFF_LOGIN || linkNotFound || (returning && returning.staff)) return "";
+  if (LINK_CODE) return LINK_CODE === rememberedStaff() ? "" : LINK_CODE;
+  return rememberedStaff() ? "" : rememberedClient();
+}
+function lessonSignedIn() { return !!lessonClientCode(); }
 function lessonTick(text, value, group) {
   const label = document.createElement("label");
   label.className = "lesson-tick";
@@ -6122,7 +6129,7 @@ function lessonBox(topic) {
       return;
     }
     const args = { topic: topic, formats: picked("formats") };
-    if (client) args.code = LINK_CODE;
+    if (client) args.code = lessonClientCode();
     else Object.assign(args, { species: picked("species"), firstName: nameF.querySelector("input").value.trim(),
       contact: contact, consent: consentBox.checked, consentText: LESSON_CONSENT });
     go.disabled = true;
@@ -6301,8 +6308,10 @@ function applyFeedView() {
   const worry = searching ? null : currentWorry();
   const topic = worry || topicsList().find(function (t) { return t.key === feedTopic; });
   const say = function (text) { return forSide(text, feedKind); };
-  document.getElementById("feed-head-title").textContent =
-    searching ? "Search results" : topic ? say(topic.name) : "All posts";
+  // A tile page has no heading repeating the tile's name (Ellice, Dec 21: "i dont like that").
+  const title = document.getElementById("feed-head-title");
+  title.textContent = searching ? "Search results" : worry ? "" : topic ? say(topic.name) : "All posts";
+  title.hidden = !title.textContent;
   // A tile page's overview is only ever Ellice's own approved words (WORRIES "overview"; Dec 21: "only use
   // language I've approved"). No overview yet = no line under the title.
   const about = searching || !topic ? "" : worry ? (worry.overview ? say(worry.overview) : "") : say(topic.about);
@@ -6312,7 +6321,6 @@ function applyFeedView() {
   // Back says where it goes (Ellice, Dec 21: "‹ What's going on?" was confusing).
   const came = history.state && history.state.topic === feedTopic ? history.state.from : null;
   setBack("feed-topics-back", placeName(came));
-  document.getElementById("worry-read-head").hidden = !worry;
   document.getElementById("worry-after").hidden = !worry;
   if (worry) {
     const also = document.getElementById("worry-also");
