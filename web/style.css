@@ -2951,6 +2951,8 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 /* One "What's going on?" helper page */
 .worry-short, .worry-vet { margin-top: 1rem; padding: 0.9rem 1rem; border-radius: 14px; }
 .worry-short { background: var(--grey); }
+/* Hidden until Ellice approves each "short version" text (Dec 21: "remove your short versions or approve them with me first"). */
+#worry-short { display: none !important; }
 .worry-vet { border: 3px solid var(--red); }
 .worry-short h4, .worry-vet h4, .worry-read-head, .worry-after h4 { margin: 0; font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.1rem; font-weight: 600; }
 .worry-vet h4 { color: var(--red-dark); }
