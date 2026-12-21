@@ -5897,7 +5897,23 @@ const TOPIC_ICONS = {
   life: "M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z",
   visit: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5",
 };
+// Extra icons for the "What's going on?" tiles (the rest reuse TOPIC_ICONS).
+const WORRY_ICONS = {
+  shedding: "M6 20c0-6 2-10 6-14M12 20c0-5 1-8 4-11M18 20c0-3 0-5 1-7",
+  pests: "M10 10a5 5 0 1 0 0-.1M14 14l6 6",
+  face: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 .1",
+  young: "M12 5a4 4 0 1 0 0 .1M6 20c1-4 3-6 6-6s5 2 6 6",
+  older: "M4 20h16M7 20V10M12 20V6M17 20v-7",
+  skunk: "M4 16c2-3 4-3 6 0s4 3 6 0 3-2 4-1M7 11c0-2 1-4 3-4M12 9c0-2 1-4 3-4M17 10c0-2 1-3 2-3",
+};
 function topicsList() { return typeof TOPICS !== "undefined" ? TOPICS : []; }
+function worriesList() { return typeof WORRIES !== "undefined" ? WORRIES : []; }
+// feedTopic "w:itchy" = the helper page for that tile.
+function currentWorry() {
+  if (!feedTopic || feedTopic.indexOf("w:") !== 0) return null;
+  const key = feedTopic.slice(2);
+  return worriesList().find(function (w) { return w.key === key; }) || null;
+}
 function feedItem(title) {
   return Array.prototype.find.call(document.querySelectorAll("#feed-list .post"), function (d) { return d.dataset.title === title; });
 }
@@ -5915,7 +5931,7 @@ function topicIcon(key) {
   svg.setAttribute("aria-hidden", "true");
   svg.setAttribute("class", "topic-ico");
   const path = document.createElementNS(ns, "path");
-  path.setAttribute("d", TOPIC_ICONS[key] || TOPIC_ICONS.start);
+  path.setAttribute("d", TOPIC_ICONS[key] || WORRY_ICONS[key] || TOPIC_ICONS.start);
   svg.appendChild(path);
   return svg;
 }
@@ -5968,26 +5984,24 @@ function renderHub() {
       start.appendChild(card);
     });
 
-  const tiles = document.getElementById("hub-topics");
+  document.getElementById("hub-worries-head").textContent = say("What's going on with your {pet}?");
+  const tiles = document.getElementById("hub-worries");
   tiles.innerHTML = "";
-  topicsList().forEach(function (topic) {
-    const count = forKind.filter(function (p) { return (p.topics || []).indexOf(topic.key) !== -1; }).length;
-    if (!count) return;
+  worriesList().forEach(function (w) {
+    const has = w.posts.some(function (t) {
+      const post = POSTS.find(function (p) { return p.title === t; });
+      return post && postIsFor(post, kind);
+    });
+    if (!has) return;
     const tile = document.createElement("button");
     tile.type = "button";
-    tile.className = "hub-tile";
-    const top = document.createElement("span");
-    top.className = "hub-tile-top";
-    const n = document.createElement("span");
-    n.className = "hub-tile-count";
-    n.textContent = count;
-    n.setAttribute("aria-label", count + (count === 1 ? " post" : " posts"));
-    top.append(topicIcon(topic.key), n);
-    const name = document.createElement("span");
-    name.className = "hub-tile-name";
-    name.textContent = topic.name;
-    tile.append(top, name);
-    tile.addEventListener("click", function () { showTopic(topic.key, true); });
+    tile.className = "hub-worry";
+    const name = document.createElement("b");
+    name.textContent = say(w.name);
+    const hint = document.createElement("small");
+    hint.textContent = say(w.hint);
+    tile.append(topicIcon(w.icon), name, hint);
+    tile.addEventListener("click", function () { showTopic("w:" + w.key, true); });
     tiles.appendChild(tile);
   });
 
@@ -6022,11 +6036,35 @@ function applyFeedView() {
   screen.classList.toggle("hub", hub);
   const head = document.getElementById("feed-head");
   head.hidden = hub;
-  const topic = topicsList().find(function (t) { return t.key === feedTopic; });
+  const worry = searching ? null : currentWorry();
+  const topic = worry || topicsList().find(function (t) { return t.key === feedTopic; });
+  const say = function (text) { return forSide(text, feedKind); };
   document.getElementById("feed-head-title").textContent =
-    searching ? "Search results" : topic ? topic.name : "All posts";
-  document.getElementById("feed-head-about").textContent = searching || !topic ? "" : forSide(topic.about, feedKind);
+    searching ? "Search results" : topic ? say(topic.name) : "All posts";
+  document.getElementById("feed-head-about").textContent = searching || !topic ? "" : say(worry ? worry.intro : topic.about);
   document.getElementById("feed-head-about").hidden = searching || !topic;
+  // A "What's going on?" helper page: short version, vet box, the posts, then related tiles and Text us.
+  document.getElementById("feed-topics-back").textContent = worry ? "‹ What's going on?" : "‹ Back";
+  document.getElementById("worry-short").hidden = !worry;
+  document.getElementById("worry-vet").hidden = !worry || !worry.vet;
+  document.getElementById("worry-read-head").hidden = !worry;
+  document.getElementById("worry-after").hidden = !worry;
+  if (worry) {
+    document.getElementById("worry-short-text").textContent = say(worry.short);
+    document.getElementById("worry-vet-text").textContent = worry.vet ? say(worry.vet) : "";
+    const also = document.getElementById("worry-also");
+    also.innerHTML = "";
+    (worry.also || []).forEach(function (key) {
+      const w = worriesList().find(function (x) { return x.key === key; });
+      if (!w) return;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "worry-chip";
+      b.textContent = say(w.name);
+      b.addEventListener("click", function () { showTopic("w:" + w.key, true); });
+      also.appendChild(b);
+    });
+  }
 }
 function showTopic(key, addToHistory) {
   feedTopic = key;
@@ -6130,10 +6168,10 @@ function openPhoto(src, caption) {
 const SEARCH_GROUPS = [
   ["itch", "scratch", "lick", "chew", "irritat", "rash", "red", "inflam", "sore", "raw"],
   ["spray", "mist", "hydrat"],
-  ["mat", "mats", "matt", "tangl", "knot", "dreadlock", "pelt", "demat"],
+  ["mat", "mats", "matt", "tangl", "knot", "dreadlock", "pelt", "demat", "clump", "felt"],
   ["shave", "shav", "haircut", "clip", "cut", "cuts", "trim", "lion"],
   ["shed", "undercoat", "deshed", "fur", "hair", "coat"],
-  ["nail", "claw", "dremel", "paw", "feet", "foot"],
+  ["nail", "claw", "dremel", "paw", "feet", "foot", "click"],
   ["tick", "flea", "parasit", "bug", "bugs"],
   ["bath", "bathe", "shampoo", "wash", "clean"],
   ["teeth", "tooth", "dental", "breath", "brush"],
@@ -6143,6 +6181,7 @@ const SEARCH_GROUPS = [
   ["dandruff", "flak", "dry"],
   ["scared", "afraid", "fear", "anxious", "nervous", "worri", "stress"],
   ["puppy", "kitten", "young"],
+  ["senior", "older", "elder", "age", "aging", "stiff"],
   ["price", "cost", "pay"],
   ["eye", "eyes"],
   ["ear", "ears"],
@@ -6192,6 +6231,7 @@ function filterFeed() {
   const query = document.getElementById("feed-search").value;
   const kind = (document.querySelector('input[name="feed-kind"]:checked') || {}).value || "all";
   const terms = searchTerms(query);
+  const worry = currentWorry();
   const posts = Array.prototype.slice.call(feed.children);
   const scored = posts.map(function (item) {
     const head = item.dataset.head.split(" ");
@@ -6203,7 +6243,8 @@ function filterFeed() {
       if (hits(text, [t[0]])) score += 1; // the exact word typed counts more than a similar word
     });
     const topicOk = !feedTopic || feedTopic === "all" || terms.length > 0 ||
-      (" " + item.dataset.topics + " ").indexOf(" " + feedTopic + " ") !== -1;
+      (worry ? worry.posts.indexOf(item.dataset.title) !== -1 :
+        (" " + item.dataset.topics + " ").indexOf(" " + feedTopic + " ") !== -1);
     const kindOk = (kind === "all" || item.dataset[kind] === "1") && topicOk;
     return { item: item, matched: matched, score: score, kindOk: kindOk };
   });
@@ -6217,8 +6258,10 @@ function filterFeed() {
     if (show) shown++;
   });
   scored.sort(function (a, b) {
-    return terms.length ? b.score - a.score || a.item.dataset.order - b.item.dataset.order
-      : a.item.dataset.order - b.item.dataset.order;
+    if (terms.length) return b.score - a.score || a.item.dataset.order - b.item.dataset.order;
+    // A helper page lists its posts in the order Ellice set in WORRIES.
+    if (worry) return worry.posts.indexOf(a.item.dataset.title) - worry.posts.indexOf(b.item.dataset.title);
+    return a.item.dataset.order - b.item.dataset.order;
   }).forEach(function (x) { feed.appendChild(x.item); });
   document.getElementById("feed-none").hidden = shown > 0;
   applyFeedView();

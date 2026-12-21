@@ -2902,19 +2902,21 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .hub-card img.is-paw, .hub-row img.is-paw { object-fit: contain; background: var(--white); padding: 14px; box-sizing: border-box; }
 .hub-card span { padding: 0.5rem 0.65rem 0.65rem; font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 600; font-size: 0.9rem; line-height: 1.2; }
 
-.hub-topics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-@media (min-width: 700px) { .hub-topics { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-.hub-tile {
-  min-height: 80px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 10px;
+.hub-sub { margin: -0.4rem 0 0.8rem; color: #444444; font-size: 0.95rem; }
+.hub-worries { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 700px) { .hub-worries { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.hub-worry {
+  min-height: 96px; display: flex; flex-direction: column; gap: 4px; padding: 11px 11px 12px;
   text-align: left; border: 3px solid var(--black); border-radius: 14px; box-shadow: 4px 4px 0 var(--black);
   background: var(--white); color: var(--black); cursor: pointer; font: inherit;
 }
-.hub-tile:hover, .hub-card:hover, .hub-row:hover { border-color: var(--red); }
-.hub-tile:focus-visible, .hub-card:focus-visible, .hub-row:focus-visible, .hub-q:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
-.hub-tile-top { display: flex; align-items: center; justify-content: space-between; }
+.hub-worry b { font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 600; font-size: 1rem; line-height: 1.15; }
+.hub-worry small { color: #555555; font-size: 0.8rem; line-height: 1.3; }
+.hub-worry:hover, .hub-card:hover, .hub-row:hover { border-color: var(--red); }
+.hub-worry:focus-visible, .hub-card:focus-visible, .hub-row:focus-visible, .hub-q:focus-visible, .worry-chip:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
 .topic-ico { width: 26px; height: 26px; fill: none; stroke: var(--red); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-.hub-tile-count { min-width: 1.4em; padding: 1px 8px; border-radius: 999px; background: var(--black); color: var(--white); font-size: 0.78rem; font-weight: 700; text-align: center; }
-.hub-tile-name { font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 600; font-size: 0.98rem; line-height: 1.15; }
+.hub-ask { margin: 0.9rem 0 0; color: #444444; font-size: 0.95rem; }
+.hub-ask a { color: var(--red); font-weight: 700; }
 
 .hub-asked { display: flex; flex-direction: column; }
 .hub-q {
@@ -2946,6 +2948,21 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .feed-topics-back { min-height: 44px; padding: 0; border: 0; background: none; color: var(--red); font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer; }
 .feed-head h3 { margin: 0.2rem 0 0; font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.6rem; line-height: 1.1; }
 .feed-head p { margin: 0.4rem 0 0; color: #333333; line-height: 1.45; }
+
+/* One "What's going on?" helper page */
+.worry-short, .worry-vet { margin-top: 1rem; padding: 0.9rem 1rem; border-radius: 14px; }
+.worry-short { background: var(--grey); }
+.worry-vet { border: 3px solid var(--red); }
+.worry-short h4, .worry-vet h4, .worry-read-head, .worry-after h4 { margin: 0; font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.1rem; font-weight: 600; }
+.worry-vet h4 { color: var(--red-dark); }
+.worry-short p, .worry-vet p { margin: 0.35rem 0 0; color: var(--black); }
+.worry-read-head { margin-top: 1.3rem; font-size: 1.25rem; font-weight: 700; }
+.worry-after { width: 100%; max-width: 560px; box-sizing: border-box; margin-top: 1.2rem; }
+#screen-feed.reading .worry-after, #screen-feed.hub .worry-after { display: none; }
+.worry-also { display: flex; flex-wrap: wrap; gap: 8px; margin: 0.6rem 0 1.2rem; }
+.worry-chip { min-height: 44px; padding: 0 16px; border: 2px solid var(--black); border-radius: 999px; background: var(--white); color: var(--black); font: inherit; font-weight: 600; font-size: 0.95rem; cursor: pointer; }
+.worry-chip:hover { border-color: var(--red); color: var(--red); }
+.worry-text { display: block; text-align: center; text-decoration: none; }
 
 /* The list as short rows (small photo, title, minutes); a post opened to read keeps its big banner */
 .post-mins { display: none; color: #555555; font-size: 0.82rem; }

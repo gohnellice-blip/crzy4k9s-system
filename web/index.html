@@ -265,11 +265,11 @@
       <div class="feed-intro">
         <h2 tabindex="-1">Skin and Coat School</h2>
         <p>The questions we hear every day, answered. Written by Ellice, grounded in skin and coat science.</p>
-        <p class="feed-intro-how">Pick dogs or cats, tap a topic, or search a word like "itchy" or "matting". We don't diagnose: for health questions, your vet comes first.</p>
+        <p class="feed-intro-how">Tap what you're noticing at home, or search in your own words, like "scratching" or "knots". We don't diagnose: for health questions, your vet comes first.</p>
       </div>
       <div class="feed-tools">
         <label for="feed-search" class="visually-hidden">Search posts</label>
-        <input id="feed-search" type="search" placeholder="Search: itchy, spray, matting, nails..." autocomplete="off">
+        <input id="feed-search" type="search" placeholder="Type what you see: scratching, knots, smell..." autocomplete="off">
         <div class="chips feed-filter" role="radiogroup" aria-label="Show posts for">
           <label class="chip"><input type="radio" name="feed-kind" value="all" checked><span>ALL</span></label>
           <label class="chip"><input type="radio" name="feed-kind" value="dog"><span>DOGS</span></label>
@@ -280,24 +280,36 @@
       <button type="button" id="post-back" class="post-back">‹ Back</button>
       <!-- Front page (Dec 19): Start here row, topic shelves, Most asked, newest. Filled from posts.js. -->
       <div id="feed-hub" class="feed-hub">
-        <h3 class="hub-head">Start here</h3>
-        <div id="hub-start" class="hub-start"></div>
-        <h3 class="hub-head">Browse by topic</h3>
-        <div id="hub-topics" class="hub-topics"></div>
+        <!-- Dec 21 (Ellice picked option A): start from what pet parents notice at home, in everyday words. -->
+        <h3 id="hub-worries-head" class="hub-head">What's going on with your pet?</h3>
+        <p class="hub-sub">Tap what sounds like home.</p>
+        <div id="hub-worries" class="hub-worries"></div>
+        <p class="hub-ask">Don't see it? <a href="sms:+19059602142">Text us your question</a>.</p>
         <h3 class="hub-head">Most asked</h3>
         <div id="hub-asked" class="hub-asked"></div>
         <h3 class="hub-head">Newest</h3>
         <div id="hub-new" class="hub-new"></div>
+        <h3 class="hub-head">Get to know us</h3>
+        <div id="hub-start" class="hub-start"></div>
         <button type="button" id="hub-all" class="pill hub-all">ALL POSTS</button>
         <button type="button" id="hub-gallery" class="hub-gallery">PHOTO GALLERY</button>
       </div>
       <!-- One topic, all posts, or search results: a short heading over the list -->
       <div id="feed-head" class="feed-head" hidden>
-        <button type="button" id="feed-topics-back" class="feed-topics-back">‹ All topics</button>
+        <button type="button" id="feed-topics-back" class="feed-topics-back">‹ Back</button>
         <h3 id="feed-head-title"></h3>
         <p id="feed-head-about"></p>
+        <!-- One "What's going on?" helper page: the short version, then when to see the vet first. -->
+        <div id="worry-short" class="worry-short" hidden><h4>The short version</h4><p id="worry-short-text"></p></div>
+        <div id="worry-vet" class="worry-vet" hidden><h4>Your vet first if</h4><p id="worry-vet-text"></p></div>
+        <h4 id="worry-read-head" class="worry-read-head" hidden>Read more</h4>
       </div>
       <div id="feed-list" class="feed"></div>
+      <div id="worry-after" class="worry-after" hidden>
+        <h4>Also worth a look</h4>
+        <div id="worry-also" class="worry-also"></div>
+        <a class="pill worry-text" href="sms:+19059602142">TEXT US ABOUT YOUR PET</a>
+      </div>
       <button type="button" class="back feed-back" data-back>Back</button>
     </section>
 
