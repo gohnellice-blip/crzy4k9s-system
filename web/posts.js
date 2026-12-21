@@ -24,6 +24,987 @@
 //   imageCat / imageDog: { src, alt } a different banner photo for that side
 
 const POSTS = [
+  // Dec 21: batch 1, Puppies & Kittens 2, glands, teeth and round 2 gap posts (Ellice: "write them and publish them all").
+  {
+    "title": "Is this normal after grooming?",
+    "topics": [
+      "visit"
+    ],
+    "date": "2026-12-21",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Most pets go home from a groom happy, clean and a little sleepy."
+      },
+      {
+        "p": "Sometimes they act a bit different for a day, and that can worry you. Here's what we see often, and when to call."
+      },
+      {
+        "h": "Often normal"
+      },
+      {
+        "list": [
+          "Tired or extra sleepy. A groom is a busy few hours: new smells, handling, the bath and the dryer. A long nap afterwards is common.",
+          "A cat who hides for a while. Cats like their own space and routine, and some want quiet time after a visit, especially after matting removal.",
+          "Shaking the head. Ears can feel different after cleaning, or after water and drying near the ears. Shaking that settles is common.",
+          "A scoot or two. Freshly trimmed or cleaned areas can feel new."
+        ]
+      },
+      {
+        "p": "Text us if anything worries you, even if it seems small. We'd rather hear from you."
+      },
+      {
+        "h": "Call your vet if you see"
+      },
+      {
+        "list": [
+          "scooting that keeps going, licking or chewing at the rear, or swelling there",
+          "head shaking that doesn't settle, or a smell from the ears",
+          "squinting, or an eye that looks sore (eyes are never something to wait on)",
+          "limping, bleeding, or anything that looks painful"
+        ]
+      },
+      {
+        "p": "At pickup, we tell you anything we noticed during the groom. We don't diagnose: we point you to your vet when something needs a closer look."
+      }
+    ]
+  },
+  {
+    "title": "How do I get my cat into the carrier without a fight?",
+    "topics": [
+      "visit"
+    ],
+    "date": "2026-12-21",
+    "tags": [
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "For a lot of cat parents, the hardest part of a grooming visit is the five minutes before you leave the house."
+      },
+      {
+        "p": "Most cats don't love travel, and a cat who's been chased into a carrier arrives stressed before we've even said hello. A few small changes at home make visit day calmer for both of you. These tips come from the American Association of Feline Practitioners (catvets.com):"
+      },
+      {
+        "list": [
+          "Leave the carrier out all the time, in a room your cat already uses. It becomes furniture, not a warning.",
+          "Make it nice inside: soft bedding and something that smells like you. Drop treats or a toy in now and then, and let your cat find them.",
+          "Choose a carrier that opens from the top and the front. A top that comes off lets your cat sit in the bottom half while you put the lid back on.",
+          "No chasing on visit day. Shut the doors to a small room with few hiding spots beforehand, move slowly, and use treats.",
+          "Cover it and carry it level. A towel over the carrier blocks the view. Hold it from the bottom with both arms, not swinging by the handle.",
+          "In the car, put the carrier on the floor behind a front seat, never loose in the car.",
+          "Practise short drives that end with a treat at home, not always at an appointment."
+        ]
+      },
+      {
+        "p": "If your cat still panics despite practice, ask your vet whether something to help them stay calm before visits would be right for them."
+      },
+      {
+        "p": "When you arrive, your cat goes to our cat grooming room: a safe, secure, enclosed space just for cats."
+      }
+    ]
+  },
+  {
+    "title": "What happens at a visit, step by step",
+    "topics": [
+      "visit",
+      "start"
+    ],
+    "date": "2026-12-21",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Knowing what happens behind the door makes drop-off easier."
+      },
+      {
+        "p": "Here's a visit from start to finish."
+      },
+      {
+        "h": "Before you come"
+      },
+      {
+        "p": "Dogs: please let them see the grass. A short sniff around outside builds confidence and relieves stress. Home and the usual walking routes are old news, and many dogs hold it, waiting for somewhere new.",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "p": "Medication: if a dose is due, follow your vet's instructions and make sure we know."
+      },
+      {
+        "h": "Arriving"
+      },
+      {
+        "p": "Our door stays locked, even during open hours. Please ring the bell. It keeps pets and people safe, lets us give the pet on the table our full attention, and means we never leave a pet mid-bath to answer the door."
+      },
+      {
+        "h": "Why you won't watch"
+      },
+      {
+        "p": "Pets do better when their person isn't there. When you're nearby, they wonder why you aren't helping, especially if you're worried, and that worry feeds back to them."
+      },
+      {
+        "p": "For short visits like Puppies & Kittens 2, nail trims and monthly short visits, you're welcome to wait in the front room, where you can see Ellice, ask questions and hear your pet.",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "p": "Cats are groomed in our cat grooming room, a safe, secure, enclosed space, so waiting in view isn't possible for cats.",
+        "only": [
+          "cat",
+          "all"
+        ]
+      },
+      {
+        "h": "While they're here"
+      },
+      {
+        "p": "Most pets roam freely in the salon while they wait. We use kennels at times when that's safer."
+      },
+      {
+        "p": "Whether a dog is combed before, during or after the bath depends on what their coat needs that day.",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "h": "How long it takes"
+      },
+      {
+        "p": "About an hour for cats and small dogs, but we tell you an hour and a half. Large, complex or matted pets can take three hours or more. It's always an estimate: your pet sets the pace, and we never rush."
+      },
+      {
+        "h": "Pick-up"
+      },
+      {
+        "p": "We text you when your {pet} is ready. Please plan to come within the hour. Anything that changes the plan, like matting that needs a different approach, we talk to you about first."
+      }
+    ]
+  },
+  {
+    "title": "I found a mat. What now?",
+    "topics": [
+      "matting"
+    ],
+    "date": "2026-12-21",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "You're giving your {pet} a cuddle and find a tight clump of hair."
+      },
+      {
+        "p": "First: don't panic, and please put the scissors down."
+      },
+      {
+        "h": "Why we say no scissors"
+      },
+      {
+        "p": "Mats often sit tight against the skin, so it's very hard to tell where hair ends and skin begins. One wiggle and the skin gets cut. Veterinarian Dr. Jenny Alonge says the same on PetMD: never cut mats out with household scissors. We've seen owners take chunks out of their cats this way."
+      },
+      {
+        "h": "If you truly must cut"
+      },
+      {
+        "list": [
+          "Do it only during your vet's open hours, in case of an accident. An emergency trip is no fun for anyone.",
+          "Slide a comb between the mat and the skin, and cut only above the comb.",
+          "Never pull the mat upward to cut under it. That lifts the skin too, and skin can be cut by mistake."
+        ]
+      },
+      {
+        "h": "Sometimes cutting isn't needed at all"
+      },
+      {
+        "p": "Some coats, like double coats and coats that can be hand stripped, are better combed out than cut. Cutting them can leave the coat worse than before. Ask us first."
+      },
+      {
+        "h": "The most common home mistake"
+      },
+      {
+        "p": "Brushing only the top. The coat looks smooth while mats keep building underneath, close to the skin. Combing has to reach the skin to count."
+      },
+      {
+        "h": "When to bring them in"
+      },
+      {
+        "p": "If there's more than a spot or two, or a mat won't come out easily, book a visit. We'll look at the coat with you and explain the options. Sometimes that means taking the coat shorter, when combing out would be more than is reasonable for your {pet} to tolerate. We always talk to you before any change to the plan."
+      },
+      {
+        "p": "The best fix is not needing one. A {pet} on the right grooming schedule shouldn't need you to do much at home unless you want to."
+      },
+      {
+        "p": "Read more in Matting isn't a length problem.",
+        "linkText": "Matting isn't a length problem",
+        "linkPost": "Matting isn't a length problem"
+      }
+    ]
+  },
+  {
+    "title": "Can I trim my {pet}'s nails at home?",
+    "topics": [
+      "nails"
+    ],
+    "date": "2026-12-21",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Yes, many owners can."
+      },
+      {
+        "p": "The technique is easy. Doing it is the hard part: holding a paw still, with a {pet} who has other plans."
+      },
+      {
+        "h": "Start with the paw, not the clippers"
+      },
+      {
+        "p": "The ASPCA suggests about a month of gentle paw handling with treats before you trim at all. Touch one toe, treat, and stop. Do it every other day. Choose a calm moment, after play, away from windows and other pets."
+      },
+      {
+        "h": "When you're ready"
+      },
+      {
+        "list": [
+          "Use clippers made for pets, not human nail clippers. Replace them when they go dull.",
+          "Have treats ready, plus styptic powder in case a nail bleeds.",
+          "Find the quick: the pink part inside the nail with nerves and blood vessels. Trim only the sharp tip, well away from the quick.",
+          "Do one or two nails, then stop on a good note. Some pets do best with one paw a session."
+        ]
+      },
+      {
+        "h": "If your pet resists"
+      },
+      {
+        "p": "Don't pinch or pull the paw. Make the hold shorter, even one second, with a treat after each step. Never trim when either of you is upset. If it's still a struggle, let us do it."
+      },
+      {
+        "p": "Long nails hurt, and regular trims keep them comfortable. Read more in Long nails hurt.",
+        "linkText": "Long nails hurt",
+        "linkPost": "Long nails hurt"
+      }
+    ]
+  },
+  {
+    "title": "Winter paws and summer sap",
+    "topics": [
+      "itchy"
+    ],
+    "date": "2026-12-21",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Paws take a beating in Ontario, and the problems change with the seasons."
+      },
+      {
+        "h": "Winter: dry, cracked and sore"
+      },
+      {
+        "p": "Cold air, salt and dry indoor heat leave paws dry, sore and cracked, and they need protection."
+      },
+      {
+        "list": [
+          "Our nose and paw balm is deeply nourishing. It isn't a barrier against salt, though: it helps the skin stay healthy enough to protect itself.",
+          "For salt, a wax balm is better, applied before walks.",
+          "Boots work best, if your {pet} will wear them."
+        ]
+      },
+      {
+        "h": "Summer: watch for sap"
+      },
+      {
+        "p": "Tree sap is a big problem in summer. Against the skin, it can irritate and even burn. Some sap is also harmful if licked off, so get it out quickly: it only gets harder over time."
+      },
+      {
+        "p": "The Ontario SPCA suggests working a little olive oil or mineral oil into the sap, letting it sit a few minutes, then easing it out with your fingers and a wide-toothed comb before washing with a pet shampoo. Use only things that are safe if licked. If it won't come out, leave it for us rather than cutting it."
+      },
+      {
+        "p": "Call your vet if the skin looks red or sore, or your {pet} seems unwell after licking sap."
+      }
+    ]
+  },
+  {
+    "title": "Puppies & Kittens 2: why we start early",
+    "topics": [
+      "life",
+      "visit"
+    ],
+    "date": "2026-12-21",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "The first visits matter more than the haircut."
+      },
+      {
+        "p": "A puppy or kitten who learns early that grooming is safe is easier to care for for the rest of their life, and a lot happier about it."
+      },
+      {
+        "h": "Why we do it"
+      },
+      {
+        "p": "Think about a groom from your {pet}'s side. Someone much bigger and stronger, who doesn't speak their language, lifts them onto a table, holds them in place and starts using tools on them. They don't know why. Nails, ears, eyes, paws, faces and bottoms all get handled, and the dryer is loud. For some {pets}, that's physically demanding and emotionally draining."
+      },
+      {
+        "p": "Grooming asks a lot of trust. Trust is built in small steps, and it's built with practice. When visits happen often, and start young, grooming becomes a normal part of life instead of a big, scary, uncomfortable event."
+      },
+      {
+        "p": "It's also why we don't wait until there's a problem. A {pet} whose first real groom is a matted coat that has to be shaved off can be left feeling off for days, sometimes weeks. That's a hard way to meet grooming."
+      },
+      {
+        "p": "Young {pets} are learning what's normal. Gentle, positive experiences with new people, sounds and handling while they're young help shape how they cope with new things later. Every {pet} develops at their own pace, but the earlier those experiences start, the better."
+      },
+      {
+        "p": "Coat matters too. Between about 6 months and 1 year, many puppies start changing from their puppy coat to their adult coat, and it brings a LOT of knots and tangles. Read more in Puppy coat to adult coat: why we wait.",
+        "linkText": "Puppy coat to adult coat: why we wait",
+        "linkPost": "Puppy coat to adult coat: why we wait",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "h": "What we recommend"
+      },
+      {
+        "p": "The ideal start is around 3 months, once your {pet} has had their first set of vaccines: a short, complimentary visit before 5 months, then their first full service groom, with a bath, at around 5 to 6 months."
+      },
+      {
+        "p": "Starting a little later? Your {pet} still benefits from short intro visits. From 6 to 8 months, we offer our monthly Everything but the Bath visits, every 4 weeks, for the cost of a nail trim: starting at {price:Puppies & Kittens 2, up to 8 months} plus HST. It's priced that way on purpose, to encourage those intro visits before a full service groom."
+      },
+      {
+        "p": "Why not go straight to a full service groom? A full service can take 2 to 3 hours. That's a lot to ask of a young {pet} who's never been groomed before. It's like diving into the deep end before learning to swim."
+      },
+      {
+        "p": "Large breeds especially: a bath and dry alone can take a large dog about 1.5 hours.",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "p": "After 8 months, your {pet} moves to our adult services."
+      },
+      {
+        "h": "What's included"
+      },
+      {
+        "p": "Up to 5 months (complimentary): a meet and greet, nail trim, eye and ear cleaning, about 10 minutes of brushing and combing, eye tidy, sanitary trim, and more based on their needs."
+      },
+      {
+        "p": "6 to 8 months (monthly Everything but the Bath, every 4 weeks): nail trim, eye and ear cleaning, brushing and combing, plus eye lubrication, eye trim, sanitary trim, paw tidy and small area matting removal when needed. No bath."
+      },
+      {
+        "h": "What to expect"
+      },
+      {
+        "p": "It's one-on-one, and your {pet} sets the pace. Visits are short. We take breaks when they need one, and we always try to end on a good moment, even if that means doing a little less this time. We'll tell you how it went, what they loved, and anything they found tricky."
+      },
+      {
+        "h": "How to prepare"
+      },
+      {
+        "list": [
+          "Get them used to short car rides.",
+          "Tell us anything they're unsure of: a sound, a spot they don't like touched, a bad experience.",
+          "Bring treats from home if you like, especially if your {pet} is on a strict diet or has favourite treats."
+        ]
+      },
+      {
+        "p": "A walk and a potty break before you come in helps, too.",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "p": "Leave the carrier out at home with a cozy blanket so it's familiar.",
+        "only": [
+          "cat",
+          "all"
+        ]
+      },
+      {
+        "h": "What we need to book"
+      },
+      {
+        "p": "Your vet clinic and confirmation of their first set of vaccines. Rabies vaccination is required for every {pet} we see once they're old enough: once your {pet} reaches 4 months, we'll need their rabies record to keep booking, and we'll ask you for it."
+      }
+    ]
+  },
+  {
+    "title": "Why we don't express anal glands",
+    "topics": [
+      "visit"
+    ],
+    "date": "2026-12-21",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Anal gland expression is one of the most common add-ons in grooming."
+      },
+      {
+        "p": "We don't offer it, as part of a groom or as an add-on, and here's why."
+      },
+      {
+        "h": "What anal glands are"
+      },
+      {
+        "p": "Anal glands (anal sacs) are two small sacs on either side of the anus. They hold a strong-smelling fluid, and in dogs and cats alike they normally empty on their own when your {pet} has a bowel movement (Cornell; VCA)."
+      },
+      {
+        "p": "Anal gland problems are much less common in cats than in dogs (MSD Veterinary Manual).",
+        "only": [
+          "cat",
+          "all"
+        ]
+      },
+      {
+        "h": "Why it isn't our job"
+      },
+      {
+        "p": "Anal glands are inside the body, and the inside of the body is not our territory. Groomers can only express them from the outside, by squeezing. From there, we can't confirm the sacs have been fully emptied, and we can't feel whether something else is going on."
+      },
+      {
+        "p": "A {pet} whose glands empty normally doesn't need them expressed. Vets don't all agree on whether routine expression does harm: some advise against it, because squeezing glands that don't need it may cause inflammation."
+      },
+      {
+        "p": "Either way, we don't do it. If there's an issue, your vet should be the one to see it and address it."
+      },
+      {
+        "h": "When to call your vet"
+      },
+      {
+        "p": "Scooting, licking or biting at the area, or trouble or discomfort going to the bathroom can all be reasons to see your vet. These signs have many possible causes, so your vet is the right person to look. If we notice anything during a groom, we'll tell you."
+      },
+      {
+        "p": "These practices are so common that they're accepted as okay. We disagree. Your {pet} deserves care from the right person for the job."
+      }
+    ]
+  },
+  {
+    "title": "Why we don't brush teeth",
+    "topics": [
+      "nails"
+    ],
+    "date": "2026-12-21",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Teeth brushing is offered at a lot of grooming salons."
+      },
+      {
+        "p": "We don't offer it, as part of a groom or as an add-on, and it's not because teeth don't matter. They matter a lot."
+      },
+      {
+        "h": "Brushing works because it's daily"
+      },
+      {
+        "p": "Plaque starts forming within hours of a meal, and within about a day it starts to harden into tartar. Once it's tartar, a toothbrush can't remove it: only a dental cleaning under anesthesia can. That's why vets recommend brushing every day (VCA; University of Illinois). A brush every 4 to 6 weeks at the groomer can't keep up, and it can give the feeling that teeth are looked after when they aren't."
+      },
+      {
+        "h": "Brushing an unhealthy mouth can do harm"
+      },
+      {
+        "p": "{Pets} are very good at hiding pain, and mouth pain most of all. They keep eating, playing and greeting you at the door, so a {pet} can live with a sore mouth every day without anyone knowing."
+      },
+      {
+        "p": "Without a vet exam and x-rays, no one can see a cracked tooth, sore gums or what's happening below the gum line. Brushing a sore mouth hurts, and it can make things worse. A {pet} who learns that a toothbrush hurts won't let you brush at home."
+      },
+      {
+        "h": "What we recommend instead"
+      },
+      {
+        "list": [
+          "Ask your vet to check your {pet}'s mouth before you start brushing.",
+          "Brush at home, daily if you can, with a toothpaste made for {pets}.",
+          "Start young, with short, happy sessions.",
+          "Bad breath that doesn't go away is a reason to see your vet."
+        ]
+      },
+      {
+        "p": "Our Breath Spray add-on is made for dogs. It freshens breath and contains enzymes. It's a nice extra between brushings, not a replacement for brushing or for your vet.",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "p": "Read more in Cosmetic teeth cleaning for {pets}: is it safe?",
+        "linkText": "Cosmetic teeth cleaning for {pets}: is it safe?",
+        "linkPost": "Cosmetic teeth cleaning for {pets}: is it safe?"
+      }
+    ]
+  },
+  {
+    "title": "Should my {pet} be groomed in winter?",
+    "topics": [
+      "matting",
+      "haircuts"
+    ],
+    "date": "2026-12-21",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Yes, and winter is when skipping visits causes the most trouble."
+      },
+      {
+        "p": "A lot of people let the coat grow over winter to keep their {pet} warm. A coat only keeps them warm when it's in good shape. Matted hair holds snow, wet and dirt against the skin, and it insulates poorly."
+      },
+      {
+        "p": "Wet snowy walks, dry indoor heat, and winter coats or sweaters rubbing on the hair can all make mats form faster in winter.",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "h": "What helps"
+      },
+      {
+        "list": [
+          "Keep up with regular visits, so the coat stays clean, mat-free and able to do its job.",
+          "Dry your {pet} well after wet walks, right down to the skin.",
+          "Check for mats where coats, harnesses and collars rub.",
+          "Protect paws from salt and dry air."
+        ]
+      },
+      {
+        "p": "You don't need to shave or cut short for winter, or leave the coat long and tangled either. A well-kept coat at its natural length is the warmest coat."
+      },
+      {
+        "p": "Read more in Winter paws and summer sap.",
+        "linkText": "Winter paws and summer sap",
+        "linkPost": "Winter paws and summer sap"
+      }
+    ]
+  },
+  {
+    "title": "My older cat has a greasy, matted back",
+    "topics": [
+      "life",
+      "matting"
+    ],
+    "date": "2026-12-21",
+    "tags": [
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "This is one of the most common things we see in older and heavier cats."
+      },
+      {
+        "p": "Cats groom themselves by reaching every part of their body. When stiff joints or extra weight make that hard, the lower back and the base of the tail are the first places they stop reaching. Older cats also tend to make more skin oil, so the coat there gets greasy, clumps and mats, even on short-haired cats (PetMD, reviewed by Dr. Lauren Jones, VMD)."
+      },
+      {
+        "h": "How we help"
+      },
+      {
+        "p": "Shauntra gently removes the greasy build-up and matting and gets the skin clean and comfortable again. Regular visits keep it from building back up, and senior cats get lots of breaks and go at their own pace."
+      },
+      {
+        "p": "Please don't try to brush out or cut these mats at home. Older skin is thin and delicate and tears easily."
+      },
+      {
+        "h": "Your vet first"
+      },
+      {
+        "p": "A cat who stops grooming has a reason. Stiffness, pain, weight and some health conditions can all be behind it, so it's worth a vet check to find out why."
+      },
+      {
+        "p": "Read more in \"But they seem fine\": how {pets} hide pain.",
+        "linkText": "\"But they seem fine\": how {pets} hide pain",
+        "linkPost": "\"But they seem fine\": how {pets} hide pain"
+      }
+    ]
+  },
+  {
+    "title": "Which brush should I buy?",
+    "topics": [
+      "matting",
+      "products"
+    ],
+    "date": "2026-12-21",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "If you buy one tool, buy a good comb."
+      },
+      {
+        "p": "A comb is the gold standard. Brushes are great at smoothing the top of the coat, which is exactly the problem: the coat looks done while mats keep building underneath, close to the skin."
+      },
+      {
+        "p": "A comb tells you the truth. If it glides from the skin to the tips, the coat is clear. If it catches, you've found a tangle before it becomes a mat."
+      },
+      {
+        "h": "How to use it"
+      },
+      {
+        "list": [
+          "Work in small sections, holding the hair up and combing from the skin outward.",
+          "Go gently: if it catches, hold the hair close to the skin so you're not pulling on it.",
+          "Pay extra attention to behind the ears, armpits, belly, the back of the legs and under the tail.",
+          "If you find a mat, don't cut it. Read I found a mat. What now? first."
+        ]
+      },
+      {
+        "p": "Not sure which comb suits your {pet}'s coat? Ask us at your next visit."
+      },
+      {
+        "p": "Read more in I found a mat. What now?",
+        "linkText": "I found a mat. What now?",
+        "linkPost": "I found a mat. What now?"
+      }
+    ]
+  },
+  {
+    "title": "How to choose a groomer for your {pet}",
+    "topics": [
+      "visit",
+      "start"
+    ],
+    "date": "2026-12-21",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "You're trusting someone with a family member, so it's worth asking a few questions first."
+      },
+      {
+        "h": "Questions worth asking any groomer"
+      },
+      {
+        "list": [
+          "Who will be handling my {pet}, and what training do they have?",
+          "Will my {pet} be groomed one-on-one, or alongside other pets?",
+          "How do you dry pets, and is anyone with them the whole time?",
+          "What happens if my {pet} gets stressed? Do you take breaks, or stop?",
+          "What do you do if you find matting, a lump or a sore?",
+          "What products do you use, and why?",
+          "Do you ask about vaccines and health before booking?"
+        ]
+      },
+      {
+        "p": "A good groomer will be happy to answer all of these, and to tell you honestly when something is outside their job and needs your vet."
+      },
+      {
+        "h": "How we answer them"
+      },
+      {
+        "p": "Every visit here is one-on-one. Ellice focuses on dogs and Shauntra grooms cats. Dryers are never left running on an unattended pet, Shauntra hand-dries most cats, we take breaks and stop if a pet is too stressed, and we tell you everything we noticed. Our approach is rooted in skin and coat science, and Ellice holds the Iv San Bernard Pet Skin Academy Skin and Coat Science certification."
+      },
+      {
+        "p": "Read more in Our philosophy: do no harm, pets are family.",
+        "linkText": "Our philosophy: do no harm, pets are family",
+        "linkPost": "Our philosophy: do no harm, pets are family"
+      }
+    ]
+  },
+  {
+    "title": "Are any dogs hypoallergenic?",
+    "topics": [
+      "science"
+    ],
+    "date": "2026-12-21",
+    "tags": [
+      "Dog Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Not truly, no."
+      },
+      {
+        "p": "Many dogs, like poodles and doodles, are called \"hypoallergenic\" because they shed less. But dog allergies aren't caused by hair itself. They come mostly from proteins in dander (tiny skin flakes) and saliva, and every dog makes those."
+      },
+      {
+        "p": "A 2012 study measured the main dog allergen in coats and homes. Some low-shedding breeds had some of the highest levels in their coats, and homes with \"hypoallergenic\" breeds had no less allergen in the air than other homes (Vredegoor et al., 2012, as summarized by the American Kennel Club)."
+      },
+      {
+        "h": "What this means for you"
+      },
+      {
+        "list": [
+          "If someone in your home has allergies, spend time with the dog before you commit, and talk to your doctor.",
+          "Regular bathing and grooming help keep the coat and skin clean, but they don't make any dog allergy-free.",
+          "Low-shedding coats need more grooming, not less: the loose hair stays in the coat and mats."
+        ]
+      },
+      {
+        "p": "Read more in Doodles and curly coats: why they mat so fast.",
+        "linkText": "Doodles and curly coats: why they mat so fast",
+        "linkPost": "Doodles and curly coats: why they mat so fast"
+      }
+    ]
+  },
+  {
+    "title": "Dandruff and flaky skin",
+    "topics": [
+      "itchy",
+      "science"
+    ],
+    "date": "2026-12-21",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "White flakes in the coat are common, and they're a sign the skin isn't at its best."
+      },
+      {
+        "p": "Dry indoor air in winter, bathing too often or with harsh products, and a coat that isn't rinsed or dried fully can all leave skin dry and flaky. So can things only your vet can sort out, like allergies, parasites or other health problems."
+      },
+      {
+        "h": "What grooming can do"
+      },
+      {
+        "p": "We use gentle products chosen for your {pet}'s skin, rinse thoroughly, and dry completely. We look at the skin at every visit and tell you what we see."
+      },
+      {
+        "h": "Your vet first if"
+      },
+      {
+        "list": [
+          "the flakes keep coming back, or get worse",
+          "the skin is red, itchy, scabby or smells",
+          "there's hair loss, or your {pet} is scratching a lot"
+        ]
+      },
+      {
+        "p": "Read more in Skin changes we watch for.",
+        "linkText": "Skin changes we watch for",
+        "linkPost": "Skin changes we watch for"
+      }
+    ]
+  },
+  {
+    "title": "Do cats need baths?",
+    "topics": [
+      "bathing"
+    ],
+    "date": "2026-12-21",
+    "tags": [
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Not every cat, not all the time, but many cats benefit from them."
+      },
+      {
+        "p": "Cats are great self-groomers, but they can't do it all. Long-haired cats, older cats, heavier cats, hairless cats and cats with skin that gets greasy often need help keeping skin and coat clean and comfortable."
+      },
+      {
+        "p": "A bath also lets us take out loose undercoat, clear oil and build-up, and get the coat clean right down to the skin, which makes it much harder for mats to form."
+      },
+      {
+        "p": "Shauntra grooms every cat in our cat grooming room, one-on-one, at the cat's pace, and mostly hand-dries them."
+      },
+      {
+        "p": "Read more in Hairless cats aren't easier.",
+        "linkText": "Hairless cats aren't easier",
+        "linkPost": "Hairless cats aren't easier"
+      }
+    ]
+  },
+  {
+    "title": "My dog rolled in something gross",
+    "topics": [
+      "bathing"
+    ],
+    "date": "2026-12-21",
+    "tags": [
+      "Dog Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Mud, poop, something dead: some dogs find it irresistible."
+      },
+      {
+        "p": "Here's what to do at home."
+      },
+      {
+        "list": [
+          "Wipe off as much as you can with paper towels or an old towel before any water.",
+          "Bathe with a dog shampoo, working it right down to the skin, and rinse very well. A second wash is often needed.",
+          "Dry completely, right down to the skin.",
+          "Check ears, face and paws, and wipe them gently."
+        ]
+      },
+      {
+        "p": "Rolled in skunk? That's different. See Skunk SOS. And if we can smell skunk when your dog arrives, we have to decline the visit, out of respect for the tenants who live above us."
+      },
+      {
+        "p": "Call your vet if your dog ate some of what they rolled in, or the skin looks red or sore afterwards."
+      },
+      {
+        "p": "Read more in Skunk SOS: what to do when your {pet} gets sprayed.",
+        "linkText": "Skunk SOS: what to do when your {pet} gets sprayed",
+        "linkPost": "Skunk SOS: what to do when your {pet} gets sprayed"
+      }
+    ]
+  },
+  {
+    "title": "Dewclaws and curled nails",
+    "topics": [
+      "nails"
+    ],
+    "date": "2026-12-21",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Dewclaws are the nails higher up on the inside of the leg."
+      },
+      {
+        "p": "They don't touch the ground, so they don't wear down on walks. They're easy to forget, and left too long they can curl around in a circle and grow toward the pad or the skin. Older and less active {pets} can get long, curled nails on their other toes too."
+      },
+      {
+        "p": "When we trim nails, we always include the dewclaws."
+      },
+      {
+        "h": "Your vet first if"
+      },
+      {
+        "list": [
+          "a nail has grown into the pad or skin",
+          "the toe is red, swollen, wet or sore",
+          "a nail is torn or bleeding"
+        ]
+      },
+      {
+        "p": "Read more in Long nails hurt.",
+        "linkText": "Long nails hurt",
+        "linkPost": "Long nails hurt"
+      }
+    ]
+  },
+  {
+    "title": "Why does my {pet} smell bad soon after a groom?",
+    "topics": [
+      "visit"
+    ],
+    "date": "2026-12-21",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "A fresh, clean {pet} that smells again within a day or two is a clue, not a grooming problem."
+      },
+      {
+        "p": "A bath cleans the skin and coat. When a smell comes back quickly, it usually comes from somewhere a bath doesn't reach: the ears, the mouth, the rear end, or the skin itself."
+      },
+      {
+        "h": "Your vet first if the smell is coming from"
+      },
+      {
+        "list": [
+          "the ears, especially with head shaking or scratching",
+          "the mouth or breath",
+          "the rear end, with scooting or licking",
+          "one spot on the skin, or skin that looks greasy, red or flaky"
+        ]
+      },
+      {
+        "p": "We'll tell you if we notice a smell like this during a groom, so you can check it with your vet."
+      },
+      {
+        "p": "Read more in Ears: what we check, and when to see the vet.",
+        "linkText": "Ears: what we check, and when to see the vet",
+        "linkPost": "Ears: what we check, and when to see the vet"
+      }
+    ]
+  },
+  {
+    "title": "Tear stains",
+    "topics": [
+      "nails"
+    ],
+    "date": "2026-12-21",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Reddish-brown stains under the eyes are common, especially on light-coloured coats and flat-faced breeds."
+      },
+      {
+        "p": "We keep the hair around the eyes tidy, clean and dry at every visit, which helps the area stay comfortable. What causes the tears in the first place is a question for your vet."
+      },
+      {
+        "h": "Your vet first if"
+      },
+      {
+        "list": [
+          "the eyes are red, squinting or weepy",
+          "the tearing is new or getting worse",
+          "the skin under the eyes is sore, wet or smells"
+        ]
+      },
+      {
+        "p": "Read more in Your {pet}'s eyes: when to see the vet first.",
+        "linkText": "Your {pet}'s eyes: when to see the vet first",
+        "linkPost": "Your {pet}'s eyes: when to see the vet first"
+      }
+    ]
+  },
   // Dec 21: gap list posts (Ellice: "write these up, get em live"). Drafts: /mnt/project-files/drafts/gap_posts_batch2_2026-12-21.md + tick_removal_post_draft_2026-12-21.md
   {
     "title": "How to help an overheating {pet}: know the signs",
@@ -3712,7 +4693,7 @@ const WORRIES = [
     intro: "An itchy {pet} is an uncomfortable {pet}, and it's hard to watch. Here's what we know, and where grooming fits in.",
     short: "Itch has many possible causes, and only your vet can tell you which one it is. What grooming can do is look after the skin: gentle products, a full rinse and a thorough dry. At every visit we look at the skin and tell you what we noticed.",
     vet: "the scratching keeps them up, you see open sores, bald patches or redness, or it's getting worse. We're happy to work with your vet's plan.",
-    posts: ["Itchy feet and orange-brown nail beds", "Seasonal allergies vs. food allergies", "Skin changes we watch for", "Hydration spray", "What we do if we find a lump, bump or sore"],
+    posts: ["Itchy feet and orange-brown nail beds", "Seasonal allergies vs. food allergies", "Skin changes we watch for", "Hydration spray", "What we do if we find a lump, bump or sore", "Dandruff and flaky skin", "Winter paws and summer sap"],
     also: ["pests", "coat"],
   },
   {
@@ -3720,7 +4701,7 @@ const WORRIES = [
     intro: "Mats can build up quietly, even on a {pet} who gets brushed at home.",
     short: "Mats start close to the skin, where they're hard to see, and they pull on the skin as they tighten. Coat length isn't the cause. Combing all the way to the skin between visits, and regular visits, stop them from forming.",
     vet: "the skin under a mat looks red, wet or sore.",
-    posts: ["Matting isn't a length problem", "Combing over shaving, all day", "Why your {pet}'s hair matters", "Doodles and curly coats: why they mat so fast", "Burrs, sticks and grass seeds"],
+    posts: ["I found a mat. What now?", "Matting isn't a length problem", "Combing over shaving, all day", "Why your {pet}'s hair matters", "Doodles and curly coats: why they mat so fast", "Burrs, sticks and grass seeds", "Which brush should I buy?", "Should my {pet} be groomed in winter?"],
     also: ["shedding", "haircut"],
   },
   {
@@ -3728,7 +4709,7 @@ const WORRIES = [
     intro: "Hair on the couch, the floor and your clothes? You're not alone.",
     short: "Shedding is how a healthy coat renews itself, so the goal isn't to stop it. Taking out the loose undercoat during the bath and dry means less of it lands in your home, and less of it turns into mats.",
     vet: "you see thin or bald patches, or the shedding suddenly changes a lot.",
-    posts: ["How do you stop shedding? You don't want to!", "Combing over shaving, all day", "Hydro-ozone therapy: why we love it", "Hairballs and grooming"],
+    posts: ["How do you stop shedding? You don't want to!", "Combing over shaving, all day", "Hydro-ozone therapy: why we love it", "Hairballs and grooming", "Which brush should I buy?"],
     also: ["mats", "haircut"],
   },
   {
@@ -3744,7 +4725,7 @@ const WORRIES = [
     intro: "When the coat feels or smells off, the skin underneath is usually telling us something.",
     short: "Skin makes its own natural oil to protect itself. Bathing too often, bathing too little, or harsh products can all upset that balance. The right routine depends on your {pet}'s skin and coat, so we'll talk it through with you.",
     vet: "the smell comes from the ears, the mouth or one spot on the skin, or the skin looks flaky, red or sore.",
-    posts: ["Too many baths, or too few?", "Short-haired dogs need baths too", "Triple oil, a.k.a. \"Liquid gold\"", "Hydration spray", "Bathing your {pet} at home between visits", "Hairless cats aren't easier"],
+    posts: ["Too many baths, or too few?", "Short-haired dogs need baths too", "Triple oil, a.k.a. \"Liquid gold\"", "Hydration spray", "Bathing your {pet} at home between visits", "Hairless cats aren't easier", "Why does my {pet} smell bad soon after a groom?", "Do cats need baths?", "My dog rolled in something gross", "Dandruff and flaky skin", "Why we don't express anal glands", "Hydro ozone and skin therapy: helping skin restore itself"],
     also: ["often", "itchy"],
   },
   {
@@ -3752,21 +4733,21 @@ const WORRIES = [
     intro: "Hear clicking on the floor? That's a sign the nails are getting long.",
     short: "Long nails change how a {pet} stands and walks, and that can hurt. Regular trims keep them comfortable. Nails that are hard to keep short usually need trims more often, not bigger trims.",
     vet: "a nail is broken or bleeding, or a toe looks swollen.",
-    posts: ["Long nails hurt", "Itchy feet and orange-brown nail beds", "\"But they seem fine\": how {pets} hide pain"],
+    posts: ["Can I trim my {pet}'s nails at home?", "Long nails hurt", "Dewclaws and curled nails", "Itchy feet and orange-brown nail beds", "\"But they seem fine\": how {pets} hide pain", "Winter paws and summer sap"],
     also: ["older"],
   },
   {
     key: "haircut", name: "Haircut or shave?", hint: "Hot weather, lion cuts, length",
     intro: "Thinking a shorter coat would be easier, or cooler? Here's what happens to the coat first.",
     short: "Most {pets} don't need a haircut to be comfortable. The coat protects the skin from sun, heat and cold, and shaving can change how it grows back. We'll always tell you honestly whether a cut will help.",
-    posts: ["[[Most dogs don't need haircuts|Cats don't need haircuts!|Most pets don't need haircuts]]", "What a haircut does to the top coat", "Why we don't recommend lion cuts", "Health first, cute second", "Hand stripping isn't just for show dogs", "How to help an overheating {pet}: know the signs", "Doodles and curly coats: why they mat so fast"],
+    posts: ["[[Most dogs don't need haircuts|Cats don't need haircuts!|Most pets don't need haircuts]]", "What a haircut does to the top coat", "Why we don't recommend lion cuts", "Health first, cute second", "Hand stripping isn't just for show dogs", "How to help an overheating {pet}: know the signs", "Doodles and curly coats: why they mat so fast", "Should my {pet} be groomed in winter?"],
     also: ["mats", "shedding"],
   },
   {
     key: "nervous", name: "Nervous or first groom", hint: "Worried how they'll do",
     intro: "It's normal to worry. We groom one-on-one and go at your {pet}'s pace.",
     short: "We take breaks when a pet needs them, and we stop if they're too stressed. You'll always hear how it went.",
-    posts: ["Worried about your {pet} at the groomer?", "Cats don't hate grooming!", "When a cat pants, we stop", "Our philosophy: do no harm, pets are family", "Can you sedate my {pet}?"],
+    posts: ["Worried about your {pet} at the groomer?", "Cats don't hate grooming!", "When a cat pants, we stop", "Our philosophy: do no harm, pets are family", "Can you sedate my {pet}?", "What happens at a visit, step by step", "How do I get my cat into the carrier without a fight?", "How to choose a groomer for your {pet}", "Is this normal after grooming?"],
     also: ["young", "older"],
   },
   {
@@ -3774,14 +4755,14 @@ const WORRIES = [
     intro: "Faces need gentle hands. Here's what we look after, and what goes to your vet.",
     short: "We keep hair away from the eyes and look at the ears at every visit, and we tell you if something looks different. Teeth, breath and anything that looks sore are for your vet.",
     vet: "eyes are red, squinting or weepy, ears smell or seem sore, or breath changes.",
-    posts: ["Your {pet}'s eyes: when to see the vet first", "Ears: what we check, and when to see the vet", "Hair in the eyes? Not on our watch", "Cosmetic teeth cleaning for {pets}: is it safe?", "\"But they seem fine\": how {pets} hide pain"],
+    posts: ["Your {pet}'s eyes: when to see the vet first", "Ears: what we check, and when to see the vet", "Hair in the eyes? Not on our watch", "Cosmetic teeth cleaning for {pets}: is it safe?", "\"But they seem fine\": how {pets} hide pain", "Tear stains", "Why we don't brush teeth"],
     also: ["older"],
   },
   {
     key: "young", name: "New puppy or kitten", hint: "When to start, what to expect",
     intro: "Congratulations! Early visits help set up a lifetime of calm grooming.",
     short: "Short, gentle visits while they're young help them learn that grooming is calm and safe. Their coat also changes as they grow, so what they need changes too.",
-    posts: ["Puppy coat to adult coat: why we wait", "Worried about your {pet} at the groomer?", "Cats don't hate grooming!", "When to check with your vet before a groom"],
+    posts: ["Puppies & Kittens 2: why we start early", "Puppy coat to adult coat: why we wait", "Worried about your {pet} at the groomer?", "Cats don't hate grooming!", "When to check with your vet before a groom", "Are any dogs hypoallergenic?"],
     also: ["nervous", "often"],
   },
   {
@@ -3789,7 +4770,7 @@ const WORRIES = [
     intro: "Older {pets} deserve extra patience, and they get it here.",
     short: "Older {pets} often hide discomfort. We go slower, give more breaks, and tell you what we notice so you can check it with your vet.",
     vet: "you notice new lumps, stiffness, or changes in how they eat, move or act.",
-    posts: ["\"But they seem fine\": how {pets} hide pain", "Long nails hurt", "Skin changes we watch for", "What we do if we find a lump, bump or sore", "When to check with your vet before a groom"],
+    posts: ["\"But they seem fine\": how {pets} hide pain", "Long nails hurt", "Skin changes we watch for", "What we do if we find a lump, bump or sore", "When to check with your vet before a groom", "My older cat has a greasy, matted back", "Dewclaws and curled nails"],
     also: ["nails", "nervous"],
   },
   {
@@ -3797,14 +4778,14 @@ const WORRIES = [
     intro: "Sprayed by a skunk? Take a breath. Here's what to do at home.",
     short: "If we can smell skunk when a pet arrives, we have to decline the visit, out of consideration for the tenants who live above us. The post below has a home remedy and step-by-step tips.",
     vet: "your {pet} was sprayed in the eyes or mouth, was sprayed heavily, or was bitten or scratched by the skunk.",
-    posts: ["Skunk SOS: what to do when your {pet} gets sprayed"],
+    posts: ["Skunk SOS: what to do when your {pet} gets sprayed", "My dog rolled in something gross"],
     also: ["coat"],
   },
   {
     key: "often", name: "How often to groom", hint: "Every 4, 5, 6 weeks or more?",
     intro: "There's no one answer, but there is a right answer for your {pet}.",
     short: "It depends on the coat, the skin and your routine at home. Regular visits are about keeping skin and coat healthy, not only a tidy look.",
-    posts: ["How often should my {pet} be groomed?", "\"If you're not cutting the hair, what am I paying for?\"", "Is professional grooming worth it for cats?", "Too many baths, or too few?", "Hairless cats aren't easier", "Doodles and curly coats: why they mat so fast"],
+    posts: ["How often should my {pet} be groomed?", "\"If you're not cutting the hair, what am I paying for?\"", "Is professional grooming worth it for cats?", "Too many baths, or too few?", "Hairless cats aren't easier", "Doodles and curly coats: why they mat so fast", "Should my {pet} be groomed in winter?"],
     also: ["coat", "mats"],
   },
 ];
