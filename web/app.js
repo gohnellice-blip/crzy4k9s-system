@@ -6044,9 +6044,108 @@ function buildFeed() {
         }
         body.appendChild(el);
       });
+      if (post.lesson) body.appendChild(lessonBox(post.lesson));
       item.appendChild(body);
       feed.appendChild(item);
     });
+}
+
+/* ---------------- "Want us to show you how?" lesson interest (Ellice, Dec 21) ---------------- */
+// Posts with lesson: "Topic" end with this box. Signed-in clients: pick a format, one tap, saved on their
+// account (staff see it). Visitors: also first name, email or mobile and a consent tick (never pre-ticked).
+// Wording is Ellice's (mock-up OK'd Dec 21); the database is site_lesson_interest.
+const LESSON_CONSENT = "Yes, Crzy4k9s & Cats 2 may contact me about lessons. I can unsubscribe at any time.";
+function lessonSignedIn() { return !!(LINK_CODE && returning && !returning.staff); }
+function lessonTick(text, value, group) {
+  const label = document.createElement("label");
+  label.className = "lesson-tick";
+  const box = document.createElement("input");
+  box.type = "checkbox"; box.value = value; box.dataset.group = group;
+  label.append(box, " " + text);
+  return label;
+}
+function lessonBox(topic) {
+  const box = document.createElement("section");
+  box.className = "lesson-box";
+  const tag = document.createElement("span");
+  tag.className = "lesson-tag";
+  tag.textContent = "Lessons: " + topic;
+  const h = document.createElement("h3");
+  h.textContent = "Want us to show you how?";
+  const p = document.createElement("p");
+  p.textContent = "We've been exploring the idea of offering lessons: virtual lessons, in-person lessons at the salon, and online material you can use at home. If you'd be interested, let us know. No commitment.";
+  const formats = document.createElement("fieldset");
+  const fl = document.createElement("legend");
+  fl.textContent = "What would suit you? (pick any)";
+  formats.append(fl, lessonTick("Virtual lesson (live, from home)", "virtual", "formats"),
+    lessonTick("In person at the salon", "in_person", "formats"), lessonTick("Videos or guides to use anytime", "guides", "formats"));
+  // Visitors only: who they are, and the consent tick.
+  const visitor = document.createElement("div");
+  visitor.className = "lesson-visitor";
+  const pets = document.createElement("fieldset");
+  const pl = document.createElement("legend");
+  pl.textContent = "For your";
+  pets.append(pl, lessonTick("Dog", "dog", "species"), lessonTick("Cat", "cat", "species"));
+  const field = function (text, auto) {
+    const label = document.createElement("label");
+    label.className = "lesson-field";
+    const input = document.createElement("input");
+    input.type = "text"; input.autocomplete = auto; input.maxLength = auto === "given-name" ? 40 : 120;
+    label.append(text, input);
+    return label;
+  };
+  const nameF = field("First name", "given-name"), contactF = field("Email or mobile number", "email");
+  const consent = document.createElement("label");
+  consent.className = "lesson-tick lesson-consent";
+  const consentBox = document.createElement("input");
+  consentBox.type = "checkbox";
+  consent.append(consentBox, " " + LESSON_CONSENT);
+  visitor.append(pets, nameF, contactF, consent);
+  const status = document.createElement("p");
+  status.className = "lesson-status";
+  status.hidden = true;
+  const go = document.createElement("button");
+  go.type = "button";
+  go.className = "lesson-go";
+  go.textContent = "Count me in";
+  go.addEventListener("click", async function () {
+    const picked = function (group) {
+      return Array.prototype.filter.call(box.querySelectorAll('input[data-group="' + group + '"]'), function (b) { return b.checked; })
+        .map(function (b) { return b.value; });
+    };
+    const client = lessonSignedIn();
+    const contact = contactF.querySelector("input").value.trim();
+    status.hidden = true;
+    if (!client && contact && !consentBox.checked) {
+      status.textContent = "Please tick the box so we're allowed to contact you, or leave your contact details blank.";
+      status.hidden = false;
+      return;
+    }
+    const args = { topic: topic, formats: picked("formats") };
+    if (client) args.code = LINK_CODE;
+    else Object.assign(args, { species: picked("species"), firstName: nameF.querySelector("input").value.trim(),
+      contact: contact, consent: consentBox.checked, consentText: LESSON_CONSENT });
+    go.disabled = true;
+    let r;
+    try { r = await callSystem("site_lesson_interest", { p: args }, 15000); } catch (e) { r = { ok: false }; }
+    go.disabled = false;
+    if (!r || !r.ok) {
+      status.textContent = "Sorry, that didn't go through. Please try again in a minute.";
+      status.hidden = false;
+      return;
+    }
+    const thanks = document.createElement("p");
+    thanks.className = "lesson-thanks";
+    thanks.textContent = "Thank you! We'll let you know if lessons go ahead.";
+    box.replaceChildren(tag, h, thanks);
+  });
+  box.append(tag, h, p, formats, visitor, status, go);
+  return box;
+}
+// Signed in or not can change after the list is built, so this runs each time a post opens.
+function refreshLessonBoxes(item) {
+  const client = lessonSignedIn();
+  Array.prototype.forEach.call(item.querySelectorAll(".lesson-visitor"), function (v) { v.hidden = client; });
 }
 
 /* ---------------- Skin and Coat School front page (Dec 19) ---------------- */
@@ -6288,6 +6387,7 @@ function openPost(item, addToHistory) {
   if (addToHistory) history.pushState({ post: item.dataset.title, from: feedTopic,
     search: !!document.getElementById("feed-search").value.trim() }, "", location.href);
   setPostBack(history.state);
+  refreshLessonBoxes(item);
   window.scrollTo(0, 0);
 }
 function closePost(stayPut) {

@@ -9,6 +9,7 @@
 // topics: ["matting", "haircuts"] puts the post on those shelves of the front page (keys are in TOPICS, at the end
 //   of this file). Every new post needs at least one.
 // imageFull: true shows the whole banner photo instead of a cropped strip (good for before-and-afters).
+// lesson: "Topic" ends the post with the "Want us to show you how?" lesson interest box (Ellice, Dec 21).
 // In the body:
 //   { h: "..." }                      a small heading
 //   { p: "..." }                      a paragraph (can have one link: linkText + linkUrl)
@@ -206,6 +207,7 @@ const POSTS = [
   },
   {
     "title": "I found a mat. What now?",
+    "lesson": "Mats: preventing and handling them",
     "topics": [
       "matting"
     ],
@@ -276,6 +278,7 @@ const POSTS = [
   },
   {
     "title": "Can I trim my {pet}'s nails at home?",
+    "lesson": "Nail trims at home",
     "topics": [
       "nails"
     ],
@@ -329,6 +332,7 @@ const POSTS = [
   },
   {
     "title": "Winter paws and summer sap",
+    "lesson": "Paw care through the seasons",
     "topics": [
       "itchy"
     ],
@@ -371,6 +375,7 @@ const POSTS = [
   },
   {
     "title": "Puppies & Kittens 2: why we start early",
+    "lesson": "Puppy and kitten handling at home",
     "topics": [
       "life",
       "visit"
@@ -706,6 +711,7 @@ const POSTS = [
   },
   {
     "title": "Which brush should I buy?",
+    "lesson": "Brushing and combing",
     "topics": [
       "matting",
       "products"
@@ -1044,6 +1050,7 @@ const POSTS = [
   },
   {
     "title": "Tear stains",
+    "lesson": "Face cleaning at home",
     "topics": [
       "nails"
     ],
@@ -1203,6 +1210,7 @@ const POSTS = [
   },
   {
     "title": "How to remove a tick from your {pet}",
+    "lesson": "Tick checks and removal",
     "topics": [
       "itchy"
     ],
@@ -1306,6 +1314,7 @@ const POSTS = [
   },
   {
     "title": "Doodles and curly coats: why they mat so fast",
+    "lesson": "Curly coat care",
     "topics": [
       "matting",
       "haircuts"
@@ -1467,6 +1476,7 @@ const POSTS = [
   },
   {
     "title": "Bathing your {pet} at home between visits",
+    "lesson": "Bathing at home",
     "topics": [
       "bathing"
     ],
@@ -1638,6 +1648,7 @@ const POSTS = [
   },
   {
     "title": "Burrs, sticks and grass seeds",
+    "lesson": "Burrs and debris",
     "topics": [
       "matting"
     ],
