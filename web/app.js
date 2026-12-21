@@ -14,7 +14,7 @@ const GOOGLE_MAPS_KEY = "AIzaSyBGYfqAlP444EVHa9RkGgC1Nr4mb-yo9NY";
 
 // Launch note on the welcome screen (Dec 20): welcomes existing clients to the new site and asks
 // "Do we have your email?". Set to false once everyone has signed up, and it disappears.
-const LAUNCH_NOTE = false;  // waiting for her OK on the wording
+const LAUNCH_NOTE = true;  // Ellice OK, Dec 20 ("note on"); switch back to false once everyone is onboarded
 document.querySelectorAll("[data-launch-note]").forEach(function (n) { n.hidden = !LAUNCH_NOTE; });
 
 // Calls one of the two doors and gives back its answer.
