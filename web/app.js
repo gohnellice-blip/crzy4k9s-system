@@ -6052,7 +6052,7 @@ function buildFeed() {
 /* ---------------- Skin and Coat School front page (Dec 19) ---------------- */
 // The page opens on a short front page: Start here (pinned posts), topic shelves, Most asked and the newest
 // posts. Tapping a topic, ALL POSTS or searching shows the matching posts as short rows. Shelves, topic
-// names and Most asked live in posts.js (TOPICS, ASKED).
+// names live in posts.js (TOPICS); the "What's going on?" tiles live there too (WORRIES).
 let feedTopic = null; // null = front page; "all" = every post; or a TOPICS key
 const TOPIC_ICONS = {
   start: "M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z",
@@ -6179,19 +6179,6 @@ function renderHub() {
     tile.append(topicIcon(w.key, true), name, hint);
     tile.addEventListener("click", function () { showTopic("w:" + w.key, true); });
     tiles.appendChild(tile);
-  });
-
-  const asked = document.getElementById("hub-asked");
-  asked.innerHTML = "";
-  (typeof ASKED !== "undefined" ? ASKED : []).forEach(function (a) {
-    const post = POSTS.find(function (p) { return p.title === a.post; });
-    if (!post || !postIsFor(post, kind)) return;
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "hub-q";
-    b.textContent = say(a.q);
-    b.addEventListener("click", function () { openFromHub(post.title); });
-    asked.appendChild(b);
   });
 
   const fresh = document.getElementById("hub-new");
