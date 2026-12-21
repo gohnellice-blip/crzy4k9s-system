@@ -332,6 +332,10 @@ const POSTS = [
   },
   {
     "title": "Winter paws and summer sap",
+    "image": "images/d-snowwindow.webp",
+    "imageAlt": "A fluffy puppy watching the snow from the salon window",
+    "imageKind": "dog",
+    "imageCat": {"src": "images/catnails.webp", "alt": "Close-up of a cat's paws"},
     "lesson": "Paw care through the seasons",
     "topics": [
       "itchy"
@@ -496,6 +500,10 @@ const POSTS = [
   },
   {
     "title": "Why we don't express anal glands",
+    "image": "images/d-golden-sleepy.webp",
+    "imageAlt": "A sleepy golden retriever resting on the grooming table",
+    "imageKind": "dog",
+    "imageCat": {"src": "images/c-purpledresser-persian.webp", "alt": "A fluffy Persian cat sitting on a purple dresser"},
     "topics": [
       "visit"
     ],
@@ -671,6 +679,9 @@ const POSTS = [
   },
   {
     "title": "My older cat has a greasy, matted back",
+    "image": "images/c-tuxedotub.webp",
+    "imageAlt": "A wet black and white cat in the tub during a bath",
+    "imageKind": "cat",
     "topics": [
       "life",
       "matting"
@@ -711,6 +722,10 @@ const POSTS = [
   },
   {
     "title": "Which brush should I buy?",
+    "image": "images/d-furpile-comb.webp",
+    "imageAlt": "Two piles of brushed-out fur with a metal comb",
+    "imageKind": "dog",
+    "imageCat": {"src": "images/cathair2.webp", "alt": "A long-haired cat beside a pile of brushed-out fur"},
     "lesson": "Brushing and combing",
     "topics": [
       "matting",
@@ -844,6 +859,10 @@ const POSTS = [
   },
   {
     "title": "Dandruff and flaky skin",
+    "image": "images/d-white-longcoat.webp",
+    "imageAlt": "A long-coated white dog with a red bow relaxing on the table",
+    "imageKind": "dog",
+    "imageCat": {"src": "images/c-topcoat.webp", "alt": "A fluffy cat wearing round sunglasses"},
     "topics": [
       "itchy",
       "science"
@@ -922,6 +941,9 @@ const POSTS = [
   },
   {
     "title": "My dog rolled in something gross",
+    "image": "images/d-wettub.webp",
+    "imageAlt": "A soggy dog looking up from the tub mid-bath",
+    "imageKind": "dog",
     "topics": [
       "bathing"
     ],
@@ -961,6 +983,7 @@ const POSTS = [
   },
   {
     "title": "Dewclaws and curled nails",
+    "imageCat": {"src": "images/b-catnails.webp", "alt": "Close-up of a cat's claws being checked"},
     "topics": [
       "nails"
     ],
@@ -1050,6 +1073,10 @@ const POSTS = [
   },
   {
     "title": "Tear stains",
+    "image": "images/cutedogpostgroominbowtie.webp",
+    "imageAlt": "A white dog with a blue bow tie after a groom",
+    "imageKind": "dog",
+    "imageCat": {"src": "images/c-eyes.webp", "alt": "A Persian cat with big eyes"},
     "lesson": "Face cleaning at home",
     "topics": [
       "nails"
@@ -1128,6 +1155,7 @@ const POSTS = [
   // Dec 21: gap list posts (Ellice: "write these up, get em live"). Drafts: /mnt/project-files/drafts/gap_posts_batch2_2026-12-21.md + tick_removal_post_draft_2026-12-21.md
   {
     "title": "How to help an overheating {pet}: know the signs",
+    "imageCat": {"src": "images/c-healthfirst.webp", "alt": "A fluffy cat wearing round sunglasses"},
     "topics": [
       "haircuts",
       "visit"
@@ -1358,6 +1386,10 @@ const POSTS = [
   },
   {
     "title": "What we do if we find a lump, bump or sore",
+    "image": "images/d-white-face.webp",
+    "imageAlt": "A hand gently holding a white dog's chin",
+    "imageKind": "dog",
+    "imageCat": {"src": "images/c-shauntrabath.webp", "alt": "Shauntra gently holding a cat at the tub"},
     "topics": [
       "visit",
       "itchy"
@@ -1447,6 +1479,9 @@ const POSTS = [
   },
   {
     "title": "Hairless cats aren't easier",
+    "image": "images/kittyoncarpet.webp",
+    "imageAlt": "A tabby cat on a rug",
+    "imageKind": "cat",
     "topics": [
       "bathing",
       "science"
@@ -1648,6 +1683,10 @@ const POSTS = [
   },
   {
     "title": "Burrs, sticks and grass seeds",
+    "image": "images/d-twowindow.webp",
+    "imageAlt": "Two dogs in bandanas looking out the front window",
+    "imageKind": "dog",
+    "imageCat": {"src": "images/c-highway2.webp", "alt": "A cat on a wall shelf among the plants"},
     "lesson": "Burrs and debris",
     "topics": [
       "matting"
@@ -1722,6 +1761,7 @@ const POSTS = [
   // safety lines from Cornell's Riney Canine Health Center (mix fresh, never store, bleaching, when to call the vet).
   {
     "title": "Skunk SOS: what to do when your {pet} gets sprayed",
+    "imageCat": {"src": "images/c-sylviaozone.webp", "alt": "A cat in a shower cap at bath time"},
     "topics": [
       "bathing"
     ],
