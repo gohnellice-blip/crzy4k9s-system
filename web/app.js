@@ -107,6 +107,8 @@ function currentScreenId() {
 function route(id) {
   // 5 months and under: no grooming history question.
   if (id === "screen-history" && answers.ageFree) return "screen-temperament";
+  // Cats 8 to 13 (Dec 21): one tap, "11 or older?", because our senior pet policy starts at 11 for cats.
+  if (id === "screen-wants" && currentScreenId() === "screen-age" && answers.petType === "CAT" && answers.age === "8 - 13 YEARS") return "screen-cat11";
   return id;
 }
 
@@ -152,13 +154,163 @@ function policyGroupsCopy(open) {
   if (open) copy.querySelectorAll("details").forEach((d) => { d.open = true; });
   return copy;
 }
+// ---------------- Senior pets and Matted pets: only when they apply (Ellice approved the plan and wording, Dec 21) ----------------
+// The wording lives once, in #policy-apply-tpl. Everyone else's signature covers only the [data-policy] items above it.
+function applyBox(open) {
+  const box = document.getElementById("policy-apply-tpl").content.firstElementChild.cloneNode(true);
+  if (open) box.querySelectorAll("details").forEach((d) => { d.open = true; });
+  return box;
+}
+function applyItem(policy) {
+  const item = document.getElementById("policy-apply-tpl").content.querySelector('[data-policy-apply="' + policy + '"]');
+  return item ? item.cloneNode(true) : null;
+}
+// "Read them anytime": scroll to the box on the same screen.
+document.addEventListener("click", function (e) {
+  const b = e.target.closest(".policy-apply-jump");
+  if (!b) return;
+  const screen = b.closest(".screen") || document;
+  const box = screen.querySelector(".policy-apply");
+  if (box) { box.scrollIntoView({ behavior: "smooth", block: "start" }); const d = box.querySelector("details"); if (d) d.open = true; }
+});
+// New-client form: which of the two apply to the pets they just told us about.
+function newClientApplies() {
+  const out = { senior: [], matted: [] };
+  pets.filter(Boolean).forEach(function (p) {
+    const cat = p.type === "CAT";
+    const age = p.age || "";
+    const senior = cat ? (age === "OVER 13 YEARS" || (/^8 - 13 YEARS/.test(age) && !/under 11/.test(age)))
+                       : (age === "8 - 13 YEARS" || age === "OVER 13 YEARS");
+    const grows = cat ? p.coat === "LONG HAIR" : (p.coat === "curly_dense" || p.coat === "full");
+    const matted = grows && (p.history === "MORE THAN 12 WEEKS" || p.history === "NEVER");
+    if (senior) out.senior.push(p.name || "your pet");
+    if (matted) out.matted.push(p.name || "your pet");
+  });
+  return out;
+}
+const joinNames = (list) => list.length <= 1 ? (list[0] || "") : list.slice(0, -1).join(", ") + " and " + list[list.length - 1];
+// When one applies, it moves up into the signed list (their one signature covers it); the box below keeps the rest.
+function drawNewApplies() {
+  const groups = document.getElementById("policy-groups");
+  groups.querySelectorAll(".policy-group.applies").forEach((g) => g.remove());
+  const slot = document.getElementById("apply-new");
+  slot.replaceChildren();
+  const a = newClientApplies();
+  const box = applyBox(false);
+  [["Senior pets", a.senior], ["Matted pets", a.matted]].forEach(function ([policy, names]) {
+    if (!names.length) return;
+    const g = bookEl("div", "policy-group applies");
+    g.append(bookEl("h4", "policy-group-title", "For " + joinNames(names)));
+    const item = applyItem(policy);
+    item.removeAttribute("data-policy-apply");
+    item.dataset.policy = policy;
+    g.append(item);
+    groups.append(g);
+    const inBox = box.querySelector('[data-policy-apply="' + policy + '"]');
+    if (inBox) inBox.remove();
+  });
+  if (box.querySelector("[data-policy-apply]")) slot.append(box);
+}
+
+// One quick OK for one pet, for families with an account: from site_pet_policies. Never blocks booking.
+let petOks = null;            // [{ pet, name, species, policy, why }]
+let petOksLater = false;      // "Not now" this visit to the page: don't pop up again at booking
+async function loadPetOks() {
+  if (!LINK_CODE || !returning || returning.staff) return;
+  try {
+    const r = await callSystem("site_pet_policies", { p_code: LINK_CODE }, 15000);
+    if (r && r.ok) { petOks = r.needs || []; petOks.signName = r.name || ""; drawPetOks(); }
+  } catch (e) { /* nothing shows; staff still see it */ }
+}
+function petOkWords(n) {
+  return n.policy === "Senior pets"
+    ? { title: "One quick OK for " + n.name, intro: n.name + " is now one of our seniors. Here's how we care for senior pets, and one thing we'd like you to know.",
+        card: n.name + " is now one of our seniors. Here's how we care for senior pets, and one thing we'd like you to know.", go: "OK, CONTINUE" }
+    : { title: "One quick OK before " + n.name + "'s visit", intro: "",
+        card: n.name + "'s coat may need some extra care this time. Please take a moment to read how we handle mats.", go: "I AGREE" };
+}
+function drawPetOks() {
+  const box = document.getElementById("dash-petok");
+  if (!box) return;
+  const list = petOks || [];
+  box.hidden = !list.length;
+  box.replaceChildren(...list.map(function (n) {
+    const w = petOkWords(n);
+    const card = bookEl("div", "dash-card petok-card");
+    card.append(bookEl("p", "petok-card-title", w.title), bookEl("p", "petok-card-text", w.card));
+    const b = bookEl("button", "pill petok-card-go", "READ AND OK"); b.type = "button";
+    b.addEventListener("click", function () { openPetOk(n); });
+    card.append(b);
+    return card;
+  }));
+}
+let petOkThen = null;   // what to do after the pop-up closes (booking carries on)
+function openPetOk(n, then) {
+  const pop = document.getElementById("petok-pop");
+  const w = petOkWords(n);
+  petOkThen = then || null;
+  pop.dataset.pet = n.pet; pop.dataset.policy = n.policy;
+  document.getElementById("petok-title").textContent = w.title;
+  const intro = document.getElementById("petok-intro");
+  intro.textContent = w.intro; intro.hidden = !w.intro;
+  const item = applyItem(n.policy);
+  if (item) item.querySelectorAll("details").forEach((d) => { d.open = true; });
+  // Senior pets: the heading line only, then the full wording (as approved in the mock-up), so it isn't said twice.
+  const sum = item && n.policy === "Senior pets" ? item.querySelector(".policy-sum") : null;
+  if (sum) sum.lastChild.textContent = String(sum.lastChild.textContent).replace(/\)\..*$/s, ").");
+  document.getElementById("petok-policy").replaceChildren(...(item ? [item] : []));
+  const sign = document.getElementById("petok-sign"); sign.checked = false;
+  const who = (petOks && petOks.signName) || (returning.needs && returning.needs.name) || "";
+  const t = document.getElementById("petok-sign-text");
+  t.replaceChildren("I, ", bookEl("b", null, who), ", have read the " + n.policy + " policy for " + n.name + " and agree.");
+  document.getElementById("petok-go").textContent = w.go;
+  document.getElementById("petok-error").hidden = true;
+  if (pop.showModal) { if (!pop.open) pop.showModal(); } else pop.setAttribute("open", "");
+  pop.scrollTop = 0;
+}
+function closePetOk() {
+  const pop = document.getElementById("petok-pop");
+  if (pop.open) { if (pop.close) pop.close(); else pop.removeAttribute("open"); }
+  const then = petOkThen; petOkThen = null;
+  if (then) then();
+}
+document.getElementById("petok-later").addEventListener("click", function () { petOksLater = true; closePetOk(); });
+document.getElementById("petok-pop").addEventListener("cancel", function (e) { e.preventDefault(); petOksLater = true; closePetOk(); });
+document.getElementById("petok-go").addEventListener("click", async function () {
+  const pop = document.getElementById("petok-pop");
+  const err = document.getElementById("petok-error");
+  err.hidden = true;
+  if (!document.getElementById("petok-sign").checked) { err.textContent = "Please tick the box to agree."; err.hidden = false; return; }
+  const button = this; button.disabled = true;
+  try {
+    const r = await callSystem("site_agree_pet_policy", { p: { code: LINK_CODE, pet: pop.dataset.pet, policy: pop.dataset.policy, agree: true,
+      signedAs: (petOks && petOks.signName) || "" } }, 20000);
+    if (!r || !r.ok) throw new Error((r && r.error) || "not saved");
+    const name = petOks && petOks.signName;
+    petOks = r.needs || []; petOks.signName = name;
+    drawPetOks();
+    closePetOk();
+  } catch (e) {
+    err.textContent = "Sorry, that didn't save. Please try again, or call us at (905) 960-2142."; err.hidden = false;
+  } finally { button.disabled = false; }
+});
+// Booking: show any OK still needed first, one at a time. "Not now" goes straight on.
+function petOksBeforeBooking(go) {
+  if (petOks === null && !petOksLater) { loadPetOks().then(function () { if (petOks !== null) petOksBeforeBooking(go); }); return; }
+  const next = !petOksLater && petOks && petOks[0];
+  if (!next) return go();
+  openPetOk(next, function () { petOksBeforeBooking(go); });
+}
+
 // 7-day fix-up (Ellice approved the wording and the three places, Dec 20): Policies, every visit summary, Home for 7 days.
 const FIXUP_LINE = "Something not quite right? Let us know within 7 days and we'll fix it, no charge.";
 // Show one screen and hide the rest.
 function showPolicies() {
   const list = document.getElementById("policies-list");
   if (list.children.length) return;
-  list.append(policyGroupsCopy(true));   // the read-only page shows the full wording
+  // Dec 21 (simpler policies): the short version, each full wording one tap away, like the forms.
+  list.append(policyGroupsCopy(false));
+  list.append(applyBox(false));
   list.append(bookEl("h3", "policies-title", "Arriving and pick-up"), arrivingBox());
   list.append(bookEl("h3", "policies-title", "After your visit"), bookEl("p", "text-block", FIXUP_LINE));
   document.getElementById("policies-version").textContent = "Current version: " + POLICY_VERSION;
@@ -211,7 +363,11 @@ function showScreen(id) {
   }
   // Where they are in the new-client questions, so the menu can bring them back.
   if (NEW_CLIENT_SCREENS.indexOf(id) !== -1) newClientAt = id === "screen-pet-type" ? null : id;
-  if (id === "screen-consent") { fillSignName(); fillOffersBox(document.getElementById("offers-new")); }
+  if (id === "screen-consent") { fillSignName(); fillOffersBox(document.getElementById("offers-new")); drawNewApplies(); }
+  if (id === "screen-cat11") {
+    const nm = (document.getElementById("pet-name-input").value || "").trim();
+    document.querySelector("#screen-cat11 h2").textContent = "IS " + (nm ? nm.toUpperCase() : "YOUR CAT") + " 11 OR OLDER?";
+  }
   if (id === "screen-cancel" && !cancelling) id = "screen-returning"; // nothing picked to cancel
   const APP_SCREENS = ["screen-returning", "screen-request", "screen-book", "screen-profile", "screen-visits", "screen-feed", "screen-work", "screen-alerts"];
   // Setup comes first: welcome, policies, details (rabies first), preferences, before anything else on their link.
@@ -304,7 +460,7 @@ function showScreen(id) {
 /* ---------------- Menu for visitors who aren't signed in (Dec 14) ---------------- */
 // Signed-in clients and staff have their own tabs, so none of this shows for them.
 const NEW_CLIENT_SCREENS = ["screen-pet-type", "screen-pet-name", "screen-rabies", "screen-rabies-no", "screen-vet", "screen-breed",
-  "screen-age", "screen-puppy", "screen-wants", "screen-weight", "screen-dogcoat", "screen-coat", "screen-history", "screen-temperament",
+  "screen-age", "screen-cat11", "screen-puppy", "screen-wants", "screen-weight", "screen-dogcoat", "screen-coat", "screen-history", "screen-temperament",
   "screen-preferences", "screen-estimate", "screen-pets", "screen-details", "screen-booking", "screen-callback-prefs", "screen-consent"];
 let newClientAt = null;     // last new-client question seen
 let linkNotFound = false;   // their personal link didn't match anyone
@@ -1065,7 +1221,7 @@ function currentPet() {
     rabies: answers.rabies,
     vetClinic: value("vet-clinic"),
     breed: value("breed"),
-    age: answers.age,
+    age: petAgeText(),
     weight: answers.weight || "",
     coat: answers.coat || "",
     history: answers.ageFree ? "(skipped, 5 months and under)" : answers.history,
@@ -1076,6 +1232,15 @@ function currentPet() {
     dontWant: value("pref-dont"),
     recommendation: recommendationText() + ackText(),
   };
+}
+
+// The age as saved on the pet. A cat in the 8 to 13 band carries its "11 or older?" answer, so the system knows
+// whether our senior pet policy applies (private.pet_is_senior). Not sure counts as yes.
+function petAgeText() {
+  if (answers.petType === "CAT" && answers.age === "8 - 13 YEARS" && answers.cat11) {
+    return answers.age + (answers.cat11 === "NO" ? " (under 11)" : " (11 or older)");
+  }
+  return answers.age;
 }
 
 // What the client acknowledged on the estimate screen (for your records).
@@ -1664,6 +1829,8 @@ function fillPolicies(n) {
     // The same policy wording as the new-client form, so there's only one version to keep up to date.
     const list = document.getElementById("agree-list");
     if (!list.children.length) list.append(policyGroupsCopy(false));
+    const slot = document.getElementById("apply-agree");
+    if (!slot.children.length) slot.append(applyBox(false));
     document.getElementById("agree-name").textContent = n.name || "";
     fillOffersBox(document.getElementById("offers-agree"), true);
   }
@@ -2112,6 +2279,7 @@ async function showBooking() {
   }
   if (!book.trail.length) book.trail = ["pet"];
   drawStep();
+  petOksBeforeBooking(function () {});
 }
 // ---------- VIP complimentary Touch-Up Visit: nails, eyes & ears, straight to the times ----------
 function showVipVisit() {
@@ -4504,6 +4672,7 @@ function drawDashboard() {
   const first = full.replace(/^TEST\s+/i, "").split(/\s+/)[0];
   document.getElementById("dash-hello").textContent = first ? "Hi " + first + "!" : "Welcome back!";
   drawHomePets();
+  if (petOks === null) loadPetOks(); else drawPetOks();
   document.getElementById("dash-vip-chip").hidden = !returning.vip;
   // Newest Learn post.
   const post = typeof POSTS !== "undefined" ? POSTS.filter((x) => !x.low).sort((a, b) => b.date.localeCompare(a.date))[0] : null;

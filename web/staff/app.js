@@ -281,7 +281,7 @@ async function load() {
   if (view === 'timeline') { drawTimeline(rows); $('empty').hidden = rows.length + personalToday.length + closedToday.length > 0; }
   else render(rows, showMine ? data.filter((a) => !isMine(a)) : []);
   drawHome(rows);
-  if (view === 'list') markRabies(rows, day);
+  if (view === 'list') { markRabies(rows, day); markPetPolicies(rows); }
   if (view === 'timeline') markRabiesGrid(rows, day);
   countRequests();
   countRabies();
@@ -2139,8 +2139,11 @@ async function openDetail(id) {
     // A paid Skin and Coat Consultation gets the written skin and coat assessment instead (SH-16).
     if (rcBtn) isPaidConsult(a, p).then((yes) => { if (yes) rcBtn.replaceWith(el('button', { class: 'd-btn rc-open as-open', onclick: () => openAssessment(a, p, rcSlot) }, 'Skin and coat assessment for the client')); });
     const sub = [p.breed, p.weight_lbs ? p.weight_lbs + ' lb' : null].filter(Boolean).join(' · ');
+    const polSlot = el('div', { class: 'pol-slot' });
+    if (kind !== 'personal') drawPetPolicies(p, polSlot);
     return section(el('span', {}, p.name, sub ? el('small', {}, sub) : null),
       fromProfile(p),
+      polSlot,
       notes.length ? el('div', { class: 'care-notes' }, ...notes.map((n) =>
         el('div', { class: 'care-note' }, el('span', {}, NOTE_NAMES[n.kind] || 'Note'), n.body.replace(/^(DaySmart checkboxes: |From DaySmart: )/, ''))))
         : el('p', { class: 'muted' }, 'No notes for ' + p.name + '.'),
@@ -2189,6 +2192,101 @@ async function openDetail(id) {
     services, ...petBoxes, fromClient, changes, reportBox, foldBox(timesBox, timesMissing), foldBox(changeLog, false));
   box.replaceChildren(card);
   box.scrollTop = 0;
+}
+// ---------- Policies for this pet (Dec 21, Ellice approved the plan): Senior pets and Matted pets only when they apply ----------
+// Everyone agrees to the main policies. Senior pets is asked automatically once a pet is a senior; Matted pets when you ask.
+// Nothing here blocks booking or check-in. The family ticks the OK on their page, or on this tablet with their own name.
+const POL_STATE = { on_file: ['ON FILE', 'pol-ok'], waiting: ['WAITING', 'pol-wait'], needed: ['NEEDED', 'pol-wait'], not_needed: ['NOT NEEDED', 'pol-none'] };
+const polWhen = (t) => shortDate.format(new Date(t)) + ', ' + timeFmt.format(new Date(t));
+async function drawPetPolicies(p, slot) {
+  const r = await db.rpc('staff_pet_policies', { p_pet: p.id });
+  if (r.error || !r.data) { slot.replaceChildren(); return; }
+  const d = r.data;
+  const redo = (res) => { if (res.error) tell(res.error.message); else drawPetPolicies(p, slot); };
+  const row = (state, title, sub, ...btns) => el('div', { class: 'pol-row' },
+    el('span', { class: 'pol-chip ' + POL_STATE[state][1] }, POL_STATE[state][0]),
+    el('div', { class: 'pol-text' }, el('b', {}, title), sub ? el('span', {}, sub) : null,
+      btns.filter(Boolean).length ? el('div', { class: 'pol-btns' }, ...btns) : null));
+  const btn = (label, fn, cls = 'mini') => el('button', { class: cls, onclick: fn }, label);
+  const rows = [d.main
+    ? row('on_file', "Everyone's policies", d.main.version.replace(/ - .*/, '').replace('Policies ', '') + ' · signed by ' + d.main.signed_as + ' · ' + polWhen(d.main.signed_at))
+    : row('needed', "Everyone's policies", 'Not agreed at this version yet. Asked on their next sign-in.')];
+  for (const x of d.policies) {
+    const senior = x.policy === 'Senior pets';
+    const ask = () => db.rpc('staff_ask_pet_policy', { p_pet: p.id, p_policy: x.policy }).then(redo);
+    const tablet = () => tabletPetPolicy(p, x.policy, d.client_name, () => drawPetPolicies(p, slot));
+    const takeBack = () => db.rpc('staff_withdraw_pet_policy', { p_pet: p.id, p_policy: x.policy }).then(redo);
+    let sub = '', btns = [];
+    if (x.state === 'waiting') { sub = 'Asked' + (x.asked_by ? ' by ' + x.asked_by : '') + ' · ' + polWhen(x.asked_at) + ' · shows on their Home and at booking'; btns = [btn('Open on this tablet', tablet), btn('Take back', takeBack)]; }
+    else if (x.state === 'on_file') { sub = 'Signed by ' + x.signed_as + ' · ' + polWhen(x.signed_at); btns = senior ? [] : [btn('Ask again', ask)]; }
+    else if (x.state === 'needed') { sub = (p.species === 'cat' ? 'Cat' : 'Dog') + ', a senior. Shows on their Home and at booking.'; btns = [btn('Open on this tablet', tablet)]; }
+    else { sub = senior ? 'Asked automatically from age ' + (p.species === 'cat' ? '11' : '8') + '.' : 'Ask if the coat is matted, even at drop-off.';
+           btns = [btn(senior ? 'Ask now anyway' : 'Ask for matting OK', ask)]; }
+    rows.push(row(x.state, x.policy, sub, ...btns));
+  }
+  slot.replaceChildren(el('div', { class: 'pol-box' }, el('p', { class: 'mini-label' }, 'Policies for this pet'), ...rows));
+}
+// The wording lives once, on the client site (#policy-apply-tpl); the tablet shows that same wording.
+let applyTpl = null;
+async function policyWording(policy) {
+  if (!applyTpl) {
+    try {
+      const html = await (await fetch('/', { cache: 'no-cache' })).text();
+      applyTpl = new DOMParser().parseFromString(html, 'text/html').getElementById('policy-apply-tpl');
+    } catch (e) { applyTpl = null; }
+  }
+  const item = applyTpl && applyTpl.content.querySelector('[data-policy-apply="' + policy + '"]');
+  if (!item) return null;
+  const copy = document.importNode(item, true);
+  copy.querySelectorAll('details').forEach((x) => { x.open = true; });
+  copy.querySelectorAll('summary').forEach((x) => x.remove());
+  return copy;
+}
+async function tabletPetPolicy(p, policy, clientName, after) {
+  const words = await policyWording(policy);
+  if (!words) { tell('Could not load the policy wording. Check the connection and try again.'); return; }
+  const name = el('input', { type: 'text', value: clientName || '', 'aria-label': 'Family member\'s name', autocomplete: 'off' });
+  const tick = el('input', { type: 'checkbox' });
+  const signText = el('span', {});
+  const fill = () => signText.replaceChildren('I, ', el('b', {}, name.value.trim() || '…'), ', have read the ' + policy + ' policy for ' + p.name + ' and agree.');
+  name.addEventListener('input', fill); fill();
+  const err = el('p', { class: 'error', hidden: '' });
+  let close;
+  const save = async () => {
+    err.hidden = true;
+    if (!tick.checked) { err.textContent = 'The family member ticks the box first.'; err.hidden = false; return; }
+    const r = await db.rpc('staff_record_pet_policy', { p_pet: p.id, p_policy: policy, p_signed_as: name.value });
+    if (r.error) { err.textContent = r.error.message; err.hidden = false; return; }
+    close(); after();
+  };
+  close = sheet(policy + ' · ' + p.name,
+    el('p', { class: 'muted' }, 'Hand the tablet to the family member to read and tick.'),
+    el('div', { class: 'pol-words' }, words),
+    el('label', { class: 'pol-name' }, 'Their name', name),
+    el('label', { class: 'pol-sign' }, tick, signText),
+    err,
+    el('button', { class: 'primary', onclick: save }, 'I AGREE'));
+}
+// Day list: a small reminder chip on visits not started yet. Never blocks anything.
+async function markPetPolicies(rows) {
+  const ids = [...new Set(rows.flatMap((a) => a.appointment_items.map((i) => i.pet_id)).filter(Boolean))];
+  if (!ids.length) return;
+  const r = await db.rpc('staff_pet_policy_flags', { p_pets: ids });
+  const flags = r.data || [];
+  for (const a of rows) {
+    const card = document.getElementById('appt-' + a.id);
+    if (!card) continue;
+    card.querySelector('.pol-row-chips')?.remove();
+    if (a.arrived_at || a.status === 'done') continue;
+    const mine = flags.filter((f) => a.appointment_items.some((i) => i.pet_id === f.pet));
+    if (!mine.length) continue;
+    const many = new Set(a.appointment_items.map((i) => i.pet_id).filter(Boolean)).size > 1;
+    const chips = mine.map((f) => {
+      const pet = a.appointment_items.find((i) => i.pet_id === f.pet)?.pets?.name || '';
+      return el('span', { class: 'pol-chip pol-wait' }, (f.policy === 'Senior pets' ? 'SENIOR OK?' : 'MATTING OK?') + (many && pet ? ' · ' + pet : ''));
+    });
+    card.querySelector('.meta')?.after(el('div', { class: 'pol-row-chips' }, ...chips));
+  }
 }
 // ---------- Flea check at check-in (Dec 20, Ellice: "check for fleas at check in") ----------
 // Staff only. Fleas found: stop, keep the pet apart, family picks up, close the rest of the day (her protocol, never public).
