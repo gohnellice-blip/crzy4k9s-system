@@ -899,7 +899,7 @@ async function openClient(id, tab) {
         rabiesFact(p, h, () => again('pets'))),
       h.vet_notes ? el('div', { class: 'alert health' }, '⚕ ' + h.vet_notes) : null,
       missing.length ? el('p', { class: 'd-missing' }, 'Ask the owner for: ' + missing.join(', ')) : null,
-      el('div', { class: 'c-chips' }, shauntraBox(p), bothBox(p), strictBox(p)),
+      el('div', { class: 'c-chips' }, shauntraBox(p), bothBox(p), strictBox(p), usualLevelBox(p)),
       keptSlot,
       summariesBox(p),
       el('div', { class: 'retire-row' },
@@ -1331,6 +1331,38 @@ function strictBox(p) {
   db.from('pets').select('strict_schedule').eq('id', p.id).single().then(({ data, error }) => {
     if (error) { chip.remove(); return; }
     draw(data.strict_schedule === true);
+  });
+  return el('div', { class: 'both-line' }, chip);
+}
+// Usual handling level (Ellice, Dec 21): saved once on the pet, filled into every new booking.
+function usualLevelBox(p) {
+  const chip = el('button', { class: 'who-chip who-auto' });
+  let cur = { level: 0, note: '' };
+  const draw = () => {
+    chip.className = 'who-chip ' + (cur.level ? 'who-no' : 'who-auto');
+    chip.textContent = cur.level ? 'Usual: ' + LEVEL_NAMES[cur.level] : 'Usual handling: none';
+    chip.title = (cur.note ? cur.note + '. ' : '') + 'Fills in on every new booking; staff can still change it per visit. Tap to change.';
+    chip.setAttribute('aria-label', chip.title);
+  };
+  chip.addEventListener('click', () => {
+    const level = segPick([[0, 'None'], [1, 'Level 1 +$25'], [2, 'Level 2 +$50'], [3, 'Level 3 +$75']], cur.level);
+    const note = el('input', { maxlength: '120', placeholder: 'Why (optional), e.g. can\'t stand alone' }); note.value = cur.note;
+    const msg = el('p', { class: 'error' });
+    const close = sheet('Usual handling level · ' + p.name, level.node, el('p', { class: 'line level-help' }, LEVEL_HELP), note,
+      el('p', { class: 'muted' }, 'Fills in on every new booking for ' + p.name + '. You can still change it for a visit or at checkout.'),
+      el('button', { class: 'primary', onclick: async (ev) => {
+        ev.target.disabled = true; msg.textContent = '';
+        const next = { usual_level: Number(level.value), usual_level_note: note.value.trim() || null };
+        const { error } = await db.from('pets').update(next).eq('id', p.id);
+        ev.target.disabled = false;
+        if (error) { msg.textContent = 'Could not save: ' + error.message; return; }
+        cur = { level: next.usual_level, note: next.usual_level_note || '' }; draw(); close(); toast('Saved ✓');
+      } }, 'Save'), msg);
+  });
+  // Read separately, so the page still opens on a database that doesn't have this setting yet.
+  db.from('pets').select('usual_level, usual_level_note').eq('id', p.id).single().then(({ data, error }) => {
+    if (error) { chip.remove(); return; }
+    cur = { level: data.usual_level || 0, note: data.usual_level_note || '' }; draw();
   });
   return el('div', { class: 'both-line' }, chip);
 }
@@ -2498,6 +2530,52 @@ function segPick(options, value) {
   draw();
   return { node, get value() { return picked; }, set value(v) { picked = v; draw(); } };
 }
+// ---------- Handling level from the pet profile (Ellice, Dec 21) ----------
+// A pet's usual level fills in on every booking; senior or nervous pets get a one-tap suggestion
+// staff can apply or decline. Staff can always change the level per visit and at checkout.
+const LEVEL_HELP = '1: a little more time or care · 2: hands-on support most of the visit (can\'t stand alone, limited sight or hearing, very anxious) · 3: constant support and breaks, or a second person.';
+const LEVEL_NAMES = ['None', 'Level 1 (+$25)', 'Level 2 (+$50)', 'Level 3 (+$75)'];
+const SENIOR_YEARS = { dog: 8, cat: 11 };
+function petYears(p) {
+  if (!p?.birth_date) return null;
+  return Math.floor((Date.now() - new Date(p.birth_date + 'T12:00:00Z')) / (365.25 * 86400000));
+}
+// Why a pet with no usual level might need one: senior age (dogs 8+, cats 11+) or nervous traits.
+function levelReasons(p) {
+  if (!p) return [];
+  const why = [];
+  const yrs = petYears(p);
+  const traits = Array.isArray(p.traits) ? p.traits : [];
+  if (yrs != null && yrs >= (SENIOR_YEARS[p.species] || 99)) why.push('senior, ' + yrs + ' years');
+  else if (traits.includes('Senior')) why.push('senior');
+  const nervous = traits.filter((t) => /^Nervous of |^Startles easily$/.test(t));
+  if (nervous.length) why.push(nervous.join(', ').toLowerCase());
+  return why;
+}
+// Pets read with their usual level; falls back if the database doesn't have the column yet.
+async function petsWithLevel(cols, filter) {
+  const res = await filter(db.from('pets').select(cols + ', usual_level, usual_level_note, birth_date, traits'));
+  return res.error ? await filter(db.from('pets').select(cols)) : res;
+}
+// Pick the weight band that fits the pet, among services sharing the same name before ", up to N lb" / ", over N lb".
+const BAND_RE = /^(.*?)(?:,\s*|\s+)(?:dog\s+)?(up to|over)\s+(\d+)\s*lb$/i;
+function bandFamily(name) { const m = BAND_RE.exec(name || ''); return m ? m[1] : name; }
+function bandPick(list, service, weight) {
+  if (!service || !weight) return null;
+  const fam = bandFamily(service.name);
+  const sibs = list.filter((s) => bandFamily(s.name) === fam && s.species === service.species);
+  if (sibs.length < 2) return null;
+  const bands = sibs.map((s) => {
+    const m = BAND_RE.exec(s.name);
+    return { s, kind: m ? m[2].toLowerCase() : 'up to', lb: m ? Number(m[3]) : null };
+  });
+  const overs = bands.filter((b) => b.kind === 'over');
+  const minOver = overs.length ? Math.min(...overs.map((b) => b.lb)) : null;
+  for (const b of bands) if (b.lb == null) b.lb = minOver; // an unbanded sibling is the smallest size
+  const ups = bands.filter((b) => b.kind === 'up to' && b.lb != null).sort((x, y) => x.lb - y.lb);
+  const fit = ups.find((b) => weight <= b.lb) || overs.sort((x, y) => y.lb - x.lb).find((b) => weight > b.lb);
+  return fit ? fit.s : null;
+}
 function editControls(a, pets, opts = {}) {
   const panel = el('div');
   const msg = el('p', { class: 'error' });
@@ -2520,7 +2598,7 @@ function editControls(a, pets, opts = {}) {
   const box = (...kids) => { panel.replaceChildren(el('div', { class: 'confirm edit-box' }, ...kids, msg,
     el('button', { class: 'chip never-mind', onclick: () => panel.replaceChildren() }, 'Never mind'))); panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); };
   const price = (i) => Number(i.quoted_price || 0);
-  const clientPets = async () => (await db.from('pets').select('id, name, species').eq('client_id', a.client_id).eq('status', 'active').order('name')).data || pets;
+  const clientPets = async () => (await petsWithLevel('id, name, species', (q) => q.eq('client_id', a.client_id).eq('status', 'active').order('name'))).data || pets;
 
   const lineRows = a.appointment_items.map((i) => el('div', { class: 'edit-line' },
     el('div', { class: 'edit-line-name' }, (i.pets ? petIcon(i.pets.species) + ' ' + i.pets.name + ' · ' : '') + i.description + ' · ' + money(i.quoted_price)),
@@ -2535,13 +2613,14 @@ function editControls(a, pets, opts = {}) {
     const { data: e } = await db.rpc('staff_estimate', { p_pet: petId, p_service: serviceId, p_day: dayOf(a.starts_at) });
     if (e) select.value = String(e.daysLate < 8 ? 0 : e.daysLate <= 28 ? 10 : 40);
   }
-  async function serviceFields(species) {
+  async function serviceFields(species, startLevel = 0) {
     const list = (await ensureServices()).filter((s) => (s.species === 'any' || s.species === species) && s.category !== 'retail');
-    const level = segPick([[0, 'None'], [1, 'Level 1 +$25'], [2, 'Level 2 +$50'], [3, 'Level 3 +$75']], 0);
+    const level = segPick([[0, 'None'], [1, 'Level 1 +$25'], [2, 'Level 2 +$50'], [3, 'Level 3 +$75']], startLevel);
     const timing = segPick([[0, 'On schedule'], [10, 'Catch-up +22%'], [40, 'Reset +55%']], 0);
     const sel = searchPick(list.map((s) => ({ id: s.id, label: s.name, sub: svcPrice(s), group: CATEGORY_NAMES[s.category] || '' })),
       { placeholder: 'Type a service name', value: list[0]?.id || null, onchange: (v) => { if (sel.petId) autoTiming(timing, sel.petId, v); } });
     return { sel, level, timing, nodes: [el('p', { class: 'mini-label' }, 'Service'), sel.node, el('p', { class: 'mini-label' }, 'Handling level'), level.node,
+      el('p', { class: 'line level-help' }, LEVEL_HELP + (startLevel ? ' Filled in from the pet\'s usual level.' : '')),
       el('p', { class: 'mini-label' }, 'Timing'), timing.node, el('p', { class: 'line' }, 'The system works out the price.')] };
   }
   // Pick one of the client's pets with big buttons, or add a brand new pet right here.
@@ -2570,7 +2649,8 @@ function editControls(a, pets, opts = {}) {
     return { node: el('div', {}, tiles, form), get value() { return picked; }, species: () => all.find((p) => p.id === picked)?.species || 'dog' };
   }
   async function changeService(i) {
-    const f = await serviceFields(i.pets?.species || 'dog');
+    const usual = i.pet_id ? (await db.from('pets').select('usual_level').eq('id', i.pet_id).maybeSingle()).data?.usual_level || 0 : 0;
+    const f = await serviceFields(i.pets?.species || 'dog', usual);
     if (i.service_id) f.sel.value = i.service_id;
     f.sel.petId = i.pet_id;
     if (i.pet_id) autoTiming(f.timing, i.pet_id, f.sel.value);
@@ -2600,7 +2680,7 @@ function editControls(a, pets, opts = {}) {
     const slot = el('div', {});
     const fill = async () => {
       if (!pet.value) { f = null; slot.replaceChildren(el('p', { class: 'line' }, all.length ? 'Pick a pet first.' : 'Every pet on file is already on this visit. Tap "+ New pet" to add another.')); return; }
-      f = await serviceFields(pet.species()); f.sel.petId = pet.value;
+      f = await serviceFields(pet.species(), all.find((p) => p.id === pet.value)?.usual_level || 0); f.sel.petId = pet.value;
       slot.replaceChildren(...f.nodes); autoTiming(f.timing, pet.value, f.sel.value);
     };
     const pet = petPick(all, all[0]?.id || null, fill);
@@ -3614,7 +3694,38 @@ function segment(id, onPick) {
     onPick(b.dataset.v);
   });
 }
-segment('level-seg', (v) => { bk.level = Number(v); refreshBooking('level'); });
+segment('level-seg', (v) => { bk.level = Number(v); drawLevelHint(); refreshBooking('level'); });
+function setBookingLevel(v) {
+  bk.level = v;
+  for (const x of $('level-seg').querySelectorAll('button')) x.classList.toggle('on', Number(x.dataset.v) === v);
+}
+// The pet's usual level fills in; a senior or nervous pet with none gets a suggestion to apply or decline.
+function applyPetLevel() {
+  setBookingLevel(bk.pet?.usual_level || 0);
+  drawLevelHint();
+}
+function drawLevelHint() {
+  const p = bk.pet; const box = $('level-hint');
+  if (!p) { box.replaceChildren(); return; }
+  const usual = p.usual_level || 0;
+  const kids = [];
+  if (usual) kids.push(el('p', { class: 'line' }, '📌 ' + p.name + '\'s usual: ' + LEVEL_NAMES[usual] + (p.usual_level_note ? ' (' + p.usual_level_note + ')' : '') + '. Filled in; tap another level to change it for this visit.'));
+  else {
+    const why = levelReasons(p);
+    bk.declined = bk.declined || {};
+    if (why.length && !bk.declined[p.id] && !bk.level) kids.push(el('p', { class: 'line' }, '💡 Suggested: Level 1 (' + why.join('; ') + '). ',
+      el('button', { type: 'button', class: 'chip', onclick: () => { setBookingLevel(1); drawLevelHint(); refreshBooking('level'); } }, 'Apply'), ' ',
+      el('button', { type: 'button', class: 'chip', onclick: () => { bk.declined[p.id] = true; drawLevelHint(); } }, 'Decline')));
+  }
+  if ('usual_level' in p && bk.level !== usual) kids.push(el('p', { class: 'line' },
+    el('button', { type: 'button', class: 'chip', onclick: async (ev) => {
+      ev.target.disabled = true;
+      const { error } = await db.from('pets').update({ usual_level: bk.level }).eq('id', p.id);
+      if (error) { ev.target.disabled = false; ev.target.textContent = 'Didn\'t save, tap again'; return; }
+      p.usual_level = bk.level; drawLevelHint(); toast('Saved as ' + p.name + '\'s usual ✓');
+    } }, bk.level ? 'Save ' + LEVEL_NAMES[bk.level] + ' as ' + p.name + '\'s usual' : 'Clear ' + p.name + '\'s usual level')));
+  box.replaceChildren(...kids);
+}
 segment('timing-seg', (v) => { bk.lateManual = true; bk.late = Number(v); $('timing-help').textContent = TIMING_HELP[v]; refreshBooking('timing'); });
 segment('groomer-seg', (v) => { bk.staff = v; refreshBooking('groomer'); });
 segment('np-species-seg', (v) => { bk.species = v; });
@@ -3685,17 +3796,18 @@ async function chooseClient(c) {
   await loadPets();
 }
 async function loadPets(selectId) {
-  const { data } = await db.from('pets').select('id, name, species, weight_lbs').eq('client_id', bk.client.id).eq('status', 'active').order('name');
+  const { data } = await petsWithLevel('id, name, species, weight_lbs', (q) => q.eq('client_id', bk.client.id).eq('status', 'active').order('name'));
   bk.pets = data || [];
   bk.pet = bk.pets.find((p) => p.id === selectId) || bk.pets[0] || null;
   drawPets();
+  applyPetLevel();
   fillServices();
 }
 function drawPets() {
   bookingRabies();
   if (!bk.pets.length) { $('pet-tiles').replaceChildren(el('p', { class: 'line' }, 'No pets yet. Tap "+ New pet".')); return; }
   $('pet-tiles').replaceChildren(...bk.pets.map((p) =>
-    el('button', { class: 'tile' + (bk.pet && p.id === bk.pet.id ? ' on' : ''), onclick: () => { bk.pet = p; drawPets(); fillServices(); } },
+    el('button', { class: 'tile' + (bk.pet && p.id === bk.pet.id ? ' on' : ''), onclick: () => { bk.pet = p; drawPets(); applyPetLevel(); fillServices(); } },
       el('span', { class: 'tile-main' }, petIcon(p.species) + ' ' + p.name),
       el('span', { class: 'tile-sub' }, p.species + (p.weight_lbs ? ' · ' + p.weight_lbs + ' lb' : '')))));
 }
@@ -3725,9 +3837,28 @@ function fillServices() {
   }
   $('service').replaceChildren(...groups.map((g) => el('optgroup', { label: g.label },
     ...g.items.map((s) => el('option', { value: s.id }, s.name + ' · ' + svcPrice(s) + (s.planned_minutes ? ' · ' + s.planned_minutes + ' min' : ''))))));
+  bk.family = null;
+  pickBand();
   refreshBooking();
 }
-$('service').addEventListener('change', () => refreshBooking('service'));
+// Weight band: when staff pick a service family, the band that fits the pet's weight is chosen.
+// Picking another band of the same family is respected (staff know best).
+function pickBand() {
+  const pet = currentPet(); const s = currentService(); const note = $('band-note');
+  if (!s) { if (note) note.textContent = ''; return; }
+  const fam = bandFamily(s.name);
+  const banded = BAND_RE.test(s.name) || bk.services.some((x) => x.id !== s.id && bandFamily(x.name) === s.name);
+  const sameFamily = bk.family === fam; bk.family = fam;
+  let text = '';
+  if (banded && !sameFamily) {
+    const fit = bandPick(bk.services, s, Number(pet?.weight_lbs) || 0);
+    if (fit && fit.id !== s.id) $('service').value = fit.id;
+    text = pet?.weight_lbs ? '⚖ Size picked from ' + pet.name + '\'s ' + pet.weight_lbs + ' lb on file. Pick another size if needed.'
+      : '⚖ No weight on file for ' + (pet?.name || 'this pet') + ': check the size.';
+  } else if (banded && note) text = note.textContent;
+  if (note) note.textContent = text;
+}
+$('service').addEventListener('change', () => { pickBand(); refreshBooking('service'); });
 
 async function refreshBooking(changed) {
   const seq = bk.seq = (bk.seq || 0) + 1;

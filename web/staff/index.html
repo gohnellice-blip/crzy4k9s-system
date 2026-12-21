@@ -129,12 +129,15 @@
         <div class="step">
           <div class="step-title"><span class="num">3</span> Service</div>
           <select id="service" aria-label="Service"></select>
+          <p class="line" id="band-note"></p>
           <div id="groomer-row" hidden>
             <p class="mini-label">Groomer</p>
             <div class="seg" id="groomer-seg"></div>
           </div>
           <p class="mini-label">Handling level</p>
           <div class="seg" id="level-seg"><button data-v="0" class="on">None</button><button data-v="1">1 · +$25</button><button data-v="2">2 · +$50</button><button data-v="3">3 · +$75</button></div>
+          <p class="line level-help">1: a little more time or care · 2: hands-on support most of the visit (can't stand alone, limited sight or hearing, very anxious) · 3: constant support and breaks, or a second person.</p>
+          <div id="level-hint"></div>
           <p class="mini-label">Timing</p>
           <div class="seg" id="timing-seg"><button data-v="0" class="on">On schedule</button><button data-v="10">Catch-up</button><button data-v="40">Reset</button></div>
           <p class="line" id="timing-help">Up to 1 week late.</p>
