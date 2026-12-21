@@ -1055,20 +1055,61 @@ const POSTS = [
     ],
     "body": [
       {
-        "p": "Reddish-brown stains under the eyes are common, especially on light-coloured coats and flat-faced breeds."
+        "p": "That reddish-brown streak under the eyes is one of the most common things we're asked about, especially on white and light-coated {pets}."
       },
       {
-        "p": "We keep the hair around the eyes tidy, clean and dry at every visit, which helps the area stay comfortable. What causes the tears in the first place is a question for your vet."
+        "h": "Where the colour comes from"
       },
       {
-        "h": "Your vet first if"
+        "p": "The colour comes from porphyrins. These are iron-containing pigments the body makes when it breaks down old red blood cells. They leave the body in tears and saliva, and when either sits on light hair, the hair slowly turns a reddish, orange-brown colour (AKC; PetMD)."
+      },
+      {
+        "p": "That's why staining doesn't only show up under the eyes. We often see paws stained the same orange-brown, from sweaty paws or a {pet} who licks their paws a lot. Saliva stains the hair the same way tears do."
+      },
+      {
+        "h": "Is it harmful?"
+      },
+      {
+        "p": "Staining on its own is a cosmetic issue. But if the eyes weep enough to leave buildup, that buildup can trap moisture against the skin and leave it raw and irritated underneath. Hair that stays damp can also start to smell."
+      },
+      {
+        "p": "Staining doesn't always mean there's a problem, but it can be a clue. See your vet if you notice:"
       },
       {
         "list": [
-          "the eyes are red, squinting or weepy",
-          "the tearing is new or getting worse",
-          "the skin under the eyes is sore, wet or smells"
+          "a sudden increase in tearing",
+          "red, swollen or sore-looking eyes, or squinting",
+          "thick or coloured discharge",
+          "your {pet} rubbing or pawing at their face",
+          "red, raw or smelly skin under the stain",
+          "constant paw licking"
         ]
+      },
+      {
+        "h": "Keeping the face clean at home"
+      },
+      {
+        "p": "For {pets} who need it, a quick daily clean makes a big difference:"
+      },
+      {
+        "list": [
+          "Soak a cotton ball in warm water, or use an eye cleaner made for pets, and hold it on any hard buildup to soften it.",
+          "Use a flea comb (the teeth are very close together) to gently lift out the softened gunk.",
+          "Repeat until clean, then dry the area well.",
+          "Keep the comb well away from the eye itself."
+        ]
+      },
+      {
+        "h": "What families try"
+      },
+      {
+        "p": "There's no one easy fix. Some families tell us that small changes helped, like filtered water, preservative-free food, or adding blueberries. One of our clients, an all-white Maltese, cleared up beautifully after his mom started adding blueberries to his diet. This is anecdotal, not proven, but these changes are harmless to try if it's only staining. Talk to your vet before you make any big change to your {pet}'s diet."
+      },
+      {
+        "h": "What we do"
+      },
+      {
+        "p": "At every visit we gently clean the face, comb out buildup, and tell you if anything around the eyes looks different. We never treat the eyes themselves. That's always a job for your vet."
       },
       {
         "p": "Read more in Your {pet}'s eyes: when to see the vet first.",
