@@ -6204,19 +6204,18 @@ function applyFeedView() {
   const say = function (text) { return forSide(text, feedKind); };
   document.getElementById("feed-head-title").textContent =
     searching ? "Search results" : topic ? say(topic.name) : "All posts";
-  document.getElementById("feed-head-about").textContent = searching || !topic ? "" : say(worry ? worry.intro : topic.about);
-  document.getElementById("feed-head-about").hidden = searching || !topic;
-  // A "What's going on?" helper page: short version, vet box, the posts, then related tiles and Text us.
+  // A tile page's overview is only ever Ellice's own approved words (WORRIES "overview"; Dec 21: "only use
+  // language I've approved"). No overview yet = no line under the title.
+  const about = searching || !topic ? "" : worry ? (worry.overview ? say(worry.overview) : "") : say(topic.about);
+  document.getElementById("feed-head-about").textContent = about;
+  document.getElementById("feed-head-about").hidden = !about;
+  // A "What's going on?" helper page: the posts, then related tiles and Text us.
   // Back says where it goes (Ellice, Dec 21: "‹ What's going on?" was confusing).
   const came = history.state && history.state.topic === feedTopic ? history.state.from : null;
   setBack("feed-topics-back", placeName(came));
-  document.getElementById("worry-short").hidden = !worry;
-  document.getElementById("worry-vet").hidden = !worry || !worry.vet;
   document.getElementById("worry-read-head").hidden = !worry;
   document.getElementById("worry-after").hidden = !worry;
   if (worry) {
-    document.getElementById("worry-short-text").textContent = say(worry.short);
-    document.getElementById("worry-vet-text").textContent = worry.vet ? say(worry.vet) : "";
     const also = document.getElementById("worry-also");
     also.innerHTML = "";
     (worry.also || []).forEach(function (key) {

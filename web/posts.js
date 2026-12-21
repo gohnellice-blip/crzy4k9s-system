@@ -4858,108 +4858,74 @@ const TOPICS = [
 ];
 
 // "What's going on with your {pet}?" on the Skin and Coat School front page (Ellice picked this layout, Dec 21):
-// tiles in everyday words for what pet parents notice at home. Tapping one opens a short helper page:
-// intro, "the short version", an optional "your vet first if" box, then the posts below (exact titles, in order).
+// tiles in everyday words for what pet parents notice at home. Tapping one opens a helper page: the posts below
+// (exact titles, in order). overview: "..." adds a line under the title, but ONLY in Ellice's own approved words
+// (Dec 21: she had the short version and "your vet first if" boxes removed; nothing written for her goes here).
 // Each tile's icon is WORRY_ICONS[key] in app.js. also: other worry keys to suggest. {pet} words work here too.
 // A tile hides on DOGS or CATS when none of its posts are for that side. We never diagnose: health goes to the vet.
 const WORRIES = [
   {
     key: "itchy", name: "Itchy or scratching", hint: "Licking paws, chewing, rubbing",
-    intro: "An itchy {pet} is an uncomfortable {pet}, and it's hard to watch. Here's what we know, and where grooming fits in.",
-    short: "Itch has many possible causes, and only your vet can tell you which one it is. What grooming can do is look after the skin: gentle products, a full rinse and a thorough dry. At every visit we look at the skin and tell you what we noticed.",
-    vet: "the scratching keeps them up, you see open sores, bald patches or redness, or it's getting worse. We're happy to work with your vet's plan.",
     posts: ["Itchy feet and orange-brown nail beds", "Seasonal allergies vs. food allergies", "Skin changes we watch for", "Hydration spray", "What we do if we find a lump, bump or sore", "Dandruff and flaky skin", "Winter paws and summer sap"],
     also: ["pests", "coat"],
   },
   {
     key: "mats", name: "Knots and mats", hint: "Clumps, tangles, felted spots",
-    intro: "Mats can build up quietly, even on a {pet} who gets brushed at home.",
-    short: "Mats start close to the skin, where they're hard to see, and they pull on the skin as they tighten. Coat length isn't the cause. Combing all the way to the skin between visits, and regular visits, stop them from forming.",
-    vet: "the skin under a mat looks red, wet or sore.",
     posts: ["I found a mat. What now?", "Matting isn't a length problem", "Combing over shaving, all day", "Why your {pet}'s hair matters", "Doodles and curly coats: why they mat so fast", "Burrs, sticks and grass seeds", "Which brush should I buy?", "Should my {pet} be groomed in winter?"],
     also: ["shedding", "haircut"],
   },
   {
     key: "shedding", name: "Hair everywhere", hint: "Shedding, blowing coat",
-    intro: "Hair on the couch, the floor and your clothes? You're not alone.",
-    short: "Shedding is how a healthy coat renews itself, so the goal isn't to stop it. Taking out the loose undercoat during the bath and dry means less of it lands in your home, and less of it turns into mats.",
-    vet: "you see thin or bald patches, or the shedding suddenly changes a lot.",
     posts: ["How do you stop shedding? You don't want to!", "Combing over shaving, all day", "Hydro-ozone therapy: why we love it", "Hairballs and grooming", "Which brush should I buy?"],
     also: ["mats", "haircut"],
   },
   {
     key: "pests", name: "Fleas or ticks", hint: "Found one? Start here",
-    intro: "Finding a flea or a tick is upsetting. Here's what helps.",
-    short: "Fleas and ticks are a job for your vet's prevention plan. A bath washes some fleas off the coat, but most of a flea problem lives in the home, not on the pet. Ticks are around in Ontario even in winter.",
-    vet: "for a prevention plan, and right away if you find a tick attached or your {pet} seems unwell.",
     posts: ["How to remove a tick from your {pet}", "Fleas: why a flea bath isn't enough", "Ticks don't take winter off"],
     also: ["itchy"],
   },
   {
     key: "coat", name: "Smelly, greasy or dry", hint: "Coat feels off between visits",
-    intro: "When the coat feels or smells off, the skin underneath is usually telling us something.",
-    short: "Skin makes its own natural oil to protect itself. Bathing too often, bathing too little, or harsh products can all upset that balance. The right routine depends on your {pet}'s skin and coat, so we'll talk it through with you.",
-    vet: "the smell comes from the ears, the mouth or one spot on the skin, or the skin looks flaky, red or sore.",
     posts: ["Too many baths, or too few?", "Short-haired dogs need baths too", "Triple oil, a.k.a. \"Liquid gold\"", "Hydration spray", "Bathing your {pet} at home between visits", "Hairless cats aren't easier", "Why does my {pet} smell bad soon after a groom?", "Do cats need baths?", "My dog rolled in something gross", "Dandruff and flaky skin", "Why we don't express anal glands", "Hydro ozone and skin therapy: helping skin restore itself"],
     also: ["often", "itchy"],
   },
   {
     key: "nails", name: "Long nails", hint: "Clicking on the floor, snagging",
-    intro: "Hear clicking on the floor? That's a sign the nails are getting long.",
-    short: "Long nails change how a {pet} stands and walks, and that can hurt. Regular trims keep them comfortable. Nails that are hard to keep short usually need trims more often, not bigger trims.",
-    vet: "a nail is broken or bleeding, or a toe looks swollen.",
     posts: ["Can I trim my {pet}'s nails at home?", "Long nails hurt", "Dewclaws and curled nails", "Itchy feet and orange-brown nail beds", "\"But they seem fine\": how {pets} hide pain", "Winter paws and summer sap"],
     also: ["older"],
   },
   {
     key: "haircut", name: "Haircut or shave?", hint: "Hot weather, lion cuts, length",
-    intro: "Thinking a shorter coat would be easier, or cooler? Here's what happens to the coat first.",
-    short: "Most {pets} don't need a haircut to be comfortable. The coat protects the skin from sun, heat and cold, and shaving can change how it grows back. We'll always tell you honestly whether a cut will help.",
     posts: ["[[Most dogs don't need haircuts|Cats don't need haircuts!|Most pets don't need haircuts]]", "What a haircut does to the top coat", "Why we don't recommend lion cuts", "Health first, cute second", "Hand stripping isn't just for show dogs", "How to help an overheating {pet}: know the signs", "Doodles and curly coats: why they mat so fast", "Should my {pet} be groomed in winter?"],
     also: ["mats", "shedding"],
   },
   {
     key: "nervous", name: "Nervous or first groom", hint: "Worried how they'll do",
-    intro: "It's normal to worry. We groom one-on-one and go at your {pet}'s pace.",
-    short: "We take breaks when a pet needs them, and we stop if they're too stressed. You'll always hear how it went.",
     posts: ["Worried about your {pet} at the groomer?", "Cats don't hate grooming!", "When a cat pants, we stop", "Our philosophy: do no harm, pets are family", "Can you sedate my {pet}?", "What happens at a visit, step by step", "How do I get my cat into the carrier without a fight?", "How to choose a groomer for your {pet}", "Is this normal after grooming?"],
     also: ["young", "older"],
   },
   {
     key: "face", name: "Eyes, ears or teeth", hint: "Hair in eyes, ears, breath",
-    intro: "Faces need gentle hands. Here's what we look after, and what goes to your vet.",
-    short: "We keep hair away from the eyes and look at the ears at every visit, and we tell you if something looks different. Teeth, breath and anything that looks sore are for your vet.",
-    vet: "eyes are red, squinting or weepy, ears smell or seem sore, or breath changes.",
     posts: ["Your {pet}'s eyes: when to see the vet first", "Ears: what we check, and when to see the vet", "Hair in the eyes? Not on our watch", "Cosmetic teeth cleaning for {pets}: is it safe?", "\"But they seem fine\": how {pets} hide pain", "Tear stains", "Why we don't brush teeth"],
     also: ["older"],
   },
   {
     key: "young", name: "New puppy or kitten", hint: "When to start, what to expect",
-    intro: "Congratulations! Early visits help set up a lifetime of calm grooming.",
-    short: "Short, gentle visits while they're young help them learn that grooming is calm and safe. Their coat also changes as they grow, so what they need changes too.",
     posts: ["Puppies & Kittens 2: why we start early", "Puppy coat to adult coat: why we wait", "Worried about your {pet} at the groomer?", "Cats don't hate grooming!", "When to check with your vet before a groom", "Are any dogs hypoallergenic?"],
     also: ["nervous", "often"],
   },
   {
     key: "older", name: "Getting older", hint: "Stiff, slower, hiding discomfort",
-    intro: "Older {pets} deserve extra patience, and they get it here.",
-    short: "Older {pets} often hide discomfort. We go slower, give more breaks, and tell you what we notice so you can check it with your vet.",
-    vet: "you notice new lumps, stiffness, or changes in how they eat, move or act.",
     posts: ["\"But they seem fine\": how {pets} hide pain", "Long nails hurt", "Skin changes we watch for", "What we do if we find a lump, bump or sore", "When to check with your vet before a groom", "My older cat has a greasy, matted back", "Dewclaws and curled nails"],
     also: ["nails", "nervous"],
   },
   {
     key: "skunk", name: "Skunked!", hint: "Skunk SOS: what to do tonight",
-    intro: "Sprayed by a skunk? Take a breath. Here's what to do at home.",
-    short: "If we can smell skunk when a pet arrives, we have to decline the visit, out of consideration for the tenants who live above us. The post below has a home remedy and step-by-step tips.",
-    vet: "your {pet} was sprayed in the eyes or mouth, was sprayed heavily, or was bitten or scratched by the skunk.",
     posts: ["Skunk SOS: what to do when your {pet} gets sprayed", "My dog rolled in something gross"],
     also: ["coat"],
   },
   {
     key: "often", name: "How often to groom", hint: "Every 4, 5, 6 weeks or more?",
-    intro: "There's no one answer, but there is a right answer for your {pet}.",
-    short: "It depends on the coat, the skin and your routine at home. Regular visits are about keeping skin and coat healthy, not only a tidy look.",
     posts: ["How often should my {pet} be groomed?", "\"If you're not cutting the hair, what am I paying for?\"", "Is professional grooming worth it for cats?", "Too many baths, or too few?", "Hairless cats aren't easier", "Doodles and curly coats: why they mat so fast", "Should my {pet} be groomed in winter?"],
     also: ["coat", "mats"],
   },
