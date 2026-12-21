@@ -3094,3 +3094,24 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .fc-pets { margin: 12px 0 0; }
 .fc-edit { margin-top: 12px; border-top: 1px solid #ddd; padding-top: 8px; }
 .fc-edit .pill { margin-top: 16px; }
+
+/* Home "Your pets" (Dec 21): each pet's own profile card, smaller, under the family card's banner and name. */
+#dash-pets-card.has-family { padding-top: 0; overflow: hidden; }
+.hp-family-banner { height: 40px; margin: 0 -1rem 8px; }
+.hp-family-head { display: flex; align-items: center; gap: 10px; margin-bottom: 0.55rem; }
+.hp-family-head .fc-photo { width: 44px; height: 44px; border-width: 2px; box-shadow: 0 3px 0 var(--pp-accent, var(--red)); }
+.hp-family-head .fc-photo .species-icon { width: 24px; height: 24px; }
+.hp-family-name { margin: 0; font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.25rem; color: var(--black); overflow-wrap: anywhere; }
+.hp-pets { display: flex; flex-direction: column; gap: 12px; overflow: visible; padding: 0; }
+.hp-pet { display: block; width: 100%; font: inherit; color: var(--black); cursor: pointer; padding-bottom: 0.8rem; }
+.hp-pet > span { display: block; }
+.hp-pet .pp-party { display: inline-block; }
+.hp-pet .pp-chips { display: flex; }
+.hp-banner { height: 44px; }
+.hp-head { margin-top: -28px; gap: 12px; align-items: flex-start; }
+.hp-head .pp-words { padding: 34px 0 0; }
+.hp-photo { width: 72px; height: 72px; }
+.hp-photo .species-icon { width: 34px; height: 34px; }
+.hp-name { font-size: 1.4rem; }
+.hp-bio { font-size: 0.98rem; margin-top: 8px; }
+.hp-open { margin-top: 10px; color: var(--red); font-weight: 700; font-size: 0.9rem; }

@@ -3528,6 +3528,7 @@ function keepProfilePage(r) {
   if (r.traitGroups) profile.traitGroups = r.traitGroups;
   if (r.traitSpecies) profile.traitSpecies = r.traitSpecies;
   if (r.card) profile.card = r.card;
+  drawHomePets();   // Home shows the new look too
 }
 // Personality words: picked row on top, a search box, then folded groups (only one open at a time).
 function traitPicker(pet, draft) {
@@ -4381,24 +4382,7 @@ function drawDashboard() {
   const full = (returning.needs && returning.needs.name) || "";
   const first = full.replace(/^TEST\s+/i, "").split(/\s+/)[0];
   document.getElementById("dash-hello").textContent = first ? "Hi " + first + "!" : "Welcome back!";
-  // Pets: one small card each; tap to open My pets.
-  const pets = returning.pets || [];
-  const row = document.getElementById("dash-pets");
-  row.replaceChildren(...pets.map(function (pet) {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "dash-pet";
-    const cat = /cat/i.test(pet.type || pet.species || "");
-    b.classList.add(cat ? "is-cat" : "is-dog");   // dog = dalmatian spots, cat = tabby stripes (plan 15: pattern, not colour)
-    const face = bookEl("span", "dash-pet-face"); face.append(speciesIcon(cat));
-    b.append(face, bookEl("b", null, pet.name), bookEl("small", null, pet.breed || ""));
-    if (returning.vip) b.append(bookEl("span", "vip-ribbon", "VIP"));
-    b.addEventListener("click", function () {
-      const go = document.querySelector('[data-acct="screen-profile"][data-part="pets"]');
-      if (go) go.click(); else goTo("screen-profile");
-    });
-    return b;
-  }));
-  document.getElementById("dash-pets-card").hidden = !pets.length;
+  drawHomePets();
   document.getElementById("dash-vip-chip").hidden = !returning.vip;
   // Newest Learn post.
   const post = typeof POSTS !== "undefined" ? POSTS.filter((x) => !x.low).sort((a, b) => b.date.localeCompare(a.date))[0] : null;
@@ -4410,6 +4394,74 @@ function drawDashboard() {
     };
   }
 }
+// Home "Your pets" (Dec 21): each pet shows the way the family set it up on the Pets page
+// (banner + colour, photo, nickname, celebration week, their own line, first personality words),
+// under the family card's banner and name. Display only; tap a pet to open its profile.
+let homeProfileAskedFor = null;   // Home's pet list when we last fetched the profile page
+function drawHomePets() {
+  const card = document.getElementById("dash-pets-card");
+  const row = document.getElementById("dash-pets");
+  if (!card || !row || !returning) return;
+  // Home's own list (site_get) has names only. If the Pets page's copy lists other pets (one added at booking),
+  // fetch it again, once per change, so this never loops.
+  const names = (list) => (list || []).map((p) => p.name).sort().join("|");
+  const homeKey = names(returning.pets);
+  const full = profile && profile.ok ? profile : null;
+  const stale = !full || names(full.pets) !== homeKey;
+  const pets = full ? full.pets : (returning.pets || []).map((p) => ({ id: p.id, name: p.name, breed: p.breed, species: /cat/i.test(p.type || p.species || "") ? "cat" : "dog" }));
+  card.hidden = !pets.length;
+  // The family card heads the section (its banner and name); otherwise the plain title.
+  const head = document.getElementById("dash-pets-head");
+  const c = full && full.card;
+  const custom = c && (c.name || c.banner || c.colour || c.photo);
+  card.classList.toggle("has-family", !!custom);
+  card.style.setProperty("--pp-accent", bannerColour(custom ? c.colour : "red"));
+  head.replaceChildren();
+  if (custom) {
+    head.append(bannerEl(c.banner || "spots", c.colour || "red", "pp-banner hp-family-banner"));
+    const t = bookEl("div", "hp-family-head");
+    if (c.photo) t.append(familyPhotoFrame(c.photo));
+    t.append(bookEl("p", "dash-title hp-family-name", c.name || familyDefaultName()));
+    head.append(t);
+  } else head.append(bookEl("p", "dash-title", pets.length === 1 ? "Your pet" : "Your pets"));
+  row.replaceChildren(...pets.map(function (pet) {
+    const b = bookEl("button", "pp-card hp-pet"); b.type = "button";
+    b.setAttribute("aria-label", "Open " + pet.name + "'s profile");
+    b.style.setProperty("--pp-accent", bannerColour(pet.bannerColour));
+    b.append(bannerEl(pet.banner || "spots", pet.bannerColour || "red", "pp-banner hp-banner"));
+    const top = bookEl("div", "pp-head hp-head");
+    const words = bookEl("div", "pp-words");
+    if (returning.vip) words.append(bookEl("span", "pp-vip", "VIP"));
+    words.append(bookEl("span", "pp-name hp-name", pet.name));
+    if (pet.nickname) words.append(bookEl("span", "pp-nick", "aka " + pet.nickname));
+    top.append(petPhotoFrame(pet, "pp-photo hp-photo"), words);
+    b.append(top);
+    const party = full ? petCelebration(pet) : "";
+    if (party) b.append(bookEl("span", "pp-party", party));
+    if (pet.bio) b.append(bookEl("span", "pp-bio hp-bio", "\u201c" + pet.bio + "\u201d"));
+    if ((pet.traits || []).length) {
+      const chips = bookEl("span", "pp-chips");
+      pet.traits.slice(0, 3).forEach((t) => chips.append(bookEl("span", "pp-chip", t)));
+      if (pet.traits.length > 3) chips.append(bookEl("span", "pp-chip pp-chip-more", "+" + (pet.traits.length - 3)));
+      b.append(chips);
+    }
+    b.append(bookEl("span", "hp-open", "Open profile \u203a"));
+    b.addEventListener("click", function () {
+      profilePetId = pet.id; profileTab = "about";
+      const go = document.querySelector('[data-acct="screen-profile"][data-part="pets"]');
+      if (go) go.click(); else goTo("screen-profile");
+    });
+    return b;
+  }));
+  // First time on Home: fetch the same page the Pets tab uses, then draw again with the family's choices.
+  if (stale && homeProfileAskedFor !== homeKey && !returning.staff && LINK_CODE && (returning.pets || []).length) {
+    homeProfileAskedFor = homeKey;
+    callSystem("site_profile", { p_code: LINK_CODE }, 20000).then(function (r) {
+      if (r && r.ok) { profile = r; drawHomePets(); }
+    }).catch(function () { /* the plain cards stay */ });
+  }
+}
+
 // Dog / cat line icons (no emojis): round ears for dogs, pointed ears for cats.
 function speciesIcon(cat) {
   const ns = "http://www.w3.org/2000/svg";
