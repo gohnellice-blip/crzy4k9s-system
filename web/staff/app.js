@@ -963,6 +963,7 @@ async function openClient(id, tab) {
       fact('Phone', c.phone, c.phone ? '' : 'missing'),
       fact('Text reminders', c.text_consent ? 'On' : c.text_stopped_at ? 'Off (they replied STOP)' : 'Off'),
       offersFact(c.id),
+      lessonsFact(c.id),
       fact('Address', c.address, c.address ? 'wide' : 'wide missing'),
       fact('Emergency contact', c.alternate_contact, 'wide'),
       c.text_alt_phone ? fact('Also texts', c.text_alt_name + ', ' + c.text_alt_phone + (c.text_alt_on ? '' : ' (replied STOP)')
@@ -4208,6 +4209,7 @@ $('more-back').addEventListener('click', () => showMore('home'));
 $('open-notifs').addEventListener('click', () => showMore('notifs'));
 $('open-settings').addEventListener('click', () => showMore('settings'));
 $('open-blocked').addEventListener('click', () => showBlocked());
+$('open-lessons').addEventListener('click', () => showLessonInterest());
 $('open-photos').addEventListener('click', () => showPhotoList());
 $('open-needed').addEventListener('click', () => showStillNeeded());
 $('open-rabies-list').addEventListener('click', () => openRabiesList());
@@ -6945,6 +6947,49 @@ async function showStillNeeded() {
       ...(booked.length ? booked.map(row) : [el('p', { class: 'line' }, 'Everyone with a visit booked is all set.')])),
     el('section', { class: 'd-box' }, el('h3', {}, 'Other active clients (' + others.length + ')'),
       ...(others.length ? others.map(row) : [el('p', { class: 'line' }, 'Nobody right now.')]))));
+}
+
+// Lesson interest (Dec 21): what they said yes to at the end of Skin School posts. Hidden when nothing.
+const LESSON_FORMAT = { virtual: 'virtual', in_person: 'in person', guides: 'videos or guides' };
+const lessonLine = (r) => r.topic + (r.formats?.length ? ' (' + r.formats.map((f) => LESSON_FORMAT[f] || f).join(', ') + ')' : '');
+function lessonsFact(clientId) {
+  const value = el('strong', {}, '');
+  const box = el('div', { class: 'fact wide', hidden: true }, el('span', {}, '🎓 Interested in lessons'), value);
+  db.from('lesson_interest').select('topic, formats').eq('client_id', clientId).order('created_at').then(({ data }) => {
+    if (!data?.length) return;
+    value.textContent = data.map(lessonLine).join(' · ');
+    box.hidden = false;
+  });
+  return box;
+}
+// MORE > Lesson interest: every "Count me in", counted by topic. Visitor contact details only show with their consent.
+async function showLessonInterest() {
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading…'), closeBtn()));
+  const { data, error } = await db.from('lesson_interest')
+    .select('topic, formats, species, client_id, first_name, contact, consent, created_at, clients ( first_name, last_name )')
+    .order('created_at', { ascending: false }).limit(1000);
+  if (error) { box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'error' }, error.message), closeBtn())); return; }
+  const rows = data || [];
+  const topics = [...new Set(rows.map((r) => r.topic))].sort((a, b) => rows.filter((r) => r.topic === b).length - rows.filter((r) => r.topic === a).length);
+  const count = (list, f) => list.filter((r) => (r.formats || []).includes(f)).length;
+  const who = (r) => r.client_id ? el('button', { class: 'c-visit', onclick: () => openClient(r.client_id, 'details') },
+      el('span', { class: 'c-visit-when' }, r.clients ? (r.clients.first_name + ' ' + (r.clients.last_name || '')).trim() : 'Client'),
+      el('span', { class: 'c-visit-what' }, 'Client · ' + lessonLine(r)),
+      el('span', { class: 'c-visit-end' }, shortDate.format(new Date(r.created_at))))
+    : el('div', { class: 'line' }, (r.consent && r.contact ? (r.first_name || 'Visitor') + ' · ' + r.contact : 'Visitor (no contact details)')
+      + ((r.species || []).length ? ' · ' + r.species.join(', ') : '') + (r.formats?.length ? ' · ' + r.formats.map((f) => LESSON_FORMAT[f] || f).join(', ') : '')
+      + ' · ' + shortDate.format(new Date(r.created_at)));
+  box.replaceChildren(el('div', { class: 'detail-card' },
+    el('div', { class: 'c-title' }, el('h2', {}, 'Lesson interest'), closeBtn()),
+    el('p', { class: 'muted' }, 'From the "Want us to show you how?" box at the end of some Skin School posts. Nothing is booked or paid. Only contact visitors who ticked the consent box, and every message needs a way to unsubscribe.'),
+    ...(rows.length ? topics.map((t) => {
+      const list = rows.filter((r) => r.topic === t);
+      return el('section', { class: 'd-box' }, el('h3', {}, t + ' (' + list.length + ')'),
+        el('p', { class: 'muted' }, 'Virtual ' + count(list, 'virtual') + ' · In person ' + count(list, 'in_person') + ' · Videos or guides ' + count(list, 'guides')),
+        ...list.map(who));
+    }) : [el('p', { class: 'line' }, 'Nobody yet.')])));
 }
 
 // Client page, Details: where they stand + "Turn offers off" (staff can never turn them on: only the client can say yes).

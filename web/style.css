@@ -3170,3 +3170,21 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .petok-policy .policy-full summary { display: none; }
 .petok-pop .pill { width: 100%; margin: 0.6rem 0 0.2rem; }
 .petok-pop .hint, .petok-pop .skip { display: block; text-align: center; margin: 0.4rem auto 0; }
+
+/* "Want us to show you how?" lesson interest box at the end of some posts (Dec 21). */
+.lesson-box { margin: 1.5rem 0 0.5rem; padding: 1rem; border: 3px solid var(--red); border-radius: 16px; background: var(--white); }
+.lesson-box h3 { margin: 0.3rem 0 0.4rem; }
+.lesson-box p { margin: 0 0 0.7rem; }
+.lesson-tag { display: inline-block; background: var(--grey); border-radius: 6px; padding: 1px 8px; font-size: 0.85rem; font-weight: 700; }
+.lesson-box fieldset { border: 0; padding: 0; margin: 0 0 0.6rem; }
+.lesson-box legend { font-weight: 700; font-size: 0.95rem; margin-bottom: 0.2rem; }
+.lesson-tick { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+.lesson-tick input { width: 20px; height: 20px; flex: none; }
+.lesson-consent { align-items: flex-start; min-height: 0; font-size: 0.85rem; margin: 0.3rem 0 0.8rem; }
+.lesson-consent input { margin-top: 2px; }
+.lesson-field { display: block; font-weight: 600; font-size: 0.95rem; }
+.lesson-field input { display: block; width: 100%; font: inherit; font-size: 16px; border: 1px solid #bbb; border-radius: 10px; padding: 0.6rem; margin: 0.2rem 0 0.6rem; }
+.lesson-go { width: 100%; min-height: 48px; border: 0; border-radius: 999px; background: var(--red); color: var(--white); font: 600 1.05rem "Fredoka", "Segoe UI", sans-serif; cursor: pointer; }
+.lesson-go:disabled { opacity: 0.6; }
+.lesson-status { color: var(--red-dark); font-weight: 600; }
+.lesson-thanks { font-weight: 600; margin: 0.4rem 0 0; }
