@@ -6207,7 +6207,9 @@ function applyFeedView() {
   document.getElementById("feed-head-about").textContent = searching || !topic ? "" : say(worry ? worry.intro : topic.about);
   document.getElementById("feed-head-about").hidden = searching || !topic;
   // A "What's going on?" helper page: short version, vet box, the posts, then related tiles and Text us.
-  document.getElementById("feed-topics-back").textContent = worry ? "‹ What's going on?" : "‹ Back";
+  // Back says where it goes (Ellice, Dec 21: "‹ What's going on?" was confusing).
+  const came = history.state && history.state.topic === feedTopic ? history.state.from : null;
+  setBack("feed-topics-back", placeName(came));
   document.getElementById("worry-short").hidden = !worry;
   document.getElementById("worry-vet").hidden = !worry || !worry.vet;
   document.getElementById("worry-read-head").hidden = !worry;
@@ -6230,10 +6232,11 @@ function applyFeedView() {
   }
 }
 function showTopic(key, addToHistory) {
+  const from = feedTopic;
   feedTopic = key;
   document.getElementById("feed-search").value = "";
+  if (addToHistory) history.pushState({ topic: key, from: from }, "", location.href);
   filterFeed();
-  if (addToHistory) history.pushState({ topic: key }, "", location.href);
   window.scrollTo(0, 0);
 }
 function showHub() {
@@ -6249,6 +6252,28 @@ document.getElementById("feed-topics-back").addEventListener("click", function (
   window.scrollTo(0, 0);
 });
 
+/* ---------------- Back buttons that say where they go ---------------- */
+// "‹ Back to Itchy or scratching", "‹ Back to Skin School", "‹ Back to About us" (Ellice, Dec 21).
+const SCREEN_NAMES = { "screen-welcome": "Home", "screen-returning": "Home", "screen-about": "About us",
+  "screen-services": "Services", "screen-policies": "Policies", "screen-how": "How it works" };
+function placeName(key) {
+  const say = function (text) { return forSide(text, feedKind); };
+  if (!key) return "Skin School";
+  if (key === "all") return "All posts";
+  const list = key.indexOf("w:") === 0 ? worriesList() : topicsList();
+  const k = key.indexOf("w:") === 0 ? key.slice(2) : key;
+  const found = list.find(function (x) { return x.key === k; });
+  return found ? say(found.name) : "Skin School";
+}
+function setBack(id, name) {
+  document.getElementById(id).textContent = name ? "‹ Back to " + name : "‹ Back";
+}
+function setPostBack(state) {
+  if (state && state.outside) { setBack("post-back", state.fromName || ""); return; }
+  if (state && state.post) { setBack("post-back", state.search ? "search results" : placeName(state.from)); return; }
+  setBack("post-back", document.getElementById("feed-search").value.trim() ? "search results" : placeName(feedTopic));
+}
+
 /* ---------------- One post, full page ---------------- */
 // Tap a post in the list: it fills the page. Back (the button or the phone's own) returns to the list
 // at the same spot.
@@ -6261,7 +6286,9 @@ function openPost(item, addToHistory) {
   item.classList.add("reading");
   item.open = true;
   screen.classList.add("reading");
-  if (addToHistory) history.pushState({ post: item.dataset.title }, "", location.href);
+  if (addToHistory) history.pushState({ post: item.dataset.title, from: feedTopic,
+    search: !!document.getElementById("feed-search").value.trim() }, "", location.href);
+  setPostBack(history.state);
   window.scrollTo(0, 0);
 }
 function closePost(stayPut) {
@@ -6451,6 +6478,7 @@ function openPostByTitle(title) {
   feedTopic = null;
   document.getElementById("feed-search").value = "";
   filterFeed();
+  const fromName = SCREEN_NAMES[currentScreenId()] || "";
   goTo("screen-feed");
   // Opened from another screen: the post takes the School's own history step (no list behind it),
   // so Back returns straight to the screen it was linked from.
@@ -6458,7 +6486,8 @@ function openPostByTitle(title) {
     const item = Array.prototype.find.call(document.querySelectorAll("#feed-list .post"), function (d) { return d.dataset.title === title; });
     if (!item) return;
     openPost(item, false);
-    history.replaceState({ post: title, outside: true }, "", location.href);
+    history.replaceState({ post: title, outside: true, fromName: fromName }, "", location.href);
+    setPostBack(history.state);
   }, 60);
 }
 // Links to posts that don't exist yet stay hidden (e.g. the cat self-grooming post).
