@@ -2542,7 +2542,6 @@ function editControls(a, pets, opts = {}) {
     const sel = searchPick(list.map((s) => ({ id: s.id, label: s.name, sub: svcPrice(s), group: CATEGORY_NAMES[s.category] || '' })),
       { placeholder: 'Type a service name', value: list[0]?.id || null, onchange: (v) => { if (sel.petId) autoTiming(timing, sel.petId, v); } });
     return { sel, level, timing, nodes: [el('p', { class: 'mini-label' }, 'Service'), sel.node, el('p', { class: 'mini-label' }, 'Handling level'), level.node,
-      el('p', { class: 'line' }, "1: a little more time or care · 2: hands-on support most of the visit (can't stand alone, limited sight or hearing, very anxious) · 3: constant support and breaks, or a second person"),
       el('p', { class: 'mini-label' }, 'Timing'), timing.node, el('p', { class: 'line' }, 'The system works out the price.')] };
   }
   // Pick one of the client's pets with big buttons, or add a brand new pet right here.
