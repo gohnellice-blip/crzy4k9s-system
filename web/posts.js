@@ -24,6 +24,536 @@
 //   imageCat / imageDog: { src, alt } a different banner photo for that side
 
 const POSTS = [
+  // Dec 21: gap list posts (Ellice: "write these up, get em live"). Drafts: /mnt/project-files/drafts/gap_posts_batch2_2026-12-21.md + tick_removal_post_draft_2026-12-21.md
+  {
+    "title": "How to help an overheating {pet}: know the signs",
+    "topics": [
+      "haircuts",
+      "visit"
+    ],
+    "date": "2026-12-20",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Summer is hard on fur-covered animals."
+      },
+      {
+        "p": "We humans forget how SUPERB we are at cooling ourselves: we sweat, and it works. Most {pets} can't cool themselves nearly as well, and without a cool place, cool water or shade, they can overheat quickly."
+      },
+      {
+        "h": "A well-kept coat is the best defense"
+      },
+      {
+        "p": "Too much undercoat and matting trap heat, and that can make a {pet} overheat quickly. Shaving the coat off doesn't solve that problem. The problem is the extra undercoat or the matting, not the coat itself. Removing the hair also removes their protection from the sun and heat."
+      },
+      {
+        "p": "Regular grooming that takes out the loose undercoat and keeps mats away is what helps. A {pet} with very little coat needs watching too: keep them out of long stretches of direct sun."
+      },
+      {
+        "p": "Read more in What a haircut does to the top coat.",
+        "linkText": "What a haircut does to the top coat",
+        "linkPost": "What a haircut does to the top coat"
+      },
+      {
+        "h": "Tips for keeping cool"
+      },
+      {
+        "p": "Shorten walks. Pavement and asphalt get HOT. Anything over 20°C calls for some caution, especially in direct sun or on pavement.",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "p": "Never leave pets outside or in a vehicle unattended."
+      },
+      {
+        "p": "Know your {pet}. Every pet is different, but some are more likely to overheat. Flat-faced (brachycephalic) breeds and breeds with thick, dense coats are at higher risk."
+      },
+      {
+        "p": "Shade and water. Always make sure your {pet} has cool water and a shady or cool place to rest. Frozen treats and ice cubes are great ways to beat the heat."
+      },
+      {
+        "p": "A doggy pool is a great way to cool off, too.",
+        "only": [
+          "dog",
+          "all"
+        ]
+      },
+      {
+        "h": "How to help an overheating pet"
+      },
+      {
+        "p": "Know the signs and act fast: frantic panting, a lot of drooling, and bright red skin and gums. Get them out of the heat and into a cool place right away."
+      },
+      {
+        "p": "Cool first, then call the vet. Pour or sponge cool water over their body, or let them stand or lie in cool water, keeping their head well above the water. Keep cooling while someone calls your vet or the emergency vet, and keep cooling on the way there. Wet towels help less than water poured over them, so if you use towels, keep re-wetting them and don't leave them lying on top."
+      },
+      {
+        "p": "You may have heard \"never use cold water, it causes shock.\" Vets have updated that advice: a 2023 Royal Veterinary College study found the warning is largely unsupported, and their message now is \"cool first, transport second.\""
+      },
+      {
+        "p": "Offer cool water to drink if they want it, but don't force it. Watch closely: panting and drooling should start to slow down as they cool."
+      },
+      {
+        "p": "Call your vet if the signs aren't easing. A tongue that is blue, purple or grey is an emergency: go now."
+      },
+      {
+        "p": "In loving memory of Sausage, Ellice's heart and soul dog."
+      }
+    ]
+  },
+  {
+    "title": "How to remove a tick from your {pet}",
+    "topics": [
+      "itchy"
+    ],
+    "date": "2026-12-20",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Finding a tick on your {pet} is unsettling, especially when it's already attached."
+      },
+      {
+        "p": "Take a breath. The best thing you can do is remove it calmly and quickly: the sooner a tick comes off, the better."
+      },
+      {
+        "h": "What you'll need"
+      },
+      {
+        "list": [
+          "A tick removal tool, like a Tick Twister, or fine-tipped tweezers",
+          "A small jar or zip bag",
+          "Soap and water, or rubbing alcohol",
+          "A helper to hold and comfort your {pet}, if you can"
+        ]
+      },
+      {
+        "h": "With a tick twister (our favourite)"
+      },
+      {
+        "list": [
+          "Part the hair so you can see where the tick meets the skin.",
+          "Slide the hook under the tick, as close to the skin as you can. Pick the size that fits the tick.",
+          "Twist the tool slowly in one direction. Don't pull up while you twist.",
+          "Once the tick lets go, lift the tool away. The tick should come out whole, still in the hook."
+        ]
+      },
+      {
+        "h": "With fine-tipped tweezers"
+      },
+      {
+        "p": "Grip the tick as close to the skin as you can, then pull straight up with slow, steady pressure. With tweezers, don't twist: it can break the tick and leave the mouthparts behind."
+      },
+      {
+        "h": "Please don't"
+      },
+      {
+        "list": [
+          "Squeeze, crush or burn the tick, or pull it off with your fingers.",
+          "Cover it with petroleum jelly, nail polish, oils or alcohol first. These don't make a tick back out, and they slow down getting it off."
+        ]
+      },
+      {
+        "h": "After it's out"
+      },
+      {
+        "list": [
+          "Wash the spot and your hands with soap and water, or wipe the spot with rubbing alcohol.",
+          "Put the tick in a sealed jar or bag. Write down the date and where you think your {pet} picked it up, and keep it for about 30 days in case your vet wants to see it.",
+          "You can send a photo to eTick (etick.ca) to find out what kind of tick it is. It also helps track ticks in Ontario.",
+          "Watch your {pet} over the next few weeks."
+        ]
+      },
+      {
+        "h": "Your vet first if"
+      },
+      {
+        "list": [
+          "you can't get the tick out, or you're not comfortable trying",
+          "part of the tick is left in the skin (a small dark spot)",
+          "the bite becomes hot, red, swollen or oozy",
+          "your {pet} seems tired, sore, or off their food in the weeks after a bite",
+          "you'd like to talk about tick prevention. More and more vets recommend it all year in Ontario."
+        ]
+      },
+      {
+        "p": "Never use a dog flea and tick product on a cat. Some contain ingredients that are toxic to cats. Ask your vet.",
+        "only": [
+          "cat",
+          "all"
+        ]
+      },
+      {
+        "p": "We check for ticks as we groom, and if we find one, we'll let you know."
+      },
+      {
+        "p": "Read more in Ticks don't take winter off.",
+        "linkText": "Ticks don't take winter off",
+        "linkPost": "Ticks don't take winter off"
+      }
+    ]
+  },
+  {
+    "title": "Doodles and curly coats: why they mat so fast",
+    "topics": [
+      "matting",
+      "haircuts"
+    ],
+    "date": "2026-12-20",
+    "tags": [
+      "Dog Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Curly and wavy coats, like doodles and poodle mixes, do shed."
+      },
+      {
+        "p": "The loose hair just doesn't fall out. It gets caught in the curls, and that's where mats begin: close to the skin, where you can't see them."
+      },
+      {
+        "p": "That's why curly coats need regular visits more than almost any other coat."
+      },
+      {
+        "h": "Two ways to go"
+      },
+      {
+        "p": "An easy-care trim. You let us recommend a length and style that suits your dog's coat and your routine. It's comfortable for your dog, easier to keep, and kinder to the skin."
+      },
+      {
+        "p": "A specific look. A teddy face, a long fluffy coat, a certain style: we're happy to talk about it. Just know that longer, fuller looks take a lot more upkeep. Curly coats kept long sometimes need a visit every week or two, every 3 weeks at most, and likely every 4 weeks at the very least, plus care at home."
+      },
+      {
+        "p": "We'll always talk you through the options and tell you honestly what each one takes."
+      },
+      {
+        "p": "Read more in Matting isn't a length problem.",
+        "linkText": "Matting isn't a length problem",
+        "linkPost": "Matting isn't a length problem"
+      }
+    ]
+  },
+  {
+    "title": "What we do if we find a lump, bump or sore",
+    "topics": [
+      "visit",
+      "itchy"
+    ],
+    "date": "2026-12-20",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Because we work over every part of your {pet}'s body, we sometimes notice things before anyone else: a new lump, a scab, a sore spot, or a change in the skin."
+      },
+      {
+        "h": "When we find something"
+      },
+      {
+        "list": [
+          "We tell you at pickup and show you where it is.",
+          "We note it in your {pet}'s file, so we can see if it changes over time.",
+          "We work gently around it and avoid anything that could irritate it.",
+          "We suggest a vet check."
+        ]
+      },
+      {
+        "p": "What we never do is guess what it is. Only your vet can tell you that. Our job is to make sure you know it's there."
+      },
+      {
+        "p": "Read more in Skin changes we watch for.",
+        "linkText": "Skin changes we watch for",
+        "linkPost": "Skin changes we watch for"
+      }
+    ]
+  },
+  {
+    "title": "Your {pet}'s eyes: when to see the vet first",
+    "topics": [
+      "nails"
+    ],
+    "date": "2026-12-20",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Eyes are not to be messed with."
+      },
+      {
+        "p": "We're careful with everything near the eyes, and some things are a hard stop."
+      },
+      {
+        "h": "What we do at every visit"
+      },
+      {
+        "p": "We keep hair away from the eyes so it doesn't poke or irritate them, and we protect the eyes with a lubricant during the groom. That habit also means we notice when something looks different."
+      },
+      {
+        "h": "Your vet first if your {pet}"
+      },
+      {
+        "list": [
+          "is squinting or holding an eye shut",
+          "has red, cloudy or weepy eyes",
+          "is pawing or rubbing at an eye"
+        ]
+      },
+      {
+        "p": "If we notice any of these at a visit, we stop work near the eye and let you know."
+      },
+      {
+        "p": "Read more in Hair in the eyes? Not on our watch.",
+        "linkText": "Hair in the eyes? Not on our watch",
+        "linkPost": "Hair in the eyes? Not on our watch"
+      }
+    ]
+  },
+  {
+    "title": "Hairless cats aren't easier",
+    "topics": [
+      "bathing",
+      "science"
+    ],
+    "date": "2026-12-20",
+    "tags": [
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Hairless cats, like the Sphynx, look like they'd be the easiest cats to groom."
+      },
+      {
+        "p": "No hair, no mats, no shedding. In reality, they need some of the most regular care of any cat."
+      },
+      {
+        "p": "Without hair to soak up the skin's oil, it builds up on the skin itself. The grease and build-up can be unreal: on the skin, in the skin folds, around the nails and in the ears."
+      },
+      {
+        "p": "That's why hairless cats need regular baths, plus ears, eyes and nails cared for on a steady schedule, often as often as every week."
+      },
+      {
+        "p": "So no, hairless cats aren't cheaper to groom. A horse of a different colour, for sure!"
+      }
+    ]
+  },
+  {
+    "title": "Bathing your {pet} at home between visits",
+    "topics": [
+      "bathing"
+    ],
+    "date": "2026-12-20",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Sometimes a bath can't wait: a roll in something smelly, a muddy walk."
+      },
+      {
+        "p": "If you bathe at home, a few things make a big difference."
+      },
+      {
+        "list": [
+          "Use a product made for pets. People shampoos are made for human skin, not your {pet}'s.",
+          "Rinse, rinse, rinse. Leftover shampoo can irritate the skin. Keep rinsing until the water runs clear and the coat doesn't feel slippery.",
+          "Dry completely, right down to the skin. A coat that stays damp underneath can lead to skin trouble, and it mats faster.",
+          "Don't bathe a matted coat. Water tightens mats. Book a visit instead.",
+          "Not too often. Bathing too much can strip the skin's natural oil."
+        ]
+      },
+      {
+        "p": "Read more in Too many baths, or too few?",
+        "linkText": "Too many baths, or too few?",
+        "linkPost": "Too many baths, or too few?"
+      }
+    ]
+  },
+  {
+    "title": "Can you sedate my {pet}?",
+    "topics": [
+      "visit"
+    ],
+    "date": "2026-12-20",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "No, groomers can't sedate pets."
+      },
+      {
+        "p": "Sedatives are prescription medicine, and only a veterinarian can give or prescribe them."
+      },
+      {
+        "p": "What we do instead is go at your {pet}'s pace. We take breaks, we let them settle, and we stop if they're too stressed. Every visit is one-on-one, so there's no rush."
+      },
+      {
+        "p": "If your vet has prescribed something to help your {pet} relax, please follow your vet's instructions and tell us when you book."
+      },
+      {
+        "p": "Read more in Worried about your {pet} at the groomer?",
+        "linkText": "Worried about your {pet} at the groomer?",
+        "linkPost": "Worried about your {pet} at the groomer?"
+      }
+    ]
+  },
+  {
+    "title": "Ears: what we check, and when to see the vet",
+    "topics": [
+      "nails"
+    ],
+    "date": "2026-12-20",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Ears can hide a lot."
+      },
+      {
+        "p": "At a visit we look at your {pet}'s ears, and if something looks or smells different, we tell you. Ear cleaning is on our menu, too."
+      },
+      {
+        "h": "At home"
+      },
+      {
+        "p": "If your vet says it's OK to clean your {pet}'s ears, use a cleaner your vet recommends and wipe only the parts you can see. Never use cotton swabs: they can push wax and debris deeper into the ear."
+      },
+      {
+        "h": "See your vet if you notice"
+      },
+      {
+        "list": [
+          "a smell",
+          "redness, discharge or more wax than usual",
+          "head shaking or scratching at the ears",
+          "your {pet} doesn't like their ears touched"
+        ]
+      }
+    ]
+  },
+  {
+    "title": "Hairballs and grooming",
+    "topics": [
+      "matting"
+    ],
+    "date": "2026-12-20",
+    "tags": [
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Cats swallow loose hair when they groom themselves, and some of it can come back up as a hairball."
+      },
+      {
+        "p": "Cornell's Feline Health Center recommends regular brushing and combing to cut down on hairballs. They're more common during shedding season and in long-haired cats."
+      },
+      {
+        "p": "Regular grooming visits help by taking out loose undercoat before your cat swallows it."
+      },
+      {
+        "h": "Call your vet if your cat"
+      },
+      {
+        "list": [
+          "keeps retching or gagging without bringing anything up",
+          "is vomiting, tired, or hasn't eaten in a day or two",
+          "seems to be coughing (this can be a breathing problem, not a hairball)"
+        ]
+      },
+      {
+        "p": "Never give a hairball remedy or laxative without your vet's OK."
+      },
+      {
+        "p": "Read more in How do you stop shedding? You don't want to!",
+        "linkText": "How do you stop shedding? You don't want to!",
+        "linkPost": "How do you stop shedding? You don't want to!"
+      }
+    ]
+  },
+  {
+    "title": "Burrs, sticks and grass seeds",
+    "topics": [
+      "matting"
+    ],
+    "date": "2026-12-20",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Burrs and sticky seeds love a fluffy coat."
+      },
+      {
+        "p": "Left in, they twist into the hair and pull on the skin, just like mats."
+      },
+      {
+        "p": "If you can, work burrs out gently with a comb, from the end of the hair toward the skin. If they're stuck close to the skin, or there are a lot of them, leave them for us. Please don't cut them out with scissors: it's very easy to cut skin by mistake."
+      },
+      {
+        "p": "Some grass seeds have sharp tips that can work into the ears, eyes, nose or between the toes. If your {pet} suddenly shakes their head, paws at an eye, sneezes a lot, or licks one paw over and over after being in long grass, see your vet."
+      }
+    ]
+  },
+  {
+    "title": "When to check with your vet before a groom",
+    "topics": [
+      "visit",
+      "life"
+    ],
+    "date": "2026-12-20",
+    "tags": [
+      "Dog Grooming",
+      "Cat Grooming",
+      "Informative"
+    ],
+    "body": [
+      {
+        "p": "Our rule is simple: if your vet says they can come, they can come."
+      },
+      {
+        "h": "Please check with your vet first if your {pet}"
+      },
+      {
+        "list": [
+          "has just had surgery, stitches or a wound that's healing",
+          "has just had vaccines",
+          "is pregnant or nursing",
+          "is unwell, or has trouble standing or moving",
+          "has fleas (please treat them with your vet first)",
+          "has a problem with their eyes"
+        ]
+      },
+      {
+        "p": "When you book, tell us about anything new, so we can plan the visit around it."
+      }
+    ]
+  },
   // Dec 21: Ellice's skunk post from the old site (Sep 19, 2023), pasted in chat. Light edits for spelling, plus
   // safety lines from Cornell's Riney Canine Health Center (mix fresh, never store, bleaching, when to call the vet).
   {
@@ -3171,16 +3701,6 @@ const TOPICS = [
   { key: "visit", name: "Your visit", about: "What to expect, how often to come, and how we keep your {pet} comfortable." },
 ];
 
-// "Most asked" on the front page: the question, and the exact title of the post that answers it.
-// Ellice, Dec 19: "find as we go", so change these freely as real questions come in.
-const ASKED = [
-  { q: "Does my {pet} need a haircut?", post: "[[Most dogs don't need haircuts|Cats don't need haircuts!|Most pets don't need haircuts]]" },
-  { q: "How often should my {pet} be groomed?", post: "How often should my {pet} be groomed?" },
-  { q: "If you're not cutting the hair, what am I paying for?", post: "\"If you're not cutting the hair, what am I paying for?\"" },
-  { q: "Why does matting happen?", post: "Matting isn't a length problem" },
-  { q: "Worried about your {pet} at the groomer?", post: "Worried about your {pet} at the groomer?" },
-];
-
 // "What's going on with your {pet}?" on the Skin and Coat School front page (Ellice picked this layout, Dec 21):
 // tiles in everyday words for what pet parents notice at home. Tapping one opens a short helper page:
 // intro, "the short version", an optional "your vet first if" box, then the posts below (exact titles, in order).
@@ -3192,7 +3712,7 @@ const WORRIES = [
     intro: "An itchy {pet} is an uncomfortable {pet}, and it's hard to watch. Here's what we know, and where grooming fits in.",
     short: "Itch has many possible causes, and only your vet can tell you which one it is. What grooming can do is look after the skin: gentle products, a full rinse and a thorough dry. At every visit we look at the skin and tell you what we noticed.",
     vet: "the scratching keeps them up, you see open sores, bald patches or redness, or it's getting worse. We're happy to work with your vet's plan.",
-    posts: ["Itchy feet and orange-brown nail beds", "Seasonal allergies vs. food allergies", "Skin changes we watch for", "Hydration spray"],
+    posts: ["Itchy feet and orange-brown nail beds", "Seasonal allergies vs. food allergies", "Skin changes we watch for", "Hydration spray", "What we do if we find a lump, bump or sore"],
     also: ["pests", "coat"],
   },
   {
@@ -3200,7 +3720,7 @@ const WORRIES = [
     intro: "Mats can build up quietly, even on a {pet} who gets brushed at home.",
     short: "Mats start close to the skin, where they're hard to see, and they pull on the skin as they tighten. Coat length isn't the cause. Combing all the way to the skin between visits, and regular visits, stop them from forming.",
     vet: "the skin under a mat looks red, wet or sore.",
-    posts: ["Matting isn't a length problem", "Combing over shaving, all day", "Why your {pet}'s hair matters"],
+    posts: ["Matting isn't a length problem", "Combing over shaving, all day", "Why your {pet}'s hair matters", "Doodles and curly coats: why they mat so fast", "Burrs, sticks and grass seeds"],
     also: ["shedding", "haircut"],
   },
   {
@@ -3208,7 +3728,7 @@ const WORRIES = [
     intro: "Hair on the couch, the floor and your clothes? You're not alone.",
     short: "Shedding is how a healthy coat renews itself, so the goal isn't to stop it. Taking out the loose undercoat during the bath and dry means less of it lands in your home, and less of it turns into mats.",
     vet: "you see thin or bald patches, or the shedding suddenly changes a lot.",
-    posts: ["How do you stop shedding? You don't want to!", "Combing over shaving, all day", "Hydro-ozone therapy: why we love it"],
+    posts: ["How do you stop shedding? You don't want to!", "Combing over shaving, all day", "Hydro-ozone therapy: why we love it", "Hairballs and grooming"],
     also: ["mats", "haircut"],
   },
   {
@@ -3216,7 +3736,7 @@ const WORRIES = [
     intro: "Finding a flea or a tick is upsetting. Here's what helps.",
     short: "Fleas and ticks are a job for your vet's prevention plan. A bath washes some fleas off the coat, but most of a flea problem lives in the home, not on the pet. Ticks are around in Ontario even in winter.",
     vet: "for a prevention plan, and right away if you find a tick attached or your {pet} seems unwell.",
-    posts: ["Fleas: why a flea bath isn't enough", "Ticks don't take winter off"],
+    posts: ["How to remove a tick from your {pet}", "Fleas: why a flea bath isn't enough", "Ticks don't take winter off"],
     also: ["itchy"],
   },
   {
@@ -3224,7 +3744,7 @@ const WORRIES = [
     intro: "When the coat feels or smells off, the skin underneath is usually telling us something.",
     short: "Skin makes its own natural oil to protect itself. Bathing too often, bathing too little, or harsh products can all upset that balance. The right routine depends on your {pet}'s skin and coat, so we'll talk it through with you.",
     vet: "the smell comes from the ears, the mouth or one spot on the skin, or the skin looks flaky, red or sore.",
-    posts: ["Too many baths, or too few?", "Short-haired dogs need baths too", "Triple oil, a.k.a. \"Liquid gold\"", "Hydration spray"],
+    posts: ["Too many baths, or too few?", "Short-haired dogs need baths too", "Triple oil, a.k.a. \"Liquid gold\"", "Hydration spray", "Bathing your {pet} at home between visits", "Hairless cats aren't easier"],
     also: ["often", "itchy"],
   },
   {
@@ -3239,14 +3759,14 @@ const WORRIES = [
     key: "haircut", name: "Haircut or shave?", hint: "Hot weather, lion cuts, length",
     intro: "Thinking a shorter coat would be easier, or cooler? Here's what happens to the coat first.",
     short: "Most {pets} don't need a haircut to be comfortable. The coat protects the skin from sun, heat and cold, and shaving can change how it grows back. We'll always tell you honestly whether a cut will help.",
-    posts: ["[[Most dogs don't need haircuts|Cats don't need haircuts!|Most pets don't need haircuts]]", "What a haircut does to the top coat", "Why we don't recommend lion cuts", "Health first, cute second", "Hand stripping isn't just for show dogs"],
+    posts: ["[[Most dogs don't need haircuts|Cats don't need haircuts!|Most pets don't need haircuts]]", "What a haircut does to the top coat", "Why we don't recommend lion cuts", "Health first, cute second", "Hand stripping isn't just for show dogs", "How to help an overheating {pet}: know the signs", "Doodles and curly coats: why they mat so fast"],
     also: ["mats", "shedding"],
   },
   {
     key: "nervous", name: "Nervous or first groom", hint: "Worried how they'll do",
     intro: "It's normal to worry. We groom one-on-one and go at your {pet}'s pace.",
     short: "We take breaks when a pet needs them, and we stop if they're too stressed. You'll always hear how it went.",
-    posts: ["Worried about your {pet} at the groomer?", "Cats don't hate grooming!", "When a cat pants, we stop", "Our philosophy: do no harm, pets are family"],
+    posts: ["Worried about your {pet} at the groomer?", "Cats don't hate grooming!", "When a cat pants, we stop", "Our philosophy: do no harm, pets are family", "Can you sedate my {pet}?"],
     also: ["young", "older"],
   },
   {
@@ -3254,14 +3774,14 @@ const WORRIES = [
     intro: "Faces need gentle hands. Here's what we look after, and what goes to your vet.",
     short: "We keep hair away from the eyes and look at the ears at every visit, and we tell you if something looks different. Teeth, breath and anything that looks sore are for your vet.",
     vet: "eyes are red, squinting or weepy, ears smell or seem sore, or breath changes.",
-    posts: ["Hair in the eyes? Not on our watch", "Cosmetic teeth cleaning for {pets}: is it safe?", "\"But they seem fine\": how {pets} hide pain"],
+    posts: ["Your {pet}'s eyes: when to see the vet first", "Ears: what we check, and when to see the vet", "Hair in the eyes? Not on our watch", "Cosmetic teeth cleaning for {pets}: is it safe?", "\"But they seem fine\": how {pets} hide pain"],
     also: ["older"],
   },
   {
     key: "young", name: "New puppy or kitten", hint: "When to start, what to expect",
     intro: "Congratulations! Early visits help set up a lifetime of calm grooming.",
     short: "Short, gentle visits while they're young help them learn that grooming is calm and safe. Their coat also changes as they grow, so what they need changes too.",
-    posts: ["Puppy coat to adult coat: why we wait", "Worried about your {pet} at the groomer?", "Cats don't hate grooming!"],
+    posts: ["Puppy coat to adult coat: why we wait", "Worried about your {pet} at the groomer?", "Cats don't hate grooming!", "When to check with your vet before a groom"],
     also: ["nervous", "often"],
   },
   {
@@ -3269,7 +3789,7 @@ const WORRIES = [
     intro: "Older {pets} deserve extra patience, and they get it here.",
     short: "Older {pets} often hide discomfort. We go slower, give more breaks, and tell you what we notice so you can check it with your vet.",
     vet: "you notice new lumps, stiffness, or changes in how they eat, move or act.",
-    posts: ["\"But they seem fine\": how {pets} hide pain", "Long nails hurt", "Skin changes we watch for"],
+    posts: ["\"But they seem fine\": how {pets} hide pain", "Long nails hurt", "Skin changes we watch for", "What we do if we find a lump, bump or sore", "When to check with your vet before a groom"],
     also: ["nails", "nervous"],
   },
   {
@@ -3284,7 +3804,7 @@ const WORRIES = [
     key: "often", name: "How often to groom", hint: "Every 4, 5, 6 weeks or more?",
     intro: "There's no one answer, but there is a right answer for your {pet}.",
     short: "It depends on the coat, the skin and your routine at home. Regular visits are about keeping skin and coat healthy, not only a tidy look.",
-    posts: ["How often should my {pet} be groomed?", "\"If you're not cutting the hair, what am I paying for?\"", "Is professional grooming worth it for cats?", "Too many baths, or too few?"],
+    posts: ["How often should my {pet} be groomed?", "\"If you're not cutting the hair, what am I paying for?\"", "Is professional grooming worth it for cats?", "Too many baths, or too few?", "Hairless cats aren't easier", "Doodles and curly coats: why they mat so fast"],
     also: ["coat", "mats"],
   },
 ];
