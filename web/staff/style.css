@@ -1550,3 +1550,21 @@ body.accountant .page { bottom: 0; }
 .fp-cut { margin-top: 8px; }
 .fp-cut-photo img { display: block; width: 140px; height: 140px; object-fit: cover; border-radius: 10px; border: 1.5px solid var(--black, #000); margin: 4px 0; }
 .fp-cut p { margin: 4px 0 0; }
+
+/* Policies for this pet (Dec 21): Senior pets / Matted pets only when they apply */
+.pol-box { margin: 10px 0; }
+.pol-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 1px solid #e6e6e6; }
+.pol-text { display: flex; flex-direction: column; gap: 2px; flex: 1; font-size: 14px; }
+.pol-text span { color: var(--muted); line-height: 1.4; }
+.pol-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.pol-chip { flex: none; font-weight: 700; font-size: 12px; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+.pol-ok { background: #e6f4ea; color: #14532d; }
+.pol-wait { background: #fff4e0; color: #7a3e00; }
+.pol-none { background: #eee; color: #333; }
+.pol-row-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.pol-words .policy-item { background: #f7f7f7; border-radius: 12px; padding: 12px; line-height: 1.5; }
+.pol-words .policy-sum { margin: 0 0 6px; }
+.pol-name { display: flex; flex-direction: column; gap: 4px; margin: 12px 0 8px; font-weight: 600; }
+.pol-name input { font: inherit; padding: 10px; border: 2px solid var(--black); border-radius: 10px; }
+.pol-sign { display: flex; gap: 10px; align-items: flex-start; border: 2px solid var(--red); border-radius: 12px; padding: 12px; line-height: 1.45; }
+.pol-sign input { width: 22px; height: 22px; flex: none; accent-color: var(--red); }

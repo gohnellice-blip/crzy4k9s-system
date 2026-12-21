@@ -2273,7 +2273,6 @@ details.pricing-notice summary { cursor: pointer; font-weight: 700; }
 .policy-sum { margin: 0 0 0.2rem; }
 .policy-full summary { cursor: pointer; color: var(--red); font-weight: 700; font-size: 0.9rem; padding: 0.15rem 0; }
 .policy-full p { margin: 0.35rem 0 0.2rem; font-size: 0.92rem; color: #333; }
-.policies-read .policy-full summary { display: none; }
 .policy-group .policy-item { border-left: 0; padding-left: 0; margin-left: 0; background: none; }
 
 /* ---------- Home dashboard (Dec 6) ---------- */
@@ -2828,7 +2827,6 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
   content: ""; flex: none; width: 9px; height: 9px; border-right: 2.5px solid var(--red); border-bottom: 2.5px solid var(--red);
   transform: rotate(45deg); margin: 0 6px 4px 0; transition: transform .15s; }
 :is(.policy-full, .dash-more, .signin-help, .rewards-how, .ao-more, details.pricing-notice)[open] > summary::after { transform: rotate(-135deg); margin-bottom: -4px; }
-.policies-read .policy-full summary { display: none; }
 .as-print-msg { color: var(--red); font-weight: 600; margin: 0.4rem 0 0; }
 .as-print-msg:empty { display: none; }
 
@@ -3126,3 +3124,36 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .pickup-saved { display: block; width: 100%; margin: 4px 0; }
 .pickup-box label.check { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 .pickup-box label.check input { width: auto; margin: 0; }
+
+/* ---------- Simpler policies (Dec 21): three sections, one fee table, Senior/Matted only when they apply ---------- */
+.policy-intro { margin: 0 0 0.6rem; text-align: center; color: #333; line-height: 1.5; }
+.policy-apply-note { margin: 0 0 0.9rem; padding: 0.6rem 0.8rem; background: var(--grey); border-radius: 12px; font-size: 0.92rem; line-height: 1.45; text-align: center; color: #333; }
+.link-btn { background: none; border: 0; padding: 0.2rem 0; min-height: 0; font: inherit; color: var(--red-dark); text-decoration: underline; cursor: pointer; }
+.policy-group-title { display: flex; align-items: center; gap: 0.45rem; }
+.pg-ico { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--red); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.policy-lead { margin: 0 0 0.6rem; line-height: 1.45; }
+.fee-table { width: 100%; border-collapse: collapse; font-size: 0.94rem; line-height: 1.35; margin: 0 0 0.4rem; }
+.fee-table caption { text-align: left; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; color: #555; padding-bottom: 0.35rem; }
+.fee-table tr { border-top: 1px solid #e3e3e3; }
+.fee-table tr:last-child { border-bottom: 1px solid #e3e3e3; }
+.fee-table th { text-align: left; font-weight: 400; padding: 0.5rem 0.5rem 0.5rem 0; }
+.fee-table td { text-align: right; font-weight: 600; padding: 0.5rem 0; }
+.fee-note { margin: 0 0 0.4rem; font-size: 0.85rem; color: #444; }
+.policy-item-short .policy-sum { margin: 0; }
+.policy-group.applies { border-color: var(--red); }
+.policy-apply-slot:empty { display: none; }
+.policy-apply { border: 2px dashed #bbb; border-radius: 14px; padding: 0.8rem 0.9rem 0.4rem; margin: 0.9rem 0; text-align: left; }
+.policy-apply-title { margin: 0 0 0.35rem; font-size: 1rem; color: #333; }
+.policy-apply-text { margin: 0 0 0.4rem; font-size: 0.92rem; line-height: 1.45; color: #333; }
+.policy-apply .policy-item { border-left: 0; padding-left: 0; margin-left: 0; background: none; }
+/* One quick OK: Home card + pop-up */
+.petok-card { border-color: var(--red); box-shadow: 0 3px 0 var(--red); }
+.petok-card-title { margin: 0 0 0.3rem; font-family: "Fredoka", system-ui, sans-serif; font-weight: 600; font-size: 1.1rem; }
+.petok-card-text { margin: 0 0 0.7rem; line-height: 1.45; }
+.petok-pop { text-align: left; }
+.petok-pop h2 { text-align: left; }
+.petok-intro { margin: 0 0 0.7rem; line-height: 1.5; }
+.petok-policy .policy-item { background: var(--grey); border-radius: 12px; padding: 0.7rem 0.8rem; border-left: 0; margin: 0 0 0.8rem; }
+.petok-policy .policy-full summary { display: none; }
+.petok-pop .pill { width: 100%; margin: 0.6rem 0 0.2rem; }
+.petok-pop .hint, .petok-pop .skip { display: block; text-align: center; margin: 0.4rem auto 0; }

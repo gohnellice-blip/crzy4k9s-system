@@ -416,6 +416,17 @@
       <button type="button" class="back" data-back>Back</button>
     </section>
 
+    <!-- Cats 8 to 13 only (Dec 21): our senior pet policy starts at 11 for cats. Not sure counts as yes. -->
+    <section id="screen-cat11" class="screen" hidden>
+      <h2 tabindex="-1">IS YOUR CAT 11 OR OLDER?</h2>
+      <div class="button-stack">
+        <button type="button" class="pill choice" data-answer="cat11" data-value="YES" data-go="screen-wants">YES</button>
+        <button type="button" class="pill choice" data-answer="cat11" data-value="NO" data-go="screen-wants">NO</button>
+        <button type="button" class="pill choice" data-answer="cat11" data-value="NOT SURE" data-go="screen-wants">NOT SURE</button>
+      </div>
+      <button type="button" class="back" data-back>Back</button>
+    </section>
+
     <!-- 5 months and under: Free puppy/kitten program (wording from your website) -->
     <section id="screen-puppy" class="screen" hidden>
       <p class="eyebrow">COMPLIMENTARY VISIT UP TO 5 MONTHS OF AGE</p>
@@ -740,59 +751,88 @@
           <span>I agree to Crzy4k9s &amp; Cats 2 collecting and using this information to book and care for my pet.</span>
         </label>
 
-        <!-- POLICIES: grouped, each with a short summary and the full wording one tap away.
-             One "I agree" tick (the signature) covers all of them; the record still lists every policy and the version.
-             If you ever change this wording, also change POLICY_VERSION in app.js and policy_version in the database.
-             Wording approved 2026-11-29; Pricing + Cancellation 2026-12-05; Late arrival + grouping 2026-12-06; Picking up 2026-12-19; Pricing Reset line 2026-12-19 (v3.7); Emergency vet care, Matted pets, Senior pets 2026-12-21 (v3.8). -->
+        <!-- POLICIES (simpler layout, Ellice approved the plan and wording Dec 21): three short sections, the fees as one table,
+             each policy's full wording one tap away. One "I agree" tick (the signature) covers every [data-policy] item here;
+             the record lists each policy and the version. Senior pets and Matted pets are NOT here: they live in
+             #policy-apply-tpl below and are asked only when they apply to a pet (site_pet_policies).
+             If you ever change any policy's FULL WORDING, also change POLICY_VERSION in app.js and policy_version in the database.
+             The short lines, headings and fee table are a summary, not the signed wording.
+             Wording approved 2026-11-29; Pricing + Cancellation 2026-12-05; Late arrival + grouping 2026-12-06; Picking up 2026-12-19; Pricing Reset line 2026-12-19 (v3.7); Emergency vet care, Matted pets, Senior pets 2026-12-21 (v3.8); simpler layout 2026-12-21. -->
         <h3 class="policies-title">Our policies</h3>
         <div id="policy-groups" class="policy-groups">
+          <p class="policy-intro">Here's how we work together, in short. Tap any line for the full wording.</p>
+          <p class="policy-apply-note">Our senior pet and matting policies only come up if they apply to your pet. <button type="button" class="link-btn policy-apply-jump">Read them anytime</button></p>
           <div class="policy-group">
-            <h4 class="policy-group-title">📅 Booking, pricing &amp; fees</h4>
+            <h4 class="policy-group-title"><svg aria-hidden="true" viewBox="0 0 24 24" class="pg-ico"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Your visit</h4>
             <div class="policy-item" data-policy="Pricing">
               <p class="policy-sum"><b>Pricing.</b> Prices are estimates for the care your pet's coat needs. Staying on schedule keeps them at their lowest, and we always check with you before a price changes.</p>
-              <details class="policy-full"><summary>POLICY DETAILS</summary><p>Our prices are estimates, set by the care, skill and products your pet's skin and coat need. Keeping to your pet's schedule keeps their coat healthier and their price at its lowest. When a visit is more than a week past its planned date, Catch-up pricing applies, and from about 10 weeks after the last groom, Reset pricing, because a grown-out coat needs more care to bring back to healthy. You'll always see your estimate in dollars before you book, and if your price ever needs to change, we'll check with you first.</p></details>
-            </div>
-            <div class="policy-item" data-policy="Cancellation">
-              <p class="policy-sum"><b>Cancellations.</b> Free with 48 hours' notice or more. Less than 48 hours: 50% of the visit. Less than 24 hours: 100%. Missed appointments: 100%, paid before booking again. Fees are plus HST.</p>
-              <details class="policy-full"><summary>POLICY DETAILS</summary><p>We save your time just for your pet, and last-minute openings are hard to fill. Moving or cancelling with 48 hours' notice or more is always free. With less than 48 hours' notice, a fee of 50% of the visit applies, and with less than 24 hours, 100%. Missed appointments are 100%. Like all our services, fees are plus HST. Your notice counts from the moment you tell us, by your page, a text or a call, not from when we reply. Late-cancellation fees are added to your next visit. A missed-appointment fee is paid before booking again, by e-Transfer or in person. Fees are never charged to your card.</p></details>
-            </div>
-            <div class="policy-item" data-policy="Late arrival">
-              <p class="policy-sum"><b>Running late.</b> Text or call us before your appointment time and there's no fee for up to 20 minutes late. If you don't let us know, more than 10 minutes late is $20 + HST. More than 20 minutes late, even if you let us know: $20 + HST if we can still fit you in, or 50% of the visit (plus HST) if we can't.</p>
-              <details class="policy-full"><summary>POLICY DETAILS</summary><p>Running late? Just let us know before your appointment time, by text or call. Arrivals more than 10 minutes late without letting us know have a $20 late fee (plus HST). Arrivals more than 20 minutes late have a $20 late fee (plus HST) if we can still fit your pet in that day, even if you let us know. If we can't, it's treated as a late cancellation, with a fee of 50% of the visit (plus HST). Fees are added to your next visit and are never charged to your card.</p></details>
+              <details class="policy-full"><summary>FULL WORDING</summary><p>Our prices are estimates, set by the care, skill and products your pet's skin and coat need. Keeping to your pet's schedule keeps their coat healthier and their price at its lowest. When a visit is more than a week past its planned date, Catch-up pricing applies, and from about 10 weeks after the last groom, Reset pricing, because a grown-out coat needs more care to bring back to healthy. You'll always see your estimate in dollars before you book, and if your price ever needs to change, we'll check with you first.</p></details>
             </div>
             <div class="policy-item" data-policy="Picking up">
-              <p class="policy-sum"><b>Picking up.</b> We'll text you as soon as your pet is ready. Please pick up within the hour. After that, a late pickup fee of $20 + HST applies for each half hour or part of one.</p>
-              <details class="policy-full"><summary>POLICY DETAILS</summary><p>We work one-on-one, so the time after your pet's groom is set aside for the next pet in our care. We'll text you as soon as your pet is ready, and again shortly before pickup time, so please plan to pick up within an hour of that first text. After that, a late pickup fee of $20 + HST applies for each half hour or part of one, added to that day's bill.</p><p>Our door stays locked, even during open hours. This keeps the pets in our care and our team safe, and lets every pet have our full, uninterrupted attention. Please ring the bell when you arrive for your appointment or pickup. If we're not expecting you, we may not be able to come to the door right away: we won't leave a pet in the tub to answer it.</p></details>
+              <p class="policy-sum"><b>Pick-up.</b> We'll text you as soon as your pet is ready. Please come within the hour, and ring the bell: our door stays locked to keep every pet safe.</p>
+              <details class="policy-full"><summary>FULL WORDING</summary><p>We work one-on-one, so the time after your pet's groom is set aside for the next pet in our care. We'll text you as soon as your pet is ready, and again shortly before pickup time, so please plan to pick up within an hour of that first text. After that, a late pickup fee of $20 + HST applies for each half hour or part of one, added to that day's bill.</p><p>Our door stays locked, even during open hours. This keeps the pets in our care and our team safe, and lets every pet have our full, uninterrupted attention. Please ring the bell when you arrive for your appointment or pickup. If we're not expecting you, we may not be able to come to the door right away: we won't leave a pet in the tub to answer it.</p></details>
+            </div>
+            <div class="policy-item" data-policy="Disclosure of concerns">
+              <p class="policy-sum"><b>Tell us what's new.</b> Let us know about any health, behaviour or comfort changes before each visit.</p>
+              <details class="policy-full"><summary>FULL WORDING</summary><p>I agree to disclose any concerns about my pet's health, behaviour or comfort to Crzy4k9s &amp; Cats 2 prior to service, and following service if necessary, so that appropriate care can be provided.</p></details>
             </div>
           </div>
           <div class="policy-group">
-            <h4 class="policy-group-title">🐾 Your pet's care &amp; safety</h4>
-            <div class="policy-item" data-policy="Grooming and handling">
-              <p class="policy-sum"><b>Grooming and handling.</b> Grooming involves handling and sharp tools. Even with careful handling, minor nicks, irritation or stress can happen, and grooming can reveal existing conditions.</p>
-              <details class="policy-full"><summary>POLICY DETAILS</summary><p>I understand grooming involves handling and sharp tools. Even with careful, behaviour-based and pet-led handling techniques, pets can move suddenly, and minor nicks, irritation or stress may happen. Grooming can also reveal or aggravate pre-existing conditions such as skin issues, joint pain or age-related concerns. I release Crzy4k9s &amp; Cats 2 from liability for these, except in cases of negligence.</p></details>
+            <h4 class="policy-group-title"><svg aria-hidden="true" viewBox="0 0 24 24" class="pg-ico"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>If plans change</h4>
+            <p class="policy-lead">We save your time just for your pet. Moving or cancelling with <b>48 hours' notice or more is always free.</b></p>
+            <table class="fee-table">
+              <caption>FEES, IF THEY APPLY</caption>
+              <tbody>
+                <tr><th scope="row">Under 48 hours' notice</th><td>50% of the visit</td></tr>
+                <tr><th scope="row">Under 24 hours, or a missed visit</th><td>100% of the visit</td></tr>
+                <tr><th scope="row">Over 10 minutes late, without a heads-up</th><td>$20</td></tr>
+                <tr><th scope="row">Over 20 minutes late</th><td>$20, or 50% if we can't fit you in</td></tr>
+                <tr><th scope="row">Pick-up over an hour after your "ready" text</th><td>$20 per half hour</td></tr>
+              </tbody>
+            </table>
+            <p class="fee-note">Fees are plus HST and never charged to your card.</p>
+            <div class="policy-item policy-item-short" data-policy="Cancellation">
+              <p class="policy-sum"><b>Cancellations</b></p>
+              <details class="policy-full"><summary>FULL WORDING</summary><p>We save your time just for your pet, and last-minute openings are hard to fill. Moving or cancelling with 48 hours' notice or more is always free. With less than 48 hours' notice, a fee of 50% of the visit applies, and with less than 24 hours, 100%. Missed appointments are 100%. Like all our services, fees are plus HST. Your notice counts from the moment you tell us, by your page, a text or a call, not from when we reply. Late-cancellation fees are added to your next visit. A missed-appointment fee is paid before booking again, by e-Transfer or in person. Fees are never charged to your card.</p></details>
             </div>
-            <div class="policy-item" data-policy="Disclosure of concerns">
-              <p class="policy-sum"><b>Telling us about concerns.</b> Tell us about any health, behaviour or comfort concerns before each visit (and after, if needed).</p>
-              <details class="policy-full"><summary>POLICY DETAILS</summary><p>I agree to disclose any concerns about my pet's health, behaviour or comfort to Crzy4k9s &amp; Cats 2 prior to service, and following service if necessary, so that appropriate care can be provided.</p></details>
+            <div class="policy-item policy-item-short" data-policy="Late arrival">
+              <p class="policy-sum"><b>Running late</b></p>
+              <details class="policy-full"><summary>FULL WORDING</summary><p>Running late? Just let us know before your appointment time, by text or call. Arrivals more than 10 minutes late without letting us know have a $20 late fee (plus HST). Arrivals more than 20 minutes late have a $20 late fee (plus HST) if we can still fit your pet in that day, even if you let us know. If we can't, it's treated as a late cancellation, with a fee of 50% of the visit (plus HST). Fees are added to your next visit and are never charged to your card.</p></details>
+            </div>
+          </div>
+          <div class="policy-group">
+            <h4 class="policy-group-title"><svg aria-hidden="true" viewBox="0 0 24 24" class="pg-ico"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"/></svg>Your pet's care</h4>
+            <div class="policy-item" data-policy="Grooming and handling">
+              <p class="policy-sum"><b>Grooming and handling.</b> We handle every pet with care. Grooming involves sharp tools, and pets can move suddenly, so minor nicks, irritation or stress can happen, and a groom can bring existing conditions to light.</p>
+              <details class="policy-full"><summary>FULL WORDING</summary><p>I understand grooming involves handling and sharp tools. Even with careful, behaviour-based and pet-led handling techniques, pets can move suddenly, and minor nicks, irritation or stress may happen. Grooming can also reveal or aggravate pre-existing conditions such as skin issues, joint pain or age-related concerns. I release Crzy4k9s &amp; Cats 2 from liability for these, except in cases of negligence.</p></details>
             </div>
             <div class="policy-item" data-policy="Emergency veterinary care">
               <p class="policy-sum"><b>Emergency vet care.</b> If your pet ever needs urgent vet care, we take them to a vet right away and reach you as soon as we can. Vet costs are yours, except in cases of obvious negligence on our part.</p>
-              <details class="policy-full"><summary>POLICY DETAILS</summary><p>Your pet's safety and well-being are our top priority. If your pet ever needs urgent veterinary care while in our care, you give us permission to take them to a vet right away, and we'll reach you as soon as we can. Vet costs are yours, except in cases of obvious negligence on our part.</p></details>
-            </div>
-            <div class="policy-item" data-policy="Matted pets">
-              <p class="policy-sum"><b>Matted pets.</b> Mats are usually removed with a short clip close to the skin. Although we take every care, removing heavy matting can occasionally leave minor irritation, bruising or stress, and can reveal skin trouble underneath.</p>
-              <details class="policy-full"><summary>POLICY DETAILS</summary><p>When a coat is matted, the mats sit tight against the skin, so the safest way to remove them is usually a short clip close to the skin. We never pull out mats in a way that hurts. Removing heavy matting can be hard on a pet. Although we take every care, it can occasionally leave a small nick or scrape, clipper irritation, bruising or a hematoma (a small pocket of blood under the skin, often on an ear), or a pet who feels worn out or stressed. Mats can also hide skin trouble, like redness, sores or bruising, that only shows once they're off. If we find anything, we'll show you, and we may suggest a check with your vet. A close-clipped coat may grow back a little differently, and sometimes not fully. You'll see your estimate before we start, and we'll check with you before the price changes.</p></details>
-            </div>
-            <div class="policy-item" data-policy="Senior pets">
-              <p class="policy-sum"><b>Senior pets</b> (dogs 8 and up, cats 11 and up). Occasionally, a groom can bring to light or aggravate a health change. If we notice anything, we'll let you know right away.</p>
-              <details class="policy-full"><summary>POLICY DETAILS</summary><p>We take extra care to keep every senior pet's visit comfortable, gentle and safe. Occasionally, a groom can bring to light a health change nobody had noticed, or aggravate one that's already there. If we notice anything, we'll let you know right away.</p></details>
+              <details class="policy-full"><summary>FULL WORDING</summary><p>Your pet's safety and well-being are our top priority. If your pet ever needs urgent veterinary care while in our care, you give us permission to take them to a vet right away, and we'll reach you as soon as we can. Vet costs are yours, except in cases of obvious negligence on our part.</p></details>
             </div>
             <div class="policy-item" data-policy="Veterinary contact">
               <p class="policy-sum"><b>Contacting your vet.</b> We may contact your vet about your pet's vaccinations and wellness.</p>
-              <details class="policy-full"><summary>POLICY DETAILS</summary><p>I give Crzy4k9s &amp; Cats 2 permission to contact my pet's veterinary clinic about my pet's vaccinations and wellness.</p></details>
+              <details class="policy-full"><summary>FULL WORDING</summary><p>I give Crzy4k9s &amp; Cats 2 permission to contact my pet's veterinary clinic about my pet's vaccinations and wellness.</p></details>
             </div>
           </div>
         </div>
+        <!-- Only if it applies (Dec 21): the one home of the Senior pets and Matted pets wording. app.js clones it under each
+             "I agree", onto the Policies page, and into the "One quick OK" pop-up. When a new client's pet needs one,
+             app.js moves that policy up into the signed list (data-policy) so their one signature covers it. -->
+        <template id="policy-apply-tpl">
+          <section class="policy-apply">
+            <h4 class="policy-apply-title">Only if it applies to your pet</h4>
+            <p class="policy-apply-text">Nothing to tick here today. If your pet is a senior, or arrives with a matted coat, we'll ask for one quick OK at that time.</p>
+            <div class="policy-item" data-policy-apply="Senior pets">
+              <p class="policy-sum"><b>Senior pets</b> (dogs 8 and up, cats 11 and up). Occasionally, a groom can bring to light or aggravate a health change. If we notice anything, we'll let you know right away.</p>
+              <details class="policy-full"><summary>FULL WORDING</summary><p>We take extra care to keep every senior pet's visit comfortable, gentle and safe. Occasionally, a groom can bring to light a health change nobody had noticed, or aggravate one that's already there. If we notice anything, we'll let you know right away.</p></details>
+            </div>
+            <div class="policy-item" data-policy-apply="Matted pets">
+              <p class="policy-sum"><b>Matted pets.</b> Mats are usually removed with a short clip close to the skin. Although we take every care, removing heavy matting can occasionally leave minor irritation, bruising or stress, and can reveal skin trouble underneath.</p>
+              <details class="policy-full"><summary>FULL WORDING</summary><p>When a coat is matted, the mats sit tight against the skin, so the safest way to remove them is usually a short clip close to the skin. We never pull out mats in a way that hurts. Removing heavy matting can be hard on a pet. Although we take every care, it can occasionally leave a small nick or scrape, clipper irritation, bruising or a hematoma (a small pocket of blood under the skin, often on an ear), or a pet who feels worn out or stressed. Mats can also hide skin trouble, like redness, sores or bruising, that only shows once they're off. If we find anything, we'll show you, and we may suggest a check with your vet. A close-clipped coat may grow back a little differently, and sometimes not fully. You'll see your estimate before we start, and we'll check with you before the price changes.</p></details>
+            </div>
+          </section>
+        </template>
         <label for="emergency-notes">Emergency notes (optional)</label>
         <textarea id="emergency-notes" name="emergencyNotes" rows="3"></textarea>
         <p class="hint">Preferred emergency veterinary hospital, or anything a veterinarian should know about your pet.</p>
@@ -818,6 +858,7 @@
         <p id="intake-sending" class="status" hidden>Sending…</p>
         <p id="intake-success" class="status" hidden>Thank you! We'll call or text you as soon as we can!</p>
         <p id="intake-error" class="status" hidden>Sorry, that didn't send. Please try again, or call us at (905) 960-2142.</p>
+        <div id="apply-new" class="policy-apply-slot"></div>
       </form>
 
       <!-- After SEND REQUEST works: the form closes and this shows instead. -->
@@ -1036,7 +1077,7 @@
       </div>
       <div id="checkin-policies" hidden>
         <h2 tabindex="-1">Our policies</h2>
-        <p class="text-block">Before your next visit, please take a moment to look over our current policies, so we're all on the same page. Here's the short version of each; tap POLICY DETAILS under any one for the full wording.</p>
+        <p class="text-block">Before your next visit, please take a moment to look over our current policies, so we're all on the same page.</p>
         <form id="agree-form" class="form">
           <label class="tick">
             <input id="agree-privacy" type="checkbox" required>
@@ -1054,6 +1095,7 @@
           </label>
           <button type="submit" class="pill">I AGREE</button>
           <p id="agree-error" class="status" hidden></p>
+          <div id="apply-agree" class="policy-apply-slot"></div>
         </form>
       </div>
       <!-- Rabies not up to date for every pet: onboarding stops here and offers a call -->
@@ -1135,6 +1177,9 @@
       <div id="ret-found" class="dash" hidden>
         <!-- Home is a dashboard: short cards, details one tap away (Ellice, Dec 6). Filled in by app.js. -->
         <div class="dash-head"><h2 id="dash-hello" class="dash-hello" tabindex="-1">Welcome back!</h2><span id="dash-vip-chip" class="dash-vip-chip" hidden>VIP</span></div>
+
+        <!-- One quick OK (Dec 21): Senior pets / Matted pets for one pet, only when it applies or staff asked. Filled by drawPetOks. -->
+        <div id="dash-petok" hidden></div>
 
         <!-- Next year's visits (Dec 20): the published year to look over and confirm. Hidden unless there is one. -->
         <div id="year-box" class="dash-card year-box" hidden></div>
@@ -1724,6 +1769,20 @@
   <script src="app.js" defer></script>
   <script src="install.js" defer></script>
   <!-- "How we work, and why" pop-up: the same wording as the page, opened from booking, cancel and policy screens so nobody loses their place. -->
+  <!-- One quick OK for one pet (Dec 21): Senior pets or Matted pets. The policy wording comes from #policy-apply-tpl. -->
+  <dialog id="petok-pop" class="how-pop petok-pop" aria-labelledby="petok-title">
+    <h2 id="petok-title"></h2>
+    <p id="petok-intro" class="petok-intro"></p>
+    <div id="petok-policy" class="petok-policy"></div>
+    <label class="tick policy signature">
+      <input id="petok-sign" type="checkbox">
+      <span id="petok-sign-text"></span>
+    </label>
+    <button type="button" id="petok-go" class="pill"></button>
+    <p id="petok-error" class="status" hidden></p>
+    <p class="hint">Questions? Call or text us at (905) 960-2142.</p>
+    <button type="button" id="petok-later" class="skip">NOT NOW</button>
+  </dialog>
   <dialog id="how-pop" class="how-pop" aria-labelledby="how-pop-title">
     <h2 id="how-pop-title">How we work, and why</h2>
     <div id="how-pop-body" class="how-body"></div>
