@@ -705,6 +705,7 @@ const THERAPY_ABOUT = {
   "Skin Therapy Bath": "A treatment bath for dry, itchy or irritated skin, in place of the regular bath: professional therapy products chosen for your dog's skin and left on to work, finished with triple oil, mineral mist and a soothing gel where the skin needs them.",
   "Skin Therapy Bath + Hydro Ozone": "Everything in the skin therapy bath, plus a warm hydro ozone soak (like a jacuzzi) for skin and stiff, sore joints.",
   "Hydro Ozone Soak": "A warm hydro ozone soak after the regular bath, for healthy skin and coats.",
+  "Skin Therapy Visit (no haircut)": "For weeks when your dog comes in for skin therapy only, between their regular grooms: skin check, the skin therapy bath with a hydro ozone soak, mineral mist and gel where needed, dry, gentle comb and ears. No haircut.",
 }
 const SERVICE_ABOUT = {
   "Brushing / Combing": "Brushing and combing to lift loose undercoat and keep tangles from forming. No bath, no haircut.",
@@ -856,7 +857,7 @@ async function showServices() {
     serviceSection("Nails", null, nails),
     serviceSection("Single services", "Booked on their own. Sign in to book online, or text us.", singles),
     serviceSection("Add-ons", "Added to a visit. Just ask us.", addOns),
-    serviceSection("Skin therapy and hydro ozone", "Added to a groom, for dogs on a regular grooming schedule with us. Priced by weight. Ask us, and we'll add it to your dog's visit.", therapyRows,
+    serviceSection("Skin therapy and hydro ozone", "For dogs on a regular grooming schedule with us. Priced by weight. Ask us, and we'll add it to your dog's visit.", therapyRows,
       [[0, "Hydro ozone and skin therapy: helping skin restore itself", "How skin therapy and hydro ozone work"]]),
     serviceSection("Puppies & Kittens 2", "A gentle, happy introduction to grooming.", young,
       [[0, "Puppies & Kittens 2: why we start early", "Why we start early, and how to prepare"]]),
