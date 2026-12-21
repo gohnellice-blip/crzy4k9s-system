@@ -28,7 +28,7 @@ create temp table hsvc as select id from public.services where name = 'Nail Trim
 create temp table hres (k text, r jsonb);
 grant select, insert on hsvc, hres to anon;
 set role anon;
-select public.site_checkin('{"code":"HOUSE12345","kind":"agree","policies":["Pricing","Cancellation","Late arrival","Grooming and handling","Disclosure of concerns","Emergency veterinary care","Veterinary contact"],"signedAs":"House","privacy":true}');
+select public.site_checkin('{"code":"HOUSE12345","kind":"agree","policies":["Pricing","Cancellation","Late arrival","Grooming and handling","Disclosure of concerns","Emergency veterinary care","Matted pets","Senior pets","Veterinary contact"],"signedAs":"House","privacy":true}');
 create or replace function pg_temp.dogs() returns jsonb language sql as $$
   select jsonb_build_array(jsonb_build_object('pet', '20000000-0000-0000-0000-000000001a01', 'service', (select id from hsvc)),
                            jsonb_build_object('pet', '20000000-0000-0000-0000-000000001a02', 'service', (select id from hsvc))) $$;
