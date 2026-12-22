@@ -6352,9 +6352,29 @@ async function drawTextSwitch() {
       if (!await ask('Go live? Every client with text reminders on will start getting reminders and updates.')) return;
       const { error } = await db.rpc('staff_texting_go_live');
       if (error) tell(error.message);
+      else await sendHeadsUp();
       drawTextSwitch();
     } }, 'Go live')));
+  // The one-time heads-up text (Dec 21): shown until everyone who should get it has it.
+  if (on && isLead()) {
+    const { data: hu } = await db.rpc('staff_heads_up', { p_send: false });
+    if (hu?.count) rows.push(el('div', { class: 'texts-switch-row test' },
+      el('span', {}, el('b', { class: 'texts-chip' }, 'HEADS-UP'), hu.test_only
+        ? ' Try the heads-up text on the test phone (' + hu.count + ' number' + (hu.count === 1 ? '' : 's') + ').'
+        : ' ' + hu.count + ' client' + (hu.count === 1 ? ' hasn\'t' : 's haven\'t') + ' had the heads-up text yet.'),
+      el('button', { class: 'secondary', onclick: async () => { await sendHeadsUp(); drawTextSwitch(); } }, 'Send heads-up text')));
+  }
   $('texts-switch').replaceChildren(...rows);
+}
+// Asks first, then queues the heads-up text once per number (test numbers only while in test mode).
+async function sendHeadsUp() {
+  const { data: hu, error } = await db.rpc('staff_heads_up', { p_send: false });
+  if (error) return tell(error.message);
+  if (!hu?.count) return;
+  const who = hu.test_only ? 'the test phone' : hu.count + ' client' + (hu.count === 1 ? '' : 's');
+  if (!await ask('Send the heads-up text to ' + who + ' now? Each number gets it once.')) return;
+  const { error: e2 } = await db.rpc('staff_heads_up', { p_send: true });
+  if (e2) tell(e2.message);
 }
 // Texts and Learn are full screens, but the tabs stay at the bottom so you can jump straight to Day, Month, Clients or More.
 function tabsOver(which) {
