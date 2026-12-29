@@ -2898,7 +2898,7 @@ function pickBookTime(day, t, button) {
       : Number(day.estimate) === 0 ? bookEl("p", null, "This visit is free.")
       : bookEl("p", null, "Estimate: starting at " + dollars(day.estimate) + " plus HST" + (day.timing ? " (" + day.timing + " pricing, as it's been a while since the last visit)" : "") + ". Estimates are subject to change based on condition."),
     // 107: monthly services off a year plan show what the program price would be (never blocks booking).
-    !book.vip && day.estimate != null && day.priceRule === "regular" && day.programPrice != null && Number(day.programPrice) < Number(day.estimate)
+    !book.vip && !(book.move && book.move.loaded && book.move.loaded.keepsPrice) && day.estimate != null && day.priceRule === "regular" && day.programPrice != null && Number(day.programPrice) < Number(day.estimate)
       ? bookEl("p", "hint", "On a routine annual schedule, this visit starts at " + dollars(day.programPrice) + " plus HST. Routine schedules are the best way to keep costs low and predictable.")
       : null,
     notes, timingLabel, ackLabel, feeBox, earlier, go, msg].filter(Boolean));   // empty parts left out (a null would show as text)
