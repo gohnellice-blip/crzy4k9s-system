@@ -6420,9 +6420,38 @@ async function openTexts(client = null) {
     el('span', { class: 'text-when' }, whenFmt.format(new Date(r.last_at))));
   const unreadRows = rows.filter((r) => r.unread), readRows = rows.filter((r) => !r.unread);
   const head = (t, n) => el('h3', { class: 'notif-group' }, t, n ? el('small', {}, String(n)) : null);
+  const { data: missed } = await db.rpc('staff_helper_missed');
   $('texts-list').replaceChildren(
+    ...(missed?.length ? [el('div', { class: 'notif-box' }, el('button', { class: 'text-row', onclick: () => openMissed(missed) },
+      el('span', { class: 'text-mid' }, el('strong', {}, 'Pawdrey didn\'t get ' + (missed.length === 1 ? '1 text' : missed.length + ' texts')),
+        el('span', { class: 'text-row-body' }, 'Tap to see them and add an answer'))))] : []),
     ...(unreadRows.length ? [head('Unread', unreadRows.length), el('div', { class: 'notif-box' }, ...unreadRows.map(textRow))] : []),
     ...(readRows.length ? [head(unreadRows.length ? 'Earlier' : 'All texts'), el('div', { class: 'notif-box' }, ...readRows.map(textRow))] : []));
+}
+// Texts the helper couldn't answer (Dec 29). A saved answer is a suggestion: nothing is sent, and it isn't used until it's added.
+function openMissed(rows) {
+  let close;
+  const card = (r) => {
+    const box = el('textarea', { rows: 2, maxlength: 600, placeholder: 'What should Pawdrey say next time?', 'aria-label': 'What should Pawdrey say next time?' });
+    const msg = el('p', { class: 'error' });
+    const done = async (answer) => {
+      msg.textContent = '';
+      const { error } = await db.rpc('staff_helper_missed_done', { p_id: r.id, p_answer: answer });
+      if (error) { msg.textContent = error.message; return; }
+      item.remove();
+      if (!list.children.length) { close(); openTexts(); }
+    };
+    const item = el('div', { class: 'd-box missed-item' },
+      el('p', { class: 'line' }, el('strong', {}, r.name), ' · ' + whenFmt.format(new Date(r.at))),
+      el('p', { class: 'line' }, '"' + r.body + '"'), box,
+      el('div', { class: 'missed-btns' },
+        el('button', { class: 'primary', onclick: () => { if (!box.value.trim()) { msg.textContent = 'Type what Pawdrey should say first.'; return; } done(box.value); } }, 'Save answer'),
+        el('button', { class: 'link', onclick: () => done(null) }, 'Skip'),
+        el('button', { class: 'link', onclick: () => { close(); openTextThread({ client_id: r.client_id, phone: r.phone, name: r.name }); } }, 'Open conversation')), msg);
+    return item;
+  };
+  const list = el('div', {}, ...rows.map(card));
+  close = sheet('Pawdrey didn\'t get these', el('p', { class: 'muted' }, 'Saving an answer texts nobody. It\'s kept so Pawdrey can be taught to use it. To reply to the client, open the conversation.'), list);
 }
 async function openTextThread(t) {
   textThread = t;

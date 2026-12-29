@@ -72,6 +72,6 @@ insert into r values ('none', pg_temp.say(3, 'can we move it to friday'));
 select pg_temp.check('MT10: nothing booked: says so', (select v like 'helper_no_appt: %' from r where k = 'none'));
 insert into r values ('service', pg_temp.say(1, 'can we switch to a full groom')), ('hurt', pg_temp.say(1, 'she got hurt, move her to next week')), ('phone', pg_temp.say(1, 'I need to change my phone number'));
 select pg_temp.check('MT11: a different service or a health worry goes to a person; a phone number is not a move',
-  (select v like 'helper_handoff: %' from r where k = 'service') and (select v like 'helper_health: %' from r where k = 'hurt') and (select v not like '%move_%' from r where k = 'phone')
+  (select v like 'helper_handoff: %' from r where k = 'service') and (select v like 'helper_health: %' from r where k = 'hurt') and (select v not like 'helper\_move%' from r where k = 'phone')
   and pg_temp.at(1) = (select at from o1));
 rollback;
