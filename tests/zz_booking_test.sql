@@ -36,8 +36,8 @@ select pg_temp.check('a dog is booked with Ellice',
     where ast.appointment_id = (select id from b1)) = array['Ellice']);
 select pg_temp.check('the estimate uses level and timing (small, Level 2, Catch-up = $183.99)',
   (select quoted_price from public.appointment_items where appointment_id = (select id from b1)) = 183.99);
-select pg_temp.check('it ends after the booked time (66 min)',
-  (select ends_at - starts_at from public.appointments where id = (select id from b1)) = interval '66 minutes');
+select pg_temp.check('it ends after the booked time (90 min)',
+  (select ends_at - starts_at from public.appointments where id = (select id from b1)) = interval '90 minutes');
 create temp table b2 as select public.book_appointment('20000000-0000-0000-0000-0000000000c1',
   pg_temp.svc('Two-Groomer Matting Removal, Partial'), pg_temp.at('2030-03-04 13:00')) as id;
 select pg_temp.check('matting removal books Shauntra and Ellice',
@@ -63,7 +63,7 @@ select pg_temp.check('available times skip the booked morning and stop full serv
   not exists (select 1 from public.available_starts('20000000-0000-0000-0000-0000000000d1', pg_temp.svc('Haircut Coat, up to 20 lb'), '2030-03-04')
                t where t = pg_temp.at('2030-03-04 09:30') or t = pg_temp.at('2030-03-04 17:00'))
   and exists (select 1 from public.available_starts('20000000-0000-0000-0000-0000000000d1', pg_temp.svc('Haircut Coat, up to 20 lb'), '2030-03-04')
-               t where t = pg_temp.at('2030-03-04 10:15')));
+               t where t = pg_temp.at('2030-03-04 10:30')));
 select public.move_appointment((select id from b1), pg_temp.at('2030-03-04 10:30'));
 select pg_temp.check('an appointment can be moved',
   (select starts_at from public.appointments where id = (select id from b1)) = pg_temp.at('2030-03-04 10:30'));

@@ -48,8 +48,11 @@ select pg_temp.check('estimate pending: online times show no estimate',
      from jsonb_array_elements((public.site_available('PIAPIAPIA2', '20000000-0000-0000-0000-00000000eb01',
             (select id from public.services where name = 'Haircut Coat, up to 20 lb'), null, 7)) -> 'days') d));
 
+-- A recent regular again, so any open time will do (over 12 weeks gets only the last spot of the day).
+update public.appointments set starts_at = now() - interval '20 days', ends_at = now() - interval '20 days' + interval '1 hour'
+ where id = '30000000-0000-0000-0000-00000000eb01';
 create temp table hold_book as
-select t as starts, (select id from public.services where name = 'Haircut Coat, up to 20 lb') as svc from generate_series(1, 14) n
+select t as starts, (select id from public.services where name = 'Haircut Coat, up to 20 lb') as svc from generate_series(30, 55) n  -- past the other tests' visits, which depend on the time of day
   cross join lateral private.client_starts('20000000-0000-0000-0000-00000000eb01',
     (select id from public.services where name = 'Haircut Coat, up to 20 lb'), (now() at time zone 'America/Toronto')::date + n) t
  limit 1;
@@ -81,3 +84,9 @@ select pg_temp.check('online booking reports the pet''s kept price, not the menu
      from (select public.site_available('PIAPIAPIA2', '20000000-0000-0000-0000-00000000eb01',
             (select svc from hold_book), null, 1) r) x));
 reset role;
+
+-- Take the test visit off the calendar, so later tests still find quiet days.
+reset role;
+set session_replication_role = replica;
+update public.appointments set status = 'cancelled' where client_id = '10000000-0000-0000-0000-00000000eb01' and status in ('booked', 'requested');
+set session_replication_role = origin;

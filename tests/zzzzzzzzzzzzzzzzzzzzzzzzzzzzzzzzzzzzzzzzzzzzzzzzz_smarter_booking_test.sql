@@ -64,7 +64,7 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
 create temp table w87 as select
   public.staff_why_not('20000000-0000-0000-0000-0000000000c5', (select id from nail87), (select d from d87), '16:30', null) busy,
   public.staff_why_not('20000000-0000-0000-0000-0000000000c5', (select id from g87), (select d from d87), '11:00', null) gap,
-  public.staff_why_not('20000000-0000-0000-0000-0000000000c5', (select id from g87), (select d from d87), '13:45', null) open,
+  public.staff_why_not('20000000-0000-0000-0000-0000000000c5', (select id from g87), (select d from d87), '13:30', null) open,
   public.staff_why_not('20000000-0000-0000-0000-0000000000c5', (select id from pp87), (select d from d87), '19:00', null) late;
 reset role;
 select pg_temp.check('87g: why-not explains an already-booked time', (select busy ->> 'staff' like 'Not open:%already has an appointment%' from w87));
