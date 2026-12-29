@@ -40,6 +40,8 @@ insert into public.appointment_staff (appointment_id, staff_id) values
 set session_replication_role = origin;
 
 select pg_temp.check('while texting is off, no reminders are queued', private.queue_reminders() = 0);
+select pg_temp.check('our reminders start switched off (DaySmart sends them for now)', (select value ->> 'reminders' from public.app_settings where key = 'texting') = 'false');
+update public.app_settings set value = value || '{"reminders": true}' where key = 'texting';
 update public.app_settings set value = value || '{"enabled": true, "test_only": false, "quiet_start": "00:00", "quiet_end": "23:59"}' where key = 'texting';
 select private.queue_reminders();
 select pg_temp.check('3-day reminder queued for the visit 72 hours out, naming the pet, groomer and 48-hour cutoff',

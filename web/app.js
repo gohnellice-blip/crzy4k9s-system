@@ -7481,7 +7481,7 @@ async function drawTextsCard(card) {
       card.replaceChildren(h, status, box);
     }));
   } else {
-    if (t.stopped) card.append(bookEl("p", "hint", "You replied STOP to one of our texts. To get texts again, tap below and also text START to (365) 825-2913."));
+    if (t.stopped) card.append(bookEl("p", "hint", "You replied STOP to one of our texts. To get texts again, tap below and also text START to (905) 960-2142."));
     card.append(btn("Turn text reminders on", "pill", function () { save(true); }));
   }
   card.append(altBox);
