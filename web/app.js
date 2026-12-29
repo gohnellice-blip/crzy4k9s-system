@@ -7351,7 +7351,20 @@ checkCareOn();
 // Answers are lost on refresh, so a refresh in the middle of the
 // questions starts again at the welcome screen.
 const START_SCREENS = ["screen-fund", "screen-how", "screen-care", "screen-giftcards", "screen-giftcard", "screen-policies", "screen-profile", "screen-visits", "screen-book", "screen-checkin", "screen-welcome", "screen-pet-type", "screen-callback", "screen-feedback", "screen-returning", "screen-work", "screen-alerts", "screen-staff-login", "screen-feed", "screen-code-login"];
-if (!LINK_CODE && !location.hash && (rememberedStaff() || rememberedClient())) {
+// A link from one of Pawdrey's texts (?post=mats) opens that Skin and Coat School post.
+const TEXT_POSTS = {
+  mats: "I found a mat. What now?", flakes: "Dandruff and flaky skin", often: "How often should my {pet} be groomed?",
+  nails_often: "Long nails hurt", glands: "Why we don't express anal glands", teeth: "Why we don't brush teeth",
+  sedate: "Can you sedate my {pet}?", nervous: "Worried about your {pet} at the groomer?", stay: "What happens at a visit, step by step",
+  bring: "What happens at a visit, step by step", long: "What happens at a visit, step by step", puppy: "Puppies & Kittens 2: why we start early",
+  catbath: "Do cats need baths?", shed: "How do you stop shedding? You don't want to!"
+};
+const TEXT_POST = TEXT_POSTS[new URLSearchParams(location.search).get("post") || ""];
+if (TEXT_POST && !LINK_CODE && !location.hash && postExists(TEXT_POST)) {
+  // Drop the ?post= part, so Home and a refresh work as usual afterwards.
+  history.replaceState(null, "", location.pathname + "#screen-welcome");
+  openPostByTitle(TEXT_POST);
+} else if (!LINK_CODE && !location.hash && (rememberedStaff() || rememberedClient())) {
   // Opened plainly (or from the home-screen icon) on a device that remembers them.
   location.replace(location.pathname + "?c=" + encodeURIComponent(rememberedStaff() || rememberedClient()) +
     (rememberedStaff() ? "&staff=1" : "") + "#screen-returning");
