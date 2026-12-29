@@ -6339,7 +6339,7 @@ async function drawTextSwitch() {
   const { data: st } = await db.rpc('staff_texting_state');
   const on = Boolean(st?.enabled);
   const rows = [el('div', { class: 'texts-switch-row ' + (on ? 'on' : 'off') },
-    el('span', {}, el('i', { class: 'texts-dot' + (on ? ' on' : '') }), on ? 'Texting is ON: reminders and updates go out automatically.' : 'Texting is PAUSED: nothing is sent.'),
+    el('span', {}, el('i', { class: 'texts-dot' + (on ? ' on' : '') }), on ? 'Texting is ON: ' + (st.reminders ? 'reminders and updates go' : 'updates go') + ' out automatically.' : 'Texting is PAUSED: nothing is sent.'),
     el('button', { class: on ? 'secondary' : 'primary', onclick: async () => {
       if (on && !await ask('Pause ALL texts? Reminders and updates stop until you switch it back on.')) return;
       const { error } = await db.rpc('staff_set_texting', { p_on: !on });
@@ -6349,12 +6349,25 @@ async function drawTextSwitch() {
   if (st?.testOnly) rows.push(el('div', { class: 'texts-switch-row test' },
     el('span', {}, el('b', { class: 'texts-chip' }, 'TEST MODE'), ' Only ' + ((st.testNumbers || []).join(', ') || 'test numbers') + ' get texts. Real clients get nothing yet.'),
     el('button', { class: 'secondary', onclick: async () => {
-      if (!await ask('Go live? Every client with text reminders on will start getting reminders and updates.')) return;
+      if (!await ask(st.reminders ? 'Go live? Every client with text reminders on will start getting reminders and updates.'
+        : 'Go live? Every client with texts on will start getting booking and visit updates. Our appointment reminders stay off.')) return;
       const { error } = await db.rpc('staff_texting_go_live');
       if (error) tell(error.message);
       else await sendHeadsUp();
       drawTextSwitch();
     } }, 'Go live')));
+  // Our reminders have their own switch (Dec 29): off while DaySmart still sends them, so nobody gets two.
+  if (st) rows.push(el('div', { class: 'texts-switch-row ' + (st.reminders ? 'on' : 'off') },
+    el('span', {}, el('b', { class: 'texts-chip' }, 'REMINDERS'), st.reminders
+      ? ' Our 3-day and 1-hour reminders are ON.'
+      : ' Our 3-day and 1-hour reminders are OFF: DaySmart sends them for now.'),
+    el('button', { class: 'secondary', onclick: async () => {
+      if (!await ask(st.reminders ? 'Turn our reminders off? Clients then only get reminders from DaySmart, if those are on.'
+        : 'Turn our reminders on? First turn OFF the reminders in DaySmart, or clients get two.')) return;
+      const { error } = await db.rpc('staff_set_reminders', { p_on: !st.reminders });
+      if (error) tell(error.message);
+      drawTextSwitch();
+    } }, st.reminders ? 'Turn our reminders off' : 'Turn our reminders on')));
   // The one-time heads-up text (Dec 21): shown until everyone who should get it has it.
   if (on && isLead()) {
     const { data: hu } = await db.rpc('staff_heads_up', { p_send: false });
