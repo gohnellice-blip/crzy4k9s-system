@@ -3187,6 +3187,3 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .lesson-go:disabled { opacity: 0.6; }
 .lesson-status { color: var(--red-dark); font-weight: 600; }
 .lesson-thanks { font-weight: 600; margin: 0.4rem 0 0; }
-
-/* "FREE to cancel" / "FREE to move": the first thing read when there's no fee (Ellice, Dec 29). */
-.free-notice { background: #e6f5ea; border: 2px solid #1f7a3d; color: #14592b; border-radius: 12px; padding: 0.7rem 0.9rem; margin: 0.8rem 0; font-size: 1.35rem; font-weight: 700; text-align: center; }
