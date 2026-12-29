@@ -2079,7 +2079,6 @@ body.has-tabs .feed-back {
 .book-textarea { width: 100%; font: inherit; padding: 0.6rem; border: 1px solid #cfcfcf; border-radius: 10px; margin-bottom: 1rem; }
 #checkin-fields .rabies-choice label.tick { display: flex; margin: 0; }
 #checkin-fields .rabies-choice input { display: inline-block; width: 1.4rem; }
-.book-home { margin: 1rem 0 0.5rem; }
 .policies-read { display: grid; gap: 0.9rem; margin: 1rem 0; }
 .policy-item { border-left: 4px solid var(--red); padding: 0.2rem 0 0.2rem 0.8rem; line-height: 1.5; }
 .link-button { background: none; border: none; text-decoration: underline; font: inherit; color: inherit; padding: 0.5rem; cursor: pointer; }
@@ -2129,12 +2128,10 @@ body.acct-mode .screen h2 { font-size: 1.5rem; }
 body.acct-mode .pet-card { border: 0; border-radius: 22px; box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 10px 30px rgba(0,0,0,.07); overflow: hidden; background: #fff; }
 body.acct-mode .pet-banner { height: 70px; }
 body.acct-mode .pet-avatar { width: 84px; height: 84px; }
-body.acct-mode .book-home { box-shadow: 0 4px 0 var(--black); border: 0; border-radius: 16px; }
 body.acct-mode .appt-list li, body.acct-mode .appt-list li.day-item { border: 0; border-radius: 18px; background: #fff;
   box-shadow: 0 1px 2px rgba(0,0,0,.05), 0 6px 18px rgba(0,0,0,.06); }
 body.acct-mode .appts-title, body.acct-mode .section-title { font-size: 1.1rem; margin-top: 1.4rem; }
 body.acct-mode .notice { border-radius: 14px; }
-.acct-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 1.6rem 0 0.5rem; }
 .acct-link { border: 1px solid #e4e4ea; background: #fff; border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px;
   font-weight: 600; color: #2b2b33; cursor: pointer; }
 .acct-link:hover { color: var(--red); }
@@ -2280,20 +2277,8 @@ details.pricing-notice summary { cursor: pointer; font-weight: 700; }
 .dash-hello { text-align: left; margin: 0.2rem 0 0.9rem; }
 .dash-card { background: var(--white); border: 2px solid var(--black); border-radius: 16px; padding: 0.9rem 1rem 1rem; margin: 0 0 1rem; box-shadow: 0 3px 0 var(--black); }
 .dash-title { margin: 0 0 0.55rem; font-weight: 800; font-size: 1.05rem; color: var(--red); }
-.dash-empty { margin: 0 0 0.6rem; }
-.dash-next-head { display: flex; gap: 0.8rem; align-items: center; margin-bottom: 0.6rem; }
-.dash-next-text p { margin: 0.1rem 0; }
-.dash-next-when { font-weight: 800; }
-.dash-next-buttons { display: flex; gap: 0.5rem; margin-bottom: 0.4rem; }
-.dash-next-buttons .skip { flex: 1; margin: 0; }
-.dash-card .book-home { margin: 0.4rem 0 0.2rem; width: 100%; }
 .dash-more { margin-top: 0.6rem; }
 .dash-more summary { cursor: pointer; color: var(--red); font-weight: 700; padding: 0.2rem 0; }
-.dash-pets { display: flex; gap: 0.6rem; overflow-x: auto; padding-bottom: 0.2rem; }
-.dash-pet { flex: 0 0 auto; min-width: 7.5rem; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.6rem 0.7rem; border: 2px solid var(--black); border-radius: 14px; background: #fff; cursor: pointer; font: inherit; }
-.dash-pet-icon { font-size: 1.6rem; }
-.dash-pet small { color: #555; }
-.dash-learn-title { font-weight: 700; margin: 0 0 0.5rem; }
 .rewards-card.dash-card .rewards-dots { margin: 0.1rem 0 0.4rem; }
 #ret-notes.dash-card .appt-list { margin: 0; }
 
@@ -2695,29 +2680,10 @@ body.embed #site-tabs, body.embed #public-doors { display: none !important; }
 .ready-go:hover, .ready-go:focus-visible { background: var(--red); color: #fff; }
 .dash-ready #plans-box { margin-top: 0.4rem; }
 
-.dash-next-card { padding-top: 0; overflow: hidden; }
-.dash-band { margin: 0 -1rem 0.8rem; padding: 6px 1rem; background: var(--black); color: #fff; border-bottom: 3px solid var(--red);
-  font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; font-size: 0.9rem; }
 
-.dash-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem; margin: 0 0 1rem; }
-.dash-tile { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 0.75rem 0.8rem; border: 2px solid #c9c9c9;
-  border-radius: 14px; background: #f6f6f6; font: inherit; color: var(--black); cursor: pointer; min-width: 0; }
-.dash-tile:hover, .dash-tile:focus-visible { border-color: var(--black); }
-.dash-tile-label { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #555; }
-.dash-tile-big { font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.25rem; font-weight: 700; }
-.dash-tile small { color: #555; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.dash-tile-go { margin-top: 4px; color: var(--red); font-weight: 700; font-size: 0.85rem; }
-.dash-tile.owed { background: #fff; border-color: var(--black); }
-.dash-tile.owed .dash-tile-big { color: var(--red); }
 
 /* Pets: species by PATTERN + shape, not colour. Dogs = dalmatian spots, cats = tabby stripes. */
-.dash-pet { position: relative; background: #fff; }
-.dash-pet.is-dog { background-image: radial-gradient(circle at 20% 30%, rgba(0,0,0,.09) 0 5px, transparent 6px),
-  radial-gradient(circle at 75% 70%, rgba(0,0,0,.08) 0 4px, transparent 5px), radial-gradient(circle at 60% 20%, rgba(0,0,0,.07) 0 3px, transparent 4px);
-  background-size: 46px 46px; }
 /* Cats: no stripes (Ellice, Dec 14). Cat look to be chosen (options C1-C4). */
-.dash-pet-face { width: 2.6rem; height: 2.6rem; display: flex; align-items: center; justify-content: center; background: #fff;
-  border: 2px solid var(--black); border-radius: 50%; }
 .species-icon { width: 1.7rem; height: 1.7rem; fill: none; stroke: var(--black); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .rc-client summary .species-icon { width: 1.2rem; height: 1.2rem; vertical-align: -3px; margin-right: 6px; }
 .vip-ribbon { position: absolute; top: 6px; right: -4px; font-size: 0.7rem; padding: 0 7px; border-radius: 4px 0 0 4px; }
@@ -3107,24 +3073,6 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 
 /* Home "Your pets" (Dec 21): each pet's own profile card, smaller, under the family card's banner and name. */
 #dash-pets-card.has-family { padding-top: 0; overflow: hidden; }
-.hp-family-banner { height: 40px; margin: 0 -1rem 8px; }
-.hp-family-head { display: flex; align-items: center; gap: 10px; margin-bottom: 0.55rem; }
-.hp-family-head .fc-photo { width: 44px; height: 44px; border-width: 2px; box-shadow: 0 3px 0 var(--pp-accent, var(--red)); }
-.hp-family-head .fc-photo .species-icon { width: 24px; height: 24px; }
-.hp-family-name { margin: 0; font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.25rem; color: var(--black); overflow-wrap: anywhere; }
-.hp-pets { display: flex; flex-direction: column; gap: 12px; overflow: visible; padding: 0; }
-.hp-pet { display: block; width: 100%; font: inherit; color: var(--black); cursor: pointer; padding-bottom: 0.8rem; }
-.hp-pet > span { display: block; }
-.hp-pet .pp-party { display: inline-block; }
-.hp-pet .pp-chips { display: flex; }
-.hp-banner { height: 44px; }
-.hp-head { margin-top: -28px; gap: 12px; align-items: flex-start; }
-.hp-head .pp-words { padding: 34px 0 0; }
-.hp-photo { width: 72px; height: 72px; }
-.hp-photo .species-icon { width: 34px; height: 34px; }
-.hp-name { font-size: 1.4rem; }
-.hp-bio { font-size: 0.98rem; margin-top: 8px; }
-.hp-open { margin-top: 10px; color: var(--red); font-weight: 700; font-size: 0.9rem; }
 
 /* Client customizing (Dec 21): finishing touches, how we like the cut, saved pickup people. */
 .pp-choice { margin: 6px 0 10px; }
@@ -3187,3 +3135,56 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .lesson-go:disabled { opacity: 0.6; }
 .lesson-status { color: var(--red-dark); font-weight: 600; }
 .lesson-thanks { font-weight: 600; margin: 0.4rem 0 0; }
+
+/* ---------------- Calmer Home (Dec 29): next visit in the family's own look, then one quiet list ---------------- */
+.hm-next { background: #fff; border: 2px solid var(--black); border-radius: 18px; box-shadow: 0 4px 0 var(--pp-accent, var(--red)); overflow: hidden; margin: 0 0 1.1rem; }
+.hm-banner { display: block; height: 84px; border-bottom: 2px solid var(--black); background: #fff; overflow: hidden; }
+.hm-banner-split { display: flex; }
+.hm-banner-part { flex: 1; min-width: 0; }
+.hm-banner-part + .hm-banner-part { border-left: 2px solid var(--black); }
+.hm-banner svg, .hm-pet-banner svg { display: block; width: 100%; height: 100%; }
+.hm-photos { display: flex; justify-content: center; gap: 10px; margin-top: -50px; }
+.hm-photo-btn { border: 0; background: none; padding: 0; cursor: pointer; border-radius: 50%; }
+.hm-photo { width: 96px; height: 96px; }
+.hm-next-body { padding: 14px 1.1rem 1.1rem; text-align: center; }
+.hm-kicker { margin: 0; font: 600 0.95rem "Fredoka", "Segoe UI", sans-serif; }
+.hm-date { margin: 0 0 8px; font: 700 1.6rem/1.15 "Fredoka", "Segoe UI", sans-serif; color: var(--black); }
+.hm-line { margin: 0 0 8px; line-height: 1.35; }
+.hm-line b { display: block; font-size: 1.05rem; }
+.hm-next-body .pill { width: 100%; margin: 8px 0 0; }
+.hm-change { width: 100%; min-height: 48px; margin-top: 8px; border: 2px solid var(--black); border-radius: 999px; box-shadow: 0 3px 0 var(--black); background: #fff;
+  color: var(--black); font: 600 1rem "Fredoka", "Segoe UI", sans-serif; cursor: pointer; }
+.hm-options { margin-top: 14px; text-align: left; }
+.hm-options[hidden] { display: none; }
+.hm-options-for { margin: 12px 0 0; font-weight: 700; }
+.hm-option, .hm-options .pickup-box > .skip:only-child { display: block; width: 100%; min-height: 48px; margin: 0; padding: 10px 2px; border: 0; border-top: 1px solid #ddd; border-radius: 0; box-shadow: none; background: none;
+  color: var(--black); font: 500 1rem "Fredoka", "Segoe UI", sans-serif; text-align: left; text-transform: none; cursor: pointer; }
+.day-body .pickup-box > .skip:only-child { text-transform: uppercase; }
+.hm-option[hidden] { display: none; }
+.hm-pets { display: grid; gap: 10px; margin: 0 0 1.1rem; }
+.hm-pets[hidden] { display: none; }
+.hm-pet { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 8px 88px 8px 12px; overflow: hidden; text-align: left; cursor: pointer;
+  border: 2px solid var(--black); border-radius: 16px; box-shadow: 0 3px 0 var(--pp-accent, var(--red)); background: #fff; color: var(--black); font: inherit; }
+.hm-pet-banner { position: absolute; right: 0; top: 0; bottom: 0; width: 76px; border-left: 2px solid var(--black); }
+.hm-photo-small { position: relative; width: 56px; height: 56px; border-width: 2px; box-shadow: none; }
+.hm-photo-small .species-icon { width: 28px; height: 28px; }
+.hm-pet-words { display: flex; flex-direction: column; min-width: 0; }
+.hm-pet-words b { font: 600 1.15rem "Fredoka", "Segoe UI", sans-serif; }
+.hm-pet-words small { font-size: 0.9rem; }
+.hm-list { padding: 0 1rem; }
+.hm-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 10px 0; border: 0; border-top: 1px solid #ddd; background: none; color: var(--black); font: inherit; text-align: left; cursor: pointer; list-style: none; }
+.hm-row[hidden] { display: none; }
+.hm-row::-webkit-details-marker { display: none; }
+.hm-list > :first-child, .hm-list > [hidden]:first-child + *, .hm-list > :first-child > .hm-row, .hm-list > [hidden]:first-child + .hm-row { border-top: 0; }
+.hm-row::after { content: ""; flex: none; width: 8px; height: 8px; border: solid var(--red); border-width: 2.5px 2.5px 0 0; transform: rotate(45deg); }
+.hm-fold[open] > .hm-row::after { transform: rotate(135deg); }
+.hm-row-name { flex: 1; min-width: min-content; font: 600 1rem "Fredoka", "Segoe UI", sans-serif; }
+.hm-row-name small { display: block; font: 400 0.9rem/1.35 "Segoe UI", Roboto, Arial, sans-serif; }
+.hm-row-value { font-size: 0.92rem; text-align: right; }
+.hm-row.owed .hm-row-value { font-weight: 700; }
+.hm-fold > :not(summary) { margin-bottom: 14px; }
+.hm-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; margin: 0 0 1rem; }
+.hm-foot button { min-height: 44px; border: 0; background: none; padding: 0; color: var(--black); font: inherit; font-size: 0.95rem; text-decoration: underline; cursor: pointer; }
+.hm-foot button[hidden] { display: none; }
+.hm-next-body .pp-party { margin: 2px 0 8px; }
+.hm-photos:empty { margin-top: 0; }

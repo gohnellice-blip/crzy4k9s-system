@@ -4569,7 +4569,7 @@ function showAppointments() {
     return !current || !names.length || names.indexOf(current.name.toLowerCase()) !== -1;
   });
 
-  document.getElementById("appts-title").textContent = "All upcoming visits (" + visible.length + ")";
+  document.getElementById("appts-title").textContent = visible.length;
 
   const byDay = {};
   visible.forEach(function (appt) {
@@ -4661,13 +4661,11 @@ function showAppointments() {
     li.appendChild(card);
     list.appendChild(li);
   });
-  document.getElementById("ret-none").hidden = visible.length > 0;
   document.getElementById("dash-all").hidden = visible.length < 2;
   // Always there: with no visits booked they can still tell us about a change (a pet who has passed away, a move…).
   const caLink = document.getElementById("cancel-all-link");
   caLink.hidden = false;
   caLink.textContent = returning.appointments.length ? "Cancel all my visits" : "Tell us about a change";
-  drawNextVisit(visible);
   showNotifications();
   showPlans();
   showYear();
@@ -4688,77 +4686,77 @@ function drawDashboard() {
   document.getElementById("dash-learn").hidden = !post;
   if (post) {
     document.getElementById("dash-learn-title").textContent = forSide(post.title, "all");   // {pets} becomes "pets"
-    document.getElementById("dash-learn-go").onclick = function () {
+    document.getElementById("dash-learn").onclick = function () {
       openPostByTitle(post.title);
     };
   }
 }
-// Home "Your pets" (Dec 21): each pet shows the way the family set it up on the Pets page
-// (banner + colour, photo, nickname, celebration week, their own line, first personality words),
-// under the family card's banner and name. Display only; tap a pet to open its profile.
+// ---------------- Calmer Home (Dec 29) ----------------
+// The next visit wears the look the family set up on the Pets page (banner, colour, photo). site_get has names only,
+// so the Pets page's own copy (site_profile) is fetched once per change; until it arrives the plain look shows.
 let homeProfileAskedFor = null;   // Home's pet list when we last fetched the profile page
+function homePets() {
+  if (profile && profile.ok) return profile.pets;
+  return (returning.pets || []).map((p) => ({ id: p.id, name: p.name, breed: p.breed, species: /cat/i.test(p.type || p.species || "") ? "cat" : "dog" }));
+}
+const clockMin = (t) => { const m = /^(\d{1,2}):(\d{2})\s*([AP]M)$/i.exec(t || ""); return m ? ((+m[1] % 12) + (/p/i.test(m[3]) ? 12 : 0)) * 60 + +m[2] : 0; };
+const apptPets = (a) => (a.pets && a.pets.length ? a.pets : (a.pet ? [a.pet] : [])).map((n) => n.toLowerCase());
+const homeVisits = () => (returning.appointments || []).slice().sort((a, b) => a.date.localeCompare(b.date) || clockMin(a.time) - clockMin(b.time));
+function homeDay(date, options) {
+  const d = date.split("-").map(Number);
+  return new Date(d[0], d[1] - 1, d[2]).toLocaleDateString("en-CA", options);
+}
+function openPetProfile(pet) {
+  profilePetId = pet.id; profileTab = "about";
+  const go = document.querySelector('[data-acct="screen-profile"][data-part="pets"]');
+  if (go) go.click(); else goTo("screen-profile");
+}
+// A pet's photo in their own colour; tap it to open their profile.
+function homePetPhoto(pet, cls) {
+  const b = bookEl("button", "hm-photo-btn"); b.type = "button";
+  b.setAttribute("aria-label", "Open " + pet.name + "'s profile");
+  b.style.setProperty("--pp-accent", bannerColour(pet.bannerColour));
+  b.append(petPhotoFrame(pet, "pp-photo " + cls));
+  b.addEventListener("click", () => openPetProfile(pet));
+  return b;
+}
+// The banner: one pet = theirs. Together = the family card's banner if they picked one, otherwise side by side.
+function homeBanner(pets) {
+  const c = profile && profile.ok ? profile.card : null;
+  if (pets.length > 1 && c && c.banner) return bannerEl(c.banner, c.colour || "red", "hm-banner");
+  const row = bookEl("div", "hm-banner hm-banner-split");
+  (pets.length ? pets.slice(0, 3) : [{}]).forEach((p) => row.append(bannerEl(p.banner || "spots", p.bannerColour || "red", "hm-banner-part", 360 / Math.max(1, Math.min(3, pets.length)))));
+  return row;
+}
 function drawHomePets() {
-  const card = document.getElementById("dash-pets-card");
-  const row = document.getElementById("dash-pets");
-  if (!card || !row || !returning) return;
-  // Home's own list (site_get) has names only. If the Pets page's copy lists other pets (one added at booking),
-  // fetch it again, once per change, so this never loops.
+  if (!returning) return;
   const names = (list) => (list || []).map((p) => p.name).sort().join("|");
   const homeKey = names(returning.pets);
   const full = profile && profile.ok ? profile : null;
-  const stale = !full || names(full.pets) !== homeKey;
-  const pets = full ? full.pets : (returning.pets || []).map((p) => ({ id: p.id, name: p.name, breed: p.breed, species: /cat/i.test(p.type || p.species || "") ? "cat" : "dog" }));
-  card.hidden = !pets.length;
   if (full && full.callMe) document.getElementById("dash-hello").textContent = "Hi " + full.callMe + "!";
-  // The family card heads the section (its banner and name); otherwise the plain title.
-  const head = document.getElementById("dash-pets-head");
-  const c = full && full.card;
-  const custom = c && (c.name || c.banner || c.colour || c.photo);
-  card.classList.toggle("has-family", !!custom);
-  card.style.setProperty("--pp-accent", bannerColour(custom ? c.colour : "red"));
-  head.replaceChildren();
-  if (custom) {
-    head.append(bannerEl(c.banner || "spots", c.colour || "red", "pp-banner hp-family-banner"));
-    const t = bookEl("div", "hp-family-head");
-    if (c.photo) t.append(familyPhotoFrame(c.photo));
-    t.append(bookEl("p", "dash-title hp-family-name", c.name || familyDefaultName()));
-    head.append(t);
-  } else head.append(bookEl("p", "dash-title", pets.length === 1 ? "Your pet" : "Your pets"));
-  row.replaceChildren(...pets.map(function (pet) {
-    const b = bookEl("button", "pp-card hp-pet"); b.type = "button";
-    b.setAttribute("aria-label", "Open " + pet.name + "'s profile");
+  drawNextVisit();
+  // Pets who aren't in the next visit card: one slim row each, in their own look.
+  const visits = homeVisits();
+  const going = visits.filter((v) => v.date === visits[0].date).flatMap(apptPets);
+  const rest = homePets().filter((p) => visits.length && going.indexOf(p.name.toLowerCase()) === -1);
+  const box = document.getElementById("dash-pets");
+  box.hidden = !rest.length;
+  box.replaceChildren(...rest.map(function (pet) {
+    const b = bookEl("button", "hm-pet"); b.type = "button";
     b.style.setProperty("--pp-accent", bannerColour(pet.bannerColour));
-    b.append(bannerEl(pet.banner || "spots", pet.bannerColour || "red", "pp-banner hp-banner"));
-    const top = bookEl("div", "pp-head hp-head");
-    const words = bookEl("div", "pp-words");
-    if (returning.vip) words.append(bookEl("span", "pp-vip", "VIP"));
-    words.append(bookEl("span", "pp-name hp-name", pet.name));
-    if (pet.nickname) words.append(bookEl("span", "pp-nick", "aka " + pet.nickname));
-    top.append(petPhotoFrame(pet, "pp-photo hp-photo"), words);
-    b.append(top);
-    const party = full ? petCelebration(pet) : "";
-    if (party) b.append(bookEl("span", "pp-party", party));
-    if (pet.bio) b.append(bookEl("span", "pp-bio hp-bio", "\u201c" + pet.bio + "\u201d"));
-    if ((pet.traits || []).length) {
-      const chips = bookEl("span", "pp-chips");
-      pet.traits.slice(0, 3).forEach((t) => chips.append(bookEl("span", "pp-chip", t)));
-      if (pet.traits.length > 3) chips.append(bookEl("span", "pp-chip pp-chip-more", "+" + (pet.traits.length - 3)));
-      b.append(chips);
-    }
-    b.append(bookEl("span", "hp-open", "Open profile \u203a"));
-    b.addEventListener("click", function () {
-      profilePetId = pet.id; profileTab = "about";
-      const go = document.querySelector('[data-acct="screen-profile"][data-part="pets"]');
-      if (go) go.click(); else goTo("screen-profile");
-    });
+    const own = visits.find((v) => apptPets(v).indexOf(pet.name.toLowerCase()) > -1);
+    const words = bookEl("span", "hm-pet-words");
+    words.append(bookEl("b", null, pet.name), bookEl("small", null, own ? "Next visit " + homeDay(own.date, { weekday: "short", month: "short", day: "numeric" }) + ", " + own.time : "Nothing booked yet"));
+    b.append(petPhotoFrame(pet, "pp-photo hm-photo-small"), words, bannerEl(pet.banner || "spots", pet.bannerColour || "red", "hm-pet-banner", 60));
+    b.addEventListener("click", () => openPetProfile(pet));
     return b;
   }));
   // First time on Home: fetch the same page the Pets tab uses, then draw again with the family's choices.
-  if (stale && homeProfileAskedFor !== homeKey && !returning.staff && LINK_CODE && (returning.pets || []).length) {
+  if ((!full || names(full.pets) !== homeKey) && homeProfileAskedFor !== homeKey && !returning.staff && LINK_CODE && (returning.pets || []).length) {
     homeProfileAskedFor = homeKey;
     callSystem("site_profile", { p_code: LINK_CODE }, 20000).then(function (r) {
       if (r && r.ok) { profile = r; drawHomePets(); }
-    }).catch(function () { /* the plain cards stay */ });
+    }).catch(function () { /* the plain look stays */ });
   }
 }
 
@@ -4774,22 +4772,18 @@ function speciesIcon(cat) {
   return svg;
 }
 
-// Balance + Last visit tiles (both open Visit history). Same numbers as the Visit history page (site_history).
+// Balance + Last visit rows (both open Visit history). Same numbers as the Visit history page (site_history).
 async function drawHomeTiles() {
-  const amt = document.getElementById("dash-balance-amount"), sub = document.getElementById("dash-balance-sub");
-  const when = document.getElementById("dash-last-when"), lastSub = document.getElementById("dash-last-sub");
+  const amt = document.getElementById("dash-balance-amount"), when = document.getElementById("dash-last-when");
   let r;
   try { r = await callSystem("site_history", { p_code: LINK_CODE }, 20000); } catch (e) { r = { ok: false }; }
-  if (!r.ok) { amt.textContent = "–"; when.textContent = "–"; sub.textContent = lastSub.textContent = "Tap to open"; return; }
+  if (!r.ok) { amt.textContent = when.textContent = ""; return; }
   const owed = Number(r.balance) > 0;
   document.getElementById("dash-balance").classList.toggle("owed", owed);
-  amt.textContent = owed ? dollars(r.balance) : "$0.00";
-  sub.textContent = owed ? "Added to your next visit" : "Nothing owing. Thank you!";
+  amt.textContent = owed ? dollars(r.balance) + ", added to your next visit" : "Nothing owing";
   const last = (r.visits || []).slice().sort((a, b) => b.date.localeCompare(a.date))[0];
   drawFixup(last);
-  if (!last) { when.textContent = "None yet"; lastSub.textContent = "Your visits will show here"; return; }
-  when.textContent = new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(last.date + "T12:00:00Z"));
-  lastSub.textContent = (last.items || []).map((i) => [i.pet, i.service].filter(Boolean).join(" · ")).slice(0, 2).join(", ");
+  when.textContent = last ? "Last visit " + homeDay(last.date, { month: "short", day: "numeric" }) : "None yet";
 }
 
 // Home: the 7-day fix-up reminder, for 7 days after the last finished visit (dates in Toronto).
@@ -4842,27 +4836,48 @@ function drawReady() {
   document.getElementById("dash-ready").hidden = list.length === 0;
 }
 
-// The very next visit, big and clear, with Move / Cancel right there.
-function drawNextVisit(visible) {
+// The next visit day: every pet coming that day on one card, in the family's own look, with one button that opens the choices.
+let homeOptionsOpen = false;
+function drawNextVisit() {
   const box = document.getElementById("dash-next");
-  box.replaceChildren();
-  const toMin = (t) => { const m = /^(\d{1,2}):(\d{2})\s*([AP]M)$/i.exec(t || ""); return m ? ((+m[1] % 12) + (/p/i.test(m[3]) ? 12 : 0)) * 60 + +m[2] : 0; };
-  const next = visible.slice().sort((a, b) => a.date.localeCompare(b.date) || toMin(a.time) - toMin(b.time))[0];
-  if (!next) return;
-  const d = next.date.split("-").map(Number);
-  const day = new Date(d[0], d[1] - 1, d[2]);
-  const head = bookEl("div", "dash-next-head");
-  const badge = bookEl("span", "day-badge month-" + d[1]);
-  badge.append(bookEl("b", null, String(d[2])), bookEl("small", null, day.toLocaleDateString("en-CA", { month: "short" }).replace(".", "")));
-  const text = bookEl("div", "dash-next-text");
-  text.append(bookEl("p", "dash-next-when", day.toLocaleDateString("en-CA", { weekday: "long" }) + " · " + next.time),
-    bookEl("p", null, (next.pet ? next.pet + " · " : "") + next.service));
-  head.append(badge, text);
-  const move = bookEl("button", "skip", "MOVE"); move.type = "button"; move.dataset.move = next.ticket;
-  const cancel = bookEl("button", "skip", "CANCEL VISIT"); cancel.type = "button";
-  cancel.dataset.ticket = next.ticket; cancel.dataset.go = "screen-cancel";
-  const buttons = bookEl("div", "dash-next-buttons"); buttons.append(move, cancel);
-  box.append(head, buttons, pickupBox(next));
+  const visits = homeVisits();
+  const today = visits.filter((v) => v.date === visits[0].date);
+  const going = today.flatMap(apptPets);
+  const pets = homePets().filter((p) => !visits.length || going.indexOf(p.name.toLowerCase()) > -1);
+  const card = bookEl("section", "hm-next");
+  card.style.setProperty("--pp-accent", bannerColour((pets[0] || {}).bannerColour));
+  const photos = bookEl("div", "hm-photos");
+  pets.slice(0, 4).forEach((p) => photos.append(homePetPhoto(p, "hm-photo")));
+  const body = bookEl("div", "hm-next-body");
+  card.append(homeBanner(pets), photos, body);
+  const party = profile && profile.ok ? pets.map(petCelebration).filter(Boolean)[0] : "";
+  if (!visits.length) {
+    const go = bookEl("button", "pill", "BOOK AN APPOINTMENT"); go.type = "button"; go.dataset.go = "screen-book";
+    body.append(bookEl("h3", "hm-date", "Nothing booked yet"), bookEl("p", "hm-line", "Let's find a time that works for you."), go);
+    box.replaceChildren(card);
+    return;
+  }
+  body.append(bookEl("p", "hm-kicker", "Next visit"), bookEl("h3", "hm-date", homeDay(visits[0].date, { weekday: "long", month: "long", day: "numeric" })));
+  today.forEach(function (v) {
+    const line = bookEl("p", "hm-line");
+    line.append(bookEl("b", null, [v.pet, v.time].filter(Boolean).join(", ")), bookEl("span", null, v.service));
+    body.append(line);
+  });
+  if (party) body.append(bookEl("p", "pp-party", party));
+  const opts = bookEl("div", "hm-options"); opts.hidden = !homeOptionsOpen;
+  today.forEach(function (v) {
+    if (today.length > 1) opts.append(bookEl("p", "hm-options-for", [v.pet, v.time].filter(Boolean).join(", ")));
+    const b = function (label, set) { const x = bookEl("button", "hm-option", label); x.type = "button"; set(x); return x; };
+    const add = b("Add to this visit", (x) => { x.dataset.addons = v.ticket; x.hidden = !addOns.on; });
+    opts.append(add, b("Move", (x) => { x.dataset.move = v.ticket; }), pickupBox(v),
+      b("Cancel visit", (x) => { x.dataset.ticket = v.ticket; x.dataset.go = "screen-cancel"; }));
+  });
+  const toggle = bookEl("button", "hm-change"); toggle.type = "button";
+  const label = function () { toggle.textContent = homeOptionsOpen ? "CLOSE" : today.length > 1 ? "CHANGE THESE VISITS" : "CHANGE THIS VISIT"; toggle.setAttribute("aria-expanded", String(homeOptionsOpen)); };
+  toggle.addEventListener("click", function () { homeOptionsOpen = !homeOptionsOpen; opts.hidden = !homeOptionsOpen; label(); });
+  label();
+  body.append(toggle, opts);
+  box.replaceChildren(card);
 }
 
 // ---------------- Someone else picking up (one visit) ----------------
@@ -4879,7 +4894,7 @@ function pickupBox(appt) {
         }));
       return;
     }
-    box.append(b("SOMEONE ELSE PICKING UP?", "skip", function () {
+    box.append(b("Someone else picking up?", "skip", function () {
       const saved = (profile && profile.ok && profile.pickupPeople) || [];
       const name = document.createElement("input"); name.type = "text"; name.placeholder = "Their name"; name.maxLength = 60; name.autocomplete = "off";
       const phone = document.createElement("input"); phone.type = "tel"; phone.placeholder = "Their mobile number"; phone.autocomplete = "off";
@@ -4933,11 +4948,11 @@ function pawIcon(cls) {
 }
 
 async function showRewards() {
-  const box = document.getElementById("rewards-box");
-  if (!LINK_CODE || (returning && returning.staff)) { box.hidden = true; return; }
+  const box = document.getElementById("rewards-box"), fold = document.getElementById("rewards-fold");
+  if (!LINK_CODE || (returning && returning.staff)) { fold.hidden = true; return; }
   let r;
   try { r = await callSystem("site_rewards", { p_code: LINK_CODE }, 20000); } catch (e) { r = { ok: false }; }
-  if (!r.ok) { box.hidden = true; return; }
+  if (!r.ok) { fold.hidden = true; return; }
   // Plan 15 (Dec 14): members get the black "status" card with a red paw seal (stamps in once) + VIP chip and pet ribbons;
   // non-members get one slim row (paws + how it works). Red, black, white + a thin deep-violet lining only.
   const wasVip = returning.vip;
@@ -5000,8 +5015,10 @@ async function showRewards() {
   ].forEach((t) => how.append(bookEl("p", null, t)));
   more.append(how);
   body.append(more);
+  const free = r.member && r.service && (r.pets || []).some((p) => p.free_visit === "ok");
+  document.getElementById("rewards-value").textContent = free ? "Complimentary Touch-Up Visit ready" : r.member ? "You're a VIP" : kept + " of " + r.needed + " on-time visits";
   box.replaceChildren(card);
-  box.hidden = false;
+  fold.hidden = false;
 }
 
 // ---------------- Next year's visits (Dec 20): confirm the published year, and the preference deadline ----------------
@@ -5052,7 +5069,8 @@ async function showYear() {
     move.addEventListener("click", () => {
       msg.textContent = "Tap the visit you'd like to move in your appointments, then pick a new time. Then come back and confirm the rest.";
       msg.hidden = false;
-      const t = document.querySelector(".dash-next-card"); if (t) t.scrollIntoView({ behavior: "smooth" });
+      const all = document.getElementById("dash-all"), t = all.hidden ? document.getElementById("dash-next") : all;
+      all.open = true; t.scrollIntoView({ behavior: "smooth" });
     });
     parts.push(bookEl("p", "hint", "Please look them over and tap Confirm, or move any that don't work."), yes, move, msg);
   }
