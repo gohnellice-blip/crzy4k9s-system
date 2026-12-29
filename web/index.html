@@ -1184,91 +1184,48 @@
         <!-- Home is a dashboard: short cards, details one tap away (Ellice, Dec 6). Filled in by app.js. -->
         <div class="dash-head"><h2 id="dash-hello" class="dash-hello" tabindex="-1">Welcome back!</h2><span id="dash-vip-chip" class="dash-vip-chip" hidden>VIP</span></div>
 
-        <!-- One quick OK (Dec 21): Senior pets / Matted pets for one pet, only when it applies or staff asked. Filled by drawPetOks. -->
+        <!-- Calmer Home (Dec 29): the next visit leads, in the look the family picked on Pets. Filled by drawNextVisit. -->
+        <div id="dash-next"></div>
+
+        <!-- Only when something applies: one quick OK, next year's visits, "Ready when you are", updates, the 7-day fix-up. -->
         <div id="dash-petok" hidden></div>
-
-        <!-- Next year's visits (Dec 20): the published year to look over and confirm. Hidden unless there is one. -->
-        <div id="year-box" class="dash-card year-box" hidden></div>
-
-        <!-- Ready when you are (plan 15): things only the client can answer (an annual schedule to look over, a new time to pick).
-             Shown only when there's something. Looks different on purpose: soft red tint, numbered rows, never a demand. -->
         <div id="dash-ready" class="dash-ready" hidden>
           <p class="dash-ready-title"><span>Ready when you are</span> <b id="dash-ready-count" class="dash-ready-count"></b></p>
           <div id="dash-ready-rows"></div>
           <div id="plans-box" hidden></div>
         </div>
-
-        <!-- Next visit: the "ticket" (black band) -->
-        <div class="dash-card dash-next-card">
-          <p class="dash-band">Next visit</p>
-          <div id="dash-next"></div>
-          <p id="ret-none" class="dash-empty" hidden>Nothing booked yet. Let's find a time that works for you.</p>
-          <button type="button" class="pill book-home" data-go="screen-book">BOOK AN APPOINTMENT</button>
-          <details id="dash-all" class="dash-more" hidden>
-            <summary id="appts-title">All upcoming visits</summary>
-            <ul id="ret-list" class="appt-list"></ul>
-          </details>
-          <button type="button" id="cancel-all-link" class="skip cancel-all-link" data-go="screen-cancel-all" hidden>Cancel all my visits</button>
-        </div>
-
-        <!-- Balance + Last visit: two quiet tiles side by side; each opens Visit history -->
-        <div class="dash-tiles">
-          <button type="button" id="dash-balance" class="dash-tile" data-go="screen-visits">
-            <span class="dash-tile-label">Balance</span>
-            <b id="dash-balance-amount" class="dash-tile-big">…</b>
-            <small id="dash-balance-sub">&nbsp;</small>
-          </button>
-          <button type="button" id="dash-last" class="dash-tile" data-go="screen-visits">
-            <span class="dash-tile-label">Last visit</span>
-            <b id="dash-last-when" class="dash-tile-big">…</b>
-            <small id="dash-last-sub">&nbsp;</small>
-            <span class="dash-tile-go">Visit history ›</span>
-          </button>
-        </div>
-
-        <!-- 7-day fix-up reminder (drawFixup): shows for 7 days after the last visit -->
-        <div id="dash-fixup" class="dash-card" hidden></div>
-
-        <!-- Updates on their requests (FYI; moves to the bell in build B step 2) -->
+        <div id="year-box" class="dash-card year-box" hidden></div>
         <div id="ret-notes" class="dash-card" hidden>
           <p class="dash-title">Updates</p>
           <ul id="notes-list" class="appt-list"></ul>
         </div>
+        <div id="dash-fixup" class="dash-card" hidden></div>
 
-        <!-- VIP: progress at a glance, perks one tap away -->
-        <div id="rewards-box" hidden></div>
+        <!-- Pets who aren't in the next visit card. Filled by drawHomePets. -->
+        <div id="dash-pets" class="hm-pets" hidden></div>
 
-        <!-- Their pets -->
-        <div id="dash-pets-card" class="dash-card" hidden>
-          <!-- Filled by drawHomePets: the family card's banner + name (or "Your pets"), then each pet as they set it up. -->
-          <div id="dash-pets-head"><p class="dash-title">Your pets</p></div>
-          <div id="dash-pets" class="dash-pets hp-pets"></div>
+        <!-- Everything else: one quiet list, details one tap away. -->
+        <div class="dash-card hm-list">
+          <details id="dash-all" class="hm-fold" hidden>
+            <summary class="hm-row"><span class="hm-row-name">All upcoming visits</span><span id="appts-title" class="hm-row-value"></span></summary>
+            <ul id="ret-list" class="appt-list"></ul>
+          </details>
+          <button type="button" id="dash-last" class="hm-row" data-go="screen-visits"><span class="hm-row-name">Visit history</span><span id="dash-last-when" class="hm-row-value">…</span></button>
+          <button type="button" id="dash-balance" class="hm-row" data-go="screen-visits"><span class="hm-row-name">Balance</span><span id="dash-balance-amount" class="hm-row-value">…</span></button>
+          <details id="rewards-fold" class="hm-fold" hidden>
+            <summary class="hm-row"><span class="hm-row-name">VIP</span><span id="rewards-value" class="hm-row-value"></span></summary>
+            <div id="rewards-box"></div>
+          </details>
+          <button type="button" id="dash-learn" class="hm-row" hidden><span class="hm-row-name">New in Skin and Coat School<small id="dash-learn-title"></small></span></button>
+          <button type="button" id="dash-shop" class="hm-row" data-shop-door data-go="screen-shop" hidden><span class="hm-row-name">Take-home products</span></button>
+          <button type="button" id="dash-how" class="hm-row" data-go="screen-how"><span class="hm-row-name">How we work, and why</span></button>
         </div>
 
-        <!-- Newest Learn post -->
-        <div id="dash-learn" class="dash-card" hidden>
-          <p class="dash-title">Latest from Skin and Coat School</p>
-          <p id="dash-learn-title" class="dash-learn-title"></p>
-          <button type="button" id="dash-learn-go" class="skip">READ IT</button>
-        </div>
-
-        <!-- How we work, and why: always one tap from Home -->
-        <div id="dash-how" class="dash-card">
-          <p class="dash-title">How we work, and why</p>
-          <p class="dash-learn-title">One-on-one grooming, schedules, notice and fees, and what to expect when you arrive.</p>
-          <button type="button" class="skip" data-go="screen-how">READ IT</button>
-        </div>
-
-        <!-- Take-home shop (SH-27 step 3). Hidden unless the "product_orders" setting is on. -->
-        <div id="dash-shop" class="dash-card" data-shop-door hidden>
-          <p class="dash-title">Take-home products</p>
-          <button type="button" class="skip" data-go="screen-shop">ORDER FOR PICKUP</button>
-        </div>
-
-        <div class="acct-more">
-          <button type="button" class="acct-link" data-go="screen-callback">📞 Request a call</button>
-          <button type="button" class="acct-link" data-go="screen-feedback">💬 Feedback</button>
-          <button type="button" id="client-signout" class="acct-link">Sign out</button>
+        <div class="hm-foot">
+          <button type="button" data-go="screen-callback">Request a call</button>
+          <button type="button" data-go="screen-feedback">Feedback</button>
+          <button type="button" id="cancel-all-link" data-go="screen-cancel-all" hidden>Tell us about a change</button>
+          <button type="button" id="client-signout">Sign out</button>
         </div>
       </div>
 
