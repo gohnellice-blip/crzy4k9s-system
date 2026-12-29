@@ -35,8 +35,8 @@ create function pg_temp.st(n int) returns text language sql as $$ select status 
 create temp table r (k text primary key, v text);
 
 insert into r values ('ask', pg_temp.say(1, 'Cancel that appt'));
-select pg_temp.check('TC1: "Cancel that appt" with two pets and one visit names the visit, says FREE, and cancels nothing yet',
-  (select v like 'helper_cancel_free: %Pupper is booked%FREE to cancel%Reply YES%' and v not like '%{%' from r where k = 'ask') and pg_temp.st(1) = 'booked');
+select pg_temp.check('TC1: "Cancel that appt" with two pets and one visit names the visit, says there''s no fee, and cancels nothing yet',
+  (select v like 'helper_cancel_free: %Pupper is booked%There''s no fee to cancel%Reply YES%' and v not like '%{%' from r where k = 'ask') and pg_temp.st(1) = 'booked');
 insert into r values ('no', pg_temp.say(1, 'No'));
 select pg_temp.check('TC2: NO keeps the visit and says so', (select v like 'helper_cancel_kept: %still booked%' from r where k = 'no') and pg_temp.st(1) = 'booked');
 insert into r values ('strayyes', pg_temp.say(1, 'Yes'));
