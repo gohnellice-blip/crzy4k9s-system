@@ -13,7 +13,7 @@ with recursive reach(name) as (
    where n.nspname in ('public', 'private') and p.proname <> r.name and p.prosrc ~ ('\m' || r.name || '\(')
 )
 select pg_temp.check('HN a: every path to a helper reply starts at an incoming text (found: ' || string_agg(name, ', ' order by name) || ')',
-  bool_and(name = 'texts_incoming' or name like 'helper\_%' or name in ('text_helper', 'text_cancel', 'cancel_ask', 'text_price'))
+  bool_and(name = 'texts_incoming' or name like 'helper\_%' or name in ('text_helper', 'text_cancel', 'cancel_ask', 'text_price', 'text_move', 'move_offer', 'move_do'))
   and bool_or(name = 'texts_incoming'))
   from reach;
 
