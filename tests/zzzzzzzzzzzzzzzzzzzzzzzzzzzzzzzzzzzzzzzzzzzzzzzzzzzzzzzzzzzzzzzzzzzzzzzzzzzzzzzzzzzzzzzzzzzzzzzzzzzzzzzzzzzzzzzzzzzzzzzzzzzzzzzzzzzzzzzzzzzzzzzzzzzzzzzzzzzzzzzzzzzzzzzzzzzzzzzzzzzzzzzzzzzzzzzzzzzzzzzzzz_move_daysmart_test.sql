@@ -13,13 +13,13 @@ insert into public.pets (id, client_id, name, species, breed, weight_lbs, age_no
   ('20000000-0000-0000-0000-0000000d5a01', '10000000-0000-0000-0000-0000000d5a01', 'Dogone', 'dog', 'Beagle', 15, '3 years'),
   ('20000000-0000-0000-0000-0000000d5a02', '10000000-0000-0000-0000-0000000d5a02', 'Dogtwo', 'dog', 'Beagle', 15, '3 years'),
   ('20000000-0000-0000-0000-0000000d5a03', '10000000-0000-0000-0000-0000000d5a01', 'Catone', 'cat', 'DSH', 9, '3 years');
-insert into public.pet_health (pet_id, vet_clinic, rabies_status) select id, 'HLAH', 'vaccinated' from public.pets where id::text like '%d5a0_';
+insert into public.pet_health (pet_id, vet_clinic, rabies_status) select id, 'HLAH', 'vaccinated' from public.pets where id::text like '_0000000-0000-0000-0000-0000000d5a0_';
 insert into public.agreements (client_id, policy_version, policies, signed_as, privacy_consent)
-select id, private.current_policy_version(), private.required_policies(), first_name, true from public.clients where id::text like '%d5a0_';
+select id, private.current_policy_version(), private.required_policies(), first_name, true from public.clients where id::text like '_0000000-0000-0000-0000-0000000d5a0_';
 insert into public.appointments (id, client_id, starts_at, ends_at, status)
-select replace(id::text, '10000000-', '30000000-')::uuid, id, now() - interval '30 days', now() - interval '30 days' + interval '1 hour', 'done' from public.clients where id::text like '%d5a0_';
+select replace(id::text, '10000000-', '30000000-')::uuid, id, now() - interval '30 days', now() - interval '30 days' + interval '1 hour', 'done' from public.clients where id::text like '_0000000-0000-0000-0000-0000000d5a0_';
 insert into public.appointment_items (appointment_id, pet_id, description)
-select id, replace(id::text, '30000000-', '20000000-')::uuid, 'Small Full Service Grooming' from public.appointments where id::text like '30000000-%d5a0_';
+select id, replace(id::text, '30000000-', '20000000-')::uuid, 'Small Full Service Grooming' from public.appointments where id::text like '30000000-0000-0000-0000-0000000d5a0_';
 
 -- A clear week about a month out: another client's visits either side of a 75-minute gap, and the DaySmart visit (90 minutes).
 create temp table dd as select g::date as d, row_number() over (order by g) as n from generate_series(current_date + 25, current_date + 50, interval '1 day') g

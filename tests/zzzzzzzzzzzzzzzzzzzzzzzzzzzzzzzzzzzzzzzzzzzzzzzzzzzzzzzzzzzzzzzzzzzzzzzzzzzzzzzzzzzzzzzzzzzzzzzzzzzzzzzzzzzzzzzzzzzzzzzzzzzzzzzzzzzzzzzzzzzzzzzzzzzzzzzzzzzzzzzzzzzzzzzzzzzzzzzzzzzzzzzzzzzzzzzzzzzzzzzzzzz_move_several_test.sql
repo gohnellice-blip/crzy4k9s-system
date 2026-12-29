@@ -13,9 +13,9 @@ insert into public.pets (id, client_id, name, species, breed, weight_lbs, age_no
   ('20000000-0000-0000-0000-0000000e5a01', '10000000-0000-0000-0000-0000000e5a01', 'Rexa', 'dog', 'Beagle', 15, '3 years'),
   ('20000000-0000-0000-0000-0000000e5a03', '10000000-0000-0000-0000-0000000e5a01', 'Miloa', 'dog', 'Beagle', 15, '3 years'),
   ('20000000-0000-0000-0000-0000000e5a02', '10000000-0000-0000-0000-0000000e5a02', 'Anca', 'dog', 'Beagle', 15, '3 years');
-insert into public.pet_health (pet_id, vet_clinic, rabies_status) select id, 'HLAH', 'vaccinated' from public.pets where id::text like '%e5a0_';
+insert into public.pet_health (pet_id, vet_clinic, rabies_status) select id, 'HLAH', 'vaccinated' from public.pets where id::text like '_0000000-0000-0000-0000-0000000e5a0_';
 insert into public.agreements (client_id, policy_version, policies, signed_as, privacy_consent)
-select id, private.current_policy_version(), private.required_policies(), first_name, true from public.clients where id::text like '%e5a0_';
+select id, private.current_policy_version(), private.required_policies(), first_name, true from public.clients where id::text like '_0000000-0000-0000-0000-0000000e5a0_';
 create temp table g as select id, name, category from public.services where name = 'Haircut Coat, up to 20 lb';
 grant select on g to anon;
 -- Both dogs were groomed 10 days ago.
@@ -33,9 +33,9 @@ insert into public.appointments (id, client_id, starts_at, ends_at, status)
 select '30000000-0000-0000-0000-0000000e5b01'::uuid, '10000000-0000-0000-0000-0000000e5a02'::uuid, (d + time '10:00') at time zone 'America/Toronto', (d + time '11:00') at time zone 'America/Toronto', 'booked' from dd where n = 1
 union all select '30000000-0000-0000-0000-0000000e5b02', '10000000-0000-0000-0000-0000000e5a02', (d + time '13:00') at time zone 'America/Toronto', (d + time '14:00') at time zone 'America/Toronto', 'booked' from dd where n = 1
 union all select '30000000-0000-0000-0000-0000000e5b03', '10000000-0000-0000-0000-0000000e5a01', (d + time '11:00') at time zone 'America/Toronto', (d + time '13:30') at time zone 'America/Toronto', 'booked' from dd where n = 2;
-insert into public.appointment_staff (appointment_id, staff_id) select id, '00000000-0000-0000-0000-00000000000e' from public.appointments where id::text like '%e5b0_';
+insert into public.appointment_staff (appointment_id, staff_id) select id, '00000000-0000-0000-0000-00000000000e' from public.appointments where id::text like '30000000-0000-0000-0000-0000000e5b0_';
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price)
-select a.id, '20000000-0000-0000-0000-0000000e5a02', g.id, g.name, 100 from public.appointments a, g where a.id::text like '%e5b01' or a.id::text like '%e5b02';
+select a.id, '20000000-0000-0000-0000-0000000e5a02', g.id, g.name, 100 from public.appointments a, g where a.id::text like '30000000-0000-0000-0000-0000000e5b01' or a.id::text like '30000000-0000-0000-0000-0000000e5b02';
 -- One DaySmart line (no menu service) and one menu line, plus a DaySmart extra.
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price)
 select '30000000-0000-0000-0000-0000000e5b03', '20000000-0000-0000-0000-0000000e5a03', g.id, g.name, private.price_for('20000000-0000-0000-0000-0000000e5a03', g.id, 0) from g;
