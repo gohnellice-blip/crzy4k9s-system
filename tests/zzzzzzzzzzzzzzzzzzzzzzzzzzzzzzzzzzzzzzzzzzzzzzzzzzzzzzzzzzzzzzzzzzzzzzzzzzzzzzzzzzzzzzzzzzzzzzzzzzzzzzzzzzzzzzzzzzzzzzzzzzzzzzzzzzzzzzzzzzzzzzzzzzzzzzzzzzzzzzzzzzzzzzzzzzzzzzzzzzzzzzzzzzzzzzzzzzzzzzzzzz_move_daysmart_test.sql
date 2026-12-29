@@ -49,7 +49,7 @@ insert into r select 'times', public.site_available_flagged('DAYSMART01', '20000
   (select d from dd where n = 1), 1, false, '30000000-0000-0000-0000-0000000d5b03');
 reset role;
 select pg_temp.check('DM2: Move opens for a DaySmart visit, with its own name and price',
-  (select (v ->> 'ok')::boolean and (v ->> 'keepsPrice')::boolean and (v ->> 'price')::numeric = 93 and v -> 'service' ->> 'name' = 'Small  Full Service Grooming' from r where k = 'opts'));
+  (select (v ->> 'ok')::boolean and (v ->> 'keepsPrice')::boolean and (v ->> 'price')::numeric = 93 and v -> 'service' ->> 'name' = 'Small Full Service Grooming' from r where k = 'opts'));
 select pg_temp.check('DM3: another client still cannot open it', (select v ->> 'error' = 'noappointment' from r where k = 'other'));
 select pg_temp.check('DM4: times are shown, and never the 75-minute gap (the visit is 90 minutes)',
   (select jsonb_array_length(v -> 'days' -> 0 -> 'times') > 0 and not (v -> 'days' -> 0 -> 'times') @> to_jsonb((select d from dd where n = 1)::text || 'T11:00') from r where k = 'times'));

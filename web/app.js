@@ -2319,16 +2319,23 @@ async function showMove() {
     if (!book.move) return;
     if (!r.ok) {
       box.replaceChildren();
-      err.textContent = r.error === "call_multi" ? "This visit has more than one pet or service, so please call us to move it: (905) 960-2142."
-        : "Sorry, that appointment can't be moved online. Please call us at (905) 960-2142.";
+      err.textContent = "Sorry, that appointment can't be moved online. Please call us at (905) 960-2142.";
       err.hidden = false; return;
     }
     book.move.loaded = r;
   }
   const m = book.move.loaded;
   book.pet = m.pet; book.service = m.service.id; book.serviceName = m.service.name; book.instant = null;
-  box.replaceChildren(stepTitle("Move " + m.pet.name + "'s " + m.service.name),
-    bookEl("p", "text-block", "Currently: " + m.when + ". Pick a new time below. Your current time stays booked until the new one is confirmed."));
+  const several = (m.lines || []).length > 1;
+  box.replaceChildren(stepTitle("Move " + m.pet.name + "'s " + (several ? "visit" : m.service.name)));
+  if (several) {
+    // More than one pet or service: the whole visit moves together (Dec 29).
+    const list = bookEl("ul", "text-block");
+    m.lines.forEach((l) => list.append(bookEl("li", null, l.pet + ": " + l.service)));
+    box.append(list, bookEl("p", "text-block", "Everything on this visit moves together."));
+  }
+  box.append(bookEl("p", "text-block", "Currently: " + m.when + ". Pick a new time below. Your current time stays booked until the new one is confirmed."));
+  if (m.sameTime) box.append(bookEl("p", "notice-box", m.sameTime + " also " + (m.sameTime.indexOf(" & ") === -1 ? "has" : "have") + " a visit at this time. That one stays where it is unless you move it too."));
   if (m.feePercent > 0) box.append(bookEl("p", "notice-box", moveFeeText(m)));
   showTimes();
 }
@@ -3050,7 +3057,7 @@ function pickMoveTime(day, t) {
   const box = document.getElementById("book-confirm");
   const go = bookEl("button", "pill", "MOVE TO THIS TIME"); go.type = "button";
   const msg = bookEl("p", "status"); msg.hidden = true;
-  const parts = [bookEl("p", "book-confirm-title", (m.pet.species === "cat" ? "🐱 " : "🐶 ") + m.pet.name + " · " + m.service.name),
+  const parts = [bookEl("p", "book-confirm-title", (new Set((m.lines || []).map((l) => l.species)).size > 1 ? "🐾 " : m.pet.species === "cat" ? "🐱 " : "🐶 ") + m.pet.name + " · " + m.service.name),
     bookEl("p", null, "New time: " + dayLabel.format(new Date(day.date + "T12:00:00Z")) + " at " + timeLabel(t.slice(11)))];
   let ack = null, priceAck = null;
   // 110: the estimate for the new day (a higher one is ticked first; a lower one applies by itself).
