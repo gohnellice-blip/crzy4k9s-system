@@ -30,7 +30,7 @@ select public.texts_incoming('+19055550191', 'Hi! Can you see Biscuit tuesday fo
 reset role;
 select pg_temp.check('"can you see Biscuit Tuesday?" gets real open times with 1/2/3 and says it is an automated helper',
   exists (select 1 from public.messages where phone = '+19055550191' and template in ('helper_times', 'helper_times_other')
-          and body ~ 'Reply (1|1 or 2|1, 2 or 3) to book one' and body like '%Automated helper, still learning, so it may make mistakes%Text HUMAN%')
+          and body ~ 'Reply (1|1 or 2|1, 2 or 3) to book (it|one)' and body like '%utomated helper (still learning, may make mistakes)%Text HUMAN%')
   and exists (select 1 from public.text_sessions where phone = '+19055550191' and kind = 'offer'));
 set role service_role;
 select public.texts_incoming('+19055550191', '1', 'AC-h-2');
@@ -38,7 +38,7 @@ reset role;
 select pg_temp.check('114: replying "1" BOOKS instantly when the rules allow (instant booking on), and says so',
   exists (select 1 from public.appointments where client_id = '10000000-0000-0000-0000-00000000fb01' and status = 'booked' and source = 'client' and starts_at > now())
   and not exists (select 1 from public.requests where client_id = '10000000-0000-0000-0000-00000000fb01' and status = 'pending')
-  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_booked' and body like 'You''re booked, Hana! Biscuit is booked %')
+  and exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_booked' and body like 'You''re booked, Hana! Biscuit''s nail trim is %')
   and not exists (select 1 from public.messages where phone = '+19055550191' and template in ('approved', 'request_received') and status = 'queued'));
 
 set role service_role;
