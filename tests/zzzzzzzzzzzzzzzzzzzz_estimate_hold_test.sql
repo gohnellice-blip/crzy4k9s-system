@@ -23,7 +23,7 @@ select public.texts_incoming('+19055550192', 'how much for Rex?', 'AC-e-1');
 reset role;
 select pg_temp.check('on time: the price text says when it is good until, and that estimates can change',
   exists (select 1 from public.messages where phone = '+19055550192' and template = 'helper_price'
-          and body like '%Rex''s Haircut Coat, up to 20 lb estimate is $99% + HST if Rex comes in by %; catch-up pricing after that. Estimates are subject to change based on condition.%'));
+          and body like '%Rex''s full service visit estimate is $99% + HST if Rex comes in by %; catch-up pricing after that. Estimates are subject to change based on condition.%'));
 
 update public.appointments set starts_at = now() - interval '60 days', ends_at = now() - interval '60 days' + interval '1 hour'
  where id = '30000000-0000-0000-0000-00000000eb01';
