@@ -2469,7 +2469,7 @@ function drawStep() {
       if (key === "touchup") { book.touchUp = { pet: pet.id, service: book.touchUpInfo.service, price: book.touchUpInfo.price }; return showTouchUpVisit(); }
       book.a = { want: key, visit: key === "full" ? "full" : undefined };
       if (key === "unsure") return goStep("help");
-      if (key === "same") return goStep("concerns");
+      if (key === "same") return goStep(needsCoat() ? "coat" : "concerns");
       goStep(needsCoat() ? "coat" : "concerns");
     }, book.a.visit || book.a.want));
     return;
@@ -2562,6 +2562,7 @@ function drawStep() {
 }
 function needsCoat() {
   const w = effectiveWant();
+  if (w === "same") return !!book.pet.sameNeedsCoat && !isPuppy(book.pet);   // last groom came from DaySmart, coat not on file yet
   return (w === "full" || w === "bath") && !isPuppy(book.pet);
 }
 function needsLastGroom() {
