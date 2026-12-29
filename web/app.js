@@ -2337,6 +2337,7 @@ async function showMove() {
   box.append(bookEl("p", "text-block", "Currently: " + m.when + ". Pick a new time below. Your current time stays booked until the new one is confirmed."));
   if (m.sameTime) box.append(bookEl("p", "notice-box", m.sameTime + " also " + (m.sameTime.indexOf(" & ") === -1 ? "has" : "have") + " a visit at this time. That one stays where it is unless you move it too."));
   if (m.feePercent > 0) box.append(bookEl("p", "notice-box", moveFeeText(m)));
+  else box.append(bookEl("p", "free-notice", "FREE to move"));
   showTimes();
 }
 // Short-notice move (110): the same rule as a cancel, with the exact amount.
@@ -5238,10 +5239,11 @@ async function caRefresh() {
   note.textContent = why === "passed_away" ? "There's no fee."
     : fee > 0 ? "Visits 48 hours or more away are free to cancel. A visit less than 48 hours away has a late-cancellation fee of " + dollars(fee)
       + " (HST included). It stays on file. We won't reach out asking for payment, but if you ever want to come back, it will need to be paid before booking again."
-    : "Your visits are 48 hours or more away, so there's no fee.";
+    : "FREE to cancel: your visits are 48 hours or more away, so there's no fee.";
   document.getElementById("ca-ack-text").textContent = fee > 0 ? "I understand the " + dollars(fee) + " fee stays on file."
     : r.visits.length ? "I'd like to cancel these visits." : "Yes, please let the team know.";
-  document.getElementById("ca-ack-row").hidden = false;
+  // Nothing to agree to when there's no fee (Ellice, Dec 29).
+  document.getElementById("ca-ack-row").hidden = !(fee > 0 && why !== "passed_away");
   send.disabled = false;
 }
 document.getElementById("ca-reasons").addEventListener("change", caRefresh);
@@ -5250,7 +5252,7 @@ document.getElementById("cancel-all-form").addEventListener("submit", async func
   event.preventDefault();
   if (!caPreview) return;
   const status = document.getElementById("ca-status");
-  if (!document.getElementById("ca-ack").checked) { status.hidden = false; status.textContent = "Please tick the box above first."; return; }
+  if (!document.getElementById("ca-ack-row").hidden && !document.getElementById("ca-ack").checked) { status.hidden = false; status.textContent = "Please tick the box above first."; return; }
   const send = event.target.querySelector('button[type="submit"]');
   send.disabled = true; status.hidden = false; status.textContent = caPreview.visits.length ? "Cancelling…" : "Sending…";
   const why = caReason();
@@ -5317,7 +5319,7 @@ async function showCancel() {
   const form = document.getElementById("cancel-form");
   form.reset(); form.hidden = false;
   document.getElementById("cancel-done").hidden = true;
-  document.querySelectorAll("#screen-cancel .text-block, #cancel-summary, #cancel-notice, #screen-cancel > .back").forEach((e) => { e.hidden = false; });
+  document.querySelectorAll("#cancel-summary, #cancel-notice, #screen-cancel > .back").forEach((e) => { e.hidden = false; });
   const send = form.querySelector('button[type="submit"]');
   send.hidden = false; send.disabled = true;
   showStatus(["cancel-sending", "cancel-error"], "");
@@ -5326,6 +5328,13 @@ async function showCancel() {
   note.textContent = "Checking your notice…";
   ackText.textContent = "I understand the cancellation policy above.";
   cancelFee = null;
+  // The policy and the tick show only when a fee or the VIP pass is involved (Ellice, Dec 29).
+  const free = document.getElementById("cancel-free");
+  const needsOk = function (on) {
+    ["cancel-policy", "cancel-how", "cancel-ack-row"].forEach((id) => { document.getElementById(id).hidden = !on; });
+    document.getElementById("cancel-ack").required = on;
+  };
+  free.hidden = true; needsOk(false);
   let r;
   try { r = await callSystem("site_cancel_preview", { p: { code: LINK_CODE, ticket: cancelling.ticket } }, 15000); } catch (e) { r = null; }
   if (!r || !r.ok) {
@@ -5339,8 +5348,9 @@ async function showCancel() {
   if (r.courtesy) {
     note.textContent = "You're giving less than 48 hours' notice. As a one-time courtesy, the " + dollars(r.full_fee)
       + " late-cancellation fee is waived this time. Another short-notice change in the next 12 months carries the full fee.";
-    ackText.textContent = "I understand this is a one-time courtesy.";
+    free.textContent = "No fee this time"; free.hidden = false;
   } else if (r.pass) {
+    needsOk(true);
     note.textContent = "You're giving less than 48 hours' notice. Your Life Happens Pass covers the " + dollars(r.full_fee) + " late-cancellation fee this time, so there's no fee.";
     ackText.textContent = "I understand, and I'd like to use my Life Happens Pass.";
   } else if (Number(r.earlier) > 0 && r.percent > 0 && cancelFee > 0) {
@@ -5349,6 +5359,7 @@ async function showCancel() {
       + dollars(r.earlier) + " fee from when this visit was changed counts toward it, so " + dollars(cancelFee)
       + " more is added to your next visit. Fees on one visit never total more than the visit itself.";
     ackText.textContent = "I accept the " + dollars(cancelFee) + " late-cancellation fee.";
+    needsOk(true);
   } else if (Number(r.earlier) > 0 && r.percent > 0) {
     note.textContent = "You're giving less than " + (r.percent >= 100 ? "24" : "48") + " hours' notice. The "
       + dollars(r.earlier) + " fee from when this visit was changed already covers it, so there's no further fee.";
@@ -5357,8 +5368,11 @@ async function showCancel() {
       + dollars(cancelFee) + " applies (" + r.percent + "% of the visit"
       + (r.before_hst != null ? ", " + dollars(r.before_hst) + " plus HST" : " plus HST") + "). It's added to your next visit.";
     ackText.textContent = "I accept the " + dollars(cancelFee) + " late-cancellation fee.";
+    needsOk(true);
   } else {
-    note.textContent = "You're giving more than 48 hours' notice, so there's no fee. Thank you!";
+    free.textContent = "FREE to cancel"; free.hidden = false;
+    note.textContent = Number(r.hours) >= 48 ? "You're giving at least 48 hours' notice, so there's no fee."
+      : "There's no fee to cancel this visit.";
   }
   send.disabled = false;
 }
@@ -5372,7 +5386,7 @@ document.getElementById("cancel-form").addEventListener("submit", async function
   let r;
   try {
     r = await callSystem("site_cancel", { p: { code: LINK_CODE, ticket: cancelling.ticket, fee: cancelFee,
-      acknowledged: document.getElementById("cancel-ack").checked } }, 20000);
+      acknowledged: document.getElementById("cancel-ack-row").hidden || document.getElementById("cancel-ack").checked } }, 20000);
   } catch (e) { r = null; }
   if (r && r.error === "fee_changed") {
     // Time passed while the page was open: show the new fee and ask again.
@@ -5390,7 +5404,7 @@ document.getElementById("cancel-form").addEventListener("submit", async function
   cancelPetIds = r.pet_ids || [];
   document.getElementById("cancel-done-text").textContent = (r.pets || "Your pet") + "'s visit on " + r.when + " is cancelled."
     + (Number(r.fee) > 0 ? " The " + dollars(r.fee) + " late-cancellation fee is added to your next visit." : "");
-  document.querySelectorAll("#screen-cancel .text-block, #cancel-summary, #cancel-notice, #screen-cancel > .back").forEach((e) => { e.hidden = true; });
+  document.querySelectorAll("#cancel-policy, #cancel-free, #cancel-summary, #cancel-notice, #screen-cancel > .back").forEach((e) => { e.hidden = true; });
   document.getElementById("cancel-done").hidden = false;
   refreshHomeLater = true;
 });
