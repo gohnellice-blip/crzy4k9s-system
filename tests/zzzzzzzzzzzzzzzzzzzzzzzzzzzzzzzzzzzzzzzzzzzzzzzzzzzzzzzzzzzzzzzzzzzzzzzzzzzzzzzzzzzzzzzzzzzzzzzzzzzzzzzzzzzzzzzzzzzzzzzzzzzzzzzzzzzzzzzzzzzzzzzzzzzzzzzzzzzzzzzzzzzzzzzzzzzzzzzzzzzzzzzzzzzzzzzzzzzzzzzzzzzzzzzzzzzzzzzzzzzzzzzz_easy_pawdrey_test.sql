@@ -1,4 +1,4 @@
--- Tests: Pawdrey made easy (Dec 29): the 1-2-3 hello, pets and services by number, common questions, and the "didn't get this" list.
+-- Tests: Pawdrey made easy (Dec 29, plain words Dec 30): no numbers, nothing said twice, C and X, a pet who died, common questions, and the "didn't get this" list.
 \set ON_ERROR_STOP on
 create or replace function pg_temp.check(label text, ok boolean) returns void language plpgsql as
   $$ begin raise notice '% %', case when ok then 'PASS' else 'FAIL' end, label; end $$;
@@ -33,28 +33,70 @@ select '30000000-0000-0000-0000-00000000fc01', p.id, s.id, s.name, 109.99 from p
  where p.client_id = '10000000-0000-0000-0000-00000000fc01' and s.name = 'Haircut Coat, up to 20 lb';
 
 create temp table r (n int, t text);
-insert into r values (1, pg_temp.say('hello')), (2, pg_temp.say('1')), (3, pg_temp.say('1')), (4, pg_temp.say('no thanks'));
-select pg_temp.check('the hello offers 1, 2, 3 and still says it is automated and may make mistakes',
-  (select t ~ '^(busy|after_hours)\|' and t like '%automated helper%Reply 1 to book, 2 to move or cancel, 3 for prices%HUMAN%may make mistakes%' from r where n = 1));
-select pg_temp.check('1 asks which pet, numbered', (select t like 'helper_which_pet|%1) Mochi, 2) Sir Biscuit, 3) both. Reply 1, 2 or 3.%' from r where n = 2));
-select pg_temp.check('then which service, numbered, ending with something else',
-  (select t like 'helper_which_service|%for Mochi? 1) the usual (full service visit), %nail trim%) something else. Reply 1 to %' from r where n = 3));
-select pg_temp.check('"no thanks" ends it quietly', (select t = '' from r where n = 4) and not exists (select 1 from public.text_sessions where phone = '+19055550777'));
-insert into r values (5, pg_temp.say('menu')), (6, pg_temp.say('3')), (7, pg_temp.say('2')), (8, pg_temp.say('nails'));
-select pg_temp.check('3 gives the menu estimate for the pet and service picked',
-  (select t like 'helper_menu|%' from r where n = 5) and (select t like 'helper_which_pet|%' from r where n = 6)
-  and (select t like 'helper_which_service|%Sir Biscuit%' from r where n = 7) and (select t like 'helper_price_plain|%Sir Biscuit''s nail trim estimate is $44%+ HST%' from r where n = 8));
-insert into r values (9, pg_temp.say('menu')), (10, pg_temp.say('2'));
-select pg_temp.check('2 with nothing booked says so', (select t like 'helper_no_appt|%' from r where n = 10));
+insert into r values (1, pg_temp.say('hello')), (2, pg_temp.say('hi')), (3, pg_temp.say('can I book a groom')), (4, pg_temp.say('2'));
+select pg_temp.check('the hello asks for their own words, with their pet''s name, and still says it is automated and may make mistakes',
+  (select t ~ '^(busy|after_hours)\|Hi Hana! I''m Pawdrey, the automated helper' and t like '%"book Mochi next week"%may make mistakes%' and t !~ 'Reply 1|🐾' from r where n = 1));
+select pg_temp.check('a second hi is short: no name, no introduction', (select t = 'helper_menu|What can I help with? - Pawdrey' from r where n = 2));
+select pg_temp.check('which pet, in words', (select t = 'helper_which_pet|Sure! Is this for Mochi, Sir Biscuit or both? - Pawdrey' from r where n = 3));
+select pg_temp.check('a number is not a pet: it asks again', (select t like 'helper_which_pet|%' from r where n = 4));
+insert into r values (5, pg_temp.say('mochi')), (6, pg_temp.say('next opening')), (7, pg_temp.say('no thanks'));
+select pg_temp.check('then which day', (select t like 'helper_ask_day|%Mochi''s full service visit?%- Pawdrey' and t not like '%something different%' from r where n = 5));
+select pg_temp.check('same service at the same price: times only, no estimate, pet and service not repeated',
+  (select t like 'helper_times_next|%opening%' and t not like '%estimate%' and t not like '%Mochi%' and t !~ '\d\) ' from r where n = 6));
+select pg_temp.check('never two "Sure!" in a row', (select t not like '%Sure!%' from r where n = 5));
+select pg_temp.check('"no thanks" ends it quietly', (select t = '' from r where n = 7) and not exists (select 1 from public.text_sessions where phone = '+19055550777'));
+insert into r values (8, pg_temp.say('nails for mochi, next opening')), (9, pg_temp.say('what about the week after'));
+select pg_temp.check('a service that is new to the pet gives the estimate, once',
+  (select t like '%The estimate is $%+ HST.%' from r where n = 8) and (select t not like '%estimate%' from r where n = 9));
+delete from public.text_sessions where phone = '+19055550777';
+update public.appointment_items set final_price = 99.99 where appointment_id = '30000000-0000-0000-0000-00000000fc01';
+insert into r values (10, pg_temp.say('book mochi for a groom, next opening'));
+select pg_temp.check('a price that changed since last time is said', (select t like '%The estimate is now $109.99 + HST.%' from r where n = 10));
+delete from public.text_sessions where phone = '+19055550777';
+insert into r values (11, pg_temp.say('how much is a groom for mochi')), (12, pg_temp.say('next opening'));
+select pg_temp.check('asked the price: it is given, and not said again with the times',
+  (select t like 'helper_price%$109.99%' from r where n = 11) and (select t like 'helper_times%' and t not like '%estimate%' from r where n = 12));
+delete from public.text_sessions where phone = '+19055550777';
+
+-- C and X the way clients send them
 insert into public.appointments (id, client_id, starts_at, ends_at, status) values
-  ('30000000-0000-0000-0000-00000000fc02', '10000000-0000-0000-0000-00000000fc01', now() + interval '20 days', now() + interval '20 days 90 minutes', 'booked');
+  ('30000000-0000-0000-0000-00000000fc02', '10000000-0000-0000-0000-00000000fc01', now() + interval '10 days', now() + interval '10 days 90 minutes', 'booked');
 insert into public.appointment_items (appointment_id, pet_id, service_id, description, quoted_price)
 select '30000000-0000-0000-0000-00000000fc02', '20000000-0000-0000-0000-00000000fc02', id, name, 109.99 from public.services where name = 'Haircut Coat, up to 20 lb';
-insert into r values (11, pg_temp.say('menu')), (12, pg_temp.say('2')), (13, pg_temp.say('2'));
-select pg_temp.check('2 asks move or cancel, and cancelling still needs a YES',
-  (select t like 'helper_menu_change|%' from r where n = 12) and (select t like 'helper_cancel_free|%Reply YES%' from r where n = 13)
-  and (select status = 'booked' from public.appointments where id = '30000000-0000-0000-0000-00000000fc02'));
-insert into r values (14, pg_temp.say('no'));
+create or replace function pg_temp.fresh(p_body text) returns text language plpgsql as $$ begin
+  delete from public.messages where phone = '+19055550777'; delete from public.text_sessions where phone = '+19055550777'; return pg_temp.say(p_body); end $$;
+create temp table cx (body text, t text);
+insert into cx select b, pg_temp.fresh(b) from unnest(array['C', 'c thank you!', 'C thanks, see you then', 'Confirmed, see you then.', 'C u soon', 'reply c', 'C what time', 'Confirming Mochi''s visit. Thank you.']) b;
+select pg_temp.check('a C with good manners confirms: ' || body, t like 'confirmed|%') from cx;
+delete from cx;
+insert into cx select b, pg_temp.fresh(b) from unnest(array['C can I come ten minutes early?', 'C the time was changed to 9:15']) b;
+select pg_temp.check('a C with a question or note confirms and passes it on: ' || body, t like 'helper_confirmed_note|Thanks, Hana! Mochi''s visit %is confirmed. I''ve passed your %') from cx;
+delete from cx;
+insert into cx select b, pg_temp.fresh(b) from unnest(array['X', 'x sorry something came up', 'X sorry, I''ll call you', 'oops I meant X', 'X need to cancel, I''ll call to reschedule']) b;
+select pg_temp.check('an X names the visit and asks, cancelling nothing: ' || body, t like 'helper_cancel_free|No problem, Hana. Mochi is booked %Should I cancel it? Reply YES or NO.%') from cx;
+select pg_temp.check('still booked after all of those', (select status = 'booked' from public.appointments where id = '30000000-0000-0000-0000-00000000fc02'));
+insert into r values (20, pg_temp.fresh('C mochi has to reschedule, sorry')), (21, pg_temp.fresh('X mochi is very sick'));
+select pg_temp.check('"C ... reschedule" is not a yes: it offers to move', (select t like 'helper_move_day|%' from r where n = 20));
+select pg_temp.check('an X with a health worry goes to a person', (select t like 'helper_health|%' from r where n = 21));
+
+-- An X nobody followed up: staff hear about it once
+insert into r values (22, pg_temp.fresh('X'));
+update public.text_sessions set updated_at = now() - interval '4 hours' where phone = '+19055550777';
+select pg_temp.check('a cancel question left unanswered leaves staff one note', private.pawdrey_followups() = 1);
+select pg_temp.check('...only one', private.pawdrey_followups() = 0
+  and (select count(*) = 1 from public.staff_notes where body like 'Asked to cancel but didn''t answer Pawdrey: Hana%Mochi%Still booked%'));
+
+-- A pet has died
+insert into r values (23, pg_temp.fresh('X Mochi passed away, please cancel everything.')), (24, pg_temp.say('he was such a good boy')), (25, pg_temp.say('C'));
+select pg_temp.check('a pet who died: one short line, then quiet', (select t = 'helper_loss|I''m so sorry, Hana. I''ve passed this to Shauntra and Ellice. - Pawdrey, automated helper' from r where n = 23)
+  and (select t = '' from r where n = 24) and (select t = '' from r where n = 25));
+select pg_temp.check('...both groomers get an urgent note', (select count(*) = 1 from public.staff_notes where urgent and to_id is null and body like '💔 Hana%Mochi passed away%'));
+insert into public.messages (client_id, direction, phone, body, template, status) select '10000000-0000-0000-0000-00000000fc01', 'outgoing', '+19055550777', 'x', v, 'queued' from unnest(array['reminder_3day', 'vip_birthday', 'ready']) v;
+select pg_temp.check('...reminders and birthday texts wait; texts staff send still go', (select array_agg(template order by template) = array['ready'] from public.messages where phone = '+19055550777' and body = 'x' and status = 'queued'));
+update public.staff_notes set done = true where body like '💔 Hana%';
+insert into public.messages (client_id, direction, phone, body, template, status) values ('10000000-0000-0000-0000-00000000fc01', 'outgoing', '+19055550777', 'y', 'reminder_3day', 'queued');
+select pg_temp.check('...and start again once the note is ticked done', (select status = 'queued' from public.messages where phone = '+19055550777' and body = 'y'));
+select pg_temp.check('a phone or car that died is not a loss', not private.text_loss('my phone died, what time is my appointment') and not private.text_loss('my car died so i''ll be late') and private.text_loss('daisy passed away'));
 
 select pg_temp.check('every common question has its answer, and each reads as its own question', (select bool_and(private.text_question(q) = k and private.helper_text(k) is not null) from (values
   ('i found a mat, should i cut it out?', 'faq_mats'), ('she has flaky skin', 'faq_flakes'), ('how often should he be groomed', 'faq_often'),
@@ -67,12 +109,12 @@ select pg_temp.check('a health worry, a bite, a price, a day or a mat removal re
 select pg_temp.check('no answer uses a word we never use', not exists (select 1 from public.app_settings, jsonb_each_text(value) e
   where app_settings.key = 'helper_templates' and e.value ~* '\m(force.free|fear.free|natural|quote|full groom)\M'));
 
-insert into r values (15, pg_temp.say('what do you think of my cousin''s parrot')), (16, pg_temp.say('thanks!'));
+insert into r values (15, pg_temp.fresh('what do you think of my cousin''s parrot')), (16, pg_temp.say('thanks!'));
 select pg_temp.check('a text it could not answer goes on the staff list; a thank-you does not',
   (select array_agg(m.body) = array['what do you think of my cousin''s parrot'] from public.helper_missed h join public.messages m on m.id = h.message_id where m.phone = '+19055550777'));
 select pg_temp.check('clients and visitors cannot see the list', not has_table_privilege('anon', 'public.helper_missed', 'select') and not has_table_privilege('authenticated', 'public.helper_missed', 'select')
   and not has_function_privilege('anon', 'public.staff_helper_missed()', 'execute') and not has_function_privilege('anon', 'public.staff_helper_missed_done(uuid, text)', 'execute')
   and (select count(*) = 0 from public.staff_helper_missed()));
-insert into r values (17, pg_temp.say('STOP')), (18, pg_temp.say('menu')), (19, pg_temp.say('1')), (20, pg_temp.say('do you brush teeth'));
-select pg_temp.check('silent after STOP', (select bool_and(t = '') from r where n between 17 and 20));
+insert into r values (30, pg_temp.say('STOP')), (31, pg_temp.say('menu')), (32, pg_temp.say('X')), (33, pg_temp.say('do you brush teeth'));
+select pg_temp.check('silent after STOP', (select bool_and(t = '') from r where n between 30 and 33));
 rollback;

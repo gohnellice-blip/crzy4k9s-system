@@ -49,8 +49,8 @@ select pg_temp.check('part of a name, both, and nobody',
   and cardinality(private.text_pets('10000000-0000-0000-0000-00000000fc01', 'nails for both dogs')) = 2
   and cardinality(private.text_pets('10000000-0000-0000-0000-00000000fc01', 'the dogs need nails')) = 2
   and cardinality(private.text_pets('10000000-0000-0000-0000-00000000fc01', 'need nails')) = 0);
-select pg_temp.check('picking an offered time: number, words, the clock time; a "but" or a question is never a pick',
-  private.text_pick('2 please', '["2030-01-07T10:15","2030-01-08T13:30"]') = 2 and private.text_pick('the first one works', '["2030-01-07T10:15","2030-01-08T13:30"]') = 1
+select pg_temp.check('picking an offered time: a number is an hour, words, the clock time; a "but" or a question is never a pick',
+  private.text_pick('1 please', '["2030-01-07T10:15","2030-01-08T13:30"]') = 2 and private.text_pick('2', '["2030-01-07T10:15","2030-01-08T13:30"]') is null and private.text_pick('tuesday', '["2030-01-07T10:15","2030-01-08T13:30"]') = 2 and private.text_pick('the first one works', '["2030-01-07T10:15","2030-01-08T13:30"]') = 1
   and private.text_pick('1:30 works', '["2030-01-07T10:15","2030-01-08T13:30"]') = 2 and private.text_pick('3', '["2030-01-07T10:15","2030-01-08T13:30"]') is null
   and private.text_pick('the first one but later', '["2030-01-07T10:15","2030-01-08T13:30"]') is null and private.text_pick('is the first one with Ellice?', '["2030-01-07T10:15","2030-01-08T13:30"]') is null);
 
@@ -66,11 +66,11 @@ select pg_temp.check('nothing is booked until they pick', not exists (select 1 f
 create temp table offered as select (data -> 'times' ->> 0)::timestamp as at from public.text_sessions where phone = '+19055550777';
 insert into r values (3, pg_temp.say('the first one'));
 select pg_temp.check('"the first one" books that time, that pet, a nail trim, at the estimate shown',
-  (select t like 'helper_booked|You''re booked, Hana! Sir Biscuit''s nail trim is %' from r where n = 3)
+  (select t like 'helper_booked|You''re booked! Sir Biscuit''s nail trim is %' from r where n = 3)
   and (select count(*) = 1 from public.appointments a join public.appointment_items i on i.appointment_id = a.id join public.services s on s.id = i.service_id
         where a.client_id = '10000000-0000-0000-0000-00000000fc01' and a.status = 'booked' and a.starts_at > now()
           and a.starts_at = (select at at time zone 'America/Toronto' from offered) and i.pet_id = '20000000-0000-0000-0000-00000000fc01'
-          and s.name = 'Nail Trim, single' and (select t from r where n = 2) like '%(estimate ' || private.money_text(i.quoted_price) || ' + HST)%'));
+          and s.name = 'Nail Trim, single' and (select t from r where n = 2) like '%The estimate is ' || private.money_text(i.quoted_price) || ' + HST.%'));
 select pg_temp.check('one reply, not two: the automatic booking text is replaced',
   not exists (select 1 from public.messages where phone = '+19055550777' and template in ('approved', 'request_received') and status = 'queued'));
 insert into r values (4, pg_temp.say('Can I move Mochi to friday')), (5, pg_temp.say('Mochi is matted, can you see her friday')), (6, pg_temp.say('book mochi nails and biscuit full groom thursday')),
@@ -84,11 +84,11 @@ insert into r values (10, pg_temp.say('mochi'));
 insert into r values (11, pg_temp.say('next'));
 select pg_temp.check('service, then pet, then day, one answer at a time, is remembered',
   (select t like 'helper_which_pet|%' from r where n = 9) and (select t like 'helper_ask_day|%Mochi''s nail trim%' from r where n = 10)
-  and (select t ~ '^helper_times' and t like '%Mochi''s nail trim%' from r where n = 11));
+  and (select t ~ '^helper_times' and t not like '%Mochi''s nail trim%' and t like '%- Pawdrey' from r where n = 11));
 insert into r values (12, pg_temp.say('mochi was so happy after her groom thursday thank you'));
 select pg_temp.check('kind words are not read as a booking', (select t not like '%helper_times%' from r where n = 12));
-select pg_temp.check('every reply is signed as automated, may make mistakes, and offers a person',
-  (select t like '%utomated helper (still learning, may make mistakes). Text HUMAN and Shauntra or Ellice will reply as soon as they can.%' from r where n = 11));
+select pg_temp.check('the first reply is signed as automated, may make mistakes, and offers a person; later ones just say who it is',
+  (select t like '%utomated helper (still learning, may make mistakes). Ask for Shauntra or Ellice anytime and they''ll reply as soon as they can.%' from r where n = 1) and (select t like '% - Pawdrey' from r where n = 11));
 update public.app_settings set value = value || '{"name": "Testname"}' where key = 'helper_templates';
 select pg_temp.check('the name is one setting', private.helper_text('footer') like ' - Testname, automated helper (%');
 insert into r values (13, pg_temp.say('STOP')), (14, pg_temp.say('mochi nails friday'));

@@ -24,11 +24,10 @@ select a.id, ('20000000-0000-0000-0000-0000000e8a0' || right(a.client_id::text, 
 insert into public.appointment_staff (appointment_id, staff_id) select id, '00000000-0000-0000-0000-00000000000e' from public.appointments where id::text like '30000000-0000-0000-0000-0000000e8c0_';
 set local session_replication_role = origin;
 create function pg_temp.say(n int, msg text) returns text language plpgsql as $$
-declare b text; before int := (select count(*) from public.messages where phone = '+1905555080' || n and direction = 'outgoing' and status <> 'cancelled');
+declare b text; before uuid[] := array(select id from public.messages where phone = '+1905555080' || n and direction = 'outgoing' and status <> 'cancelled');
 begin
   perform public.texts_incoming('+1905555080' || n, msg, 'TC-' || gen_random_uuid());
-  select string_agg(template || ': ' || body, ' || ') into b from (select template, body from public.messages where phone = '+1905555080' || n and direction = 'outgoing' and status <> 'cancelled'
-    order by ctid offset before) x;
+  select string_agg(template || ': ' || body, ' || ') into b from (select template, body from public.messages where phone = '+1905555080' || n and direction = 'outgoing' and status <> 'cancelled' and id <> all(before)) x;
   return coalesce(b, '');
 end $$;
 create function pg_temp.st(n int) returns text language sql as $$ select status from public.appointments where id = ('30000000-0000-0000-0000-0000000e8c0' || n)::uuid $$;
@@ -61,9 +60,9 @@ select pg_temp.check('TC7: YES cancels it and adds exactly that fee, once',
   and (select v like '%The $56.50 fee is added to your next visit.%' from r where k = 'feeyes'));
 
 insert into r values ('which', pg_temp.say(3, 'I need to cancel please'));
-insert into r values ('two', pg_temp.say(3, '2'));
-select pg_temp.check('TC8: two visits: we ask which, and "2" asks about the second one',
-  (select v like 'helper_cancel_which: %1) %2) %Reply 1 or 2.%' from r where k = 'which')
+insert into r values ('two', pg_temp.say(3, 'the second one'));
+select pg_temp.check('TC8: two visits: we ask which, and "the second one" asks about that one',
+  (select v like 'helper_cancel_which: %Which visit do you mean: % on % or % on %?%' from r where k = 'which')
   and (select v like 'helper_cancel_free: %' || private.say_time(now() + interval '20 days') || '%' from r where k = 'two') and pg_temp.st(3) = 'booked');
 insert into r values ('twoyes', pg_temp.say(3, 'yes please'));
 select pg_temp.check('TC9: only that one is cancelled', pg_temp.st(3) = 'booked' and pg_temp.st(4) = 'cancelled');

@@ -76,7 +76,7 @@ select public.texts_incoming('+19055550192', 'how much will Rex cost?', 'AC-e-4'
 reset role;
 select pg_temp.check('booked: the price text uses the booked visit''s estimate',
   exists (select 1 from public.messages where phone = '+19055550192' and template = 'helper_price_booked'
-          and body like '%Rex''s estimate for % is $% + HST. Estimates are subject to change based on condition.%'));
+          and body like '%Rex''s estimate for % is $% + HST%'));
 
 set role anon;
 select pg_temp.check('online booking reports the pet''s kept price, not the menu price',
