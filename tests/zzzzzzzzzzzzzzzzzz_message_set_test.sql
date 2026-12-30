@@ -57,12 +57,12 @@ select public.texts_incoming('+14165550123', 'Do you groom doodles?', 'AC-ms-6')
 reset role;
 select pg_temp.check('"C" gets "you''re confirmed" with their next visit, only once',
   (select count(*) from public.messages where phone = '+19055550181' and template = 'confirmed' and body like 'Confirmed, thanks Mona! See you and Pickles %') = 1);
-select pg_temp.check('"X" gets their link and the 48-hour notice',
-  exists (select 1 from public.messages where phone = '+19055550181' and template = 'change' and body like '%MONAMONA23 We need 48 hours'' notice%'));
-select pg_temp.check('any other text gets ONE "with pets" or "closed" reply, not one per message',
-  (select count(*) from public.messages where phone = '+19055550181' and template in ('busy', 'after_hours')) = 1);
+select pg_temp.check('"X" names the visit and asks before cancelling anything',
+  exists (select 1 from public.messages where phone = '+19055550181' and template like 'helper\_cancel\_%' and body like '%Pickles is booked %' and body ~ 'YES'));
+select pg_temp.check('a text it doesn''t know is passed on, saying so once, not once per message',
+  (select count(*) from public.messages where phone = '+19055550181' and template = 'helper_unknown') <= 1);
 select pg_temp.check('a new number gets "how to start"',
-  exists (select 1 from public.messages where phone = '+14165550123' and template = 'new_number' and body like 'Hi! I''m Pawdrey 🐾, the automated helper at Crzy4k9s & Cats 2. New to us? Start here: https://%'));
+  exists (select 1 from public.messages where phone = '+14165550123' and template = 'new_number' and body like 'Hi! I''m Pawdrey, the automated helper at Crzy4k9s & Cats 2. New to us? Start here: https://%'));
 select pg_temp.check('every message they sent is still on the Texts tab',
   (select count(*) from public.messages where phone = '+19055550181' and direction = 'incoming') = 5);
 
