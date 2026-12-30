@@ -2087,6 +2087,8 @@ async function openDetail(id) {
     a.appointment_items.some((i) => i.pet_id) && a.status !== 'requested' ? dIcon('🔁', 'Book again', { onclick: () => bookAgain(a) }) : null,
     dIcon('👤', 'Client', { onclick: () => openClient(a.client_id, 'visits') }),
     a.status === 'done' && window.CrzyReceipt ? dIcon('🧾', 'Receipt', { onclick: () => printReceipt(a.id) }) : null);
+  const undoSlot = el('div', {});
+  if (a.status === 'done') undoCashOutLink(a).then((x) => { if (x) undoSlot.append(x); });
 
   // 3. Alerts first, so nothing important is buried.
   const alerts = [];
@@ -2188,7 +2190,7 @@ async function openDetail(id) {
   const fleaBox = kind !== 'personal' && ['booked', 'done'].includes(a.status) && pets.length ? fleaCheckBox(a, again) : null;
   const timesMissing = !a.arrived_at && !a.ready_at && new Date(a.ends_at) < new Date();
   const card = el('div', { class: 'detail-card k-' + kind }, head,
-    steps || helped ? el('div', { class: 'd-main' + (steps ? '' : ' only-help') }, steps, helped) : null, fleaBox, actions,
+    steps || helped ? el('div', { class: 'd-main' + (steps ? '' : ' only-help') }, steps, helped) : null, fleaBox, actions, undoSlot,
     alerts.length ? el('div', { class: 'alerts' }, ...alerts) : null, awayBox, vipBox,
     services, ...petBoxes, fromClient, changes, reportBox, foldBox(timesBox, timesMissing), foldBox(changeLog, false));
   box.replaceChildren(card);
@@ -2315,6 +2317,25 @@ function fleasClearedSheet(p, after) {
       if (r.error) { msg.textContent = r.error.message; return; }
       close(); after();
     } }, 'Save'));
+}
+// ↩ Undo a cash out (Dec 30): wrong pay type or amount. Offered for 7 days; the database checks the rest.
+async function undoCashOutLink(a) {
+  const [pays, gw] = await Promise.all([
+    db.from('payments').select('amount, method, taken_at').eq('appointment_id', a.id).order('amount', { ascending: false }),
+    db.from('goodwill').select('id').eq('appointment_id', a.id)]);
+  const list = pays.data || [];
+  if (pays.error || (!list.length && !(gw.data || []).length)) return null;   // closed in DaySmart: nothing recorded here
+  const at = list.length ? Math.max(...list.map((p) => +new Date(p.taken_at))) : +new Date(a.starts_at);
+  if (Date.now() - at > 7 * 86400000) return null;
+  const said = list.map((p) => money(p.amount) + ' ' + (METHOD_WORD[p.method] || p.method)).join(' + ') || 'free goodwill visit';
+  return el('div', { class: 'undo-cash' }, el('span', { class: 'line' }, 'Cashed out: ' + said),
+    el('button', { class: 'link', onclick: async (e) => {
+      if (!await ask('Undo this cash out (' + said + ')?\n\nThe payment record is removed and the visit goes back on To cash out, so you can do it again. The client is not texted. This does not send money back on the terminal.')) return;
+      e.target.disabled = true;
+      const { error } = await db.rpc('staff_undo_cash_out', { p_appointment: a.id });
+      if (error) { toast('Not undone: ' + (error.hint || error.message)); e.target.disabled = false; return; }
+      toast('Cash out undone.');
+      openCloseFor = a.id; await openDetail(a.id); load(); } }, 'Undo cash out'));
 }
 // Receipt (Dec 20): business name, address, phone and the GST/HST number once it's saved in Settings.
 async function printReceipt(id) {
@@ -2489,6 +2510,7 @@ async function visitHistory(a, section) {
     else if (c.kind === 'cancelled') text = '✖ Cancelled' + (c.reason ? ' (' + c.reason + ')' : '');
     else if (c.kind === 'no_show') text = '🚫 No-show';
     else if (c.kind === 'restored') text = '↩ Put back on the calendar';
+    else if (c.kind === 'cash_out_undone') text = '↩ Cash out undone' + (c.reason ? ' (' + c.reason + ')' : '');
     else if (c.kind === 'price') text = '💲 Price ' + money(c.old_price) + ' → ' + money(c.new_price) + (c.what ? ' · ' + c.what : '') + (c.reason ? ' · ' + c.reason + (c.note ? ': ' + c.note : '') : '');
     else text = '💲 ' + (FEE_WORD[c.fee_kind] || 'Fee') + ' ' + money(c.fee_amount) + (c.fee_status === 'waived' ? ' (waived)' : c.fee_status === 'paid' ? ' (paid)' : c.fee_status === 'applied' ? ' (added to a visit bill)' : '')
       + (c.reason ? ' · ' + c.reason : '');
@@ -2921,8 +2943,24 @@ function editControls(a, pets, opts = {}) {
     const tip = el('input', { type: 'number', step: '0.01', min: '0', placeholder: '0.00' });
     const amount = el('input', { type: 'number', step: '0.01', min: '0', value: billNow().toFixed(2) });
     const gc = giftCardPart(billNow, () => refresh());
+    // Paying in more than one way (Dec 30): each extra part has its own amount and type; the main amount below is the rest.
+    const parts = [];
+    const partBox = el('div', {});
+    const partsSum = () => Math.round(parts.reduce((t, p) => t + Math.max(0, Number(p.amt.value || 0)), 0) * 100) / 100;
+    const elsewhere = () => Math.round((gc.used() + partsSum()) * 100) / 100;   // paid by gift card or another part
+    const addPart = () => {
+      const p = { method: 'cash', amt: el('input', { type: 'number', step: '0.01', min: '0', placeholder: '0.00' }) };
+      const seg2 = el('div', { class: 'seg' }, ...PAY_METHODS.map(([v, t]) =>
+        el('button', { class: v === p.method ? 'on' : '', onclick: (e) => { p.method = v; for (const b of seg2.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget); } }, t)));
+      p.amt.addEventListener('input', () => { refresh(); showCash(); });
+      p.row = el('div', { class: 'goodwill-box' }, el('label', { class: 'mini-label' }, 'Part paid another way', p.amt), seg2,
+        el('button', { class: 'link', onclick: () => { parts.splice(parts.indexOf(p), 1); p.row.remove(); addBtn.hidden = false; refresh(); showCash(); } }, 'Remove'));
+      parts.push(p); partBox.append(p.row); addBtn.hidden = parts.length >= 3;
+      p.amt.focus();
+    };
+    const addBtn = el('button', { class: 'link', onclick: addPart }, '+ Split the payment (part debit, part cash…)');
     const refresh = () => { subCell.textContent = money(subNow()); taxCell.textContent = money(taxNow());
-      totalCell.textContent = money(billNow()); amount.value = Math.max(0, billNow() - gc.used() + Number(tip.value || 0)).toFixed(2); };
+      totalCell.textContent = money(billNow()); amount.value = Math.max(0, billNow() - elsewhere() + Number(tip.value || 0)).toFixed(2); };
     for (const t of feeTicks) t.c.addEventListener('change', refresh);
     tip.addEventListener('input', refresh);
     gwOn.addEventListener('change', () => { gwBox.hidden = !gwOn.checked; refresh(); });
@@ -2943,7 +2981,7 @@ function editControls(a, pets, opts = {}) {
     const showCash = () => {
       cashLine.hidden = method !== 'cash';
       if (method !== 'cash') return;
-      const due = Math.max(0, billNow() - gc.used() + Number(tip.value || 0));
+      const due = Math.max(0, billNow() - elsewhere() + Number(tip.value || 0));
       amount.value = nickel(due).toFixed(2);
       cashLine.textContent = '🪙 Cash is rounded to the nickel: ' + money(nickel(due)) + ' (bill ' + money(due) + ').';
     };
@@ -2966,7 +3004,8 @@ function editControls(a, pets, opts = {}) {
       el('p', { class: 'line' }, 'Take the payment on the TD terminal first, then record it here.'),
       gc.node,
       el('label', { class: 'mini-label' }, 'Tip (from the TD slip, or what they added)', tip),
-      el('label', { class: 'mini-label' }, 'Amount paid, tip included (not counting the gift card)', amount),
+      partBox, addBtn,
+      el('label', { class: 'mini-label' }, 'Amount paid, tip included (not counting a gift card or split part)', amount),
       el('p', { class: 'line' }, 'No tip typed? Anything paid over the bill is saved as the tip.'),
       el('p', { class: 'line' }, '💸 Paying by e-Transfer? Cash out as e-Transfer now: the Interac email confirms it when it arrives (tips are fine), and you hear about it if it never comes.'),
       el('p', { class: 'mini-label' }, 'How'), seg, cashLine, note, shortBox,
@@ -2984,32 +3023,34 @@ function editControls(a, pets, opts = {}) {
           lpTick.saved = true; lpTick.f.id = r.data || null;
           if (!lpTick.f.id && lpTick.c.checked) { lpTick.c.checked = false; lpTick.f.amount = 0; refresh(); }
         }
+        if (parts.some((p) => !(Number(p.amt.value) > 0))) { msg.textContent = 'Type the split amount, or remove it.'; return; }
         const pay = { amount: Number(amount.value), method, note: note.value || null };
         if (tip.value !== '') pay.tip = Number(tip.value);
         // Cash rounding: within 2 cents of the bill is the nickel, not a tip and not money owing.
         const cashRounded = method === 'cash' && !gwOn.checked
-          && Math.abs(pay.amount + gc.used() - (pay.tip || 0) - billNow()) <= 0.024 && Math.abs(pay.amount + gc.used() - (pay.tip || 0) - billNow()) > 0.004;
+          && Math.abs(pay.amount + elsewhere() - (pay.tip || 0) - billNow()) <= 0.024 && Math.abs(pay.amount + elsewhere() - (pay.tip || 0) - billNow()) > 0.004;
         if (cashRounded) {
           if (pay.tip === undefined) pay.tip = 0;
           pay.note = [pay.note, 'Cash rounded to the nickel'].filter(Boolean).join(' · ');
         }
         // A tip bigger than what was paid over the bill asks first; staff can always say yes (Ellice, Dec 18).
-        if (pay.tip > 0 && !gwOn.checked && pay.tip > pay.amount + gc.used() - billNow() + 0.004
+        if (pay.tip > 0 && !gwOn.checked && pay.tip > pay.amount + elsewhere() - billNow() + 0.004
             && !await ask('The tip (' + money(pay.tip) + ') is more than what was paid over the bill (' + money(billNow()) + ').\n\nOK = save the tip as typed. Cancel = fix the amount paid.')) return;
         // A slip of the finger (1130 for 113.00) would be saved as a huge tip without a word. Ask first; staff can always say yes.
-        const overBill = Math.round((pay.amount + gc.used() - billNow()) * 100) / 100;
+        const overBill = Math.round((pay.amount + elsewhere() - billNow()) * 100) / 100;
         if (pay.tip === undefined && !gwOn.checked && overBill > Math.max(50, billNow() * 0.5)
             && !await ask('That is ' + money(overBill) + ' more than the ' + money(billNow()) + ' bill. With no tip typed, it is saved as the tip.\n\nOK = save it as the tip. Cancel = fix the amount paid.')) return;
-        const pays = [gc.payment(), pay.amount > 0 || pay.tip > 0 || !gc.used() ? pay : null].filter(Boolean);   // card covers it all: no $0 payment
+        const pays = [gc.payment(), ...parts.map((p) => ({ amount: Math.round(Number(p.amt.value) * 100) / 100, method: p.method, note: null })),
+          pay.amount > 0 || pay.tip > 0 || !elsewhere() ? pay : null].filter(Boolean);   // card covers it all: no $0 payment
         const args = { p_appointment: a.id, p_payments: pays, p_fees: feeTicks.filter((t) => t.c.checked).map((t) => t.f.id) };
         if (gwOn.checked) {
           if (Number(gwPrice.value || 0) > fullSvc) { msg.textContent = 'Their price can\'t be more than the full price.'; return; }
           if (gwReason.value === 'other' && !gwNote.value.trim()) { msg.textContent = 'Add a note for "Other".'; return; }
           args.p_goodwill = { reason: gwReason.value, charged: gwCharged(), note: gwNote.value.trim() || null };
-          if (Number(amount.value || 0) === 0) args.p_payments = pays.filter((x) => x.method === 'gift_card');   // nothing else paid
+          if (Number(amount.value || 0) === 0) args.p_payments = pays.filter((x) => x !== pay);   // nothing else paid
         }
         // Paid less than the bill: say so and let staff choose. Never a hard stop (Ellice, Dec 18).
-        const short = Math.round((billNow() - (pay.amount + gc.used() - (pay.tip || 0))) * 100) / 100;
+        const short = Math.round((billNow() - (pay.amount + elsewhere() - (pay.tip || 0))) * 100) / 100;
         if (short > 0.004 && !gwOn.checked && !cashRounded) {
           const leaveOwing = () => {
             // Fees the payment doesn't reach stay owing as they are; any part left over becomes a new balance.
@@ -3065,19 +3106,30 @@ const notPersonal = (rows) => rows.filter((a) => !personalClientIds.has(a.client
 // The bar on the day screen counts the last 2 weeks only, so the old DaySmart backlog doesn't look like
 // something's wrong. Everything (old included) is still on "To cash out" when you tap it.
 const RECENT_DAYS = 14;
+// Dec 30: DaySmart visits from before the start date are on hold: off this list and its counts, and never changed.
+// Same rule as private.cash_out_on_hold in the database.
+let cashFrom = '';
+async function loadCashFrom() {
+  const { data, error } = await db.from('app_settings').select('value').eq('key', 'cash_out_from').maybeSingle();
+  if (!error) cashFrom = data?.value || '';
+}
+const onHold = (a) => !!cashFrom && a.source === 'daysmart' && dayOf(a.starts_at) < cashFrom;
+const etrOnHold = (e) => !!cashFrom && dayOf(e.received_at) < cashFrom;
 async function countToClose() {
+  await loadCashFrom();
   const since = new Date(Date.now() - RECENT_DAYS * 86400000).toISOString();
   const [open, etr, auto, old] = await Promise.all([
-    db.from('appointments').select('id, client_id, appointment_staff ( staff_id )').eq('status', 'booked').lt('ends_at', new Date().toISOString()).gte('starts_at', since).limit(2000),
-    db.from('etransfers').select('id', { count: 'exact', head: true }).eq('status', 'check').gte('received_at', since),
+    db.from('appointments').select('id, client_id, source, starts_at, appointment_staff ( staff_id )').eq('status', 'booked').lt('ends_at', new Date().toISOString()).gte('starts_at', since).limit(2000),
+    db.from('etransfers').select('id, received_at').eq('status', 'check').gte('received_at', since),
     db.from('etransfers').select('id', { count: 'exact', head: true }).eq('status', 'matched').is('reviewed_at', null).gte('received_at', since),
     db.from('appointments').select('id', { count: 'exact', head: true }).eq('status', 'booked').lt('starts_at', since)]);
   const nr = await db.from('etransfers_not_received').select('payment_id', { count: 'exact', head: true });
   // Goes in Notifications (last 2 weeks only; the old backlog is still on the full To cash out list).
   // Shauntra: only her own visits; the e-Transfer checks are Ellice's job (Dec 17).
   const mine = (a) => (a.appointment_staff || []).some((s) => s.staff_id === me.id);
-  needs.cash = isLead() ? { n: notPersonal(open.data || []).length, m: etr.count || 0, r: auto.count || 0, k: nr.count || 0 }
-    : { n: notPersonal(open.data || []).filter(mine).length, m: 0, r: 0, k: 0 };
+  const live = notPersonal(open.data || []).filter((a) => !onHold(a));
+  needs.cash = isLead() ? { n: live.length, m: (etr.data || []).filter((e) => !etrOnHold(e)).length, r: auto.count || 0, k: nr.count || 0 }
+    : { n: live.filter(mine).length, m: 0, r: 0, k: 0 };
   drawNeeds();
 }
 
@@ -3088,6 +3140,7 @@ async function showToClose() {
   const total = (a) => Math.round(a.appointment_items.reduce((t, i) => t + Number(i.final_price ?? i.quoted_price ?? 0), 0) * 1.13 * 100) / 100;
   const who = (a) => [a.clients?.first_name, a.clients?.last_name].filter(Boolean).join(' ');
   const pets = (a) => [...new Set(a.appointment_items.map((i) => i.pets?.name).filter(Boolean))].join(', ');
+  await loadCashFrom();
   const [open, etr, auto] = await Promise.all([
     db.from('appointments').select('id, client_id, starts_at, source, clients ( first_name, last_name ), appointment_items ( quoted_price, final_price, pets ( name ) ), appointment_staff ( staff_id )')
       .eq('status', 'booked').lt('ends_at', new Date().toISOString()).order('starts_at', { ascending: false }).limit(2000),
@@ -3106,7 +3159,7 @@ async function showToClose() {
     showToClose(); load();
   };
   // e-Transfers waiting: pick the visit it pays for (open visits up to 30 days before it).
-  const etrBoxes = (etr.data || []).map((e) => {
+  const etrBox = (e) => {
     const at = new Date(e.received_at);
     const near = visits.filter((a) => new Date(a.starts_at) <= new Date(at.getTime() + 86400000) && new Date(a.starts_at) > new Date(at.getTime() - 30 * 86400000));
     const sel = el('select', {}, el('option', { value: '' }, 'Which visit does it pay for?'),
@@ -3117,7 +3170,8 @@ async function showToClose() {
       el('div', { class: 'small-actions' },
         el('button', { class: 'secondary', onclick: () => sel.value ? again('staff_etransfer_assign', { p_id: e.id, p_appointment: sel.value }) : (msg.textContent = 'Pick the visit first.') }, 'Match'),
         el('button', { class: 'link', onclick: () => again('staff_etransfer_ignore', { p_id: e.id, p_note: 'Not for a visit' }) }, 'Not for a visit')));
-  });
+  };
+  const etrHeld = (etr.data || []).filter(etrOnHold), etrBoxes = (etr.data || []).filter((e) => !etrOnHold(e)).map(etrBox);
   // Automatic matches: a person checks each one ("Looks right" or "Undo").
   const autoRows = (auto.data || []).map((e) => {
     const a = e.appointments;
@@ -3143,12 +3197,14 @@ async function showToClose() {
   const sc = scoreRes.data || {};
   const score = el('p', { class: 'line' }, '📊 Last 30 days: ' + (sc.confirmed || 0) + ' e-Transfers confirmed your cash-out · '
     + (sc.auto_closed || 0) + ' cashed out visits by themselves · ' + (sc.mismatch || 0) + " didn't match · " + (sc.not_received || 0) + ' not received');
-  const visitRows = visits.map((a) => el('div', { class: 'd-sec' },
+  const visitRow = (a) => el('div', { class: 'd-sec' },
     el('div', { class: 'd-row' }, el('span', {}, shortDate.format(new Date(a.starts_at)) + ' · ' + who(a) + (pets(a) ? ' · ' + pets(a) : '')), el('strong', {}, money(total(a)))),
     el('div', { class: 'small-actions' },
       el('button', { class: 'secondary', onclick: () => { openCloseFor = a.id; openDetail(a.id); } }, '💳 Cash out'),
-      el('button', { class: 'link', onclick: async () => await ask('Mark this visit as never happened? No fee and no text.') && again('staff_didnt_happen', { p_appointment: a.id }) }, "Didn't happen"))));
+      el('button', { class: 'link', onclick: async () => await ask('Mark this visit as never happened? No fee and no text.') && again('staff_didnt_happen', { p_appointment: a.id }) }, "Didn't happen")));
+  const held = visits.filter(onHold), visitRows = visits.filter((a) => !onHold(a)).map(visitRow);
   const oldDs = visits.filter((a) => a.source === 'daysmart');
+  const from = el('input', { type: 'date', value: cashFrom });
   const before = el('input', { type: 'date' });
   box.replaceChildren(el('div', { class: 'detail-card' },
     el('div', { class: 'd-head' }, el('h2', {}, 'To cash out'), closeBtn()), msg, lead ? score : null,
@@ -3166,6 +3222,13 @@ async function showToClose() {
     etrBoxes.length || !lead ? null : el('p', { class: 'muted' }, 'None. E-Transfers that match a visit cash it out by themselves.'), ...etrBoxes,
     el('h3', {}, '🧾 Visits to cash out (' + visitRows.length + ')'),
     visitRows.length ? null : el('p', { class: 'muted' }, 'All caught up!'), ...visitRows,
+    held.length || etrHeld.length ? el('details', { class: 'd-box' },
+      el('summary', {}, 'On hold from before ' + shortDate.format(new Date(cashFrom + 'T12:00:00')) + ': ' + held.length + ' DaySmart visit' + (held.length === 1 ? '' : 's') + (etrHeld.length ? ', ' + etrHeld.length + ' e-Transfer' + (etrHeld.length === 1 ? '' : 's') : '')),
+      el('p', { class: 'line' }, 'Nothing about them has changed. They stay here until you want to go through them.'),
+      ...etrHeld.map(etrBox), ...held.map(visitRow)) : null,
+    lead ? el('details', { class: 'd-box' }, el('summary', {}, 'Start date for this list'),
+      el('p', { class: 'line' }, 'DaySmart visits and e-Transfers from before this date are on hold. An earlier date brings them back, and e-Transfers may then cash out those visits by themselves (you check each one, with Undo).'),
+      from, el('button', { class: 'secondary', onclick: () => from.value ? again('staff_set_cash_out_from', { p_from: from.value }) : (msg.textContent = 'Pick a date.') }, 'Save the start date')) : null,
     oldDs.length && lead ? el('details', { class: 'd-box' }, el('summary', {}, 'Old DaySmart visits (' + oldDs.length + '): cash out in one go'),
       el('p', { class: 'line' }, 'For tickets DaySmart never closed, paid by card or cash before the new system. Matching e-Transfers cash out first by themselves. Everything still open before this date is cashed out as "paid, method not recorded":'),
       before, el('button', { class: 'secondary', onclick: async () => {

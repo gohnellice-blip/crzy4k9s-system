@@ -44,6 +44,8 @@ select pg_temp.check('"Looks right" marks it checked', (select reviewed_at is no
 
 -- An e-Transfer that arrived before its visit was loaded gets matched later.
 reset role;
+-- (DaySmart visits from before the cash out start date are left alone, so start from last month here.)
+update public.app_settings set value = to_jsonb((current_date - 30)::text) where key = 'cash_out_from';
 select public.etransfers_incoming((select value from private.settings where key = 'etransfer_secret'),
   jsonb_build_array(jsonb_build_object('id', 'r3', 'at', now(), 'amount', 60, 'sender', 'ZED WREN')));
 insert into public.clients (id, first_name, last_name, phone, link_code) values

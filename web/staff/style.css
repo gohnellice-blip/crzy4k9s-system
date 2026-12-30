@@ -1574,3 +1574,7 @@ body.accountant .page { bottom: 0; }
 .missed-item textarea { width: 100%; box-sizing: border-box; }
 .missed-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 8px; }
 .missed-item textarea { font: inherit; width: 100%; box-sizing: border-box; padding: 10px; margin-top: 8px; }
+
+/* Cash out: undo line under the visit */
+.undo-cash { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 18px 0; }
+.undo-cash .line { margin: 0; }
