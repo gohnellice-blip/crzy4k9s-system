@@ -34,8 +34,8 @@ select '30000000-0000-0000-0000-00000000fc01', p.id, s.id, s.name, 109.99 from p
 
 create temp table r (n int, t text);
 insert into r values (1, pg_temp.say('hello')), (2, pg_temp.say('hi')), (3, pg_temp.say('can I book a groom')), (4, pg_temp.say('2'));
-select pg_temp.check('the hello asks for their own words, with their pet''s name, and still says it is automated and may make mistakes',
-  (select t ~ '^(busy|after_hours)\|Hi Hana! I''m Pawdrey, the automated helper' and t like '%"book Mochi next week"%may make mistakes%' and t !~ 'Reply 1|🐾' from r where n = 1));
+select pg_temp.check('the hello asks for their own words, with their pet''s name, and says it is automated, no AI',
+  (select t ~ '^(busy|after_hours)\|Hi Hana! I''m Pawdrey, the automated helper' and t like '%"book Mochi next week"%not AI, just trained%' and t !~ 'Reply 1|🐾' from r where n = 1));
 select pg_temp.check('a second hi is short: no name, no introduction', (select t = 'helper_menu|What can I help with? - Pawdrey' from r where n = 2));
 select pg_temp.check('which pet, in words', (select t = 'helper_which_pet|Sure! Is this for Mochi, Sir Biscuit or both? - Pawdrey' from r where n = 3));
 select pg_temp.check('a number is not a pet: it asks again', (select t like 'helper_which_pet|%' from r where n = 4));

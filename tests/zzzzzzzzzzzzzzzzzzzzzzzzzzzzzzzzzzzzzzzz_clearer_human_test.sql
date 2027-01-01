@@ -4,8 +4,8 @@ create or replace function pg_temp.check(label text, ok boolean) returns void la
   $$ begin raise notice '% %', case when ok then 'PASS' else 'FAIL' end, label; end $$;
 reset role;
 update public.app_settings set value = value || '{"enabled": true, "test_only": false}' where key = 'texting';
-select pg_temp.check('HUMAN wording never sounds immediate: "get back to you as soon as they can"',
-  (select value ->> 'footer' from public.app_settings where key = 'helper_templates') like '%Ask for Shauntra or Ellice anytime and they''ll reply as soon as they can.'
+select pg_temp.check('HUMAN wording never sounds immediate: "reply as soon as they can"',
+  (select value ->> 'footer' from public.app_settings where key = 'helper_templates') like '%ask for Shauntra or Ellice and they''ll reply as soon as they can.'
   and (select value ->> 'needs_details' from public.app_settings where key = 'helper_templates') not like '%HUMAN%'
   and not exists (select 1 from public.app_settings, jsonb_each_text(value) e(k, v)
                   where key in ('helper_templates', 'text_templates') and (v like '%we''ll help%' or v like '%to reach Shauntra%')));
