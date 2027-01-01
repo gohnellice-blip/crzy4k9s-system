@@ -6735,6 +6735,75 @@ function wordsCard(w) {
   }
   return card;
 }
+// Our Google reviews, straight from Google (Jan 1, 2027). Google sends at most 5 and chooses which; all of them show, good or
+// bad. Google's rules: never store them, show the writer and a link to each, and say how they are ordered. Each load counts
+// toward Google's free monthly amount, so nothing loads until someone taps. Kept in this page's memory only.
+const GOOGLE_PLACE = "ChIJ4VtNEWDOKogRfZljbh1IBqQ";   // our listing (the same one as the review link)
+const GOOGLE_LISTING = "https://www.google.com/maps/search/?api=1&query=Crzy4k9s+%26+Cats+2&query_place_id=" + GOOGLE_PLACE;
+const googleReviews = { data: null };
+function googleLink(text, url, cls) {
+  const a = bookEl("a", cls || "ao-link", text);
+  a.href = /^https:\/\//.test(url || "") ? url : GOOGLE_LISTING; a.target = "_blank"; a.rel = "noopener";
+  return a;
+}
+function googleReview(v) {
+  const box = bookEl("article", "words-comment"), who = v.authorAttribution || {}, head = bookEl("div", "google-who"), n = Math.round(Number(v.rating) || 0);
+  if (/^https:\/\//.test(who.photoUri || "")) {
+    const img = document.createElement("img"); img.src = who.photoUri; img.alt = ""; img.width = img.height = 36; img.referrerPolicy = "no-referrer";
+    img.addEventListener("error", function () { img.remove(); }); head.append(img);
+  }
+  const name = bookEl("div"), stars = bookEl("span", "google-stars", "★".repeat(n) + "☆".repeat(5 - n));
+  stars.setAttribute("role", "img"); stars.setAttribute("aria-label", n + " out of 5 stars");
+  name.append(googleLink(who.displayName || "Google user", who.uri, "google-name"), stars);
+  head.append(name, bookEl("span", "google-when", v.relativePublishTimeDescription || ""));
+  box.append(head);
+  const text = ((v.originalText || v.text || {}).text || "").trim();
+  if (text) {
+    const p = bookEl("p", "words-a", text); box.append(p);
+    if (text.length > 320) {
+      p.classList.add("google-short");
+      const more = bookEl("button", "ao-link", "Read all of it"); more.type = "button";
+      more.addEventListener("click", function () { p.classList.remove("google-short"); more.remove(); });
+      box.append(more);
+    }
+  }
+  const row = bookEl("div", "words-row"); row.append(googleLink("See it on Google Maps", v.googleMapsUri));
+  if (v.flagContentUri) row.append(googleLink("Report", v.flagContentUri));
+  box.append(row);
+  return box;
+}
+function googleCard() {
+  const card = bookEl("div", "about-card gc-box"), title = bookEl("h3", "gc-box-title", "Our reviews on Google Maps"), body = bookEl("div"), msg = bookEl("p", "ao-note");
+  const fill = function () {
+    const d = googleReviews.data;
+    // Newest first, so an old one never looks like last week's.
+    const list = (d.reviews || []).slice().sort(function (a, b) { return String(b.publishTime).localeCompare(String(a.publishTime)); });
+    const legal = bookEl("p", "ao-note");
+    legal.append("From Google Maps. Google's ", googleLink("Terms", "https://policies.google.com/terms"), " and ", googleLink("Privacy Policy", "https://policies.google.com/privacy"), " apply.");
+    body.replaceChildren(bookEl("p", null, Number(d.rating).toFixed(1) + " out of 5, from " + d.userRatingCount + " reviews."),
+      bookEl("p", "ao-note", "Google chooses which " + (list.length === 1 ? "one" : list.length) + " to send us. We show all of them, good or bad, newest first. Google doesn't check reviews, but removes fake ones it finds."),
+      ...list.map(googleReview), googleLink("READ THEM ALL ON GOOGLE", d.googleMapsUri, "skip words-google"), legal);
+  };
+  card.append(title, body);
+  if (googleReviews.data) { fill(); return card; }
+  const go = bookEl("button", "skip", "SEE OUR GOOGLE REVIEWS"); go.type = "button";
+  go.addEventListener("click", async function () {
+    go.disabled = true; msg.textContent = "One moment…";
+    try {
+      const r = await fetch("https://places.googleapis.com/v1/places/" + GOOGLE_PLACE, { signal: AbortSignal.timeout(15000),
+        headers: { "X-Goog-Api-Key": GOOGLE_MAPS_KEY, "X-Goog-FieldMask": "rating,userRatingCount,googleMapsUri,reviews" } });
+      const d = await r.json();
+      if (!r.ok || !d.userRatingCount) throw new Error("no reviews");
+      googleReviews.data = d;
+      fill();
+      title.tabIndex = -1; title.focus();
+    } catch (e) {
+      body.replaceChildren(bookEl("p", null, "They didn't load just now. You can read them on Google instead."), googleLink("OPEN GOOGLE MAPS", GOOGLE_LISTING, "skip words-google"));
+    }
+  });
+  body.append(go, msg);
+  return card;
+}
 function drawWords(note) {
   const body = document.getElementById("words-body"), pg = words.page, me = pg.me, parts = [];
   const line = function (t, cls) { return bookEl("p", cls || null, t); };
@@ -6760,6 +6829,7 @@ function drawWords(note) {
     });
     parts.push(more);
   }
+  parts.push(googleCard());
   const g = bookEl("div", "about-card gc-box"), a = bookEl("a", "skip words-google", "REVIEW US ON GOOGLE");
   a.href = /^https:\/\//.test(pg.google || "") ? pg.google : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("Crzy4k9s & Cats 2 45 Grist Mill Rd Holland Landing ON");
   a.target = "_blank"; a.rel = "noopener";
