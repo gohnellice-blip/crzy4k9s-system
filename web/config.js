@@ -4,4 +4,4 @@ export const SUPABASE_URL = 'https://eknmgqzhvutcqrbwzdnt.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_InNHFo0qIJCBQwnaUNQrHQ_9WPNPmBz';
 
 // While true, new clients are created as pretend (TEST) clients.
-export const TEST_MODE = true;
+export const TEST_MODE = false;

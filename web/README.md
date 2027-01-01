@@ -11,3 +11,4 @@ Plain HTML, CSS and JavaScript, served by Cloudflare Pages (build output folder:
 
 While test mode is on (`app_settings.test_mode` in the database, `TEST_MODE` in `config.js`),
 every new client is created as a TEST client.
+Both must be switched together: the client site follows the database setting, the staff screen follows `config.js`.
