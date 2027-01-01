@@ -1583,7 +1583,8 @@ function radioValue(name) { const el = document.querySelector("input[name='" + n
 // A real address: street number + street, and a postal code.
 const ADDRESS_MESSAGE = "Please enter your street number and street, and your town (e.g. 12 Main St, Holland Landing).";
 // A street number then a street name; a unit first is fine ("5-11 Anchor Crt", "Unit 5, 11 Anchor Crt").
-const STREET_RE = /(^|[ ,#-])[0-9]+[A-Za-z]?[ ,]+[A-Za-z]{2,}/;
+// A street that starts with a number is fine too ("100 8th Line"). Same rule as private.valid_address.
+const STREET_RE = /(^|[ ,#-])[0-9]+[a-z]?[ ,]+([a-z]{2,}|[0-9]+(st|nd|rd|th)[ ,]+[a-z]{2,})/i;
 function isValidAddress(text) {
   const a = String(text || "").trim();
   return STREET_RE.test(a) && addressMissing(a).length === 0 && a.length >= 12;
