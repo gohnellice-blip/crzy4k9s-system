@@ -72,9 +72,15 @@ declare d text := pg_get_functiondef('private.text_helper(public.clients, text, 
         b text := '    on conflict (message_id) do nothing;' || chr(10) || '  end if;' || chr(10) || '  return false;';
 begin
   if d not like '%it asked nothing%' then
-    if position(a in d) = 0 or position(b in d) = 0 then raise exception 'text_helper has changed: update this migration'; end if;
+    if position(a in d) = 0 or position(b in d) = 0 or position('  -- Kind words: thank them' in d) = 0 then raise exception 'text_helper has changed: update this migration'; end if;
     d := replace(d, a, '    return true;   -- kind words: no automatic reply' || chr(10));
     d := replace(d, '  if ok then return true; end if;' || chr(10), '  if ok or (bad is null and private.text_ack(t)) then return true; end if;' || chr(10));
+    d := replace(d, '  -- Kind words: thank them', $q$  -- A past client who wants to come back: passed on, with their own link.
+  if c.status = 'archived' and c.blocked_at is null and c.merged_into is null and bad is null and s.kind is distinct from 'staff' and not private.text_worry(t)
+     and t ~ '\m(book|booking|appointment|appt|openings?|available|availability|come in|bring|get (him|her|them) in|groom(ed|ing)?|nails?|bath)\M' then
+    return private.helper_reply('needs_details', c, p_phone, jsonb_build_object('pet', 'a visit')) is not null;
+  end if;
+$q$ || '  -- Kind words: thank them');
     d := replace(d, b, $q$    on conflict (message_id) do nothing;
   end if;
   -- A bare "no", "lol", or a "yes" to the invite (it asked nothing): no automatic reply.
@@ -151,7 +157,7 @@ create or replace function private.setup_line(c public.clients, p_phone text, p_
 returns text language plpgsql stable security definer set search_path to '' as $function$
 begin
   if exists (select 1 from public.text_sessions z where z.phone = p_phone and z.kind = 'staff' and z.updated_at > now() - interval '3 hours') then return ''; end if;
-  if c.id is null or c.link_code is null or c.blocked_at is not null or c.status <> 'active' or p_body ~ 'app\.crzy4k9s\.ca' or private.client_ready(c)
+  if c.id is null or c.link_code is null or c.blocked_at is not null or c.merged_into is not null or p_body ~ 'app\.crzy4k9s\.ca' or private.client_ready(c)
      or exists (select 1 from public.messages m where m.phone = p_phone and m.direction = 'outgoing' and m.created_at > now() - interval '24 hours'
                  and m.status not in ('cancelled', 'skipped', 'draft', 'failed') and m.body like '%?c=%'
                  and (m.template like 'helper\_%' or m.template in ('busy', 'after_hours', 'passed', 'missed_call'))) then return ''; end if;
