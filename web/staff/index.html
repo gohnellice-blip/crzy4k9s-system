@@ -191,10 +191,12 @@
     <div class="page-bar"><h2>Clients</h2></div>
     <div class="page-body">
       <div id="find-panel" class="find">
-        <label class="mini-label" for="find-client">Find a client or pet</label>
-        <input id="find-client" type="search" placeholder="Name, pet or phone" autocomplete="off">
+        <label class="mini-label" for="find-client">Find a client, pet or personal appointment</label>
+        <input id="find-client" type="search" placeholder="Name, pet, phone or hairdresser" autocomplete="off">
         <div id="find-results" class="find-results"></div>
       </div>
+      <!-- Our own schedules (Jan 1): one card each, like a client card. -->
+      <div id="staff-cards" class="staff-cards"></div>
       <div class="cal-seg wide" role="group" aria-label="Which clients">
         <button id="cl-active" class="on">Active · 12 months</button>
         <button id="cl-archived">Archived · 12–24 months</button>
