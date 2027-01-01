@@ -3177,3 +3177,31 @@ body.acct-mode .as-client { border: 3px solid var(--black); box-shadow: 0 4px 0 
 .hm-foot button[hidden] { display: none; }
 .hm-next-body .pp-party { margin: 2px 0 8px; }
 .hm-photos:empty { margin-top: 0; }
+
+/* ---------- Words from our clients (Jan 1, 2027) ---------- */
+#dash-words .dash-title { margin-bottom: 4px; }
+.words-row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-top: 6px; }
+.words-who { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.words-who b { font-family: "Fredoka", "Segoe UI", Roboto, Arial, sans-serif; font-size: 1.05rem; }
+.words-who span { font-size: 0.85rem; color: #555; white-space: nowrap; }
+.gc-box p.words-q { margin: 10px 0 0; font-size: 0.85rem; font-weight: 700; color: var(--red); }
+.gc-box p.words-a { margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.gc-box p.words-record { margin: 8px 0; padding-left: 10px; border-left: 4px solid var(--black); }
+.words-reply { margin-top: 12px; padding-left: 10px; border-left: 4px solid var(--red); }
+.words-reply b { color: var(--red); font-size: 0.9rem; }
+.words-reply.by-ellice { border-color: #6d28d9; }
+.words-reply.by-ellice b { color: #6d28d9; }
+.gc-box .words-reply p { margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.words-comment { margin-top: 12px; padding-top: 10px; border-top: 1px solid #ddd; }
+.words-form { display: flex; flex-direction: column; gap: 10px; }
+.words-card .words-form { margin-top: 12px; }
+.gc-box.words-form p { margin: 0; }
+.words-field { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: 0.95rem; }
+.words-field textarea { width: 100%; box-sizing: border-box; padding: 10px; border: 2px solid var(--black); border-radius: 12px; font: inherit; font-weight: 400; font-size: 1rem; resize: vertical; }
+.words-field textarea:focus-visible { outline: 3px solid var(--red); outline-offset: 1px; }
+.words-tick { display: flex; align-items: flex-start; gap: 10px; font-size: 0.95rem; line-height: 1.4; cursor: pointer; }
+.words-tick input { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--red); }
+.words-msg { font-weight: 700; color: var(--red); }
+.words-msg:empty { display: none; }
+.gcv-body > .words-note { padding: 10px 12px; border: 2px solid var(--black); border-radius: 12px; font-weight: 700; }
+.words-google { display: inline-block; margin-top: 10px; text-decoration: none; }

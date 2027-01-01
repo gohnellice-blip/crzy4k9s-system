@@ -1671,3 +1671,10 @@ button.ag-row { cursor: pointer; }
 .detail-card.staff-page { padding: 14px 14px 24px; border-top: 10px solid var(--ellice); } .detail-card.staff-page.shauntra { border-top-color: var(--red); }
 .sc-top { display: flex; align-items: center; gap: 12px; } .sc-top > div { flex: 1; min-width: 0; } .sc-top h2 { margin: 0; } .sc-top p { margin: 0; font-size: 14px; }
 .sc-h { margin: 18px 0 6px; font: 600 16px "Fredoka", system-ui, sans-serif; }
+
+/* Words from our clients */
+.words-text { white-space: pre-line; overflow-wrap: anywhere; }
+.words-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 6px; }
+.words-btns .d-btn { width: auto; text-decoration: none; }
+.words-item .confirm .d-btn { display: block; width: 100%; margin-top: 6px; text-align: left; }
+.words-item .d-row .link { flex: none; max-width: 60%; }

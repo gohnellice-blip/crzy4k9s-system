@@ -352,6 +352,8 @@ function showScreen(id) {
   if (id === "screen-shop") showShop();
   if (id === "screen-fund" && !fund.on) id = "screen-welcome";   // switched off (or not checked yet)
   if (id === "screen-fund") showFund();
+  if (id === "screen-words" && !words.on) id = "screen-welcome";   // switched off (or not checked yet)
+  if (id === "screen-words") { words.edit = null; words.commentOn = null; showWords(); }
   showPetTag(id);
   // "Have more than one pet?" only shows before the first pet is added.
   if (id === "screen-pet-type") {
@@ -6557,6 +6559,228 @@ async function payForwardBox(send) {
 }
 checkFundOn();
 
+/* ---------------- Words from our clients (Jan 1, 2027) ---------------- */
+// Hidden until the "client_words" setting is on. Good or bad, everything goes up the next morning, word for word.
+// The word check, the one-per-visit rule and the waiting all live in the database, so nothing here can skip them.
+const words = { on: false, page: null, edit: null, commentOn: null };
+const WORDS_CALL = "text or call us at (905) 960-2142.";
+const WORDS_ERROR = {
+  insult: "Could you change one part? It looks like there's an insult in there. Tell us what happened, good or bad, and it goes up. Please leave out the name-calling.",
+  private: "Is that a phone number or an email? Please take it out, so nobody's private details end up on the page.",
+  stop: "We can't put that up. Please take out any threats or slurs. Good or bad, the rest is welcome.",
+  empty: "Please write a few words first.",
+  long: "That's a little too long for the page. Please shorten it.",
+  honest: "Please tick the box to say this is your own honest experience.",
+  again: "You've already written about your last visit. You can change it on this page.",
+  gone: "That one isn't on the page any more.",
+  busy: "That's a lot of changes for one day. Please try again tomorrow."
+};
+function wordsError(r) { return (r && WORDS_ERROR[r.error]) || "Sorry, that didn't go through. Please try again, or " + WORDS_CALL; }
+function wordsDoors() { document.querySelectorAll("[data-words-door]").forEach(function (b) { b.hidden = !words.on; }); }
+async function wordsCall(name, p) {
+  try { return await callSystem(name, { p: Object.assign(LINK_CODE ? { code: LINK_CODE } : {}, p || {}) }, 20000); } catch (e) { return null; }
+}
+async function checkWordsOn() {
+  const r = await wordsCall("site_words_ask");
+  words.on = Boolean(r && r.on === true);
+  wordsDoors();
+  drawWordsAsk(words.on ? r : null);
+  if (words.on && location.hash === "#screen-words") showScreen("screen-words");
+}
+// Home, after a visit: one gentle ask, for everyone, a few times a year at most (the database keeps count).
+function drawWordsAsk(r) {
+  const box = document.getElementById("dash-words");
+  box.hidden = true; box.replaceChildren();
+  if (!r || (!r.ask && !r.note)) return;
+  const go = bookEl("button", "skip"); go.type = "button";
+  go.addEventListener("click", function () { goTo("screen-words"); });
+  if (r.note) {
+    go.textContent = "HAVE A LOOK";
+    box.append(bookEl("p", "dash-title", "About what you wrote"),
+      bookEl("p", "text-block", r.note === "asked" ? "We have a question about one of the facts." : "We had to take something down. Here's why."), go);
+  } else {
+    go.textContent = "ADD YOUR WORDS";
+    const no = bookEl("button", "ao-link", "Not now"); no.type = "button";
+    no.addEventListener("click", function () { box.hidden = true; wordsCall("site_words_ask", { no: true }); });
+    const row = bookEl("div", "words-row"); row.append(go, no);
+    box.append(bookEl("p", "dash-title", "How did " + (r.ask.pets.length ? petWords(r.ask.pets) + "'s" : "your") + " visit go?"),
+      bookEl("p", "text-block", "Tell us what went well and what could be better."), row);
+  }
+  box.hidden = false;
+}
+function wordsTick(text, on) {
+  const lab = bookEl("label", "words-tick"), box = document.createElement("input");
+  box.type = "checkbox"; box.checked = Boolean(on);
+  lab.append(box, bookEl("span", null, text));
+  return { el: lab, box: box };
+}
+function wordsArea(label, value, max) {
+  const lab = bookEl("label", "words-field"), area = document.createElement("textarea");
+  area.rows = 3; area.maxLength = max; area.value = value || "";
+  lab.append(bookEl("span", null, label), area);
+  return { el: lab, area: area };
+}
+// One form for a visit (mine = null for a new one) and one for a comment (parent = whose words it sits under).
+function wordsForm(mine, parent) {
+  const me = words.page.me, card = bookEl("form", "about-card gc-box words-form"), isComment = Boolean(parent);
+  card.noValidate = true;
+  const line = function (t) { return bookEl("p", "ao-note", t); };
+  let a, b, honest, names;
+  if (isComment) {
+    a = wordsArea("Your comment", mine && mine.body, 600);
+    names = wordsTick("Show my first name (" + me.first + "). Leave this empty and it says \"A client\". The salon always knows who wrote it.", mine && mine.names);
+    card.append(a.el, names.el);
+  } else {
+    const pets = (mine ? mine.pets : me.visit.pets) || [];
+    a = wordsArea("What went well?", mine && mine.well, 1500);
+    b = wordsArea("What could be better?", mine && mine.better, 1500);
+    honest = wordsTick("This is my own honest experience.", false);
+    names = wordsTick("Show our first names (" + [me.first].concat(pets).join(" and ") + "). Leave this empty and it says \"A client\". The salon always knows who wrote it.", mine && mine.names);
+    card.append(bookEl("h3", "gc-box-title", "How did " + (pets.length ? petWords(pets) + "'s" : "your") + " visit go?"), line("Fill in one or both."), a.el, b.el, honest.el, names.el);
+  }
+  const msg = bookEl("p", "words-msg"); msg.setAttribute("role", "alert");
+  const go = bookEl("button", "pill", mine ? "SAVE MY CHANGE" : isComment ? "ADD MY COMMENT" : "ADD MY WORDS"), no = bookEl("button", "ao-link", "Never mind"); no.type = "button";
+  no.addEventListener("click", function () { words.edit = null; words.commentOn = null; drawWords(); });
+  card.append(line(mine ? "Your change goes up tomorrow morning, and the old words come down until then." : "It goes up tomorrow morning, so you have time to change it. Same wait for everyone."), msg, go);
+  if (mine || isComment) card.append(no);
+  card.addEventListener("submit", async function (e) {
+    e.preventDefault(); go.disabled = true; msg.textContent = "";
+    const r = await wordsCall("site_words_save", isComment ? { parent: parent, body: a.area.value, names: names.box.checked }
+      : { id: mine ? mine.id : null, well: a.area.value, better: b.area.value, honest: honest.box.checked, names: names.box.checked });
+    go.disabled = false;
+    if (!r || !r.ok) { msg.textContent = wordsError(r); return; }
+    words.edit = null; words.commentOn = null;
+    document.getElementById("dash-words").hidden = true;
+    await showWords(r.state === "held" ? "Thank you. We'll read this one first, then it goes up." : "Thank you. You can change it or take it down any time.");
+  });
+  return card;
+}
+function wordsReply(r) {
+  const box = bookEl("div", "words-reply" + (r.by === "Ellice" ? " by-ellice" : ""));
+  box.append(bookEl("b", null, r.by + " replied"), bookEl("p", null, r.text));
+  return box;
+}
+function wordsText(w, into) {
+  if (w.well) into.append(bookEl("p", "words-q", "What went well"), bookEl("p", "words-a", w.well));
+  if (w.better) into.append(bookEl("p", "words-q", "What could be better"), bookEl("p", "words-a", w.better));
+  if (w.body) into.append(bookEl("p", "words-a", w.body));
+}
+// My own words that aren't on the page yet (or were taken off), and the buttons to change or remove them.
+function wordsMineButtons(m) {
+  const row = bookEl("div", "words-row");
+  const ed = bookEl("button", "ao-link", "Change"), rm = bookEl("button", "ao-link", "Take it down"); ed.type = rm.type = "button";
+  ed.addEventListener("click", function () { words.edit = m.id; words.commentOn = null; drawWords(); });
+  let sure = false;
+  rm.addEventListener("click", async function () {
+    if (!sure) { sure = true; rm.textContent = "Yes, take it down"; return; }
+    rm.disabled = true;
+    const r = await wordsCall("site_words_act", { id: m.id, act: "remove" });
+    if (r && r.ok) showWords("It's down."); else { rm.disabled = false; rm.textContent = "Didn't work. Try again"; }
+  });
+  row.append(ed, rm);
+  return row;
+}
+function wordsMineCard(m) {
+  if (words.edit === m.id) return wordsForm(m, m.parent);
+  const card = bookEl("div", "about-card gc-box"), line = function (t) { return bookEl("p", null, t); };
+  card.append(bookEl("h3", "gc-box-title", m.parent ? "Your comment" : "Your words"));
+  wordsText(m, card);
+  if (m.state === "waiting") card.append(bookEl("p", "ao-note", "Goes up in the morning."), wordsMineButtons(m));
+  else if (m.state === "held") card.append(bookEl("p", "ao-note", "We're reading this one before it goes up."), wordsMineButtons(m));
+  else if (m.state === "hidden") {
+    const why = { threats: "it has a threat or a slur in it", private: "it has someone's private details in it", spam: "it reads as advertising", fake: "we couldn't match it to a real visit", untrue: "one of the facts doesn't match our record" }[m.reason];
+    card.append(line("We took this down because " + why + ". Being unhappy with us is never the reason. Think we got it wrong? Please " + WORDS_CALL));
+  } else if (m.state === "asked") {
+    const until = new Intl.DateTimeFormat("en-CA", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(m.by + "T12:00:00Z"));
+    card.append(line("We think one of the facts is different, so this is off the page for now. Our record shows:"), bookEl("p", "words-a words-record", m.record));
+    if (m.said) card.append(line("You told us: " + m.said), bookEl("p", "ao-note", "Thank you. We'll look at it and get back to you."));
+    else {
+      const f = wordsArea("Or tell us what you remember", "", 600), msg = bookEl("p", "words-msg"), send = bookEl("button", "skip", "SEND"); send.type = "button";
+      send.addEventListener("click", async function () {
+        send.disabled = true;
+        const r = await wordsCall("site_words_act", { id: m.id, act: "explain", text: f.area.value });
+        if (r && r.ok) showWords(); else { send.disabled = false; msg.textContent = wordsError(r); }
+      });
+      card.append(line("Please change it, or tell us what you remember, by " + until + ". Your opinion is yours to keep."), wordsMineButtons(m), f.el, msg, send);
+    }
+  }
+  return card;
+}
+function wordsCard(w) {
+  const me = words.page.me, mineOf = function (id, parent) { return ((me && me.mine) || []).find(function (m) { return id ? m.id === id : m.parent === parent; }); };
+  const own = w.mine && mineOf(w.id);
+  if (own && words.edit === own.id) return wordsForm(own, null);
+  const card = bookEl("article", "about-card gc-box words-card");
+  const head = bookEl("p", "words-who"); head.append(bookEl("b", null, w.name || "A client"), bookEl("span", null, w.month + (w.edited ? " · changed" : "")));
+  card.append(head);
+  wordsText(w, card);
+  if (own) card.append(wordsMineButtons(own));
+  if (w.reply) card.append(wordsReply(w.reply));
+  const myComment = mineOf(null, w.id);
+  w.comments.forEach(function (k) {
+    if (k.mine && myComment && words.edit === myComment.id) return;   // the form below replaces it
+    const c = bookEl("div", "words-comment");
+    const h = bookEl("p", "words-who"); h.append(bookEl("b", null, k.name || "A client"), bookEl("span", null, k.edited ? "changed" : ""));
+    c.append(h, bookEl("p", "words-a", k.text));
+    if (k.mine && myComment) c.append(wordsMineButtons(myComment));
+    if (k.reply) c.append(wordsReply(k.reply));
+    card.append(c);
+  });
+  if (myComment && words.edit === myComment.id) card.append(wordsForm(myComment, w.id));
+  else if (words.commentOn === w.id) card.append(wordsForm(null, w.id));
+  else if (me && me.can && !myComment) {
+    const add = bookEl("button", "ao-link", "Add a comment"); add.type = "button";
+    add.addEventListener("click", function () { words.commentOn = w.id; words.edit = null; drawWords(); });
+    card.append(add);
+  }
+  return card;
+}
+function drawWords(note) {
+  const body = document.getElementById("words-body"), pg = words.page, me = pg.me, parts = [];
+  const line = function (t, cls) { return bookEl("p", cls || null, t); };
+  parts.push(line("Every comment is from a client after a real visit, posted the way they wrote it."));
+  if (note) { const n = line(note, "words-note"); n.setAttribute("role", "status"); parts.push(n); }
+  if (me && me.visit) parts.push(wordsForm(null, null));
+  else if (!me) {
+    const b = bookEl("button", "skip", "SIGN IN TO ADD YOURS"); b.type = "button"; b.addEventListener("click", function () { goTo("screen-code-login"); }); parts.push(b);
+  } else if (!me.can) parts.push(line("You can add yours here after a visit. To tell us something now, " + WORDS_CALL, "hint"));
+  const shown = {};
+  pg.words.forEach(function (w) { shown[w.id] = true; });
+  // Anything of mine that isn't up where I can see it.
+  ((me && me.mine) || []).filter(function (m) { return m.state !== "up"; }).forEach(function (m) { parts.push(wordsMineCard(m)); });
+  if (!pg.words.length) parts.push(line("Nothing here yet. The first words go up soon."));
+  pg.words.forEach(function (w) { parts.push(wordsCard(w)); });
+  if (pg.more) {
+    const more = bookEl("button", "skip", "SHOW MORE"); more.type = "button";
+    more.addEventListener("click", async function () {
+      more.disabled = true;
+      const last = pg.words[pg.words.length - 1], r = await wordsCall("site_words", { before: last.at, beforeId: last.id });
+      if (!r || !r.on) { more.disabled = false; return; }
+      pg.words = pg.words.concat(r.words); pg.more = r.more; drawWords();
+    });
+    parts.push(more);
+  }
+  const g = bookEl("div", "about-card gc-box"), a = bookEl("a", "skip words-google", "REVIEW US ON GOOGLE");
+  a.href = /^https:\/\//.test(pg.google || "") ? pg.google : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("Crzy4k9s & Cats 2 45 Grist Mill Rd Holland Landing ON");
+  a.target = "_blank"; a.rel = "noopener";
+  g.append(line("Want to share it on Google too? It helps other families find us."), a);
+  const rules = bookEl("div", "about-card gc-box"), list = bookEl("ul", "fund-list");
+  ["Tell us what happened with you and your pet. Good or critical, it goes up.", "Please leave out insults, other people's names and private details.",
+   "If we think a fact is wrong, we'll tell you what our record shows and ask you to fix it."].forEach(function (t) { list.append(bookEl("li", null, t)); });
+  rules.append(bookEl("h3", "gc-box-title", "Comment rules"), list);
+  parts.push(g, rules, line("Rather talk to us? Call or text (905) 960-2142.", "hint"));
+  body.replaceChildren(...parts);
+}
+async function showWords(note) {
+  const body = document.getElementById("words-body");
+  if (!words.page) body.replaceChildren(bookEl("p", "status", "One moment…"));
+  const r = await wordsCall("site_words");
+  if (!r || !r.on) { body.replaceChildren(bookEl("p", null, "We couldn't load that just now. Please try again, or " + WORDS_CALL)); return; }
+  words.page = r;
+  drawWords(typeof note === "string" ? note : "");
+}
+checkWordsOn();
+
 /* ---------------- Take-home shop: order for pickup (SH-27 step 3, Dec 18) ---------------- */
 // Hidden until the "product_orders" setting is on (site_shop_on). An order is an ask: no money is taken here.
 // Staff get it ready and ring it up at pickup with the usual Sell a product step.
@@ -6980,7 +7204,7 @@ checkCareOn();
 
 // Answers are lost on refresh, so a refresh in the middle of the
 // questions starts again at the welcome screen.
-const START_SCREENS = ["screen-fund", "screen-how", "screen-care", "screen-giftcards", "screen-giftcard", "screen-policies", "screen-profile", "screen-visits", "screen-book", "screen-checkin", "screen-welcome", "screen-pet-type", "screen-callback", "screen-feedback", "screen-returning", "screen-feed", "screen-code-login"];
+const START_SCREENS = ["screen-words", "screen-fund", "screen-how", "screen-care", "screen-giftcards", "screen-giftcard", "screen-policies", "screen-profile", "screen-visits", "screen-book", "screen-checkin", "screen-welcome", "screen-pet-type", "screen-callback", "screen-feedback", "screen-returning", "screen-feed", "screen-code-login"];
 // A link from one of Pawdrey's texts (?post=mats) opens that Skin and Coat School post.
 const TEXT_POSTS = {
   mats: "I found a mat. What now?", flakes: "Dandruff and flaky skin", often: "How often should my {pet} be groomed?",
