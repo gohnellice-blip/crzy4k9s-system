@@ -172,7 +172,7 @@ async function enter() {
   loadMessages();
   countTexts();
   countFamily();
-  await Promise.all([loadWorkDays(), loadSignup()]);
+  await Promise.all([loadWorkDays(), loadSignup(), loadWhoSee()]);
   $('who').textContent = 'Signed in as ' + me.display_name;
   // TEST reviewer login (Dec 16): look-only, pretend TEST clients only. Buttons that change things will refuse.
   if (me.role === 'reviewer') $('who').textContent = 'Signed in as ' + me.display_name + ' · LOOK ONLY, pretend TEST clients only';
@@ -421,7 +421,7 @@ function render(rows, others = []) {
         el('span', { class: 'who-tags' }, ...a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean)
           .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n)))),
       el('div', { class: 'pet' }, pets || (personalClientIds.has(a.client_id) ? personalTitle(a) : 'No pet listed'), el('span', { class: 'chev', 'aria-hidden': 'true' }, '›')),
-      ...a.appointment_items.map((i) => el('div', { class: 'svc' }, personalClientIds.has(a.client_id) ? 'Personal' : i.description)),
+      ...a.appointment_items.map((i) => el('div', { class: 'svc' }, personalClientIds.has(a.client_id) ? personalLine(a) : i.description)),
       newsOf(a) ? newsLine(newsOf(a), 'chip-size') : null,
       el('div', { class: 'meta' },
         el('span', {}, [a.clients?.first_name, a.clients?.last_name].filter(Boolean).join(' ')),
@@ -507,7 +507,9 @@ async function openSheet(id) {
     el('p', { class: 'sheet-who' }, el('button', { class: 'link', onclick: () => { close(); openClient(a.client_id); } }, name || 'Client'),
       ...a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean)
         .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n))),
-    el('p', { class: 'line' }, isPersonal ? 'Personal appointment' : a.appointment_items.map((i) => i.description).join(' + ')),
+    el('p', { class: 'line' }, isPersonal ? personalLine(a).replace(/^Personal$/, 'Personal appointment') : a.appointment_items.map((i) => i.description).join(' + ')),
+    isPersonal && providerOf(a)?.contact ? el('p', { class: 'line see-contact' }, providerOf(a).contact) : null,
+    isPersonal ? el('button', { class: 'd-btn', onclick: () => { close(); openWhoSheet(a, () => openSheet(a.id)); } }, providerOf(a) ? 'Change who or what for' : 'Add who it\'s with and what for') : null,
     badges.length ? el('div', { class: 'sheet-badges' }, ...badges) : null,
     sheetRabies(a, () => { close(); load(); openSheet(a.id); }),
     steps, icons, contact,
@@ -605,18 +607,27 @@ async function findPersonal(q) {
   const mine = [...personalClientIds];
   if (!mine.length) return [];
   const now = new Date().toISOString();
-  const ask1 = () => db.from('appointments').select(PERSONAL_PICK).in('client_id', mine).ilike('notes', `%${q}%`).in('status', ['booked', 'done']);
-  const up = await ask1().gte('starts_at', now).order('starts_at').limit(8);
-  const rows = up.data?.length ? up.data : (await ask1().lt('starts_at', now).order('starts_at', { ascending: false }).limit(3)).data || [];
-  // "Personal" is in every note, so only match on the title itself.
-  return rows.map(personalRow).filter((x) => x.text.toLowerCase().includes(q.toLowerCase()));
+  const has = (words) => words.filter(Boolean).join(' ').toLowerCase().includes(q.toLowerCase());
+  // "Personal" is in every note, so only match on the title itself, or on who, for and why.
+  const filled = (id) => { const d = detailOf.get(id), p = providers.get(d?.provider_id); return d && has([p?.name, p?.kind, d.what, ...(d.for_who || [])]); };
+  const ids = [...detailOf.keys()].filter(filled).slice(0, 100);
+  const find = async (next) => {
+    const ask1 = (by) => { const k = by(db.from('appointments').select(PERSONAL_PICK).in('client_id', mine).in('status', ['booked', 'done']));
+      return next ? k.gte('starts_at', now).order('starts_at').limit(8) : k.lt('starts_at', now).order('starts_at', { ascending: false }).limit(8); };
+    const got = await Promise.all([ask1((k) => k.ilike('notes', `%${q}%`)), ids.length ? ask1((k) => k.in('id', ids)) : { data: [] }]);
+    const rows = [...new Map(got.flatMap((r) => r.data || []).map((a) => [a.id, a])).values()].filter((a) => has([noteTitle(a)]) || filled(a.id));
+    return rows.sort((x, y) => (next ? 1 : -1) * (new Date(x.starts_at) - new Date(y.starts_at))).slice(0, next ? 8 : 3);
+  };
+  const up = await find(true);
+  return (up.length ? up : await find(false)).map(personalRow);
 }
 
 // ---------- staff cards (Jan 1): our own schedule on one page, like a client card ----------
 const staffTile = (m) => el('button', { class: 'staff-card ' + (m.display_name === 'Shauntra' ? 'shauntra' : 'ellice'), onclick: () => openStaffCard(m) },
   el('span', { class: 'sc-av', 'aria-hidden': 'true' }, m.display_name[0]), el('span', {}, el('strong', {}, m.display_name), el('small', {}, 'Schedule and personal')));
 function drawStaffCards() {
-  $('staff-cards').replaceChildren(...teamList.slice().sort((x, y) => (x.display_name === 'Shauntra' ? -1 : y.display_name === 'Shauntra' ? 1 : x.display_name.localeCompare(y.display_name))).map(staffTile));
+  $('staff-cards').replaceChildren(...teamList.slice().sort((x, y) => (x.display_name === 'Shauntra' ? -1 : y.display_name === 'Shauntra' ? 1 : x.display_name.localeCompare(y.display_name))).map(staffTile),
+    el('button', { class: 'staff-card see-card', onclick: openWhoWeSee }, el('span', {}, el('strong', {}, 'Who we see'), el('small', {}, 'Doctors, vets and others we go to'))));
 }
 async function openStaffCard(m, show = 'all') {
   const box = $('detail');
@@ -629,20 +640,21 @@ async function openStaffCard(m, show = 'all') {
     db.from('time_off').select('staff_id, starts_at, ends_at, reason').eq('staff_id', m.id).gte('starts_at', from).order('starts_at').limit(200),
     db.from('appointments').select(`id, client_id, starts_at, ends_at, status, notes, clients ( first_name, last_name ), appointment_items ( description, pet_id, services ( category ), pets ( name, species ) ),
         appointment_staff!inner ( staff_id, staff ( display_name ) )`).eq('appointment_staff.staff_id', m.id).eq('status', 'booked').gte('starts_at', from).order('starts_at').limit(80),
-    db.from('app_settings').select('value').eq('key', 'personal_travel_minutes').maybeSingle()]);
+    db.from('app_settings').select('value').eq('key', 'personal_travel_minutes').maybeSingle(), loadWhoSee()]);
   const wrong = own.error || visits.error;
   if (wrong) { box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'error' }, 'Could not load the schedule: ' + wrong.message), closeBtn())); return; }
   const rows = notPersonal(visits.data || []);
   await markNews(rows, from);
   const dflt = Number(travel.data?.value ?? 30);
   const clock = (iso, mins) => timeFmt.format(new Date(new Date(iso).getTime() + mins * 60000));
-  const personal = [...(own.data || []).map((a) => ({ ...personalRow(a), sub: 'Leave ' + clock(a.starts_at, -(a.away_before_min ?? dflt)) + ' · back ' + clock(a.ends_at, a.away_after_min ?? dflt) })),
+  const personal = [...(own.data || []).map((a) => ({ ...personalRow(a), add: !providerOf(a), sub: personalLine(a), more: 'Leave ' + clock(a.starts_at, -(a.away_before_min ?? dflt)) + ' · back ' + clock(a.ends_at, a.away_after_min ?? dflt) })),
     ...(off.data || []).filter((t) => minutesBetween(t.starts_at, t.ends_at) < 480 && blockKind(t) === 'personal')
       .map((t) => ({ at: t.starts_at, kind: 'personal', t, text: t.reason || 'Personal', who: [], sub: 'Until ' + timeFmt.format(new Date(t.ends_at)) }))]
     .sort((x, y) => new Date(x.at) - new Date(y.at));
   const clients = rows.map((a) => ({ at: a.starts_at, kind: kindOf(a), a, text: clientName(a) || 'Visit', who: [] }));
   const next = [...personal, ...clients].filter((x) => new Date(x.at) > new Date()).sort((x, y) => new Date(x.at) - new Date(y.at))[0];
-  const line = (x) => agendaRow(x, { date: true, tags: false, sub: x.sub }, openSheet);
+  const again = () => openStaffCard(m, show);
+  const line = (x) => agendaRow(x, { date: true, tags: false, sub: x.sub }, x.add ? () => openWhoSheet(x.a, again) : openSheet);
   const body = el('div');
   const draw = () => {
     const kids = [];
@@ -4010,7 +4022,116 @@ function kindOf(a) {
 }
 const clientName = (a) => [a.clients?.first_name, a.clients?.last_name].filter(Boolean).join(' ');
 // A personal appointment's real title is in its note: "Personal (from DaySmart): Hairdresser" -> "Hairdresser".
-const personalTitle = (a) => (a.notes || '').replace(/^\s*personal\s*(\([^)]*\))?\s*:\s*/i, '').trim() || 'Personal';
+const noteTitle = (a) => (a.notes || '').replace(/^\s*personal\s*(\([^)]*\))?\s*:\s*/i, '').trim();
+
+// ---------- "Who we see" (Jan 1): who our own appointments are with, who they're for and why ----------
+// The list is typed in on this screen and lives only in the database: never put a name from it in this file.
+let providers = new Map();   // id -> { id, name, kind, sees, active }
+let detailOf = new Map();    // appointment id -> { provider_id, for_who, what }
+async function loadWhoSee() {
+  const [p, d] = await Promise.all([db.from('providers').select('id, name, kind, sees, contact, active').order('name'),
+    db.from('personal_details').select('appointment_id, provider_id, for_who, what').order('updated_at', { ascending: false }).limit(1000)]);
+  if (!p.error && p.data) providers = new Map(p.data.map((x) => [x.id, x]));
+  if (!d.error && d.data) detailOf = new Map(d.data.map((x) => [x.appointment_id, x]));
+}
+const providerOf = (a) => providers.get(detailOf.get(a.id)?.provider_id);
+const personalTitle = (a) => providerOf(a)?.name || noteTitle(a) || detailOf.get(a.id)?.what || 'Personal';
+// Under the name: why, and who it's for when it isn't the staff member themselves ("Recheck · a pet's name").
+function personalLine(a) {
+  const d = detailOf.get(a.id), p = providerOf(a);
+  const why = d?.what || p?.kind || '';
+  const own = (a.appointment_staff || []).map((s) => s.staff?.display_name);
+  const who = (d?.for_who || []).filter((n) => !(own.includes(n) && d.for_who.length === 1)).join(' and ');
+  return [why === personalTitle(a) ? '' : why, who].filter(Boolean).join(' · ') || 'Personal';
+}
+const activeProviders = () => [...providers.values()].filter((p) => p.active).sort((x, y) => x.name.localeCompare(y.name));
+const nameTaken = (error) => (error.code === '23505' ? 'That name is already on the list.' : error.message);
+// Tap-to-pick buttons. one = a single choice (tap again to clear it).
+function tapPick(names, on, one, changed = () => {}) {
+  const box = el('div', { class: 'seg who-pick' });
+  const draw = () => box.replaceChildren(...names.map(([v, label]) => el('button', { type: 'button', class: on.has(v) ? 'on' : '', 'aria-pressed': String(on.has(v)),
+    onclick: () => { const had = on.has(v); if (one) on.clear(); if (had) on.delete(v); else on.add(v); draw(); changed(); } }, label)));
+  draw();
+  return box;
+}
+// Fill in one of our own appointments: who it's with, who it's for, what for. Times never change here.
+async function openWhoSheet(a, done = () => {}) {
+  await loadWhoSee();
+  const d = detailOf.get(a.id) || {};
+  const own = a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean);
+  const withWho = new Set(d.provider_id ? [d.provider_id] : []), forWho = new Set(d.for_who || []);
+  const list = activeProviders();
+  const now = providers.get(d.provider_id);
+  if (now && !now.active) list.push(now);
+  const newName = el('input', { placeholder: 'Name', maxlength: '80', 'aria-label': 'Name' }), newKind = el('input', { placeholder: 'What they are, e.g. Dentist', maxlength: '80', 'aria-label': 'What they are' });
+  const fresh = el('div', { hidden: true }, newName, newKind);
+  const forNames = [...new Set([...own, ...list.flatMap((p) => p.sees || []), ...[...detailOf.values()].flatMap((x) => x.for_who || []), ...forWho])];
+  const other = el('input', { placeholder: 'Someone else (optional)', maxlength: '60', 'aria-label': 'Someone else it is for' });
+  const what = el('input', { value: d.what || '', placeholder: 'e.g. Recheck', maxlength: '200' });
+  const msg = el('p', { class: 'error', role: 'alert' });
+  const picks = tapPick([...list.map((p) => [p.id, p.name]), ['new', '+ Someone new']], withWho, true, () => { fresh.hidden = !withWho.has('new'); if (!fresh.hidden) newName.focus(); });
+  let close = () => {};
+  const save = el('button', { class: 'primary', onclick: async () => {
+    msg.textContent = ''; save.disabled = true;
+    const fail = (t) => { msg.textContent = t; save.disabled = false; };
+    let pid = [...withWho][0] || null;
+    if (pid === 'new') {
+      if (!newName.value.trim()) return fail('Type a name, or pick someone from the list.');
+      const n = await db.from('providers').insert({ name: newName.value.trim(), kind: newKind.value.trim() || null }).select('id').single();
+      if (n.error) return fail(nameTaken(n.error));
+      pid = n.data.id;
+    }
+    const who = [...new Set([...forNames.filter((n) => forWho.has(n)), other.value.trim()].filter(Boolean))];
+    const r = await db.from('personal_details').upsert({ appointment_id: a.id, provider_id: pid, for_who: who, what: what.value.trim() || null, updated_at: new Date().toISOString() });
+    if (r.error) return fail(r.error.message);
+    await loadWhoSee(); close(); load(); done();
+  } }, 'Save');
+  close = sheet(personalTitle(a) === 'Personal' ? 'Personal appointment' : personalTitle(a),
+    el('p', { class: 'sheet-when' }, dateFmt.format(new Date(a.starts_at)) + ' · ' + timeFmt.format(new Date(a.starts_at)) + ' – ' + timeFmt.format(new Date(a.ends_at)) + (own.length ? ' · ' + own.join(' + ') : '')),
+    noteTitle(a) ? el('p', { class: 'line' }, 'Note: ' + noteTitle(a)) : null,
+    el('p', { class: 'mini-label' }, 'Who is it with?'), picks, fresh,
+    el('p', { class: 'mini-label' }, 'Who is it for?'), tapPick(forNames.map((n) => [n, n]), forWho, false), other,
+    el('label', { class: 'mini-label' }, 'What for?', what), save, msg);
+}
+// The list itself, opened from CLIENTS: one row each, with the next appointment.
+async function openWhoWeSee() {
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading...')));
+  const mine = [...personalClientIds];
+  const [, up] = await Promise.all([loadWhoSee(), mine.length ? db.from('appointments').select(PERSONAL_PICK).in('client_id', mine).eq('status', 'booked')
+    .gte('starts_at', new Date().toISOString()).order('starts_at').limit(200) : { data: [] }]);
+  const coming = (p) => (up.data || []).filter((a) => detailOf.get(a.id)?.provider_id === p.id);
+  const row = (p) => { const next = coming(p)[0]; return el('button', { class: 'ag-row see-row k-personal', onclick: () => openProvider(p, coming(p)) },
+    el('span', { class: 'ag-what' }, el('strong', {}, p.name), el('small', {}, [p.kind, (p.sees || []).join(', ')].filter(Boolean).join(' · '))),
+    el('small', { class: 'see-next' }, up.error ? '' : next ? 'Next: ' + shortDate.format(new Date(next.starts_at)) : 'Nothing booked')); };
+  const rows = activeProviders().map(row);
+  box.replaceChildren(el('div', { class: 'detail-card staff-page' },
+    el('div', { class: 'sc-top' }, el('div', {}, el('h2', {}, 'Who we see'), el('p', {}, 'The people and places we go to. Only staff can see it.')), closeBtn()),
+    ...(rows.length ? rows : [el('p', { class: 'muted' }, 'Nobody on the list yet.')]),
+    el('button', { class: 'secondary', onclick: () => openProvider(null, []) }, '+ Add someone')));
+  box.scrollTop = 0;
+}
+function openProvider(p, coming) {
+  const name = el('input', { value: p?.name || '', maxlength: '80' }), kind = el('input', { value: p?.kind || '', maxlength: '80', placeholder: 'e.g. Vet, Dentist' });
+  const sees = el('input', { value: (p?.sees || []).join(', '), placeholder: 'Names with a comma between (optional)' });
+  const contact = el('textarea', { rows: '2', maxlength: '300', placeholder: 'Optional' }); contact.value = p?.contact || '';
+  const msg = el('p', { class: 'error', role: 'alert' });
+  let close = () => {};
+  const write = async (row) => {
+    const r = p ? await db.from('providers').update(row).eq('id', p.id) : await db.from('providers').insert(row);
+    if (r.error) { msg.textContent = nameTaken(r.error); return; }
+    close(); await openWhoWeSee(); load();
+  };
+  close = sheet(p ? p.name : 'Add someone',
+    el('label', { class: 'mini-label' }, 'Name', name), el('label', { class: 'mini-label' }, 'What they are', kind), el('label', { class: 'mini-label' }, 'Our pets they see', sees), el('label', { class: 'mini-label' }, 'Address or phone', contact),
+    el('button', { class: 'primary', onclick: () => {
+      if (!name.value.trim()) { msg.textContent = 'Type a name.'; return; }
+      return write({ name: name.value.trim(), kind: kind.value.trim() || null, contact: contact.value.trim() || null, sees: [...new Set(sees.value.split(',').map((x) => x.trim()).filter(Boolean))] });
+    } }, 'Save'), msg,
+    ...(coming.length ? [el('p', { class: 'mini-label' }, 'Coming up'), ...coming.slice(0, 12).map((a) => agendaRow(personalRow(a), { date: true }, (id) => { close(); openSheet(id); }))] : []),
+    p ? el('button', { class: 'd-btn', onclick: async () => { if (await ask('Take ' + p.name + ' off the list?\n\nAppointments already filled in keep the name.')) write({ active: false }); } }, 'Take off the list') : null);
+}
 
 // ---------- who has never been here before (Jan 1): new client, or a new pet from a client we know ----------
 // An earlier visit counts when it was done or is still booked (some older visits were never closed).
@@ -5981,11 +6102,11 @@ function agendaRow(x, { date = false, tags = true, sub = null } = {}, go) {
   const { a, t } = x;
   const news = a && newsOf(a);
   const pets = a ? [...new Set(a.appointment_items.map((i) => i.pets?.name).filter(Boolean))].join(', ') : '';
-  const line = sub || (x.personal || t ? (x.kind === 'block' ? 'Time block' : 'Personal') : [pets, [...new Set(a.appointment_items.map((i) => i.description))].join(' + ')].filter(Boolean).join(' · '));
+  const line = sub || (x.personal || t ? (x.kind === 'block' ? 'Time block' : a ? personalLine(a) : 'Personal') : [pets, [...new Set(a.appointment_items.map((i) => i.description))].join(' + ')].filter(Boolean).join(' · '));
   return el(a ? 'button' : 'div', { class: 'ag-row k-' + x.kind, ...(a ? { onclick: () => go(a.id) } : {}) },
     el('span', { class: 'ag-when' }, date ? el('span', {}, shortDayFmt.format(new Date(x.at))) : null, el('span', {}, timeFmt.format(new Date(x.at)))),
-    el('span', { class: 'ag-what' }, el('strong', {}, x.text), el('small', {}, line), news ? newsLine(news, 'chip-size') : null),
-    tags ? el('span', { class: 'who-tags' }, ...x.who.map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n))) : null);
+    el('span', { class: 'ag-what' }, el('strong', {}, x.text), el('small', {}, line), x.more ? el('small', { class: 'ag-more' }, x.more) : null, news ? newsLine(news, 'chip-size') : null),
+    tags ? el('span', { class: 'who-tags' }, ...x.who.map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n))) : x.add ? el('span', { class: 'who-tag add-who' }, 'Add who') : null);
 }
 function openMonthDay(d, list, offs) {
   let close = () => {};
@@ -6005,7 +6126,7 @@ function hourOf(iso) {
 function blockLines(a, h, pets) {
   const at = timeFmt.format(new Date(a.starts_at)).replace(/\s?[ap]\.m\./i, '');
   const first = (words, tag) => el('span', { class: 'tl-1' }, el('strong', {}, at + ' ' + words), tag || null);
-  if (personalClientIds.has(a.client_id)) return [first(personalTitle(a)), el('span', {}, 'Personal')];
+  if (personalClientIds.has(a.client_id)) return [first(personalTitle(a)), el('span', {}, personalLine(a))];
   const news = newsOf(a), who = clientName(a), what = a.appointment_items.map((i) => i.description).join(' + ');
   if (h < 40) return [first(pets, news ? el('span', { class: 'news-tag' }, news.client ? '1ST' : 'NEW') : null), el('span', { class: 'tl-two' }, who + ' · ' + what)];
   if (news && h < 50) return [newsLine(news), first(pets), el('span', { class: 'tl-two' }, who + ' · ' + what)];
@@ -6152,6 +6273,8 @@ $('new-personal').addEventListener('click', async () => {
   const { data } = await db.from('staff').select('id, display_name').eq('active', true).order('display_name');
   personalWho = me.id;
   $('personal-who').replaceChildren(...(data || []).map((s) => el('button', { 'data-v': s.id, class: s.id === me.id ? 'on' : '' }, s.display_name)));
+  await loadWhoSee();
+  $('personal-see').replaceChildren(...activeProviders().map((p) => el('button', { type: 'button', onclick: () => { $('personal-reason').value = p.name; $('personal-reason').focus(); } }, p.name)));
 });
 segment('personal-who', (v) => { personalWho = v; });
 $('close-personal').addEventListener('click', () => { $('personal').hidden = true; });
