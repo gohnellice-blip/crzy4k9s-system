@@ -19,8 +19,8 @@ reset role;
 update public.staff set link_code = coalesce(link_code, 'STAFFELL01') where id = '00000000-0000-0000-0000-00000000000e';
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
-select pg_temp.check('staff signing in on the client page go to their own page (paste-in 78), never a client file',
-  (select public.claim_my_client() ->> 'code') = (select link_code from public.staff where id = '00000000-0000-0000-0000-00000000000e')
+select pg_temp.check('staff signing in on the client page are sent to the staff screens, never a client file or a code',
+  (select public.claim_my_client()) = '{"ok": false, "error": "staff"}'::jsonb
   and not exists (select 1 from public.clients where auth_user_id = '00000000-0000-0000-0000-00000000000e'));
 reset role;
 update public.app_settings set value = 'true'::jsonb where key = 'client_login_required';

@@ -1305,12 +1305,6 @@ h2 {
   object-fit: contain;
 }
 
-/* Bottom buttons: clients see Home and +, staff see WORK and PERSONAL */
-body:not(.is-staff) .tab-staff,
-body.is-staff .tab-client {
-  display: none;
-}
-
 /* "Skin Care School" on two short lines so it sits evenly with the other buttons */
 .tab-school {
   display: flex;
@@ -1443,11 +1437,6 @@ body.is-staff .tab-client {
   height: 3px;
   border-radius: 3px;
   background: var(--red);
-}
-
-/* Bell only for Staff 2 */
-body:not(.has-alerts) .tab-alerts {
-  display: none;
 }
 
 .tab-badge {

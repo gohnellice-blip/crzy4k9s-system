@@ -114,43 +114,20 @@ select pg_temp.check('the client sees the "+" request as a Pending notification'
 create temp table codes as select display_name, link_code from public.staff;
 grant all on codes to anon;
 set role anon;
-insert into r select 'ellice', public.site_get((select link_code from codes where display_name = 'Ellice'));
-insert into r select 'shauntra', public.site_get((select link_code from codes where display_name = 'Shauntra'));
+insert into r select 'staff ' || display_name, public.site_get(link_code) from codes;
 insert into r select 'note', public.site_post(jsonb_build_object('type', 'staff note', 'code', (select link_code from codes where display_name = 'Shauntra'), 'message', 'Out of shampoo'));
-insert into r select 'note by client', public.site_post(jsonb_build_object('type', 'staff note', 'code', (select link_code from maple), 'message', 'hack'));
+insert into r select 'note done', public.site_post(jsonb_build_object('type', 'staff note done', 'code', (select link_code from codes where display_name = 'Ellice'), 'row', 'x'));
+insert into r select 'done', public.site_post(jsonb_build_object('type', 'staff done', 'code', (select link_code from codes where display_name = 'Ellice'), 'kind', 'request', 'row', 'x'));
+insert into r select 'staff plus', public.site_post(jsonb_build_object('type', 'appointment', 'code', (select link_code from codes where display_name = 'Ellice'), 'pet', 'X', 'service', 'Y'));
 reset role;
-select pg_temp.check('Ellice''s link opens Staff 2 with WORK, notes and NOTIFICATIONS',
-  (select (result -> 'staff' ->> 'number')::int = 2 and result -> 'staff' -> 'work' -> 'days' is not null
-          and result -> 'staff' -> 'alerts' is not null from r where label = 'ellice'));
-select pg_temp.check('Shauntra''s link opens Staff 1 without NOTIFICATIONS',
-  (select (result -> 'staff' ->> 'number')::int = 1 and result -> 'staff' -> 'alerts' is null from r where label = 'shauntra'));
-select pg_temp.check('WORK lists this groomer''s own appointments',
-  (select exists (select 1 from jsonb_each(result -> 'staff' -> 'work' -> 'days') d where jsonb_array_length(d.value -> 'schedule') > 0)
-     from r where label = 'ellice'));
-select pg_temp.check('staff note is saved and returned',
-  (select result -> 'notes' -> 0 ->> 'message' from r where label = 'note') = 'Out of shampoo');
-select pg_temp.check('a client code cannot write staff notes', (select result ->> 'error' from r where label = 'note by client') = 'notstaff');
-select pg_temp.check('open requests show on Ellice''s NOTIFICATIONS',
-  (select jsonb_array_length(result -> 'staff' -> 'alerts' -> 'urgent') + jsonb_array_length(result -> 'staff' -> 'alerts' -> 'requests')
-     from r where label = 'ellice') >= 5);
-
-set role anon;
-insert into r select 'done', public.site_post(jsonb_build_object('type', 'staff done', 'code', (select link_code from codes where display_name = 'Ellice'),
-  'kind', 'request', 'row', (select result -> 'staff' -> 'alerts' -> 'urgent' -> 0 -> 'done' ->> 'row' from r where label = 'ellice')));
-insert into r select 'done by shauntra', public.site_post(jsonb_build_object('type', 'staff done', 'code', (select link_code from codes where display_name = 'Shauntra'),
-  'kind', 'task', 'row', (select result -> 'staff' -> 'alerts' -> 'due' -> 0 -> 'done' ->> 'row' from r where label = 'ellice')));
-insert into r select 'task done', public.site_post(jsonb_build_object('type', 'staff done', 'code', (select link_code from codes where display_name = 'Ellice'),
-  'kind', 'task', 'row', (select result -> 'staff' -> 'alerts' -> 'due' -> 0 -> 'done' ->> 'row' from r where label = 'ellice')));
-insert into r select 'note done', public.site_post(jsonb_build_object('type', 'staff note done', 'code', (select link_code from codes where display_name = 'Ellice'),
-  'row', (select result -> 'notes' -> 0 ->> 'row' from r where label = 'note')));
-reset role;
-select pg_temp.check('Ellice can tick a request DONE', (select result ->> 'ok' from r where label = 'done') = 'true');
-select pg_temp.check('only Ellice gets the NOTIFICATIONS DONE buttons', (select result ->> 'error' from r where label = 'done by shauntra') = 'notstaff');
-select pg_temp.check('ticking a task DONE moves it off the due list',
-  (select result ->> 'ok' from r where label = 'task done') = 'true'
-  and exists (select 1 from public.tasks where last_done = (now() at time zone 'America/Toronto')::date));
-select pg_temp.check('a staff note can be cleared', (select result ->> 'ok' from r where label = 'note done') = 'true'
-  and (select jsonb_array_length(result -> 'notes') from r where label = 'note done') = 0);
+select pg_temp.check('a staff code opens nothing on the client site (old staff page removed)',
+  (select count(*) >= 2 and bool_and(result = '{"ok": false, "error": "notfound"}'::jsonb) from r where label like 'staff %' and label <> 'staff plus'));
+select pg_temp.check('a staff code can''t write or clear notes, or tick anything done',
+  (select bool_and(result ->> 'error' = 'notstaff') and count(*) = 3 from r where label in ('note', 'note done', 'done'))
+  and not exists (select 1 from public.staff_notes where body = 'Out of shampoo'));
+select pg_temp.check('a staff code can''t send a booking request', (select result ->> 'error' from r where label = 'staff plus') = 'notfound');
+select pg_temp.check('the helpers behind the old staff page are gone',
+  to_regprocedure('private.site_work(uuid)') is null and to_regprocedure('private.site_notes()') is null and to_regprocedure('private.site_alerts()') is null);
 
 -- Leave the shared test data as it was for any later test.
 delete from public.requests;

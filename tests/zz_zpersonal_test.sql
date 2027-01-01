@@ -1,4 +1,4 @@
--- Tests: personal time blocks booking and shows on the WORK page.
+-- Tests: personal time blocks booking.
 \set ON_ERROR_STOP on
 create or replace function pg_temp.check(label text, ok boolean) returns void language plpgsql as
   $$ begin raise notice '% %', case when ok then 'PASS' else 'FAIL' end, label; end $$;
@@ -21,11 +21,4 @@ exception when others then
   raise notice '% booking skips personal time', case when sqlerrm like '%personal time%' then 'PASS' else 'FAIL (' || sqlerrm || ')' end;
 end $$;
 
-select pg_temp.check('Shauntra''s WORK page shows her personal time with the reason',
-  (select exists (select 1 from jsonb_array_elements(private.site_work('00000000-0000-0000-0000-00000000000a') -> 'days' -> to_char((select d from dd), 'YYYY-MM-DD') -> 'schedule') e
-                   where (e ->> 'personal')::boolean and e ->> 'service' = 'Dr Liu')));
-select pg_temp.check('Ellice''s WORK page shows Shauntra''s personal time in who''s working',
-  (select exists (select 1 from jsonb_array_elements(private.site_work('00000000-0000-0000-0000-00000000000e') -> 'days' -> to_char((select d from dd), 'YYYY-MM-DD') -> 'snapshot') s,
-                         jsonb_array_elements(s -> 'personal') p
-                   where s ->> 'who' = 'Shauntra' and p ->> 'pet' = 'Dr Liu')));
 delete from public.time_off;
