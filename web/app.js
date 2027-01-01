@@ -4636,6 +4636,7 @@ function showAppointments() {
   showYear();
   showRewards();
   drawHomeTiles();
+  drawAccounting();
 }
 
 // ---------------- Home dashboard ----------------
@@ -4735,6 +4736,19 @@ function speciesIcon(cat) {
     : ["M7 8.5C4.5 7 3 9.5 3.5 12.5c.4 2.3 2 2.7 3 2.2", "M17 8.5c2.5-1.5 4 1 3.5 4-.4 2.3-2 2.7-3 2.2", "M7 8.5C8.2 6.5 10 6 12 6s3.8.5 5 2.5c1 1.8 1 6.5-1 9-1 1.3-2.4 2-4 2s-3-.7-4-2c-2-2.5-2-7.2-1-9z", "M10 12.5h.01M14 12.5h.01", "M11 16h2l-1 1.2z"];
   d.forEach(function (x) { const path = document.createElementNS(ns, "path"); path.setAttribute("d", x); svg.append(path); });
   return svg;
+}
+
+// Accounting button (Jan 1, 2027): only for the salon's accountant, who is a client too. Needs the email sign-in.
+async function drawAccounting() {
+  const b = document.getElementById("dash-accounting"), n = document.getElementById("dash-accounting-new");
+  b.hidden = true;
+  if (!savedAuth()) return;
+  let r;
+  try { r = await callSystem("accountant_home", {}, 15000); } catch (e) { return; }
+  if (!r || r.accountant !== true) return;
+  n.hidden = !(r.answers > 0); n.textContent = r.answers || "";
+  b.setAttribute("aria-label", "Accounting" + (r.answers > 0 ? ", " + r.answers + (r.answers === 1 ? " new answer" : " new answers") : ""));
+  b.hidden = false;
 }
 
 // Balance + Last visit rows (both open Visit history). Same numbers as the Visit history page (site_history).

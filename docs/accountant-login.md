@@ -18,12 +18,22 @@ client and pet names out for her (`app_settings.accountant_sees_names` = `false`
 
 ## Turn it on (staff, 1 minute, no Supabase step, no password)
 
-1. Staff screen > **More** > **Settings** > **Accountant login** > type her email > **Save**.
-2. Tell her: open app.crzy4k9s.ca/staff/, type your email, tap **Email me a sign-in code**, type the code.
+1. Staff screen > **More** > **Settings** > **Accountant login** > type her email > **Save**. If the accountant is a client too,
+   use the email on the client file, so one sign-in opens both.
+2. She signs in on the client site with an emailed code. Her Home has an **Accounting** button at the top.
+   (An accountant who isn't a client signs in at app.crzy4k9s.ca/staff/ with **Email me a sign-in code**.)
 
 Her first sign-in creates her login and links it as the accountant (trigger `link_accountant` on `auth.users`,
-matching `app_settings.accountant_email`). If she already has a login with that email (for example as a client),
-Save links it straight away. One accountant login at a time: saving a new email replaces the old one.
+matching `app_settings.accountant_email`). If she already has a login with that email, Save links it straight away.
+One accountant login at a time: saving a new email replaces the old one.
+
+## Accounting mode
+
+- `/staff/?accounting` uses the client site's saved sign-in (`crzy4k9s-auth`), one copy for both pages, so neither signs the
+  other out. Anyone who isn't the accountant is sent back to the client site. The database decides either way.
+- **Tell us what you need** saves to `accountant_notes`. Staff see it in Notifications ("From your accountant"), answer, and mark
+  it done; the answer shows in accounting mode, with a count on the Accounting button. Nothing is texted or emailed.
+- Dates before January 2027 show a note that they are incomplete here (also in the pack's read-me).
 
 ## Turn it off
 
@@ -31,7 +41,8 @@ Settings > Accountant login > **Remove**.
 
 ## Where it's defined
 
-`supabase/migrations/20261218046000_accountant_login.sql` and `20261219000100_accountant_names_and_codes.sql`, tested in `tests/*_accountant_login_test.sql`.
+`supabase/migrations/20261218046000_accountant_login.sql` `20261219000100_accountant_names_and_codes.sql`
+and `20270102100000_accounting_mode.sql`, tested in `tests/*_accountant_login_test.sql`.
 The staff screen shows her Reports only (`isAcct()` in `web/staff/app.js`).
 
 ## Accountant pack

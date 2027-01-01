@@ -1469,6 +1469,19 @@ body.accountant .home-top, body.accountant .staff-tabs, body.accountant .fab, bo
 body.accountant .page { bottom: 0; }
 .acct-bar { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 12px; margin-bottom: 10px;
   border: 1px solid var(--line, #ddd); border-radius: 12px; background: #fff; font-size: 14px; }
+.acct-hello { margin-bottom: 14px; }
+.acct-hello p { margin: 4px 0; }
+.acct-tell > summary { cursor: pointer; margin-top: 10px; min-height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 12px;
+  background: var(--red); color: #fff; font-family: "Fredoka", system-ui, sans-serif; font-weight: 700; font-size: 17px; list-style: none; }
+.acct-tell > summary::-webkit-details-marker { display: none; }
+.acct-tell[open] > summary { background: #fff; color: var(--black); border: 2px solid var(--black); margin-bottom: 10px; }
+.acct-tell textarea, .acct-answer textarea { width: 100%; box-sizing: border-box; margin: 10px 0; padding: 10px; border: 1.5px solid #c9c9cf; border-radius: 12px; font: inherit; }
+.acct-note { border-top: 1px solid var(--line, #ddd); padding: 8px 0; overflow-wrap: anywhere; }
+.acct-reply { border-left: 3px solid var(--red); padding-left: 10px; overflow-wrap: anywhere; }
+.acct-box > .c-title, .acct-box > .line { padding: 0 14px; }
+.acct-box > .c-title { padding-top: 14px; }
+.acct-answer-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.acct-early { margin: 0 0 12px; padding: 10px 12px; border: 2px solid var(--red); border-radius: 12px; background: #fff; }
 .acct-link { display: flex; gap: 8px; }
 .acct-link input { flex: 1; min-width: 0; }
 /* Annual schedule builder: one row per pet (tick + service) */

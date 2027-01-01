@@ -2654,6 +2654,11 @@ body.embed #site-tabs, body.embed #public-doors { display: none !important; }
   background: var(--red); color: #fff; border: 2px solid var(--black); border-radius: 999px; padding: 1px 10px; font-size: 0.85rem;
   box-shadow: inset 0 -2px 0 #3b1d5e; }
 .dash-vip-chip[hidden] { display: none; }
+/* The accountant's way into accounting mode (Jan 1, 2027): small, top right of Home. */
+.dash-accounting { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 14px 6px 10px; border: 2px solid var(--black);
+  border-radius: 999px; background: #fff; color: var(--black); text-decoration: none; font: 600 0.95rem "Fredoka", "Segoe UI", sans-serif; }
+.dash-accounting[hidden], .dash-accounting b[hidden] { display: none; }
+.dash-accounting b { min-width: 22px; padding: 1px 6px; border-radius: 999px; background: var(--red); color: #fff; font-size: 0.85rem; text-align: center; }
 
 .dash-ready { background: #fff; border: 2px solid var(--black); border-left: 10px solid var(--red); box-shadow: 0 3px 0 var(--black); border-radius: 16px; padding: 0.8rem 0.9rem; margin: 0 0 1rem; }
 .dash-ready[hidden] { display: none; }
