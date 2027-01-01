@@ -8,7 +8,28 @@ if (SUPABASE_KEY.startsWith('PASTE')) {
   document.body.append(Object.assign(document.createElement('p'), { textContent: 'Setup step missing: the Supabase key has not been added yet.', className: 'error' }));
   throw new Error('Supabase key missing');
 }
-const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+// Accounting mode (Jan 1, 2027): the accountant is a client too, and opens Reports from her client Home (/staff/?accounting).
+// It uses the client site's own saved sign-in, one copy for both, so neither page can sign the other out.
+const ACCOUNTING = new URLSearchParams(location.search).has('accounting');
+const CLIENT_AUTH = 'crzy4k9s-auth', ACCT_KEY = 'crzy4k9s-accounting';
+const clientSignIn = {
+  getItem: (k) => {
+    if (k !== ACCT_KEY) return null;
+    try {
+      const a = JSON.parse(localStorage.getItem(CLIENT_AUTH) || 'null');
+      if (!a?.access_token) return null;
+      const c = JSON.parse(atob(a.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return JSON.stringify({ ...a, token_type: 'bearer', expires_in: 3600, user: { id: c.sub, email: c.email, aud: 'authenticated' } });
+    } catch { return null; }
+  },
+  setItem: (k, v) => {
+    if (k !== ACCT_KEY) return;
+    const a = JSON.parse(v);
+    localStorage.setItem(CLIENT_AUTH, JSON.stringify({ access_token: a.access_token, refresh_token: a.refresh_token, expires_at: a.expires_at }));
+  },
+  removeItem: (k) => { if (k === ACCT_KEY) localStorage.removeItem(CLIENT_AUTH); },
+};
+const db = createClient(SUPABASE_URL, SUPABASE_KEY, ACCOUNTING ? { auth: { storageKey: ACCT_KEY, storage: clientSignIn } } : undefined);
 // Two people saving the same time at the same moment: the database keeps one and refuses the other.
 // Say so in plain words instead of showing the raw database error (break-it testing, Dec 18).
 {
@@ -133,8 +154,10 @@ $('sign-out').addEventListener('click', async () => { await db.auth.signOut(); m
 async function enter() {
   const { data: { user } } = await db.auth.getUser();
   const { data: staff, error } = await db.from('staff').select('id, display_name, role, can_track_others, receives_requests').eq('id', user.id).maybeSingle();
+  // Accounting mode is only for the accountant: anyone else goes back to their own Home, still signed in there.
+  if (ACCOUNTING && !error && staff?.role !== 'accountant') { location.replace('../'); return; }
   if (error || !staff) {
-    await db.auth.signOut();
+    if (!ACCOUNTING) await db.auth.signOut();
     $('login-error').textContent = error
       ? 'Signed in, but the staff list could not be read (' + error.message + '). Send Claude a screenshot of this.'
       : 'This login (' + user.email + ') is not set up as staff.';
@@ -159,6 +182,46 @@ async function enter() {
 
 // ---------- 📊 Accountant login (SH-30): Reports only, look only ----------
 // Client names show only if staff switch them on (Settings). The database hides them, not this screen.
+const ACCT_KIND = { need: 'I need something', missing: 'Something is missing', idea: 'I have an idea' };
+// Visits are cashed out here from January 2027. Anything earlier is mostly in DaySmart.
+const BOOKS_START = '2027-01-01';
+const booksNote = (from) => (from < BOOKS_START ? 'These dates are not complete here. This system only has some e-Transfers from before January 2027. '
+  + 'For 2026, please use the DaySmart reports.' : null);
+let acctCard = null;      // kept while the dates change, so a half-typed note is never lost
+function accountantCard() {
+  if (acctCard) return acctCard;
+  const hello = el('h3', {}, 'Welcome to accounting mode!');
+  const list = el('div', { class: 'acct-notes' }), msg = el('p', { class: 'line', role: 'status' });
+  const text = el('textarea', { rows: '4', maxlength: '2000', 'aria-label': 'What do you need?', placeholder: 'For example: a report by quarter, or a number you can\'t find' });
+  let kind = 'need';
+  const seg = el('div', { class: 'seg' }, ...Object.entries(ACCT_KIND).map(([v, t]) => el('button', { type: 'button', class: v === kind ? 'on' : '', onclick: (e) => {
+    kind = v; for (const b of seg.children) b.classList.toggle('on', b === e.currentTarget);
+  } }, t)));
+  const draw = (d) => {
+    if (d.name) hello.textContent = 'Hi ' + d.name + '! Welcome to accounting mode.';
+    fill(list, d.notes.length ? el('p', { class: 'mini-label' }, 'What you\'ve told us') : null, ...d.notes.map((n) => el('div', { class: 'acct-note' },
+      el('p', { class: 'line' }, shortDate.format(new Date(n.at)) + ' · ' + ACCT_KIND[n.kind] + (n.done ? ' · Done' : n.reply ? '' : ' · We\'re on it')),
+      el('p', {}, n.body), n.reply ? el('p', { class: 'acct-reply' }, el('strong', {}, n.reply_by + ': '), n.reply) : null)));
+  };
+  const send = el('button', { class: 'primary', type: 'button', onclick: async () => {
+    if (!text.value.trim()) { msg.textContent = 'Type what you need first.'; text.focus(); return; }
+    send.disabled = true;
+    const { data, error } = await db.rpc('accountant_ask', { p_kind: kind, p_body: text.value });
+    send.disabled = false;
+    if (error) { msg.textContent = 'That did not send: ' + (error.hint || error.message) + ' Your words are still here.'; return; }
+    text.value = ''; msg.textContent = 'Got it, thank you! Shauntra and Ellice will see it in the system, and the answer will show up here.'; draw(data);
+  } }, 'Send');
+  const form = el('details', { class: 'acct-tell' }, el('summary', {}, 'Tell us what you need'), seg, text, send, msg, list);
+  acctCard = el('section', { class: 'rep-card acct-hello' }, hello,
+    el('p', {}, 'We\'re working on making this better for you. Just tell us how!'),
+    el('p', { class: 'line' }, 'Look around and download anything. Nothing you tap here can change our records.'), form);
+  db.rpc('accountant_home').then(({ data, error }) => {
+    if (error || !data?.accountant) return;
+    draw(data);
+    if (data.answers > 0) { form.open = true; db.rpc('accountant_seen').then(() => {}); }
+  });
+  return acctCard;
+}
 function enterAccountant() {
   document.body.classList.add('accountant');
   $('who').textContent = 'Signed in as ' + me.display_name + ' · look only';
@@ -4389,7 +4452,7 @@ function showMore(which) {
   $('more-home').hidden = which !== 'home'; $('notifs').hidden = which !== 'notifs'; $('settings').hidden = which !== 'settings';
   $('reports').hidden = which !== 'reports';
   $('more-back').hidden = which === 'home';
-  $('more-title').textContent = isAcct() ? 'Reports · look only' : { home: 'More', notifs: 'Notifications', settings: 'Settings', reports: 'Reports' }[which];
+  $('more-title').textContent = isAcct() ? 'Accounting' : { home: 'More', notifs: 'Notifications', settings: 'Settings', reports: 'Reports' }[which];
   if (which === 'reports') drawReports();
   if (which === 'notifs') { $('requests').hidden = true; drawNotifs(); }
   if (which === 'settings') {
@@ -4457,8 +4520,10 @@ async function drawReports() {
   const tabs = el('div', { class: 'rep-tabs' }, ...[['summary', 'Summary'], ['days', 'By day'], ['payments', 'Payments'], ['export', 'Download']].map(([k, label]) =>
     el('button', { class: rep.tab === k ? 'on' : '', onclick: () => { rep.tab = k; drawReportBody(); } }, label)));
   const body = el('div', { id: 'rep-body' }, el('p', { class: 'muted' }, 'Adding up…'));
-  const acctBar = isAcct() ? el('div', { class: 'acct-bar' }, el('span', {}, 'Look only. Pick the dates, then Download for the Accountant pack.'), el('button', { class: 'link', onclick: async () => { await db.auth.signOut(); location.reload(); } }, 'Sign out')) : null;
-  fill(box, acctBar, chips, custom, el('p', { class: 'muted rep-range' }, rangeLabel(f, t)), tabs, body);
+  const acctBar = isAcct() ? el('div', { class: 'acct-bar' }, el('span', {}, 'Look only. Pick the dates, then Download for the Accountant pack.'), ACCOUNTING ? el('a', { class: 'link', href: '../' }, '‹ Back to my pets')
+    : el('button', { class: 'link', onclick: async () => { await db.auth.signOut(); location.reload(); } }, 'Sign out')) : null;
+  const early = booksNote(f) ? el('p', { class: 'acct-early' }, booksNote(f)) : null;
+  fill(box, acctBar, isAcct() ? accountantCard() : null, chips, custom, el('p', { class: 'muted rep-range' }, rangeLabel(f, t)), early, tabs, body);
   const [{ data, error }, lpRes] = await Promise.all([db.rpc('staff_money_report', { p_from: f, p_to: t }),
     db.rpc('staff_late_pickup_summary', { p_from: f, p_to: t })]);
   if (rep.from !== f || rep.to !== t) return;                    // a newer range was picked meanwhile
@@ -4532,7 +4597,7 @@ function drawReportBody() {
       : repCard('Day by day', d.by_day.map((x) => [shortDayFmt.format(new Date(x.day + 'T12:00:00Z')) + ' · ' + x.count + ' payments', money(x.received)]),
         d.by_day.length ? 'Tap Payments to see each one.' : 'Nothing recorded for these dates.'));
   } else if (rep.tab === 'payments') {
-    fill(body, el('p', { class: 'line' }, d.payments.length + ' payments, newest first. Tap one to open the visit.'),
+    fill(body, el('p', { class: 'line' }, d.payments.length + ' payments, newest first.' + (isAcct() ? '' : ' Tap one to open the visit.')),
       ...d.payments.map((p) => el('div', { class: 'rep-pay-wrap' }, el('button', { class: 'rep-pay' + (p.what === 'refund' ? ' refund' : ''), onclick: p.appointment_id && !isAcct() ? () => openDetail(p.appointment_id) : null },
         el('span', { class: 'rep-pay-top' }, el('strong', {}, (p.client || p.client_ref || 'Client') + (p.pets ? ' (' + p.pets + ')' : '') + (p.groomer ? ' · ' + p.groomer : '')), el('strong', {}, smoney(p.amount))),
         el('span', { class: 'rep-pay-sub' }, [new Date(p.at).toLocaleString('en-CA', { timeZone: TZ, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }),
@@ -4692,6 +4757,7 @@ function repPack() {
 function packReadme(names) {
   return ['Crzy4k9s & Cats 2: accountant pack',
     'Dates: ' + rep.from + ' to ' + rep.to + ' (Toronto time). Made ' + isoDay(new Date()) + '.', '',
+    ...(booksNote(rep.from) ? ['PLEASE READ: ' + booksNote(rep.from), ''] : []),
     'How the numbers work',
     '- Money counts on the day it was paid, not the visit day. Refunds count on the day given.',
     '- HST: 13% on services and products. Fees (cancellation, no-show, late) are collected with HST inside them: HST = amount x 13/113.',
@@ -5312,6 +5378,42 @@ async function openCareFund() {
 // ---------- Words from our clients (Jan 1, 2027) ----------
 // Everything goes up at 9 the next morning unless it is held. Two different people have to agree before a "fake", "spam"
 // or unfixed wrong fact is hidden; the database enforces that, and keeps every version and who did what.
+// ---------- From your accountant (Jan 1, 2027): what she needs or can't find. Answering shows it to her in accounting mode; nothing is texted. ----------
+async function loadAccountantCount() {
+  if (!me || isAcct() || me.role === 'reviewer') return;
+  const { data, error } = await db.rpc('staff_accountant_notes');
+  needs.acct = error ? 0 : Number(data.open) || 0;
+  drawNeeds();
+}
+async function openAccountantNotes() {
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  const draw = (data, error) => {
+    const top = el('div', { class: 'c-title' }, el('h2', {}, 'From your accountant'), closeBtn());
+    if (error) { box.replaceChildren(el('div', { class: 'detail-card' }, top, el('p', { class: 'error' }, 'Could not load: ' + (error.hint || error.message)))); return; }
+    needs.acct = Number(data.open) || 0; drawNeeds();
+    box.replaceChildren(el('div', { class: 'detail-card acct-box' }, top,
+      el('p', { class: 'line' }, 'She sees your answer the next time she opens Accounting. Nothing is texted or emailed.'),
+      data.notes.length ? null : el('p', { class: 'line' }, 'Nothing yet.'),
+      ...data.notes.map((n) => {
+        const msg = el('p', { class: 'error' });
+        const text = el('textarea', { rows: '2', maxlength: '2000', 'aria-label': 'Your answer', placeholder: 'Your answer (she will see this)' });
+        const act = async (reply, done) => {
+          const r = await db.rpc('staff_answer_accountant', { p_id: n.id, p_reply: reply, p_done: done });
+          if (r.error) { msg.textContent = 'Not saved: ' + (r.error.hint || r.error.message); return; }
+          draw(r.data);
+        };
+        return el('section', { class: 'd-box' }, el('p', { class: 'mini-label' }, ACCT_KIND[n.kind] + ' · ' + shortDate.format(new Date(n.at)) + (n.done ? ' · Done' + (n.done_by ? ' by ' + n.done_by : '') : '')),
+          el('p', {}, n.body), n.reply ? el('p', { class: 'acct-reply' }, el('strong', {}, n.reply_by + ': '), n.reply, n.seen ? el('small', {}, ' (seen)') : null) : null,
+          n.done ? el('button', { class: 'link', onclick: () => act(null, false) }, 'Put it back')
+            : el('div', { class: 'acct-answer' }, text, el('div', { class: 'acct-answer-btns' },
+              el('button', { class: 'd-btn', onclick: () => { if (!text.value.trim()) { msg.textContent = 'Type your answer first.'; return; } act(text.value, null); } }, n.reply ? 'Change answer' : 'Send answer'),
+              el('button', { class: 'd-btn', onclick: () => act(text.value.trim() || null, true) }, 'Mark done')), msg));
+      })));
+  };
+  const { data, error } = await db.rpc('staff_accountant_notes');
+  draw(data, error);
+}
 async function loadWordsCount() {
   if (!me || isAcct() || me.role === 'reviewer') return;
   const { data, error } = await db.rpc('staff_words');
@@ -6118,12 +6220,12 @@ async function accountantControl() {
       draw({ ...st, names: v });
     } }, t)));
     const email = el('input', { type: 'email', placeholder: 'Her email', autocomplete: 'off' });
-    const link = location.origin + '/staff/';
+    const link = location.host;
     const note = el('p', { class: 'line' + (msg ? ' error' : '') }, msg || (st?.email
-      ? 'Linked. She opens ' + link + ', types her email, taps "Email me a sign-in code" and types the code. She sees Reports only and can\'t change anything. Never shown to her: phone numbers, emails, addresses or notes.'
+      ? 'Linked. When she signs in on the client site, her Home has an Accounting button at the top. It opens Reports only, and she can\'t change anything there. Never shown to her: other clients\' phone numbers, emails, addresses or notes.'
       : st?.waiting
-        ? 'Waiting for her first sign-in. Send her: "Open ' + link + ', type your email, tap Email me a sign-in code, and type the code." No password needed.'
-        : 'Type her email and tap Save. No Supabase step and no password: she signs in with a code emailed to her.'));
+        ? 'Waiting for her first sign-in. Send her: "Sign in at ' + link + ' with this email. We\'ll email you a code, no password. Tap Accounting at the top of your Home page."'
+        : 'Type her email and tap Save. If she is a client too, use the same email that\'s on her client file, so her pets and Accounting share one sign-in.'));
     const who = st?.email || st?.waiting;
     wrap.replaceChildren(el('p', { class: 'mini-label' }, 'Accountant login (look only)'),
       who
@@ -7483,7 +7585,7 @@ const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return 
 const cashTotal = () => { const c = needs.cash; return c ? c.n + c.m + c.r + c.k : 0; };
 function notifCount() {
   return (needs.health || []).length + (isLead() && needs.textFailed ? 1 : 0) + (needs.notes || []).length + (needs.requests || 0)
-    + (needs.rabies ? 1 : 0) + (needs.rabiesMissing ? 1 : 0) + (needs.rabiesFour ? 1 : 0) + (cashTotal() ? 1 : 0) + (needs.addOns ? 1 : 0) + (needs.orders ? 1 : 0) + (needs.pickups ? 1 : 0) + (needs.care ? 1 : 0) + (needs.words ? 1 : 0) + (needs.todos || []).length;
+    + (needs.rabies ? 1 : 0) + (needs.rabiesMissing ? 1 : 0) + (needs.rabiesFour ? 1 : 0) + (cashTotal() ? 1 : 0) + (needs.addOns ? 1 : 0) + (needs.orders ? 1 : 0) + (needs.pickups ? 1 : 0) + (needs.care ? 1 : 0) + (needs.words ? 1 : 0) + (needs.acct ? 1 : 0) + (needs.todos || []).length;
 }
 function drawNeeds() {
   if (!me) return;
@@ -7516,6 +7618,7 @@ function drawNotifs() {
   if (needs.pickups) item('now', 'ready', '', 'Waiting for pickup', needs.pickups, 'Past their pickup time today', btn('Open', () => { closePages(); $('go-today').click(); }));
   if (needs.orders) item('asked', 'book', '', 'Product orders', needs.orders, 'Take-home orders to get ready', btn('Open', () => openProductOrders()));
   if (needs.care) item('asked', 'client', '', 'Care Within Reach', needs.care, 'Applications, accepted offers to book, reviews due', btn('Open', () => openCare()));
+  if (needs.acct) item('asked', 'notes', '', 'From your accountant', needs.acct, 'Something she needs, or something missing', btn('Open', () => openAccountantNotes()));
   if (needs.words) item('asked', 'text', '', 'Words from our clients', needs.words, 'New, or waiting for you to decide', btn('Open', () => openWords()));
   const st = needs.still;
   if (st && st.signup) item('still', 'client', '', 'Not signed up yet', st.signup, 'Clients with a visit booked who haven\'t set up the site', btn('Open', () => showStillNeeded()));
@@ -7576,6 +7679,7 @@ async function drawHome(rows) {
   loadTodos();
   loadAddOnAsks();
   loadWordsCount();
+  loadAccountantCount();
   loadCareCount();
   loadProductOrders();
   loadStillCounts();

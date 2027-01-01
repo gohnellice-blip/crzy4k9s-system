@@ -104,6 +104,42 @@ select pg_temp.check('period end: the open fee is listed with reference and name
            where o->>'client_ref' = 'C-100000' and o->>'client' = 'TEST Ledgerkeeper' and (o->>'amount')::numeric = 22.60));
 select pg_temp.check('goodwill visit list is there', (select jsonb_typeof(r->'goodwill'->'visits') = 'array' from acct_r));
 
+-- ---------- accounting mode: her button, telling us what she needs, and our answer ----------
+reset role;
+insert into public.clients (id, first_name, last_name, email, link_code, auth_user_id) values
+  ('10000000-0000-0000-0000-000000ac0a02', 'TEST Books', 'Keeper', 'books@example.ca', 'ACCT7002', '7e570000-0000-0000-0000-0000000ac0f1');
+set role authenticated;
+select pg_temp.check('accounting: she is a client too, and Home is told to show the button',
+  (select (r->>'accountant')::boolean and r->>'name' = 'TEST Books' from (select public.accountant_home() r) x));
+select pg_temp.check('accounting: her own client sign-in still works', (select (public.claim_my_client()->>'code') = 'ACCT7002'));
+select pg_temp.check('accounting: a note is saved, and a double tap saves it once',
+  jsonb_array_length(public.accountant_ask('missing', ' TEST HST by quarter ')->'notes') = 1
+  and jsonb_array_length(public.accountant_ask('missing', 'TEST HST by quarter')->'notes') = 1);
+select pg_temp.refused('accounting: an empty note is refused', $$select public.accountant_ask('need', '  ')$$);
+select pg_temp.refused('accounting: she cannot read the notes table directly', $$select * from public.accountant_notes$$);
+select pg_temp.refused('accounting: she cannot open the staff side', $$select public.staff_accountant_notes()$$);
+select pg_temp.refused('accounting: she cannot answer for staff', $$select public.staff_answer_accountant((select null::uuid), 'x', true)$$);
+set request.jwt.claim.sub = '7e570000-0000-0000-0000-0000000ac0f4';
+select pg_temp.check('accounting: any other client is told no, and sees nothing', public.accountant_home() = '{"accountant": false}');
+select pg_temp.refused('accounting: any other client cannot send a note', $$select public.accountant_ask('need', 'x')$$);
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+select pg_temp.check('accounting: staff are not shown the button', public.accountant_home() = '{"accountant": false}');
+delete from acct_r;
+insert into acct_r select public.staff_accountant_notes();
+select pg_temp.check('accounting: staff see it waiting', (select (r->>'open')::int = 1 and r->'notes'->0->>'body' = 'TEST HST by quarter' from acct_r));
+select pg_temp.check('accounting: an answer alone leaves it open',
+  (select (public.staff_answer_accountant((r->'notes'->0->>'id')::uuid, 'TEST coming', null)->>'open')::int = 1 from acct_r));
+select pg_temp.check('accounting: marking it done clears it and keeps the answer',
+  (select (d->>'open')::int = 0 and d->'notes'->0->>'reply' = 'TEST coming' and d->'notes'->0->>'done_by' = 'Ellice'
+     from (select public.staff_answer_accountant((r->'notes'->0->>'id')::uuid, null, true) d from acct_r) x));
+set request.jwt.claim.sub = '7e570000-0000-0000-0000-0000000ac0f1';
+select pg_temp.check('accounting: she has one new answer', (public.accountant_home()->>'answers')::int = 1);
+select public.accountant_seen();
+select pg_temp.check('accounting: once opened, it is no longer new', (public.accountant_home()->>'answers')::int = 0);
+set role anon;
+select pg_temp.refused('accounting: visitors cannot ask', $$select public.accountant_home()$$);
+set role authenticated;
+
 -- ---------- Ellice switches names off, then on, then removes the login ----------
 reset role;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
