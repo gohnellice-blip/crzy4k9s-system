@@ -1691,3 +1691,12 @@ button.ag-row { cursor: pointer; }
 .words-btns .d-btn { width: auto; text-decoration: none; }
 .words-item .confirm .d-btn { display: block; width: 100%; margin-top: 6px; text-align: left; }
 .words-item .d-row .link { flex: none; max-width: 60%; }
+
+/* "Who we see" (Jan 1, 2027): who our own appointments are with and what for */
+.who-pick button { flex: 0 1 auto; min-width: 0; min-height: 44px; }
+.who-pick:empty { display: none; }
+.who-tag.add-who { background: #fff; color: #111; border: 2px solid #111; white-space: nowrap; }
+.ag-what .ag-more { color: #6b6b70; }
+.see-card { grid-column: 1 / -1; border-top-color: #0a5960; }
+.ag-row.see-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .see-row .ag-what { flex: 1; } .see-next { flex: none; color: #55555c; font-size: 13px; }
+.see-contact { white-space: pre-line; }
