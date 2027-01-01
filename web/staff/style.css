@@ -1022,9 +1022,6 @@ main#day { padding-top: 0; padding-bottom: calc(150px + env(safe-area-inset-bott
 .tl-scroll { max-height: calc(100vh - 250px); min-height: 300px; }
 .tl-now { border-top-color: var(--red); }
 .tl-now::before, .tl-now span { background: var(--red); }
-.tl-block .first-tag { display: block; flex: none; align-self: flex-start; max-width: 100%; margin-bottom: 2px; padding: 1px 5px; border-radius: 4px; background: var(--black); color: #fde047;
-  font-size: 10px; font-weight: 800; letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tl-block .first-who { flex: none; font-weight: 800; font-size: 12.5px; color: var(--black); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .peek-btn { border: 1.5px solid var(--black); border-bottom-width: 4px; background: #fff; color: var(--black); }
 
 /* week: one slim row per day */
@@ -1578,3 +1575,99 @@ body.accountant .page { bottom: 0; }
 /* Cash out: undo line under the visit */
 .undo-cash { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 18px 0; }
 .undo-cash .line { margin: 0; }
+
+/* =====================================================================
+   Calendar colours and names (Jan 1, 2027)
+   Cats are a solid red-orange: a pale red reads as pink. Blue, teal and green differ in lightness as well as hue.
+   --k-ink = the writing colour that is easy to read on that fill.
+   ===================================================================== */
+:root {
+  --k-dog: #3b9eeb;      --k-dog-fill: #a9d8ff;
+  --k-feline: #d93200;   --k-feline-fill: #d93200;
+  --k-nails: #8b5cf6;    --k-nails-fill: #d3bdfb;
+  --k-strip: #4fa51c;    --k-strip-fill: #9be35a;
+  --k-shedding: #e08a00; --k-shedding-fill: #ffb84a;
+  --k-personal: #0a5960; --k-personal-fill: #0a5960;
+  --news: #ffe94a;
+}
+.k-feline, .k-personal { --k-ink: #fff; }
+.tl-block[class*=" k-"] strong, .tl-block[class*=" k-"] span { color: var(--k-ink, #111); }
+.tl-block .tl-1 { display: flex; align-items: center; gap: 4px; flex: none; min-width: 0; }
+.tl-block .tl-1 strong { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-block .tl-who { flex: none; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-block .tl-two { flex: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-block.short { padding: 1px 5px; }
+.tl-block.short strong { font-size: 11.5px; line-height: 13px; }
+.tl-block.short span { font-size: 10.5px; line-height: 12px; }
+.tl-block.snug { padding: 1px 6px; }
+.tl-block.snug strong, .tl-block.snug span { font-size: 11.5px; line-height: 12.8px; }
+/* White on red: a little bigger and bolder, so it reads at a glance. */
+.tl-block.k-feline strong { font-size: 13.5px; font-weight: 800; }
+.tl-block.k-feline span { font-weight: 600; }
+.tl-block.k-feline .tl-who { font-size: 13px; font-weight: 700; }
+.tl-block.k-feline.snug strong, .tl-block.k-feline.snug .tl-who { font-size: 12.5px; line-height: 13.5px; }
+.tl-block.k-feline.short strong { font-size: 12px; }
+
+/* The yellow line: first visit or new pet, and the free consult */
+.news-line, .tl-block[class*=" k-"] .news-line { display: block; flex: none; align-self: stretch; background: var(--news); color: #111; font-size: 9.5px; line-height: 13px; font-weight: 600;
+  padding: 0 4px; margin: 0 0 1px; border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.news-line b { font-weight: 800; }
+.news-line.chip-size { display: inline-block; font-size: 12.5px; line-height: 20px; padding: 1px 8px; margin: 4px 0 0; border: 1px solid #111; border-radius: 7px; }
+.sheet-badges .news-line.chip-size { margin: 0; }
+.tl-block[class*=" k-"] .news-tag { flex: none; background: var(--news); color: #111; font-size: 9px; line-height: 12px; font-weight: 800; padding: 0 4px; border-radius: 3px; }
+.tl-block[class*=" k-"] .news-line { font-size: 9px; letter-spacing: -.01em; padding: 0 3px; }
+.tl-block.snug .news-line, .tl-block.k-feline.snug .news-line { font-size: 9px; line-height: 11px; margin: 0; }
+.tl-block.snug .news-line ~ .tl-1 strong, .tl-block.k-feline.snug .news-line ~ .tl-1 strong,
+.tl-block.snug .news-line ~ span, .tl-block.k-feline.snug .news-line ~ span { font-size: 11.5px; line-height: 12px; }
+
+/* List cards: cats and personal time are white with a thick edge (a whole dark card is too heavy, and their buttons need white). */
+.card.appt.k-feline, .card.appt.k-personal, .card.personal.k-personal { background: #fff; border-left: 10px solid var(--k); }
+
+/* Month: names on every day, edge to edge on a phone */
+#month.month { padding: 0; border-width: 1.5px 0; border-radius: 0; box-shadow: none; overflow: hidden; margin: 8px -14px 0; }
+@media (min-width: 720px) { #month.month { margin-inline: calc(50% - min(50vw - 20px, 560px)); border-width: 1.5px; border-radius: 14px; } }
+#month > p { padding: 10px 14px; }
+.mv-head, .mv-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.mv-head { border-bottom: 1.5px solid var(--black); }
+.mv-head span { text-align: center; padding: 5px 0; font: 600 13px "Fredoka", system-ui, sans-serif; color: var(--black); }
+.mv-cell { all: unset; box-sizing: border-box; cursor: pointer; min-height: 88px; min-width: 0; display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; padding: 2px 1px 6px;
+  overflow: hidden; background: #fff; border-right: 1px solid #d4d4d8; border-bottom: 1px solid #d4d4d8; }
+.mv-cell:nth-child(7n) { border-right: 0; }
+.mv-cell.shut { background: #fafafa; }
+.mv-cell.out .mv-n { color: #8a8a93; }   /* only the number fades: a faded red block turns pink */
+.mv-cell:focus-visible { outline: 3px solid var(--red); outline-offset: -3px; }
+.mv-n { align-self: center; min-width: 23px; height: 23px; text-align: center; font: 600 14px/23px "Fredoka", system-ui, sans-serif; color: var(--black); }
+.mv-cell.today .mv-n { background: var(--red); color: #fff; border-radius: 50%; }
+.mv-ev { display: block; flex: none; overflow: hidden; white-space: nowrap; font-size: 10.5px; line-height: 17px; font-weight: 500; padding: 0 2px; border-radius: 3px;
+  color: var(--k-ink, #111); background: var(--k-soft); border: 1px solid var(--k); }
+.mv-ev.k-feline { font-size: 11px; font-weight: 700; }
+.mv-ev.k-personal { font-weight: 600; }
+.mv-ev.e, .mv-ev.s, .mv-ev.both { border-left: 4px solid var(--ellice); box-shadow: inset 1.5px 0 #fff; padding-left: 3px; }
+.mv-ev.s { border-left-color: var(--red); }
+.mv-new { display: inline-block; background: var(--black); color: var(--news); border-radius: 3px; font-size: 9px; line-height: 13px; padding: 0 2px; margin-right: 2px; vertical-align: 1px; }
+.mv-key { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 9px 10px; font-size: 12px; }
+.mv-key i { display: inline-block; width: 12px; height: 12px; margin-right: 4px; border-radius: 3px; vertical-align: -2px; background: var(--k-soft); border: 1px solid var(--k); }
+@media (min-width: 720px) { .mv-cell { min-height: 110px; padding: 3px 4px 8px; } .mv-ev { font-size: 13px; line-height: 20px; padding: 0 5px; } .mv-ev.k-feline { font-size: 13px; } }
+
+/* One row per visit: the month's day list, staff cards, search */
+.ag-row { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 82px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; margin: 6px 0; padding: 9px 11px;
+  background: #fff; border: 1px solid var(--line); border-left: 8px solid var(--k); border-radius: 12px; font-size: 15px; }
+button.ag-row { cursor: pointer; }
+.ag-row:focus-visible { outline: 2px solid var(--red); }
+.ag-when { font: 600 13px/1.35 "Fredoka", system-ui, sans-serif; } .ag-when span { display: block; }
+.ag-what { min-width: 0; overflow-wrap: anywhere; } .ag-what strong { display: block; } .ag-what small { display: block; font-size: 13px; color: #55555c; }
+
+.find-results .ag-row { margin: 0; }
+
+/* Staff cards */
+.staff-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 4px; }
+.staff-card { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 9px; min-width: 0; padding: 10px; background: #fff; border: 1.5px solid #d4d4d8; border-top: 6px solid var(--ellice); border-radius: 14px; }
+.staff-card.shauntra { border-top-color: var(--red); }
+.staff-card:focus-visible { outline: 2px solid var(--red); }
+.staff-card strong { display: block; font: 700 17px "Fredoka", system-ui, sans-serif; } .staff-card small { display: block; font-size: 12px; color: #55555c; }
+.find-results .staff-card { width: 100%; margin: 6px 0; }
+.sc-av { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--ellice); color: #fff; text-align: center; font: 700 18px/36px "Fredoka", system-ui, sans-serif; }
+.shauntra .sc-av { background: var(--red); }
+.detail-card.staff-page { padding: 14px 14px 24px; border-top: 10px solid var(--ellice); } .detail-card.staff-page.shauntra { border-top-color: var(--red); }
+.sc-top { display: flex; align-items: center; gap: 12px; } .sc-top > div { flex: 1; min-width: 0; } .sc-top h2 { margin: 0; } .sc-top p { margin: 0; font-size: 14px; }
+.sc-h { margin: 18px 0 6px; font: 600 16px "Fredoka", system-ui, sans-serif; }

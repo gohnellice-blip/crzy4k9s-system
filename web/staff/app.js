@@ -35,7 +35,8 @@ const remember = (k, v) => { try { localStorage.setItem('c4k9.' + k, v); } catch
 let showMine = saved('showMine', 'true') === 'true';
 let personalToday = []; // personal time on the day showing
 let personalClientIds = new Set(); // staff's own "personal" client records
-let firstVisitClients = new Set(); // clients with no completed visit before this day
+let personalOf = new Map(); // staff id -> their own "personal" client record
+let visitNews = new Map(); // appointment id -> { client, pets, consult }: who has never been here before this visit
 
 // ---------- dates in Toronto time ----------
 function todayInToronto() {
@@ -142,7 +143,8 @@ async function enter() {
   me = staff;
   if (isAcct()) { enterAccountant(); return; }
   teamList = (await db.from('staff').select('id, display_name').eq('active', true).order('display_name')).data || [];
-  const ps = await db.from('staff').select('personal_client_id');
+  const ps = await db.from('staff').select('id, personal_client_id');
+  personalOf = new Map((ps.data || []).filter((r) => r.personal_client_id).map((r) => [r.id, r.personal_client_id]));
   personalClientIds = new Set((ps.data || []).map((r) => r.personal_client_id).filter(Boolean));
   loadMessages();
   countTexts();
@@ -248,7 +250,7 @@ async function load() {
   const { data, error } = await db.from('appointments')
     .select(`id, client_id, starts_at, ends_at, status, notes, arrived_at, ready_at, picked_up_at, pickup_due_at, start_reason,
              clients ( first_name, last_name, phone ),
-             appointment_items ( description, quoted_price, final_price, planned_minutes, pet_id, pets ( name, species, birth_date, pet_care_notes ( kind ) ) ),
+             appointment_items ( description, quoted_price, final_price, planned_minutes, pet_id, services ( category ), pets ( name, species, birth_date, pet_care_notes ( kind ) ) ),
              appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) ),
              visit_help ( staff_id, started_at, ended_at )`)
     .gte('starts_at', from).lt('starts_at', to)
@@ -264,13 +266,7 @@ async function load() {
     || (new Date(t.starts_at) <= new Date(from) && new Date(t.ends_at) >= new Date(to));
   personalToday = offAll.filter((t) => !fullDay(t));
   closedToday = closedNames(day, offAll.filter(fullDay), data);
-  const ids = [...new Set(data.map((a) => a.client_id))];
-  firstVisitClients = new Set();
-  if (ids.length) {
-    const seen = await db.from('appointments').select('client_id').in('client_id', ids).eq('status', 'done').lt('starts_at', from);
-    const had = new Set((seen.data || []).map((r) => r.client_id));
-    firstVisitClients = new Set(ids.filter((id) => !had.has(id)));
-  }
+  await markNews(data, from);
   if (token !== loadToken) return;
   const isMine = (a) => a.appointment_staff.some((s) => s.staff_id === me.id);
   const rows = showMine ? data.filter(isMine) : data;
@@ -361,8 +357,9 @@ function render(rows, others = []) {
         el('span', { class: 'time' }, timeFmt.format(new Date(a.starts_at)) + ' – ' + timeFmt.format(new Date(a.ends_at))),
         el('span', { class: 'who-tags' }, ...a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean)
           .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n)))),
-      el('div', { class: 'pet' }, pets || 'No pet listed', el('span', { class: 'chev', 'aria-hidden': 'true' }, '›')),
-      ...a.appointment_items.map((i) => el('div', { class: 'svc' }, i.description)),
+      el('div', { class: 'pet' }, pets || (personalClientIds.has(a.client_id) ? personalTitle(a) : 'No pet listed'), el('span', { class: 'chev', 'aria-hidden': 'true' }, '›')),
+      ...a.appointment_items.map((i) => el('div', { class: 'svc' }, personalClientIds.has(a.client_id) ? 'Personal' : i.description)),
+      newsOf(a) ? newsLine(newsOf(a), 'chip-size') : null,
       el('div', { class: 'meta' },
         el('span', {}, [a.clients?.first_name, a.clients?.last_name].filter(Boolean).join(' ')),
         el('span', {}, planned + ' min'),
@@ -401,7 +398,7 @@ async function openSheet(id) {
   const { data: a, error } = await db.from('appointments')
     .select(`id, client_id, starts_at, ends_at, status, notes, arrived_at, ready_at, picked_up_at, pickup_due_at, start_reason,
              clients ( id, first_name, last_name, phone ),
-             appointment_items ( description, notes, quoted_price, final_price, planned_minutes, pet_id, service_id, pets ( id, name, species, pet_care_notes ( kind ) ) ),
+             appointment_items ( description, notes, quoted_price, final_price, planned_minutes, pet_id, service_id, services ( category ), pets ( id, name, species, pet_care_notes ( kind ) ) ),
              appointment_staff ( staff_id, actual_start, actual_end, staff ( display_name ) ),
              visit_help ( staff_id, started_at, ended_at )`)
     .eq('id', id).single();
@@ -414,10 +411,14 @@ async function openSheet(id) {
     db.from('balances').select('amount').eq('client_id', a.client_id).eq('status', 'open')]);
   const owing = (fees.data || []).reduce((t, f) => t + Number(f.amount), 0);
   const noteCount = pets.reduce((t, p) => t + (p.pet_care_notes || []).length, 0) + (a.notes ? 1 : 0);
+  const isPersonal = personalClientIds.has(a.client_id);
+  if (!isPersonal) await markNews([a], a.starts_at);
+  const news = newsOf(a);
   const badges = [
     rw.data?.member ? el('span', { class: 'badge-chip vip' }, ico('star'), 'VIP' + (rw.data.pass_ready ? ' · pass unused' : '')) : null,
     owing > 0 ? el('span', { class: 'badge-chip money' }, '💲 Owes ' + money(owing)) : null,
-    firstVisitClients.has(a.client_id) ? el('span', { class: 'badge-chip new' }, '🆕 First visit') : null,
+    news ? newsLine(news, 'chip-size') : null,
+    news && !news.client && pets.length > 1 ? el('span', { class: 'badge-chip new' }, 'New: ' + pets.filter((p) => news.pets.includes(p.id)).map((p) => p.name).join(', ')) : null,
     noteCount ? el('span', { class: 'badge-chip notes' }, '📌 ' + noteCount + (noteCount === 1 ? ' note' : ' notes')) : null,
     signupBadge(a.client_id),
   ].filter(Boolean);
@@ -438,12 +439,12 @@ async function openSheet(id) {
     icon('📝', 'Notes', () => { close(); openNoteSheet({ client: { id: a.client_id, ...c }, pets, appt: a }, () => openSheet(a.id)); }),
     !booked && canAgain ? icon('🔁', 'Book again', () => { close(); bookAgain(a); }) : null);
   const steps = stepsBox(a, () => { close(); load(); openSheet(a.id); });
-  close = sheet(pets.map((p) => petIcon(p.species) + ' ' + p.name).join('  ·  ') || 'Visit',
+  close = sheet(pets.map((p) => petIcon(p.species) + ' ' + p.name).join('  ·  ') || (isPersonal ? personalTitle(a) : 'Visit'),
     el('p', { class: 'sheet-when' }, dateFmt.format(new Date(a.starts_at)) + ' · ' + timeFmt.format(new Date(a.starts_at)) + ' – ' + timeFmt.format(new Date(a.ends_at))),
     el('p', { class: 'sheet-who' }, el('button', { class: 'link', onclick: () => { close(); openClient(a.client_id); } }, name || 'Client'),
       ...a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean)
         .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n))),
-    el('p', { class: 'line' }, a.appointment_items.map((i) => i.description).join(' + ')),
+    el('p', { class: 'line' }, isPersonal ? 'Personal appointment' : a.appointment_items.map((i) => i.description).join(' + ')),
     badges.length ? el('div', { class: 'sheet-badges' }, ...badges) : null,
     sheetRabies(a, () => { close(); load(); openSheet(a.id); }),
     steps, icons, contact,
@@ -492,12 +493,13 @@ function visitRows(rows, empty) {
     el('span', { class: 'who-tags' }, ...(v.appointment_staff || []).map((s) => s.staff?.display_name).filter(Boolean)
       .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n)))));
 }
-let findTimer = null;
+let findTimer = null, findToken = 0;
 // Search finds EVERY client, however long ago they came (Ellice, Dec 17): an old client may call to rebook.
 const findArchived = true;
 async function findClients() {
   const box = $('find-results');
   const q = $('find-client').value.trim().replace(/[%,()]/g, '');
+  const token = ++findToken;
   if (q.length < 2) { box.replaceChildren(); return; }
   const digits = q.replace(/\D/g, '');
   let people = db.from('clients').select('id, first_name, last_name, phone, status, pets ( name, species, status )').limit(8)
@@ -506,22 +508,103 @@ async function findClients() {
   let byPet = digits.length >= 3 ? null
     : db.from('pets').select('name, species, status, clients!inner ( id, first_name, last_name, phone, status )').ilike('name', `%${q}%`).limit(8);
   if (byPet && !findArchived) byPet = byPet.eq('status', 'active').eq('clients.status', 'active');
-  const [c, p] = await Promise.all([people, byPet || Promise.resolve({ data: [] })]);
+  const [c, p, own] = await Promise.all([people, byPet || Promise.resolve({ data: [] }), findPersonal(q)]);
   const seen = new Map();
   const petLine = (list) => list.filter((x) => findArchived || x.status === 'active').map((x) => petIcon(x.species) + ' ' + x.name).join('  ');
   for (const r of c.data || []) seen.set(r.id, { ...r, petNames: petLine(r.pets || []) });
   for (const r of p.data || []) if (r.clients && !seen.has(r.clients.id)) seen.set(r.clients.id, { ...r.clients, petNames: petIcon(r.species) + ' ' + r.name });
+  for (const id of personalClientIds) seen.delete(id);   // our own records open as staff cards instead
   // Last visit under each name (like DaySmart's "Last visited on …").
   const ids = [...seen.keys()];
   if (ids.length) {
     const { data: last } = await db.from('appointments').select('client_id, starts_at').in('client_id', ids).eq('status', 'done')
       .order('starts_at', { ascending: false }).limit(200);
     for (const v of last || []) { const r = seen.get(v.client_id); if (r && !r.lastVisit) r.lastVisit = v.starts_at; }
+    const { data: coming } = await db.from('appointments').select('client_id, starts_at').in('client_id', ids).eq('status', 'booked')
+      .gte('starts_at', new Date().toISOString()).order('starts_at').limit(200);
+    for (const v of coming || []) { const r = seen.get(v.client_id); if (r && !r.nextVisit) r.nextVisit = v.starts_at; }
   }
-  if (!seen.size) { box.replaceChildren(el('p', { class: 'line' }, 'Nobody matches "' + q + '".')); return; }
-  box.replaceChildren(...[...seen.values()].map((r) => el('button', { class: 'tile', onclick: () => openClient(r.id) },
+  if (token !== findToken) return;   // typed on while this one loaded
+  const cards = teamList.filter((m) => m.display_name.toLowerCase().startsWith(q.toLowerCase())).map(staffTile);
+  if (!seen.size && !own.length && !cards.length) { box.replaceChildren(el('p', { class: 'line' }, 'Nobody matches "' + q + '".')); return; }
+  box.replaceChildren(...cards,
+    ...(own.length ? [el('p', { class: 'mini-label' }, 'Personal appointments'), ...own.map((x) => agendaRow(x, { date: true }, openSheet))] : []),
+    ...(own.length && seen.size ? [el('p', { class: 'mini-label' }, 'Clients and pets')] : []),
+    ...[...seen.values()].map((r) => el('button', { class: 'tile', onclick: () => openClient(r.id) },
     el('span', { class: 'tile-main' }, [r.first_name, r.last_name].filter(Boolean).join(' ')),
-    el('span', { class: 'tile-sub' }, [r.petNames, r.phone, r.lastVisit ? 'last visit ' + shortDate.format(new Date(r.lastVisit)) : 'no visits yet'].filter(Boolean).join(' · ')))));
+    el('span', { class: 'tile-sub' }, [r.petNames, r.phone, r.nextVisit ? 'next visit ' + visitWhen.format(new Date(r.nextVisit)) : '',
+      r.lastVisit ? 'last visit ' + shortDate.format(new Date(r.lastVisit)) : r.nextVisit ? '' : 'no visits yet'].filter(Boolean).join(' · ')))));
+}
+// Our own appointments (hairdresser, a vet recheck...) are found by what the note says. Coming up first; if none, the latest past ones.
+const PERSONAL_PICK = 'id, client_id, starts_at, ends_at, status, notes, away_before_min, away_after_min, appointment_items ( description, pet_id, pets ( name, species ) ), appointment_staff ( staff_id, staff ( display_name ) )';
+const personalRow = (a) => ({ at: a.starts_at, kind: kindOf(a), a, personal: true, text: personalTitle(a), who: a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean) });
+async function findPersonal(q) {
+  const mine = [...personalClientIds];
+  if (!mine.length) return [];
+  const now = new Date().toISOString();
+  const ask1 = () => db.from('appointments').select(PERSONAL_PICK).in('client_id', mine).ilike('notes', `%${q}%`).in('status', ['booked', 'done']);
+  const up = await ask1().gte('starts_at', now).order('starts_at').limit(8);
+  const rows = up.data?.length ? up.data : (await ask1().lt('starts_at', now).order('starts_at', { ascending: false }).limit(3)).data || [];
+  // "Personal" is in every note, so only match on the title itself.
+  return rows.map(personalRow).filter((x) => x.text.toLowerCase().includes(q.toLowerCase()));
+}
+
+// ---------- staff cards (Jan 1): our own schedule on one page, like a client card ----------
+const staffTile = (m) => el('button', { class: 'staff-card ' + (m.display_name === 'Shauntra' ? 'shauntra' : 'ellice'), onclick: () => openStaffCard(m) },
+  el('span', { class: 'sc-av', 'aria-hidden': 'true' }, m.display_name[0]), el('span', {}, el('strong', {}, m.display_name), el('small', {}, 'Schedule and personal')));
+function drawStaffCards() {
+  $('staff-cards').replaceChildren(...teamList.slice().sort((x, y) => (x.display_name === 'Shauntra' ? -1 : y.display_name === 'Shauntra' ? 1 : x.display_name.localeCompare(y.display_name))).map(staffTile));
+}
+async function openStaffCard(m, show = 'all') {
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading...')));
+  const from = torontoMidnight(todayInToronto()).toISOString();
+  const pid = personalOf.get(m.id);
+  const [own, off, visits, travel] = await Promise.all([
+    pid ? db.from('appointments').select(PERSONAL_PICK).eq('client_id', pid).eq('status', 'booked').gte('starts_at', from).order('starts_at').limit(40) : { data: [] },
+    db.from('time_off').select('staff_id, starts_at, ends_at, reason').eq('staff_id', m.id).gte('starts_at', from).order('starts_at').limit(200),
+    db.from('appointments').select(`id, client_id, starts_at, ends_at, status, notes, clients ( first_name, last_name ), appointment_items ( description, pet_id, services ( category ), pets ( name, species ) ),
+        appointment_staff!inner ( staff_id, staff ( display_name ) )`).eq('appointment_staff.staff_id', m.id).eq('status', 'booked').gte('starts_at', from).order('starts_at').limit(80),
+    db.from('app_settings').select('value').eq('key', 'personal_travel_minutes').maybeSingle()]);
+  const wrong = own.error || visits.error;
+  if (wrong) { box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'error' }, 'Could not load the schedule: ' + wrong.message), closeBtn())); return; }
+  const rows = notPersonal(visits.data || []);
+  await markNews(rows, from);
+  const dflt = Number(travel.data?.value ?? 30);
+  const clock = (iso, mins) => timeFmt.format(new Date(new Date(iso).getTime() + mins * 60000));
+  const personal = [...(own.data || []).map((a) => ({ ...personalRow(a), sub: 'Leave ' + clock(a.starts_at, -(a.away_before_min ?? dflt)) + ' · back ' + clock(a.ends_at, a.away_after_min ?? dflt) })),
+    ...(off.data || []).filter((t) => minutesBetween(t.starts_at, t.ends_at) < 480 && blockKind(t) === 'personal')
+      .map((t) => ({ at: t.starts_at, kind: 'personal', t, text: t.reason || 'Personal', who: [], sub: 'Until ' + timeFmt.format(new Date(t.ends_at)) }))]
+    .sort((x, y) => new Date(x.at) - new Date(y.at));
+  const clients = rows.map((a) => ({ at: a.starts_at, kind: kindOf(a), a, text: clientName(a) || 'Visit', who: [] }));
+  const next = [...personal, ...clients].filter((x) => new Date(x.at) > new Date()).sort((x, y) => new Date(x.at) - new Date(y.at))[0];
+  const line = (x) => agendaRow(x, { date: true, tags: false, sub: x.sub }, openSheet);
+  const body = el('div');
+  const draw = () => {
+    const kids = [];
+    if (show !== 'clients') kids.push(el('h3', { class: 'sc-h' }, 'Personal coming up'), ...(personal.length ? personal.slice(0, show === 'all' ? 5 : 60).map(line) : [el('p', { class: 'muted' }, 'Nothing personal booked.')]));
+    if (show === 'all' && personal.length > 5) kids.push(el('button', { class: 'mini', onclick: () => pick('personal') }, 'All ' + personal.length + ' personal appointments'));
+    if (show !== 'personal') {
+      let week = '';
+      for (const x of clients) {
+        const mon = mondayOf(dayOf(x.at));
+        if (mon !== week) { week = mon; kids.push(el('h3', { class: 'sc-h' }, 'Clients · week of ' + shortDayFmt.format(torontoMidnight(mon).getTime() + 12 * 3600000).replace(/^\w+,\s*/, ''))); }
+        kids.push(line(x));
+      }
+      if (!clients.length) kids.push(el('p', { class: 'muted' }, 'No client visits booked.'));
+      if (clients.length && (visits.data || []).length === 80) kids.push(el('p', { class: 'line' }, 'Showing the next ' + clients.length + ' visits. Later ones are in the calendar.'));
+    }
+    body.replaceChildren(...kids);
+  };
+  const seg = el('div', { class: 'cal-seg wide' }, ...[['all', 'Everything'], ['clients', 'Clients'], ['personal', 'Personal']].map(([v, t]) => el('button', { 'data-v': v, onclick: () => pick(v) }, t)));
+  const pick = (v) => { show = v; for (const b of seg.children) b.classList.toggle('on', b.dataset.v === v); draw(); };
+  box.replaceChildren(el('div', { class: 'detail-card staff-page ' + (m.display_name === 'Shauntra' ? 'shauntra' : 'ellice') },
+    el('div', { class: 'sc-top' }, el('span', { class: 'sc-av', 'aria-hidden': 'true' }, m.display_name[0]),
+      el('div', {}, el('h2', {}, m.display_name), el('p', {}, next ? 'Next: ' + visitWhen.format(new Date(next.at)) + ' · ' + next.text : 'Nothing coming up.')), closeBtn()),
+    seg, body));
+  box.scrollTop = 0;
+  pick(show);
 }
 $('find-client').addEventListener('input', () => { clearTimeout(findTimer); findTimer = setTimeout(findClients, 250); });
 
@@ -2060,7 +2143,7 @@ async function openDetail(id) {
   // 1. Header: who, when, what kind, who's grooming.
   const head = el('div', { class: 'd-top' },
     el('div', { class: 'd-top-text' },
-      el('h2', {}, ...(pets.length ? pets.flatMap((p, n) => [n ? ' · ' : null, ico(p.species === 'cat' ? 'cat' : 'dog', 'pet-ic'), p.name]) : ['No pet listed'])),
+      el('h2', {}, ...(pets.length ? pets.flatMap((p, n) => [n ? ' · ' : null, ico(p.species === 'cat' ? 'cat' : 'dog', 'pet-ic'), p.name]) : [kind === 'personal' || personalClientIds.has(a.client_id) ? personalTitle(a) : 'No pet listed'])),
       el('div', { class: 'd-when' }, dateFmt.format(new Date(a.starts_at)) + '  ·  ' + timeFmt.format(new Date(a.starts_at)) + ' – ' + timeFmt.format(new Date(a.ends_at))),
       c.call_me ? el('div', { class: 'd-goes-by' }, 'Client goes by ' + c.call_me) : null,
       el('div', { class: 'd-tags' }, kindTag(kind), ...a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean)
@@ -3843,7 +3926,6 @@ const KINDS = {
   closed:   { label: 'Closed' },
   personal: { label: 'Personal' },
   block:    { label: 'Time block' },
-  newclient:{ label: 'New client' },
   strip:    { label: 'Hand strip' },
   shedding: { label: 'Shedding' },
   feline:   { label: 'Feline' },
@@ -3851,17 +3933,65 @@ const KINDS = {
   dog:      { label: 'Full service dog' },
 };
 function kindOf(a) {
-  if (a.status === 'done') return 'closed';
-  if (personalClientIds.has(a.client_id)) return 'personal';
-  if (firstVisitClients.has(a.client_id)) return 'newclient';
+  if (personalClientIds.has(a.client_id)) return a.status === 'done' ? 'closed' : 'personal';
   const words = a.appointment_items.map((i) => (i.description || '').toLowerCase());
   const all = words.join(' ');
+  // Cats are always red, whatever the service and even once the visit is finished (Ellice, Jan 1).
+  if (a.appointment_items.some((i) => i.pets?.species === 'cat') || /feline|cat\b/.test(all)) return 'feline';
+  if (a.status === 'done') return 'closed';
   if (/strip/.test(all)) return 'strip';
   if (/shed|undercoat/.test(all)) return 'shedding';
-  if (a.appointment_items.some((i) => i.pets?.species === 'cat') || /feline|cat\b/.test(all)) return 'feline';
   if (words.length && words.every((w) => /nail/.test(w))) return 'nails';
   return 'dog';
 }
+const clientName = (a) => [a.clients?.first_name, a.clients?.last_name].filter(Boolean).join(' ');
+// A personal appointment's real title is in its note: "Personal (from DaySmart): Hairdresser" -> "Hairdresser".
+const personalTitle = (a) => (a.notes || '').replace(/^\s*personal\s*(\([^)]*\))?\s*:\s*/i, '').trim() || 'Personal';
+
+// ---------- who has never been here before (Jan 1): new client, or a new pet from a client we know ----------
+// An earlier visit counts when it was done or is still booked (some older visits were never closed).
+// A new full service or monthly service starts with the free consult (up to 15 minutes, inside the booked time):
+// it is only shown, so it never changes a price, a length or the visit itself.
+const startsWithConsult = (i) => ['groom', 'bath_tidy', 'program'].includes(i.services?.category) || /full service|bath|hand strip|program|monthly|extraordinaire/i.test(i.description || '');
+async function seenBefore(table, ids, from) {
+  const seen = new Set();
+  for (let n = 0; n < ids.length; n += 60) {
+    const part = ids.slice(n, n + 60);
+    // One earlier visit per client or pet is enough, so a long history never gets cut off.
+    const q = table === 'clients'
+      ? db.from('clients').select('id, appointments ( id )').in('id', part).in('appointments.status', ['booked', 'done']).lt('appointments.starts_at', from)
+        .limit(1, { foreignTable: 'appointments' })
+      : db.from('pets').select('id, appointment_items ( id, appointments!inner ( id ) )').in('id', part)
+        .in('appointment_items.appointments.status', ['booked', 'done']).lt('appointment_items.appointments.starts_at', from)
+        .limit(1, { foreignTable: 'appointment_items' });
+    const { data, error } = await q;
+    if (error) { part.forEach((id) => seen.add(id)); continue; }   // can't tell: don't call anyone new
+    for (const r of data || []) if ((r.appointments || r.appointment_items || []).length) seen.add(r.id);
+    const back = new Set((data || []).map((r) => r.id));
+    for (const id of part) if (!back.has(id)) seen.add(id);
+  }
+  return seen;
+}
+async function markNews(rows, from) {
+  const visits = rows.filter((a) => !personalClientIds.has(a.client_id)).slice().sort((x, y) => new Date(x.starts_at) - new Date(y.starts_at));
+  const petsOf = (a) => [...new Set((a.appointment_items || []).map((i) => i.pet_id).filter(Boolean))];
+  const [clients, pets] = await Promise.all([
+    seenBefore('clients', [...new Set(visits.map((a) => a.client_id))], from),
+    seenBefore('pets', [...new Set(visits.flatMap(petsOf))], from)]);
+  for (const a of visits) {
+    const client = !clients.has(a.client_id);
+    const fresh = petsOf(a).filter((id) => !pets.has(id));
+    clients.add(a.client_id); fresh.forEach((id) => pets.add(id));
+    if (!client && !fresh.length) { visitNews.delete(a.id); continue; }
+    visitNews.set(a.id, { client, pets: fresh,
+      consult: a.appointment_items.some((i) => (client || fresh.includes(i.pet_id)) && startsWithConsult(i))
+        && !a.appointment_items.some((i) => /consult/i.test(i.description || '')) });
+  }
+}
+const newsOf = (a) => (a.status === 'done' ? null : visitNews.get(a.id) || null);
+const newsWord = (n) => (n.client ? 'FIRST VISIT' : 'NEW PET');
+// The yellow line: who is new, and the free consult when one is included.
+const newsLine = (n, cls = '') => el('span', { class: 'news-line ' + cls }, el('b', {}, newsWord(n)), n.consult ? ' + free consult' : '');
 const blockKind = (t) => (/time block|not working|christmas|holiday|closed/i.test(t.reason || '') ? 'block' : 'personal');
 const kindTag = (k) => el('span', { class: 'kind-tag k-' + k }, KINDS[k].label);
 
@@ -4206,7 +4336,7 @@ function closePages() {
   setTabOn(document.body.classList.contains('tabs-over') ? 'texts' : 'home');
 }
 // 👤 CLIENTS: search (finds everyone) + Active / Archived lists by last visit.
-$('open-clients').addEventListener('click', () => { openPage('clients'); loadClientList(); });
+$('open-clients').addEventListener('click', () => { openPage('clients'); drawStaffCards(); loadClientList(); });
 function closeFind() { $('find-client').value = ''; $('find-results').replaceChildren(); }
 let clientListMode = 'active';
 $('cl-active').addEventListener('click', () => { clientListMode = 'active'; loadClientList(); });
@@ -5568,83 +5698,97 @@ $('view-month').addEventListener('click', () => { view = 'month'; remember('view
 $('view-week').addEventListener('click', () => { view = 'week'; remember('view', view); load(); });
 
 // ---------- month ----------
-// One square per day: how many appointments and booked hours each groomer has,
-// and whether anyone has personal time. Tap a day to open it.
+// Names on every day, like DaySmart (Ellice's pick, Jan 1): one small block per visit, personal appointment or time off.
+// Tap a day for the full list with times. Days of the weeks just before and after the month show faded.
+let monthShown = '';
 async function drawMonth() {
+  const token = loadToken;
   const first = day.slice(0, 8) + '01';
   const next = addMonths(first, 1);
-  const from = torontoMidnight(first).toISOString();
-  const to = torontoMidnight(next).toISOString();
+  const start = addDays(first, -new Date(first + 'T12:00:00Z').getUTCDay());                 // the Sunday on or before the 1st
+  const last = addDays(next, -1);
+  const end = addDays(last, 7 - new Date(last + 'T12:00:00Z').getUTCDay());                  // the day after the last Saturday
+  const from = torontoMidnight(start).toISOString(), to = torontoMidnight(end).toISOString();
   const box = $('month');
-  box.replaceChildren(el('p', { class: 'muted' }, 'Loading the month...'));
-  const [ap, off, caps] = await Promise.all([
-    db.from('appointments').select('starts_at, ends_at, status, appointment_staff ( staff_id, staff ( display_name ) )')
-      .gte('starts_at', from).lt('starts_at', to).in('status', ['booked', 'done']),
-    db.from('time_off').select('staff_id, starts_at, ends_at, reason, staff ( display_name )').lt('starts_at', to).gt('ends_at', from),
-    db.from('staff').select('display_name, max_daily_minutes').eq('active', true),
+  const key = first + (showMine ? 'mine' : 'all');
+  if (monthShown !== key) box.replaceChildren(el('p', { class: 'muted' }, 'Loading the month...'));
+  const [ap, off] = await Promise.all([
+    db.from('appointments').select(`id, client_id, starts_at, ends_at, status, notes, clients ( first_name, last_name ),
+        appointment_items ( description, pet_id, services ( category ), pets ( name, species, birth_date ) ), appointment_staff ( staff_id, staff ( display_name ) )`)
+      .gte('starts_at', from).lt('starts_at', to).in('status', ['booked', 'done']).order('starts_at'),
+    db.from('time_off').select('staff_id, starts_at, ends_at, reason, staff ( display_name )').lt('starts_at', to).gt('ends_at', from).order('starts_at'),
   ]);
-  // A full day = the groomer's daily cap (Ellice 8 h, Shauntra 6 h) so the bars mean the same thing every day.
-  const cap = Object.fromEntries((caps.data || []).map((r) => [r.display_name, r.max_daily_minutes || 480]));
-  if (ap.error) { box.replaceChildren(el('p', { class: 'error' }, 'Could not load the month: ' + ap.error.message)); return; }
-  const dayKey = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(iso));
-  const tally = {}; // date -> name -> { n, mins }
-  for (const a of ap.data) {
-    for (const s of a.appointment_staff) {
-      if (showMine && s.staff_id !== me.id) continue;
-      const name = s.staff?.display_name || 'Groomer';
-      const t = ((tally[dayKey(a.starts_at)] ??= {})[name] ??= { n: 0, mins: 0 });
-      t.n += 1; t.mins += minutesBetween(a.starts_at, a.ends_at);
-    }
-  }
-  const offDays = {}; // date -> set of names with SOME personal time
-  const closedDays = {}; // date -> set of names closed all day
+  if (token !== loadToken) return;   // swiped on to another month while this one loaded
+  if (ap.error) { monthShown = ''; box.replaceChildren(el('p', { class: 'error' }, 'Could not load the month: ' + ap.error.message)); return; }
+  await markNews(ap.data, from);
+  if (token !== loadToken) return;
+  const byDay = {};   // date -> [{ at, kind, text, who, a | t }]
+  const put = (d, x) => (byDay[d] ??= []).push(x);
+  const people = Object.keys(workDays || {}).filter((n) => !showMine || n === me.display_name);
+  const offAll = {};  // date -> name -> why they are off all day
   for (const t of off.data || []) {
     if (showMine && t.staff_id !== me.id) continue;
-    const whole = minutesBetween(t.starts_at, t.ends_at) >= 480;
-    for (let d = dayKey(t.starts_at); d <= dayKey(new Date(new Date(t.ends_at) - 1)) && d < next; d = addDays(d, 1)) {
-      ((whole ? closedDays : offDays)[d] ??= new Set()).add(t.staff?.display_name || 'Groomer');
+    const name = t.staff?.display_name || 'Groomer';
+    const why = (t.reason || '').replace(/\s*\(from DaySmart\)/i, '').replace(/^(holiday|closed):\s*/i, '').trim();
+    for (let d = dayOf(t.starts_at); d <= dayOf(new Date(new Date(t.ends_at) - 1)) && d < end; d = addDays(d, 1)) {
+      if (d < start) continue;
+      if (minutesBetween(t.starts_at, t.ends_at) >= 480) (offAll[d] ??= {})[name] ??= /^(not working|time block|closed)?$/i.test(why) ? 'Off' : why;
+      else put(d, { at: t.starts_at, kind: blockKind(t), text: why || KINDS[blockKind(t)].label, who: [name], t });
     }
   }
-  for (let d = first; d < next; d = addDays(d, 1)) {
-    const wd = new Date(d + 'T12:00:00Z').getUTCDay();
-    for (const n of Object.keys(workDays || {})) {
-      if (showMine && n !== me.display_name) continue;
-      if (!workDays[n].has(wd) && !(tally[d] || {})[n]) (closedDays[d] ??= new Set()).add(n);
-    }
+  for (const a of ap.data) {
+    if (showMine && !a.appointment_staff.some((s) => s.staff_id === me.id)) continue;
+    const personal = personalClientIds.has(a.client_id);
+    put(dayOf(a.starts_at), { at: a.starts_at, kind: kindOf(a), a, personal, text: personal ? personalTitle(a) : clientName(a) || 'Visit',
+      who: a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean) });
   }
+  const whoClass = (who) => (showMine || !who.length ? '' : who.length > 1 ? ' both' : who[0] === 'Shauntra' ? ' s' : ' e');
   const today = todayInToronto();
-  const lead = new Date(first + 'T12:00:00Z').getUTCDay(); // 0 = Sunday
   const cells = [];
-  for (let i = 0; i < lead; i++) cells.push(el('div', { class: 'm-cell empty' }));
-  for (let d = first; d < next; d = addDays(d, 1)) {
-    const people = tally[d] || {};
-    const everyone = Object.keys(workDays || {}).filter((n) => !showMine || n === me.display_name).sort().reverse(); // Shauntra, then Ellice
-    const allClosed = closedDays[d] && closedDays[d].size >= everyone.length;
-    const bars = allClosed ? [] : everyone.filter((n) => !(closedDays[d] || new Set()).has(n) || people[n]).map((n) => {
-      const t = people[n] || { n: 0, mins: 0 };
-      const pct = Math.min(100, Math.round(t.mins * 100 / (cap[n] || 480)));
-      const cls = n === 'Shauntra' ? 'shauntra' : 'ellice';
-      return el('span', { class: 'm-bar ' + cls + (t.n ? '' : ' none') + (pct >= 90 ? ' full' : ''), title: n + ': ' + t.n + ' visits, ' + Math.round(t.mins / 6) / 10 + ' h booked' },
-        el('span', { class: 'm-fill', style: 'width:' + pct + '%' }),
-        el('span', { class: 'm-bar-label' }, (showMine ? '' : n[0] + ' ') + (t.n ? t.n : 'free')));
-    });
+  for (let d = start; d < end; d = addDays(d, 1)) {
+    const wd = new Date(d + 'T12:00:00Z').getUTCDay();
+    const list = (byDay[d] || []).sort((x, y) => new Date(x.at) - new Date(y.at));
+    const offHere = { ...(offAll[d] || {}) };
+    for (const n of people) if (!workDays[n].has(wd) && !list.some((x) => x.who.includes(n))) offHere[n] ??= 'Off';
+    const offNames = Object.keys(offHere).sort().reverse();   // Shauntra, then Ellice
+    const allOff = people.length > 0 && people.every((n) => offHere[n]);
+    const same = allOff && new Set(offNames.map((n) => offHere[n])).size === 1;
+    const offs = same ? [{ text: offHere[offNames[0]], who: [] }]
+      : offNames.map((n) => ({ text: (showMine || offHere[n] !== 'Off' ? '' : n[0] + ' ') + (offHere[n] === 'Off' && !showMine ? 'off' : offHere[n]), who: [n] }));
     cells.push(el('button', {
-      class: 'm-cell' + (d === today ? ' today' : '') + (d === day ? ' picked' : '') + (d < today ? ' past' : '') + (allClosed ? ' closed' : ''),
-      onclick: () => { day = d; view = saved('dayView', 'timeline'); remember('view', view); load(); },
+      class: 'mv-cell' + (d.slice(0, 7) !== first.slice(0, 7) ? ' out' : '') + (d === today ? ' today' : '') + (allOff ? ' shut' : ''), 'data-day': d,
+      onclick: () => openMonthDay(d, list, offNames.map((n) => ({ name: n, why: offHere[n] }))),
     },
-      el('span', { class: 'm-num' }, String(Number(d.slice(8)))),
-      allClosed ? el('span', { class: 'm-closed' }, 'CLOSED') : null,
-      ...bars,
-      ...[...(offDays[d] || [])].filter((n) => !(closedDays[d] || new Set()).has(n)).map((n) => el('span', { class: 'm-off ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') },
-        (showMine ? '' : n[0] + ' ') + 'off part')),
-    ));
+      el('span', { class: 'mv-n' }, String(Number(d.slice(8)))),
+      ...offs.map((o) => el('span', { class: 'mv-ev k-block' + whoClass(o.who) }, o.text)),
+      ...list.map((x) => el('span', { class: 'mv-ev k-' + x.kind + whoClass(x.who) },
+        x.a && newsOf(x.a) ? el('b', { class: 'mv-new', title: newsWord(newsOf(x.a)) }, '★') : null, (x.a?.status === 'done' ? '✓ ' : '') + x.text))));
   }
+  monthShown = key;
+  const keyBit = (k, t) => el('span', {}, el('i', { class: 'k-' + k }), t);
   box.replaceChildren(
-    el('div', { class: 'm-head' }, ...['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => el('span', {}, w))),
-    el('div', { class: 'm-grid' }, ...cells),
-    el('p', { class: 'line m-key' }, showMine
-      ? 'The bar fills up as the day books up (full bar = a full day). The number = visits. Tap a day to open it.'
-      : 'E = Ellice (purple), S = Shauntra (red). The bar fills up as the day books up (full bar = a full day). The number = visits. Tap a day to open it.'));
+    el('div', { class: 'mv-head' }, ...['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((w) => el('span', {}, w))),
+    el('div', { class: 'mv-grid' }, ...cells),
+    el('div', { class: 'mv-key' }, keyBit('dog', 'Dog'), keyBit('feline', 'Cat'), keyBit('nails', 'Nails'), keyBit('strip', 'Hand strip'), keyBit('shedding', 'Shedding'),
+      keyBit('personal', 'Personal'), keyBit('closed', 'Finished'), keyBit('block', 'Off or blocked'), el('span', {}, el('b', { class: 'mv-new' }, '★'), 'First visit or new pet')));
+}
+// One row for a visit or personal appointment: when, who, what. Used by the month's day list, the staff cards and search.
+function agendaRow(x, { date = false, tags = true, sub = null } = {}, go) {
+  const { a, t } = x;
+  const news = a && newsOf(a);
+  const pets = a ? [...new Set(a.appointment_items.map((i) => i.pets?.name).filter(Boolean))].join(', ') : '';
+  const line = sub || (x.personal || t ? (x.kind === 'block' ? 'Time block' : 'Personal') : [pets, [...new Set(a.appointment_items.map((i) => i.description))].join(' + ')].filter(Boolean).join(' · '));
+  return el(a ? 'button' : 'div', { class: 'ag-row k-' + x.kind, ...(a ? { onclick: () => go(a.id) } : {}) },
+    el('span', { class: 'ag-when' }, date ? el('span', {}, shortDayFmt.format(new Date(x.at))) : null, el('span', {}, timeFmt.format(new Date(x.at)))),
+    el('span', { class: 'ag-what' }, el('strong', {}, x.text), el('small', {}, line), news ? newsLine(news, 'chip-size') : null),
+    tags ? el('span', { class: 'who-tags' }, ...x.who.map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n))) : null);
+}
+function openMonthDay(d, list, offs) {
+  let close = () => {};
+  close = sheet(dateFmt.format(torontoMidnight(d).getTime() + 12 * 3600000),
+    ...offs.map((o) => el('p', { class: 'line' }, o.name + ': ' + (o.why === 'Off' ? 'off' : 'off, ' + o.why))),
+    ...(list.length ? list.map((x) => agendaRow(x, {}, (id) => { close(); openSheet(id); })) : [el('p', { class: 'muted' }, 'Nothing booked.')]),
+    el('button', { class: 'primary', onclick: () => { close(); day = d; view = saved('dayView', 'timeline'); remember('view', view); load(); } }, 'Open this day'));
 }
 function hourOf(iso) {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date(iso));
@@ -5652,6 +5796,17 @@ function hourOf(iso) {
   return h + m / 60;
 }
 // Nail trims sit in Ellice's own column (Dec 11: the separate "Nail T" lane was only a DaySmart work-around).
+// Every block says who and what: pet, client and service. New people get the yellow line on top;
+// half-hour blocks only fit two lines, so they get a small tag beside the pet's name instead.
+function blockLines(a, h, pets) {
+  const at = timeFmt.format(new Date(a.starts_at)).replace(/\s?[ap]\.m\./i, '');
+  const first = (words, tag) => el('span', { class: 'tl-1' }, el('strong', {}, at + ' ' + words), tag || null);
+  if (personalClientIds.has(a.client_id)) return [first(personalTitle(a)), el('span', {}, 'Personal')];
+  const news = newsOf(a), who = clientName(a), what = a.appointment_items.map((i) => i.description).join(' + ');
+  if (h < 40) return [first(pets, news ? el('span', { class: 'news-tag' }, news.client ? '1ST' : 'NEW') : null), el('span', { class: 'tl-two' }, who + ' · ' + what)];
+  if (news && h < 50) return [newsLine(news), first(pets), el('span', { class: 'tl-two' }, who + ' · ' + what)];
+  return [news ? newsLine(news) : null, first(pets), el('span', { class: 'tl-who' }, who), el('span', {}, what)];
+}
 function drawTimeline(rows) {
   const box = $('timeline');
   const people = [];
@@ -5700,16 +5855,11 @@ function drawTimeline(rows) {
       const state = mine.actual_end ? ' done' : mine.actual_start ? ' running' : '';
       const pets = [...new Set(a.appointment_items.map((i) => petLabel(i.pets)))].filter(Boolean).join(', ');
       const blockEl = el('button', {
-        class: 'tl-block k-' + kindOf(a) + state + (a.id === justBooked ? ' new' : ''), 'data-appt': a.id,
+        class: 'tl-block k-' + kindOf(a) + (h < 40 ? ' short' : h < 60 ? ' snug' : '') + state + (a.id === justBooked ? ' new' : ''), 'data-appt': a.id,
         style: 'top:' + top + 'px;height:' + h + 'px' + (across(a) > 1
           ? ';left:calc(' + (100 * side.get(a.id) / across(a)) + '% + 2px);right:auto;width:calc(' + (100 / across(a)) + '% - 4px)' : ''),
         onclick: () => { if (Date.now() - dragEnded > 500) openSheet(a.id); },
-      }, firstVisitClients.has(a.client_id) && a.status !== 'done'
-          ? el('span', { class: 'first-tag' }, 'FIRST VISIT') : null,
-         firstVisitClients.has(a.client_id) && a.status !== 'done'
-          ? el('span', { class: 'first-who' }, [a.clients?.first_name, a.clients?.last_name].filter(Boolean).join(' ')) : null,
-         el('strong', {}, timeFmt.format(new Date(a.starts_at)).replace(/\s?[ap]\.m\./i, '') + ' ' + pets),
-         el('span', {}, a.appointment_items.map((i) => i.description).join(' + ')));
+      }, ...blockLines(a, h, pets));
       col.append(blockEl); dragBlocks.push([blockEl, a]);
     }
     for (const t of personalToday.filter((x) => (x.staff?.display_name || 'Groomer') === name)) {
@@ -7329,25 +7479,21 @@ async function drawHome(rows) {
   // Tomorrow peek, under the day (the day summary and Next up card were dropped, Ellice Dec 17): "Tomorrow: 5 visits · first 8:30 a.m. · 1 first visit".
   const peek = $('next-day-peek');
   const nd = addDays(day, 1);
-  const { data: nx } = await db.from('appointments').select('client_id, starts_at, appointment_staff ( staff_id )')
+  const { data: nx } = await db.from('appointments').select('id, client_id, starts_at, status, appointment_items ( description, pet_id, services ( category ) ), appointment_staff ( staff_id )')
     .gte('starts_at', torontoMidnight(nd).toISOString()).lt('starts_at', torontoMidnight(addDays(nd, 1)).toISOString())
     .eq('status', 'booked').order('starts_at');
   if (token !== homeToken) return;
   const nRows = notPersonal((nx || []).filter((a) => !showMine || a.appointment_staff.some((s) => s.staff_id === me.id)));
-  let nNew = 0;
-  const nIds = [...new Set(nRows.map((a) => a.client_id))];
-  if (nIds.length) {
-    const { data: seen } = await db.from('appointments').select('client_id').in('client_id', nIds).eq('status', 'done').lt('starts_at', torontoMidnight(nd).toISOString());
-    const had = new Set((seen || []).map((r) => r.client_id));
-    nNew = nIds.filter((id) => !had.has(id)).length;
-  }
+  await markNews(nRows, torontoMidnight(nd).toISOString());
+  const nNew = new Set(nRows.filter((a) => newsOf(a)?.client).map((a) => a.client_id)).size;
+  const nPet = nRows.filter((a) => newsOf(a) && !newsOf(a).client).length;
   if (token !== homeToken) return;
   const ndName = isToday ? 'Tomorrow' : new Intl.DateTimeFormat('en-CA', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(nd + 'T12:00:00Z'));
   peek.hidden = false;
   peek.replaceChildren(el('button', { class: 'peek-btn', onclick: () => $('next').click() },
     el('strong', {}, ndName + ': '),
     nRows.length ? [nRows.length + (nRows.length === 1 ? ' visit' : ' visits'), 'first ' + timeFmt.format(new Date(nRows[0].starts_at)),
-      nNew ? nNew + (nNew === 1 ? ' first visit' : ' first visits') : ''].filter(Boolean).join(' · ') : 'nothing booked',
+      nNew ? nNew + (nNew === 1 ? ' first visit' : ' first visits') : '', nPet ? nPet + (nPet === 1 ? ' new pet' : ' new pets') : ''].filter(Boolean).join(' · ') : 'nothing booked',
     el('span', { class: 'chev', 'aria-hidden': 'true' }, ' ›')));
 }
 
