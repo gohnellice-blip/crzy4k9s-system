@@ -76,6 +76,10 @@ insert into public.messages (direction, phone, body, template, status, send_afte
 select count(*) from public.texts_take_due(50);
 select pg_temp.check('PL16: test mode still stops every text we would start',
   not exists (select 1 from public.messages where phone = '+19055550890' and direction = 'outgoing' and status <> 'skipped'));
+insert into public.clients (id, first_name, phone, link_code, text_consent, status) values ('10000000-0000-0000-0000-00000000fe03', 'Una', '905-555-0891', 'UNAAUNAA24', true, 'archived');
+create temp table past as select pg_temp.anyone('+19055550891', 'can i book tuesday') v;
+select pg_temp.check('PL18: a past client who texts in gets their own link to come back', (select v = 'helper_needs_details' from past)
+  and exists (select 1 from public.messages where phone = '+19055550891' and direction = 'outgoing' and status = 'queued' and body like '%?c=UNAAUNAA24%'));
 -- Missed calls
 select public.calls_incoming('PL-c1', '+19055550890', 'missed', now()), public.calls_incoming('PL-c1', '+19055550890', 'voicemail', now()), public.calls_incoming('PL-c2', '+14165550107', 'missed', now());
 select public.texts_outgoing('+14165550107', 'Hi, it''s Crzy4k9s & Cats 2! Sorry we missed your call', 'PL-qa');
