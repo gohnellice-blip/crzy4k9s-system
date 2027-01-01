@@ -4414,6 +4414,7 @@ $('open-care').addEventListener('click', () => openCare());
 $('open-addons').addEventListener('click', () => openAddOnAsks());
 $('open-orders').addEventListener('click', () => openProductOrders());
 $('open-fund').addEventListener('click', () => openCareFund());
+$('open-words').addEventListener('click', () => openWords());
 // ---------- 📊 Reports (SH-5, Dec 18): money in, sales, HST, tips, by groomer, downloads ----------
 // All the adding up happens in the database (staff_money_report), so every screen and download shows the same numbers.
 const METHOD_WORD = { debit: 'Debit', visa: 'Visa', mastercard: 'Mastercard', cash: 'Cash', etransfer: 'e-Transfer', gift_card: 'Gift card', credit: 'Credit (before Visa/Mastercard)', other: 'Other' };
@@ -5307,6 +5308,102 @@ async function openCareFund() {
       row('Promised on visits still to come', money(data.coming)),
       row('Pets waiting for a place', String(data.waiting)),
       el('p', { class: 'line' }, 'These are the same numbers the public page shows. They count finished visits only.'))));
+}
+// ---------- Words from our clients (Jan 1, 2027) ----------
+// Everything goes up at 9 the next morning unless it is held. Two different people have to agree before a "fake", "spam"
+// or unfixed wrong fact is hidden; the database enforces that, and keeps every version and who did what.
+async function loadWordsCount() {
+  if (!me || isAcct() || me.role === 'reviewer') return;
+  const { data, error } = await db.rpc('staff_words');
+  needs.words = error ? 0 : Number(data.count) || 0;
+  const badge = $('words-count');
+  badge.hidden = !needs.words; badge.textContent = needs.words || '';
+  drawNeeds();
+}
+const WORDS_WHY = { untrue: 'Says something untrue', threats: 'Threats, slurs or abuse', private: 'Someone\'s private details', spam: 'Spam or advertising', fake: 'Clearly fake' };
+async function openWords() {
+  const box = $('detail');
+  box.hidden = false; document.body.classList.add('detail-open');
+  const { data, error } = await db.rpc('staff_words');
+  const top = () => el('div', { class: 'c-title' }, el('h2', {}, 'Words from our clients'), closeBtn());
+  if (error) { box.replaceChildren(el('div', { class: 'detail-card' }, top(), el('p', { class: 'error' }, 'Could not load: ' + (error.hint || error.message)))); return; }
+  let on = data.on === true;
+  const seg = el('div', { class: 'seg' }, ...[[false, 'Off'], [true, 'On']].map(([v, t]) => el('button', { class: v === on ? 'on' : '', onclick: async (e) => {
+    const btn = e.currentTarget;
+    if (v === on) return;
+    if (v && !await ask('Show Words from our clients on the client site?\n\nEveryone will see the page, and clients will be asked about their visit on their Home page, straight away. No texts are sent.')) return;
+    const { error: err } = await db.from('app_settings').upsert({ key: 'client_words', value: v });
+    if (err) { toast('Not changed: ' + err.message); return; }
+    on = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === btn);
+    toast(v ? 'The page is on.' : 'The whole page is hidden. Nothing is deleted.');
+  } }, t)));
+  const link = el('input', { type: 'url', placeholder: 'https://g.page/r/…/review', value: data.google || '', 'aria-label': 'Google review link' });
+  const list = data.words || [], now = list.filter((w) => w.need), rest = list.filter((w) => !w.need);
+  box.replaceChildren(el('div', { class: 'detail-card' }, top(),
+    el('section', { class: 'd-box' }, el('p', { class: 'mini-label' }, 'The whole page, for everyone'), seg,
+      el('p', { class: 'line' }, 'Good or bad, everything goes up at 9 the next morning. That gives you time to call first.')),
+    el('section', { class: 'd-box' }, el('h3', {}, 'Needs a look (' + now.length + ')'), now.length ? null : el('p', { class: 'line' }, 'All caught up.')),
+    ...now.map(wordsItem),
+    el('section', { class: 'd-box' }, el('h3', {}, 'Everything else (' + rest.length + ')'), rest.length ? null : el('p', { class: 'line' }, 'Nothing yet.')),
+    ...rest.map(wordsItem),
+    el('section', { class: 'd-box' }, el('h3', {}, 'Google review link'),
+      el('p', { class: 'line' }, 'Paste the review link from your Google Business Profile. Until then, the button opens our Google Maps listing.'), link,
+      el('button', { class: 'secondary', onclick: async () => {
+        const v = link.value.trim();
+        if (v && !/^https:\/\/([a-z0-9-]+\.)*(google\.com|google\.ca|g\.page|goo\.gl)\//i.test(v)) { toast('That doesn\'t look like a Google link.'); return; }
+        const { error: err } = await db.from('app_settings').upsert({ key: 'google_review_link', value: v });
+        toast(err ? 'Not saved: ' + err.message : 'Saved.');
+      } }, 'Save link')),
+    (data.blocked || []).length ? el('section', { class: 'd-box' }, el('h3', {}, 'Can\'t write (' + data.blocked.length + ')'),
+      ...data.blocked.map((b) => el('div', { class: 'd-row' }, el('span', {}, b.name + ' · ' + shortDate.format(new Date(b.at)) + (b.by ? ' · ' + b.by : '')),
+        el('button', { class: 'link', onclick: async () => { const r = await db.rpc('staff_words_act', { p_id: b.id, p_act: 'allow_person' }); if (r.error) toast(r.error.hint || r.error.message); else openWords(); } }, 'Let them write again')))) : null));
+}
+function wordsItem(w) {
+  const msg = el('p', { class: 'error' }), area = el('div'), first = w.client.split(' ')[0];
+  const act = async (a, text, reason) => {
+    msg.textContent = '';
+    const { data, error } = await db.rpc('staff_words_act', { p_id: w.id, p_act: a, p_text: text || null, p_reason: reason || null });
+    if (error) { msg.textContent = error.hint || error.message; return; }
+    toast(data.done === 'need_second' ? 'Saved. It stays as it is until a second person agrees.' : 'Done.');
+    await openWords(); loadWordsCount();
+  };
+  const btn = (label, go, cls = 'd-btn') => el('button', { class: cls, onclick: go }, label);
+  const status = w.withdrawn_at ? 'They took it down' : w.state === 'hidden' ? 'Hidden: ' + (WORDS_WHY[w.reason] || '') : w.state === 'asked' ? 'Hidden while we ask, until ' + shortDate.format(new Date(w.respond_by + 'T12:00:00'))
+    : w.state === 'held' ? (w.asked_at ? 'They changed it. Read it, then decide' : 'Held: read this one first') : w.up ? 'On the page' : 'Goes up ' + shortDate.format(new Date(w.goes_up_at)) + ' at 9 AM';
+  const write = (label, hint, value, send, done) => {
+    const t = el('textarea', { rows: '3', maxlength: '600', 'aria-label': label }); t.value = value || '';
+    area.replaceChildren(el('div', { class: 'confirm' }, el('p', { class: 'line' }, el('b', {}, label)), el('p', { class: 'muted' }, hint), t,
+      btn(send, () => done(t.value.trim()), 'primary'), btn('Never mind', () => area.replaceChildren(), 'link')));
+    t.focus();
+  };
+  const askFix = () => write('What does our record show?', first + ' reads this. It is hidden while they have 7 days to change or explain it. An opinion can\'t be untrue.', '', 'Hide it and ask them', (t) => act('ask_fix', t));
+  const flag = () => area.replaceChildren(el('div', { class: 'confirm' }, el('p', { class: 'line' }, el('b', {}, 'What\'s wrong with it?')),
+    el('p', { class: 'muted' }, 'Being unhappy with us isn\'t a reason. Threats and private details come down right away. Spam and fakes need you both.'),
+    ...Object.entries(WORDS_WHY).map(([k, t]) => btn(t, async () => { if (k === 'untrue') askFix(); else if (await ask(t + '?\n\n' + (k === 'threats' || k === 'private' ? 'It comes down right away.' : 'It stays up until a second person agrees.') + ' ' + first + ' sees why in the app.')) act('hide', null, k); })),
+    btn('Never mind', () => area.replaceChildren(), 'link')));
+  const live = !w.withdrawn_at && w.state !== 'hidden', answer = w.need === 'answer';
+  const text = [['Went well', w.well], ['Could be better', w.better], ['Comment', w.body]].filter(([, t]) => t);
+  return el('section', { class: 'd-box words-item' },
+    el('div', { class: 'd-row total' }, el('button', { class: 'link', onclick: () => openClient(w.client_id, 'details') }, w.client), el('strong', {}, status)),
+    el('p', { class: 'muted' }, [w.parent_id ? 'Comment under: ' + cut(w.under, 60) : (w.pets || []).join(', ') + ' · visit ' + shortDate.format(new Date(w.visit_day + 'T12:00:00')), w.name_line ? 'shows as ' + w.name_line : 'shows as A client', w.blocked ? 'can\'t write any more' : ''].filter(Boolean).join(' · ')),
+    ...text.map(([l, t]) => el('p', { class: 'line words-text' }, el('b', {}, l + ': '), t)),
+    w.record_says ? el('p', { class: 'line words-text' }, el('b', {}, 'Our record: '), w.record_says) : null,
+    w.client_says ? el('p', { class: 'line words-text' }, el('b', {}, first + ' says: '), w.client_says) : null,
+    w.reply ? el('p', { class: 'line words-text' }, el('b', {}, w.reply_name + ' replied: '), w.reply) : null,
+    w.votes === 1 && live ? el('p', { class: 'line' }, el('b', {}, w.my_vote ? 'You asked to hide this (' + WORDS_WHY[w.reason] + '). Waiting for a second person.' : 'Someone asked to hide this: ' + WORDS_WHY[w.reason] + '. Do you agree?')) : null,
+    msg,
+    el('div', { class: 'words-btns' },
+      w.votes === 1 && live && !w.my_vote ? btn('Agree, hide it', () => act('hide', null, w.reason)) : null,
+      live && w.votes === 0 && answer ? btn('Keep it hidden', () => act('hide', null, 'untrue')) : null,
+      !w.withdrawn_at && (w.state !== 'ok' || w.votes) ? btn(w.state === 'ok' ? 'Leave it up' : 'Let it show', () => act('show')) : null,
+      w.need === 'new' ? btn('Got it', () => act('seen')) : null,
+      w.phone ? el('a', { class: 'd-btn', href: 'tel:' + w.phone }, 'Call first') : null,
+      live ? btn(w.reply ? 'Change reply' : 'Reply', () => write('Your public reply', 'Everyone can read this. Leave out health, payment and visit details.', w.reply, 'Post reply', (t) => act('reply', t))) : null,
+      live && !w.asked_at && !w.votes ? btn('Something\'s wrong', flag) : null,
+      !w.blocked ? btn('Stop them writing', async () => { if (await ask('Stop ' + w.client + ' from writing here?\n\nWhat they already wrote stays. They can still book and text as usual.')) act('stop_person'); }) : null),
+    area,
+    el('details', { class: 'c-more-list' }, el('summary', {}, 'Record (' + w.history.length + ')'),
+      ...w.history.map((h) => el('p', { class: 'line words-text' }, el('b', {}, h.by + ' ' + h.action), ' · ' + shortDate.format(new Date(h.at)) + ' ' + timeFmt.format(new Date(h.at)) + (h.detail ? '\n' + (WORDS_WHY[h.detail] || h.detail) : '') + (h.words ? '\n' + h.words : '')))));
 }
 async function openProductOrders() {
   const box = $('detail');
@@ -7386,7 +7483,7 @@ const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return 
 const cashTotal = () => { const c = needs.cash; return c ? c.n + c.m + c.r + c.k : 0; };
 function notifCount() {
   return (needs.health || []).length + (isLead() && needs.textFailed ? 1 : 0) + (needs.notes || []).length + (needs.requests || 0)
-    + (needs.rabies ? 1 : 0) + (needs.rabiesMissing ? 1 : 0) + (needs.rabiesFour ? 1 : 0) + (cashTotal() ? 1 : 0) + (needs.addOns ? 1 : 0) + (needs.orders ? 1 : 0) + (needs.pickups ? 1 : 0) + (needs.care ? 1 : 0) + (needs.todos || []).length;
+    + (needs.rabies ? 1 : 0) + (needs.rabiesMissing ? 1 : 0) + (needs.rabiesFour ? 1 : 0) + (cashTotal() ? 1 : 0) + (needs.addOns ? 1 : 0) + (needs.orders ? 1 : 0) + (needs.pickups ? 1 : 0) + (needs.care ? 1 : 0) + (needs.words ? 1 : 0) + (needs.todos || []).length;
 }
 function drawNeeds() {
   if (!me) return;
@@ -7419,6 +7516,7 @@ function drawNotifs() {
   if (needs.pickups) item('now', 'ready', '', 'Waiting for pickup', needs.pickups, 'Past their pickup time today', btn('Open', () => { closePages(); $('go-today').click(); }));
   if (needs.orders) item('asked', 'book', '', 'Product orders', needs.orders, 'Take-home orders to get ready', btn('Open', () => openProductOrders()));
   if (needs.care) item('asked', 'client', '', 'Care Within Reach', needs.care, 'Applications, accepted offers to book, reviews due', btn('Open', () => openCare()));
+  if (needs.words) item('asked', 'text', '', 'Words from our clients', needs.words, 'New, or waiting for you to decide', btn('Open', () => openWords()));
   const st = needs.still;
   if (st && st.signup) item('still', 'client', '', 'Not signed up yet', st.signup, 'Clients with a visit booked who haven\'t set up the site', btn('Open', () => showStillNeeded()));
   if (st && st.policies) item('still', 'client', '', 'Policies not accepted', st.policies, 'Booked clients: asked on their next sign-in', btn('Open', () => showStillNeeded()));
@@ -7477,6 +7575,7 @@ async function drawHome(rows) {
   const isToday = day === todayInToronto();
   loadTodos();
   loadAddOnAsks();
+  loadWordsCount();
   loadCareCount();
   loadProductOrders();
   loadStillCounts();
