@@ -723,9 +723,9 @@ async function rabiesStop(a, carryOn = null) {
     el('details', { class: 'c-more-inline' }, el('summary', {}, 'Override for this visit'),
       el('label', { class: 'mini-label' }, 'Reason (required)', why),
       el('button', { class: 'secondary', onclick: async (e) => {
-        msg.textContent = ''; e.currentTarget.disabled = true;
+        msg.textContent = ''; const btn = e.currentTarget; btn.disabled = true;
         const { data, error } = await db.rpc('staff_rabies_override', { p_appointment: a.id, p_reason: why.value });
-        e.currentTarget.disabled = false;
+        btn.disabled = false;
         if (error || !data?.ok) { msg.textContent = error ? 'Could not save: ' + error.message : data.message; return; }
         close(); toast('Override kept');
         if (carryOn) carryOn(); else if (await visitStep(a, 'here')) load();
@@ -1252,9 +1252,10 @@ function readyAsk(a, after) {
     const started = chosen || (other.value ? new Date(atTime(a.starts_at, other.value)) : null);
     if (!started) { msg.textContent = 'Pick when you started.'; return; }
     if (started >= new Date()) { msg.textContent = 'The start has to be before now.'; return; }
-    e.currentTarget.disabled = true;
+    const btn = e.currentTarget;  // gone after an await, so keep it
+    btn.disabled = true;
     const { error } = await db.rpc('staff_ready_start', { p_appointment: a.id, p_started: started.toISOString(), p_reason: why.value });
-    e.currentTarget.disabled = false;
+    btn.disabled = false;
     if (error && /RABIES:/.test(error.message)) { close(); rabiesStop(a, () => readyAsk(a, after)); return; }
     if (error) { msg.textContent = 'Could not save: ' + error.message; return; }
     close();
@@ -1298,8 +1299,8 @@ function stepsBox(a, after) {
       el('span', { class: 'clock' }, '🐾 Ready ' + t(a.ready_at)
         + (a.arrived_at ? ' · started ' + t(a.arrived_at) + (a.start_reason ? ' (' + a.start_reason + ')' : '') + ' · ' + minutesBetween(a.arrived_at, a.ready_at) + ' min (booked ' + booked + ')' : '')
         + (a.picked_up_at ? ' · 👋 picked up ' + t(a.picked_up_at) : '')),
-      pickupChip(a),
-      a.status === 'booked' ? el('button', { class: 'big cashout', onclick: () => { openCloseFor = a.id; openDetail(a.id); } }, ico('cashout'), 'Cash out') : null,
+      pickupChip(a) || '',
+      a.status === 'booked' ? el('button', { class: 'big cashout', onclick: () => { openCloseFor = a.id; openDetail(a.id); } }, ico('cashout'), 'Cash out') : '',
       el('button', { class: 'link', onclick: async () => { if (await ask('Undo 🐾 Ready?')) { if (await visitStep(a, 'undo_ready')) after(); } } }, 'Undo'));
   }
   return box;
@@ -5223,11 +5224,12 @@ async function openAddOnAsks() {
     el('p', { class: 'error' }, 'Could not load: ' + (error.hint || error.message)))); return; }
   let on = data.on === true;
   const seg = el('div', { class: 'seg' }, ...[[false, 'Off'], [true, 'On']].map(([v, t]) => el('button', { class: v === on ? 'on' : '', onclick: async (e) => {
+    const btn = e.currentTarget;
     if (v === on) return;
     if (v && !await ask('Let clients add to their own visits?\n\nAn ADD TO THIS VISIT button will show on every upcoming visit on the client site, straight away.')) return;
     const { error: err } = await db.from('app_settings').upsert({ key: 'client_add_ons', value: v });
     if (err) { toast('Not changed: ' + err.message); return; }
-    on = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
+    on = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === btn);
     toast(v ? 'Clients can now add to their visits.' : 'Add-ons are hidden from the client site.');
   } }, t)));
   const asks = (data.asks || []).map((r) => {
@@ -5276,11 +5278,12 @@ async function openCareFund() {
     el('p', { class: 'error' }, 'Could not load: ' + (error.hint || error.message)))); return; }
   let on = data.on === true;
   const seg = el('div', { class: 'seg' }, ...[[false, 'Off'], [true, 'On']].map(([v, t]) => el('button', { class: v === on ? 'on' : '', onclick: async (e) => {
+    const btn = e.currentTarget;
     if (v === on) return;
     if (v && !confirm('Show Pay it forward on the client site?\n\nEveryone will see the public page with these numbers, and clients can add an amount to a booked visit, straight away.')) return;
     const { error: err } = await db.from('app_settings').upsert({ key: 'pay_it_forward', value: v });
     if (err) { toast('Not changed: ' + err.message); return; }
-    on = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
+    on = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === btn);
     toast(v ? 'Pay it forward is now on the client site.' : 'Pay it forward is hidden from the client site.');
   } }, t)));
   const row = (label, value) => el('div', { class: 'd-row' }, el('span', {}, label), el('strong', {}, value));
@@ -5313,11 +5316,12 @@ async function openProductOrders() {
     el('p', { class: 'error' }, 'Could not load: ' + (error.hint || error.message)))); return; }
   let on = data.on === true;
   const seg = el('div', { class: 'seg' }, ...[[false, 'Off'], [true, 'On']].map(([v, t]) => el('button', { class: v === on ? 'on' : '', onclick: async (e) => {
+    const btn = e.currentTarget;
     if (v === on) return;
     if (v && !await ask('Let clients order take-home products for pickup?\n\nAn ORDER FOR PICKUP button will show on every signed-in client\'s Home page, straight away.')) return;
     const { error: err } = await db.from('app_settings').upsert({ key: 'product_orders', value: v });
     if (err) { toast('Not changed: ' + err.message); return; }
-    on = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
+    on = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === btn);
     toast(v ? 'Clients can now order for pickup.' : 'The shop is hidden from the client site.');
   } }, t)));
   const orders = (data.orders || []).map((o) => {
@@ -5354,17 +5358,18 @@ async function giftCardRequests(box) {
   if (error) { box.replaceChildren(el('h3', {}, 'Asked for online'), el('p', { class: 'error' }, 'Could not load: ' + (error.hint || error.message))); return; }
   let on = data.on === true;
   const seg = el('div', { class: 'seg' }, ...[[false, 'Off'], [true, 'On']].map(([v, t]) => el('button', { class: v === on ? 'on' : '', onclick: async (e) => {
+    const btn = e.currentTarget;
     if (v === on) return;
     if (v && !await ask('Turn on buying gift cards online?\n\nA GIFT CARDS button will show on the client site for everyone, straight away.')) return;
     const { error: err } = await db.from('app_settings').upsert({ key: 'gift_cards_online', value: v });
     if (err) { toast('Not changed: ' + err.message); return; }
-    on = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
+    on = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === btn);
     toast(v ? 'Gift cards are now on the client site.' : 'Gift cards are hidden from the client site.');
   } }, t)));
   const link = (r) => location.origin + '/?g=' + r.token + '#screen-giftcard';
   const phone = (p) => '(' + p.slice(0, 3) + ') ' + p.slice(3, 6) + '-' + p.slice(6);
   const copyLink = (r) => el('button', { class: 'secondary', onclick: async (e) => {
-    try { await navigator.clipboard.writeText(link(r)); e.currentTarget.textContent = 'Link copied'; } catch (x) { prompt('Copy this link:', link(r)); }
+    const btn = e.currentTarget; try { await navigator.clipboard.writeText(link(r)); btn.textContent = 'Link copied'; } catch (x) { prompt('Copy this link:', link(r)); }
   } }, 'Copy their private link');
   const waiting = (data.waiting || []).map((r) => {
     let method = r.pay === 'etransfer' ? 'etransfer' : 'debit', et = null;
@@ -6048,9 +6053,10 @@ async function bookingModeControl() {
   let mode = data?.value || 'approve';
   const opts = [['approve', 'I approve each one'], ['instant_on_plan', 'Instant for pets on schedule'], ['instant', 'Instant for everyone']];
   const seg = el('div', { class: 'seg' }, ...opts.map(([v, t]) => el('button', { class: v === mode ? 'on' : '', onclick: async (e) => {
+    const btn = e.currentTarget;
     const { error } = await db.from('app_settings').upsert({ key: 'client_booking', value: v });
     if (error) { $('status').textContent = error.message; return; }
-    mode = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
+    mode = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === btn);
   } }, t)));
   return el('div', { class: 'booking-mode' }, el('p', { class: 'mini-label' }, 'Online booking by clients'), seg,
     el('p', { class: 'line' }, 'On schedule = the pet had a completed visit in the last 12 weeks. Clients only ever see times that pass every booking rule.'));
@@ -6061,17 +6067,19 @@ async function rabiesStopControl() {
   const { data } = await db.from('app_settings').select('value').eq('key', 'rabies_booking_stop').maybeSingle();
   let on = String(data?.value) === 'true';
   const seg = el('div', { class: 'seg' }, ...[[false, 'Off'], [true, 'On']].map(([v, t]) => el('button', { class: v === on ? 'on' : '', onclick: async (e) => {
+    const btn = e.currentTarget;
     const { error } = await db.from('app_settings').upsert({ key: 'rabies_booking_stop', value: v });
     if (error) { $('status').textContent = error.message; return; }
-    on = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
+    on = v; for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b === btn);
   } }, t)));
   // Grace visits after a verified record runs out (her rule, Dec 18): 0 to 6.
   const g = await db.from('app_settings').select('value').eq('key', 'rabies_grace_visits').maybeSingle();
   let grace = Number(g.data?.value ?? 2);
   const graceSeg = el('div', { class: 'seg' }, ...[1, 2, 3].map((v) => el('button', { class: v === grace ? 'on' : '', onclick: async (e) => {
+    const btn = e.currentTarget;
     const { error } = await db.from('app_settings').upsert({ key: 'rabies_grace_visits', value: v });
     if (error) { $('status').textContent = error.message; return; }
-    grace = v; for (const b of graceSeg.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget);
+    grace = v; for (const b of graceSeg.querySelectorAll('button')) b.classList.toggle('on', b === btn);
   } }, String(v))));
   return el('div', {}, el('p', { class: 'mini-label' }, 'Rabies booking stop'), seg,
     el('p', { class: 'mini-label' }, 'Gentle reminder for this many visits after a rabies record runs out (it never stops a visit)'), graceSeg,
