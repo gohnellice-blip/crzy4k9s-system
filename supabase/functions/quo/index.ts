@@ -25,6 +25,21 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 // ---------- 1. Send what's due ----------
+// Quo takes up to 10 requests a second. When many texts go at once (the heads-up text), it answers 429
+// ("slow down") and the text was NOT sent, so it's safe to wait a little and try the same one again.
+async function postToQuo(key: string, body: string): Promise<Response> {
+  for (let wait = 1000; ; wait *= 2) {
+    const r = await fetch(QUO_API, {
+      method: "POST",
+      headers: { "Authorization": key, "Content-Type": "application/json" },
+      body,
+    });
+    if (r.status !== 429 || wait > 8000) return r;
+    await r.body?.cancel();
+    await new Promise((done) => setTimeout(done, wait + Math.random() * 1000));
+  }
+}
+
 async function sendDue() {
   const key = Deno.env.get("QUO_API_KEY");
   if (!key) return { sent: 0, failed: 0, note: "QUO_API_KEY is not set" };
@@ -33,11 +48,7 @@ async function sendDue() {
   let sent = 0, failed = 0;
   for (const t of due ?? []) {
     try {
-      const r = await fetch(QUO_API, {
-        method: "POST",
-        headers: { "Authorization": key, "Content-Type": "application/json" },
-        body: JSON.stringify({ content: t.body, from: t.sender, to: [t.phone] }),
-      });
+      const r = await postToQuo(key, JSON.stringify({ content: t.body, from: t.sender, to: [t.phone] }));
       const out = await r.json().catch(() => ({}));
       if (r.ok) {
         await db.rpc("texts_mark", { p_id: t.id, p_ok: true, p_quo_id: out?.data?.id ?? null });
