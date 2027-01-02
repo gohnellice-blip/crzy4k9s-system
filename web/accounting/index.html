@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Accounting: Crzy4k9s &amp; Cats 2</title>
+  <link rel="stylesheet" href="../staff/style.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-title" content="Accounting">
+  <meta name="theme-color" content="#111111">
+  <style>
+    .books { max-width: 440px; margin: 0 auto; padding: 24px 18px 40px; }
+    .books .mark { display: block; width: 84px; height: 84px; margin: 0 auto 10px; border-radius: 20px; }
+    .books .lead { text-align: center; margin: 4px 0 18px; }
+    .books form { margin: 0 0 12px; }
+    .books .foot { text-align: center; margin-top: 22px; display: grid; gap: 14px; justify-items: center; }
+    .books [data-install] { border: 2px solid #111; border-radius: 999px; background: #fff; min-height: 46px; padding: 8px 18px; font: 600 16px "Fredoka", system-ui, sans-serif; }
+    .books a { color: #111; }
+    .books [hidden] { display: none; }
+  </style>
+</head>
+<body class="signed-out">
+  <header class="brand-bar"><img src="../images/logo-web.webp" alt="Crzy4k9s &amp; Cats 2 Dog &amp; Cat Grooming"></header>
+  <main class="books" id="books" hidden>
+    <img class="mark" src="icon-192.png" alt="">
+    <h1 class="center">Accounting</h1>
+    <p class="lead">For our accountant. Sign in with your accounting email and we'll email you a code. No password needed.</p>
+    <form id="email-form">
+      <label>Accounting email <input type="email" id="email" autocomplete="email" required></label>
+      <button type="submit" class="primary">Email me a code</button>
+    </form>
+    <form id="code-form" hidden>
+      <p id="code-sent" class="line"></p>
+      <label>Code <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></label>
+      <button type="submit" class="primary">Sign in</button>
+      <p class="center"><button type="button" id="again" class="link">Use a different email or get a new code</button></p>
+    </form>
+    <p id="msg" class="error" role="status"></p>
+    <div class="foot">
+      <button type="button" data-install hidden>Add Accounting to your home screen</button>
+      <a href="../">Looking for your pets? Go to the client site</a>
+    </div>
+  </main>
+  <script src="../install.js" defer></script>
+  <script type="module" src="accounting.js"></script>
+</body>
+</html>

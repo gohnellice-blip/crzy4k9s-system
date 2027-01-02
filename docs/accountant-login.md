@@ -27,7 +27,15 @@ Her first sign-in creates her login and links it as the accountant (trigger `lin
 matching `app_settings.accountant_email`). If she already has a login with that email, Save links it straight away.
 One accountant login at a time: saving a new email replaces the old one.
 
-## Accounting mode
+## Two emails: her own accounting page
+
+- `/accounting/` is her own page: sign in with the accounting email and a code, add it to the home screen with its own icon. It opens
+  `/staff/?books`, with its own saved sign-in (`crzy4k9s-books`), so it never touches the client or staff sign-ins on that device.
+- Settings > Accountant login > **Is she a client too?**: the email on her client file. Her own client Home then shows the Accounting icon
+  (`app_settings.accountant_client`, `accountant_home()` answers `door`). It is only a signpost: the pets' sign-in can't open Reports.
+- The accounting email typed on the client site's sign-in goes to the same place.
+
+## Accounting mode (one email for both)
 
 - `/staff/?accounting` uses the client site's saved sign-in (`crzy4k9s-auth`), one copy for both pages, so neither signs the
   other out. Anyone who isn't the accountant is sent back to the client site. The database decides either way.

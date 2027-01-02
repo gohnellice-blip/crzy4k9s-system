@@ -4466,8 +4466,9 @@ document.getElementById("signin-restart").addEventListener("click", function () 
 document.getElementById("signin-code-form").addEventListener("submit", async function (event) {
   event.preventDefault();
   signinStatus("Checking…");
+  let session;
   try {
-    const session = await authFetch("verify", { type: "email", email: signinEmail, token: document.getElementById("signin-code").value.replace(/\D/g, "") });
+    session = await authFetch("verify", { type: "email", email: signinEmail, token: document.getElementById("signin-code").value.replace(/\D/g, "") });
     saveAuth(session);
   } catch (e) { signinStatus("That code didn't work or has expired. Check it, or tap \"Send me a new code\"."); return; }
   const mine = await callSystem("claim_my_client", {}, 20000).catch(() => ({ ok: false }));
@@ -4475,6 +4476,17 @@ document.getElementById("signin-code-form").addEventListener("submit", async fun
     rememberClient(mine.code);
     location.replace(location.pathname + "?c=" + encodeURIComponent(mine.code) + "#screen-returning");
     return;
+  }
+  // The accounting email typed here by mistake: open Accounting, with its own saved sign-in.
+  if (mine.error === "notfound") {
+    const acct = await callSystem("accountant_home", {}, 15000).catch(() => null);
+    if (acct && acct.accountant === true) {
+      const a = savedAuth();
+      saveAuth(null);
+      try { localStorage.setItem("crzy4k9s-books", JSON.stringify(Object.assign({ token_type: "bearer", expires_in: 3600, user: session.user }, a))); } catch (e) { /* she signs in on that page instead */ }
+      location.href = "accounting/";
+      return;
+    }
   }
   saveAuth(null);
   if (mine.error === "staff") { location.href = "/staff/"; return; }   // Shauntra and Ellice use the staff screens
@@ -4746,7 +4758,9 @@ async function drawAccounting() {
   if (!savedAuth()) return;
   let r;
   try { r = await callSystem("accountant_home", {}, 15000); } catch (e) { return; }
-  if (!r || r.accountant !== true) return;
+  if (!r || (r.accountant !== true && r.door !== true)) return;
+  // One email for both: straight in. A separate accounting email: her accounting page, with its own sign-in.
+  b.href = r.accountant ? "staff/?accounting" : "accounting/";
   n.hidden = !(r.answers > 0); n.textContent = r.answers || "";
   b.setAttribute("aria-label", "Accounting" + (r.answers > 0 ? ", " + r.answers + (r.answers === 1 ? " new answer" : " new answers") : ""));
   b.hidden = false;

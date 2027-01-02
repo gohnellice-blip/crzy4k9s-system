@@ -11,6 +11,8 @@ if (SUPABASE_KEY.startsWith('PASTE')) {
 // Accounting mode (Jan 1, 2027): the accountant is a client too, and opens Reports from her client Home (/staff/?accounting).
 // It uses the client site's own saved sign-in, one copy for both, so neither page can sign the other out.
 const ACCOUNTING = new URLSearchParams(location.search).has('accounting');
+// Or from her own accounting page (/accounting/), with a separate email and its own saved sign-in (/staff/?books).
+const BOOKS = !ACCOUNTING && new URLSearchParams(location.search).has('books');
 const CLIENT_AUTH = 'crzy4k9s-auth', ACCT_KEY = 'crzy4k9s-accounting';
 const clientSignIn = {
   getItem: (k) => {
@@ -29,7 +31,8 @@ const clientSignIn = {
   },
   removeItem: (k) => { if (k === ACCT_KEY) localStorage.removeItem(CLIENT_AUTH); },
 };
-const db = createClient(SUPABASE_URL, SUPABASE_KEY, ACCOUNTING ? { auth: { storageKey: ACCT_KEY, storage: clientSignIn } } : undefined);
+const db = createClient(SUPABASE_URL, SUPABASE_KEY, ACCOUNTING ? { auth: { storageKey: ACCT_KEY, storage: clientSignIn } }
+  : BOOKS ? { auth: { storageKey: 'crzy4k9s-books' } } : undefined);
 // Two people saving the same time at the same moment: the database keeps one and refuses the other.
 // Say so in plain words instead of showing the raw database error (break-it testing, Dec 18).
 {
@@ -111,6 +114,7 @@ function el(tag, attrs = {}, ...kids) {
 async function start() {
   const { data } = await db.auth.getSession();
   if (data.session) await enter();
+  else if (BOOKS) location.replace('../accounting/');
   else show('login');
 }
 function show(which) {
@@ -156,6 +160,7 @@ async function enter() {
   const { data: staff, error } = await db.from('staff').select('id, display_name, role, can_track_others, receives_requests').eq('id', user.id).maybeSingle();
   // Accounting mode is only for the accountant: anyone else goes back to their own Home, still signed in there.
   if (ACCOUNTING && !error && staff?.role !== 'accountant') { location.replace('../'); return; }
+  if (BOOKS && !error && staff?.role !== 'accountant') { await db.auth.signOut({ scope: 'local' }); location.replace('../accounting/'); return; }
   if (error || !staff) {
     if (!ACCOUNTING) await db.auth.signOut();
     $('login-error').textContent = error
@@ -4642,6 +4647,7 @@ async function drawReports() {
     el('button', { class: rep.tab === k ? 'on' : '', onclick: () => { rep.tab = k; drawReportBody(); } }, label)));
   const body = el('div', { id: 'rep-body' }, el('p', { class: 'muted' }, 'Adding up…'));
   const acctBar = isAcct() ? el('div', { class: 'acct-bar' }, el('span', {}, 'Look only. Pick the dates, then Download for the Accountant pack.'), ACCOUNTING ? el('a', { class: 'link', href: '../' }, '‹ Back to my pets')
+    : BOOKS ? el('div', { class: 'acct-links' }, el('a', { class: 'link', href: '../' }, '‹ My pets'), el('button', { class: 'link', onclick: async () => { await db.auth.signOut({ scope: 'local' }); location.replace('../accounting/'); } }, 'Sign out'))
     : el('button', { class: 'link', onclick: async () => { await db.auth.signOut(); location.reload(); } }, 'Sign out')) : null;
   const early = booksNote(f) ? el('p', { class: 'acct-early' }, booksNote(f)) : null;
   fill(box, acctBar, isAcct() ? accountantCard() : null, chips, custom, el('p', { class: 'muted rep-range' }, rangeLabel(f, t)), early, tabs, body);
@@ -6343,13 +6349,18 @@ async function accountantControl() {
       if (error) { toast(error.message); return; }
       draw({ ...st, names: v });
     } }, t)));
-    const email = el('input', { type: 'email', placeholder: 'Her email', autocomplete: 'off' });
+    const email = el('input', { type: 'email', placeholder: 'Her accounting email', autocomplete: 'off' });
+    const pets = el('input', { type: 'email', placeholder: 'Email on her client file', autocomplete: 'off' });
+    const setClient = async (v) => {
+      const r = await db.rpc('staff_set_accountant_client', { p_email: v });
+      draw(r.data || st, r.error ? 'Not saved: ' + (r.error.hint || r.error.message) : null);
+    };
     const link = location.host;
     const note = el('p', { class: 'line' + (msg ? ' error' : '') }, msg || (st?.email
-      ? 'Linked. When she signs in on the client site, her Home has an Accounting button at the top. It opens Reports only, and she can\'t change anything there. Never shown to her: other clients\' phone numbers, emails, addresses or notes.'
+      ? 'Linked. She signs in at ' + link + '/accounting/ with this email. It opens Reports only, and she can\'t change anything there. Never shown to her: other clients\' phone numbers, emails, addresses or notes.'
       : st?.waiting
-        ? 'Waiting for her first sign-in. Send her: "Sign in at ' + link + ' with this email. We\'ll email you a code, no password. Tap Accounting at the top of your Home page."'
-        : 'Type her email and tap Save. If she is a client too, use the same email that\'s on her client file, so her pets and Accounting share one sign-in.'));
+        ? 'Waiting for her first sign-in. Send her: "Sign in at ' + link + '/accounting/ with this email. We\'ll email you a code, no password."'
+        : 'Type the email she wants to use for accounting and tap Save. It can be different from the one on her client file.'));
     const who = st?.email || st?.waiting;
     wrap.replaceChildren(el('p', { class: 'mini-label' }, 'Accountant login (look only)'),
       who
@@ -6364,6 +6375,10 @@ async function accountantControl() {
             draw(r.data || st, r.error ? 'Not saved: ' + (r.error.hint || r.error.message) : null);
           } }, 'Save')),
       note,
+      el('p', { class: 'mini-label' }, 'Is she a client too?'),
+      st?.client
+        ? el('div', { class: 'd-row' }, el('span', {}, st.client + ' sees the Accounting icon on her own Home'), el('button', { class: 'link', onclick: () => setClient('') }, 'Remove'))
+        : el('div', { class: 'acct-link' }, pets, el('button', { class: 'secondary', onclick: () => { if (pets.value.trim()) setClient(pets.value.trim()); } }, 'Show her the icon')),
       el('p', { class: 'mini-label' }, 'On her reports, clients show as'), seg);
   };
   const { data, error } = await db.rpc('staff_accountant');
