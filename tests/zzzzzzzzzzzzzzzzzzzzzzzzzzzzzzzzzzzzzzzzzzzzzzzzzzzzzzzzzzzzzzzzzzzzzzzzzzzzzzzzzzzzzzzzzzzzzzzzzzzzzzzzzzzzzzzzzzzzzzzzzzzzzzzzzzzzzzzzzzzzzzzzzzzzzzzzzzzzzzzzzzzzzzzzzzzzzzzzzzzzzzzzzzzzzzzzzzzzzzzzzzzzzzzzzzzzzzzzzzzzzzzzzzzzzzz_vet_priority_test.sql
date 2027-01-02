@@ -32,6 +32,11 @@ select pg_temp.say('+19055558302', 'Priority request for a dog at our clinic');
 select pg_temp.check('VP6: works from a client''s number too, with their name', pg_temp.got('+19055558302') = 'helper_priority'
   and exists (select 1 from public.staff_notes where urgent and body like '🚨 Priority request from Vera Clinic (+19055558302)%'));
 
+select pg_temp.say('+19055558302', 'Matted 12 year old poodle, 20 lb, sore skin. Can she come Tuesday?');
+select pg_temp.check('VP10: the details, from a client''s number, wait for a person', pg_temp.got('+19055558302') = 'helper_priority');
+select pg_temp.check('VP11: the reply asks for the pet''s details', exists (select 1 from public.messages where phone = '+19055558301' and template = 'helper_priority'
+  and body like '%type, age and size%' and body like '%health concerns%' and body like '%Photos help too. - Pawdrey, automated helper.'));
+
 insert into public.helper_off (phone, set_by) values ('+19055558303', 'client');
 select pg_temp.say('+19055558303', 'PRIORITY: nails curling into pads');
 select pg_temp.check('VP7: helper off: still an urgent note, no automatic reply', pg_temp.got('+19055558303') = '-' and pg_temp.notes('+19055558303') = 1);
