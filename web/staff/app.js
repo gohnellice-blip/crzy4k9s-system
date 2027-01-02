@@ -3412,7 +3412,7 @@ async function loadMessages() {
   const since = new Date(Date.now() - 7 * 86400000).toISOString();
   const { data, error } = await db.from('staff_notes')
     .select('id, body, urgent, created_at, done, done_at, to_id, author_id, author:staff!staff_notes_author_id_fkey ( display_name ), done_by_staff:staff!staff_notes_done_by_fkey ( display_name )')
-    .gte('created_at', since).order('created_at', { ascending: false }).limit(40);
+    .gte('created_at', since).order('created_at', { ascending: false }).limit(200);
   if (error) return;
   const forMe = data.filter((m) => !m.done && m.author_id !== me.id && (!m.to_id || m.to_id === me.id));
   // Notes from the other groomer go on the "Needs you" row (✉ name: first words); tap = read them + Got it.
@@ -3431,7 +3431,7 @@ async function loadMessages() {
       el('div', { class: 'urgent-label' }, '❗ URGENT from ' + from),
       el('div', { class: 'urgent-time' }, timeFmt.format(new Date(urgentOne.created_at))),
       el('div', { class: 'urgent-body' }, urgentOne.body),
-      el('button', { class: 'urgent-ok', onclick: async () => { await db.rpc('ack_staff_message', { p_id: urgentOne.id }); loadMessages(); } }, 'Got it ✓'),
+      el('button', { class: 'urgent-ok', onclick: () => clearNote(urgentOne) }, 'Got it ✓'),
       forMe.filter((m) => m.urgent).length > 1 ? el('div', { class: 'urgent-more' }, '+ ' + (forMe.filter((m) => m.urgent).length - 1) + ' more urgent') : null));
   }
   const fresh = forMe.filter((m) => !seenMessageIds.has(m.id));
@@ -3454,7 +3454,7 @@ function openNotes() {
     el('div', { class: 'msg-text' },
       el('div', { class: 'msg-from' }, (m.urgent ? '❗ ' : '✉ ') + (m.author?.display_name || 'Message') + ' · ' + timeFmt.format(new Date(m.created_at))),
       el('div', { class: 'msg-body' }, m.body)),
-    el('button', { class: 'msg-ok', onclick: async () => { await db.rpc('ack_staff_message', { p_id: m.id }); loadMessages(); } }, 'Got it ✓')));
+    el('button', { class: 'msg-ok', onclick: () => clearNote(m) }, 'Got it ✓')));
   sheet('✉ Messages', ...(cards.length ? cards : [el('p', { class: 'muted' }, 'All read.')]),
     el('div', { class: 'msg-tools' },
       forMe.length > 1 ? el('button', { class: 'link', onclick: async () => { for (const m of forMe) await db.rpc('ack_staff_message', { p_id: m.id }); loadMessages(); } }, '✓ Got them all') : el('span'),
@@ -6302,6 +6302,7 @@ $('personal-save').addEventListener('click', async () => {
 });
 
 // ---------- answering client requests ----------
+const CALL_NOTE = /^(Missed call: |Voicemail: |📞 )/;   // automatic notes that get a Call back button
 const KIND_LABEL = { appointment: 'Appointment request', cancel: 'Cancelled online', intake: 'New client', callback: 'Call back', lost_link: 'Lost link', feedback: 'Feedback', other: 'Other' };
 async function countRequests() {
   const { count } = await db.from('requests').select('id', { count: 'exact', head: true }).eq('done', false);
@@ -6694,7 +6695,7 @@ function requestCard(r) {
   const waited = hours < 1 ? 'just now' : hours < 48 ? hours + ' hr ago' : Math.round(hours / 24) + ' days ago';
   const line = (label, v) => (v ? el('div', { class: 'line' }, el('strong', {}, label + ': '), String(v)) : null);
   const card = el('article', { class: 'card req req-' + r.kind },
-    el('div', { class: 'req-top' }, el('span', { class: 'req-kind' }, d.lateTwice ? '🕒 Late twice' : d.movedThrice ? '🔁 Moved 3 times' : d.priceCheck ? '💲 Price check' : d.timeOpened ? '⏰ A time opened' : (KIND_LABEL[r.kind] || r.kind)), el('span', { class: 'muted' }, waited)),
+    el('div', { class: 'req-top' }, el('span', { class: 'req-kind' }, requestKind(r)), el('span', { class: 'muted' }, waited)),
     el('div', { class: 'pet' }, who || 'No name given'),
     line('Phone', r.clients?.phone || d.phone),
     line(d.lateTwice ? 'Visits' : 'Appointment', d.summary), line('Notice', d.notice),
@@ -6810,10 +6811,94 @@ function requestCard(r) {
   }
   card.append(el('div', { class: 'small-actions' }, el('button', { class: 'link', onclick: async () => {
     const { error } = await db.from('requests').update({ done: true, handled_at: new Date().toISOString(), handled_by: me.id }).eq('id', r.id);
-    if (error) err.textContent = error.message; else { loadRequests(); countRequests(); }
+    if (error) { err.textContent = error.message; return; }
+    loadRequests(); countRequests();
+    undoToast('Cleared: ' + (who || requestKind(r)), () => putBackRequest(r.id));
   } }, 'Done, remove from list')), err);
   return card;
 }
+
+// ---------- Undo and "Done lately" (Jan 1, 2027: a call request was cleared by accident) ----------
+// Putting something back only un-ticks it. No text goes out, and nothing booked, approved or cancelled changes.
+const DONE_DAYS = 30, NOTE_DAYS = 7;   // notes only show on Notifications for 7 days, so older ones are look-only here
+function requestKind(r) {
+  const d = r.details || {};
+  return d.lateTwice ? '🕒 Late twice' : d.movedThrice ? '🔁 Moved 3 times' : d.priceCheck ? '💲 Price check' : d.timeOpened ? '⏰ A time opened' : (KIND_LABEL[r.kind] || r.kind);
+}
+async function putBackRequest(id) {
+  const { error } = await db.from('requests').update({ done: false }).eq('id', id);
+  if (!error) { countRequests(); if (!$('requests').hidden) loadRequests(); }
+  return error;
+}
+async function putBackNote(id) {
+  const { error } = await db.from('staff_notes').update({ done: false, done_at: null, done_by: null }).eq('id', id);
+  if (!error) loadMessages();
+  return error;
+}
+// "Got it" on a note, with a few seconds to take it back.
+async function clearNote(m) {
+  const { error } = await db.rpc('ack_staff_message', { p_id: m.id });
+  if (error) { toast('Not cleared: ' + error.message); return; }
+  loadMessages();
+  undoToast('Cleared: ' + cut(m.body, 40), () => putBackNote(m.id));
+}
+// One at a time: a new one replaces the last. Stays up 10 seconds.
+let undoBar = null;
+function undoToast(text, putBack) {
+  undoBar?.remove();
+  const bar = undoBar = el('div', { class: 'toast undo-toast', role: 'status' }, el('span', {}, text),
+    el('button', { onclick: async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      const error = await putBack();
+      bar.remove();
+      toast(error ? 'Not put back: ' + error.message : 'Back on the list.');
+    } }, 'Undo'));
+  document.body.append(bar);
+  setTimeout(() => bar.remove(), 10000);
+}
+// Everything someone tapped Done or Got it on in the last 30 days, newest first.
+async function openDoneLately() {
+  undoBar?.remove();
+  const list = el('div', { class: 'notif-box' }, el('p', { class: 'muted' }, 'Loading...'));
+  sheet('Done lately', el('p', { class: 'line' }, 'Cleared in the last ' + DONE_DAYS + ' days. Put back returns it to Notifications. It doesn\'t text anyone or change a visit.'), list);
+  const since = new Date(Date.now() - DONE_DAYS * 86400000).toISOString();
+  const [rq, nt] = await Promise.all([
+    db.from('requests').select('id, kind, status, details, created_at, handled_at, clients ( first_name, last_name, phone ), by:staff!requests_handled_by_fkey ( display_name )')
+      .eq('done', true).not('handled_by', 'is', null).gte('handled_at', since).order('handled_at', { ascending: false }).limit(100),
+    db.from('staff_notes').select('id, body, created_at, done_at, to_id, author_id, author:staff!staff_notes_author_id_fkey ( display_name ), by:staff!staff_notes_done_by_fkey ( display_name )')
+      .eq('done', true).not('done_by', 'is', null).gte('done_at', since).order('done_at', { ascending: false }).limit(100)]);
+  const error = rq.error || nt.error;
+  if (error) { list.replaceChildren(el('p', { class: 'error' }, error.message)); return; }
+  const row = (x) => {
+    const back = x.putBack ? el('button', { class: 'notif-go', onclick: async () => {
+      back.disabled = true;
+      const e = await x.putBack();
+      if (e) { back.disabled = false; toast('Not put back: ' + e.message); return; }
+      back.replaceWith(el('span', { class: 'muted small' }, 'Back on the list'));
+    } }, 'Put back') : null;
+    return el('div', { class: 'notif done-row' },
+      el('div', { class: 'notif-text' }, el('strong', {}, x.title), x.sub ? el('span', {}, x.sub) : null,
+        el('span', { class: 'done-by' }, 'Came in ' + whenFmt.format(new Date(x.made)) + ' · cleared ' + whenFmt.format(new Date(x.at)) + (x.by ? ' by ' + x.by : ''))),
+      el('div', { class: 'notif-btns' },
+        x.tel ? el('button', { class: 'notif-go', onclick: () => { location.href = 'tel:' + x.tel; } }, 'Call') : null, back));
+  };
+  const rows = [
+    ...(rq.data || []).map((r) => {
+      const d = r.details || {};
+      const who = r.clients ? [r.clients.first_name, r.clients.last_name].filter(Boolean).join(' ') : (d.name || '');
+      const phone = r.clients?.phone || d.phone || '';
+      return { made: r.created_at, at: r.handled_at, by: r.by?.display_name, title: requestKind(r) + (who ? ': ' + who : ''),
+        sub: [d.pet, d.service, d.summary, d.callbackTime && 'Call back: ' + d.callbackTime, d.answers, d.notes, phone].filter(Boolean).join(' · '),
+        tel: r.kind === 'callback' ? phone.replace(/[^\d+]/g, '') : '', putBack: () => putBackRequest(r.id) };
+    }),
+    ...(nt.data || []).filter((m) => m.author_id !== me.id && (!m.to_id || m.to_id === me.id)).map((m) => ({
+      made: m.created_at, at: m.done_at, by: m.by?.display_name, title: m.author ? 'Note from ' + m.author.display_name : 'Automatic note', sub: m.body,
+      tel: !m.author_id && CALL_NOTE.test(m.body || '') ? (m.body.match(/\+1\d{10}/) || [])[0] : '',
+      putBack: new Date(m.created_at) > new Date(Date.now() - NOTE_DAYS * 86400000) ? () => putBackNote(m.id) : null }))]
+    .sort((a, b) => new Date(b.at) - new Date(a.at));
+  list.replaceChildren(...(rows.length ? rows.map(row) : [el('p', { class: 'muted' }, 'Nothing cleared in the last ' + DONE_DAYS + ' days.')]));
+}
+$('open-done-lately').addEventListener('click', () => openDoneLately());
 
 // Keep the "min so far" counters fresh.
 setInterval(() => { if (me && !$('day').hidden && $('booking').hidden) load(); }, 60000);
@@ -7767,10 +7852,10 @@ function drawNotifs() {
     const title = from ? (m.urgent ? 'Urgent from ' : 'From ') + from : cut2 > 0 && cut2 < 45 ? body.slice(0, cut2) : 'Automatic note';
     const sub = from ? m.body : cut2 > 0 && cut2 < 45 ? body.slice(cut2 + 2) : body;
     // Missed calls, voicemails and texted call requests get a Call back button that opens the phone's dialer.
-    const callBack = !from && /^(Missed call: |Voicemail: |📞 )/.test(m.body || '') ? (m.body.match(/\+1\d{10}/) || [])[0] : null;
+    const callBack = !from && CALL_NOTE.test(m.body || '') ? (m.body.match(/\+1\d{10}/) || [])[0] : null;
     item('notes', from ? 'notes' : callBack ? 'text' : 'client', (m.urgent ? 'urgent ' : '') + (from === 'Shauntra' ? 'from-shauntra' : from ? 'from-ellice' : ''), title, 0, sub,
       callBack ? btn('Call back', () => { location.href = 'tel:' + callBack; }) : null,
-      btn('Got it', async () => { await db.rpc('ack_staff_message', { p_id: m.id }); loadMessages(); }));
+      btn('Got it', () => clearNote(m)));
   }
   for (const t of needs.todos || []) item('todo', 'ready', '', t.title, 0, '', btn('Open', () => openTodos()));
   const group = (title, list) => (list.length ? [el('h3', { class: 'notif-group' }, title, el('small', {}, String(list.length))), el('div', { class: 'notif-box' }, ...list)] : []);
@@ -7779,6 +7864,7 @@ function drawNotifs() {
   box.replaceChildren(...(all.length ? all : [el('p', { class: 'need-none' }, 'All caught up.')]),
     el('div', { class: 'notif-tools' },
       el('button', { class: 'link', onclick: () => showToClose() }, isLead() ? 'Full cash out list (older too)' : 'Your cash out list'),
+      el('button', { class: 'link', onclick: () => openDoneLately() }, 'Done lately'),
       el('button', { class: 'link', onclick: () => openRabiesList() }, 'Rabies list'),
       el('button', { class: 'link', onclick: () => openTodos() }, '+ Add a to-do')));
 }
