@@ -1215,8 +1215,9 @@ const FROM_CODE = (new URLSearchParams(location.search).get("from") || "").trim(
 if (Object.hasOwn(CLINIC_CODES, FROM_CODE)) {
   try { localStorage.setItem(FROM_KEY, JSON.stringify({ code: FROM_CODE, at: Date.now() })); } catch (e) { /* private browsing: filled in below for this visit */ }
 }
+function sendingClinic() { return CLINIC_CODES[Object.hasOwn(CLINIC_CODES, FROM_CODE) ? FROM_CODE : ""] || sentBy(); }
 function fillSentBy() {
-  const clinic = CLINIC_CODES[Object.hasOwn(CLINIC_CODES, FROM_CODE) ? FROM_CODE : ""] || sentBy();
+  const clinic = sendingClinic();
   if (!clinic) return;
   ["d-ref", "vet-clinic"].forEach(function (id) { const box = document.getElementById(id); if (box && !box.value) box.value = clinic; });
 }
@@ -7204,6 +7205,7 @@ async function showCare() {
 
   const refLabel = bookEl("label", null, "Referred by a vet clinic or rescue? (optional)"); refLabel.htmlFor = "care-ref";
   const ref = document.createElement("input"); ref.id = "care-ref"; ref.type = "text"; ref.maxLength = 120;
+  ref.value = sendingClinic();   // from the clinic's QR code; they see it and can change it
 
   const formBox = bookEl("div", "care-box");
   formBox.append(bookEl("p", "book-label", "The program form"), bookEl("p", "hint", "Please read this before you sign."));
