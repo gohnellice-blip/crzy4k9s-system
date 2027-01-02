@@ -32,7 +32,7 @@ select pg_temp.check('OW3: another day or time gets the visit''s real day and ti
   from unnest(array['Ok see you ' || pg_temp.wd(4), 'See you at 4']) x));
 select pg_temp.check('OW4: "ok thanks" answers a person, or a "confirmed" text, when that came last', pg_temp.s('ok thanks', 'quo_app') = '-'
   and pg_temp.s('ok thanks', 'confirmed') = '-' and pg_temp.s('ok thanks', 'heads_up') = '-');
-select pg_temp.check('OW5: while Shauntra or Ellice are texting: statements get nothing, questions and worries are answered',
+select pg_temp.check('OW5: while Shauntra or Ellice are texting: only a plain question of fact is answered',
   pg_temp.st('Tuesday works for us') = '-' and pg_temp.st('I''m around tomorrow or we can chat Friday') = '-'
-  and pg_temp.st('what is your address') = 'helper_address' and pg_temp.st('he is limping') = 'helper_health');
+  and pg_temp.st('what is your address') = 'helper_address' and pg_temp.st('he is limping') = '-');
 rollback;

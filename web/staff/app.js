@@ -177,7 +177,7 @@ async function enter() {
   loadMessages();
   countTexts();
   countFamily();
-  await Promise.all([loadWorkDays(), loadSignup(), loadPrefersCall(), loadWhoSee()]);
+  await Promise.all([loadWorkDays(), loadSignup(), loadPrefersCall(), loadHelperOff(), loadWhoSee()]);
   $('who').textContent = 'Signed in as ' + me.display_name;
   // TEST reviewer login (Dec 16): look-only, pretend TEST clients only. Buttons that change things will refuse.
   if (me.role === 'reviewer') $('who').textContent = 'Signed in as ' + me.display_name + ' · LOOK ONLY, pretend TEST clients only';
@@ -249,7 +249,7 @@ async function loadSignup() {
     if (miss.length) signupMissing.set(r.client_id, miss);
   }
 }
-setInterval(() => { if (me && !document.hidden) { loadSignup(); loadPrefersCall(); } }, 5 * 60000);
+setInterval(() => { if (me && !document.hidden) { loadSignup(); loadPrefersCall(); loadHelperOff(); } }, 5 * 60000);
 function signupBadge(clientId) {
   const miss = signupMissing.get(clientId);
   if (!miss) return null;
@@ -267,6 +267,14 @@ async function loadPrefersCall() {
 }
 function callBadge(clientId) {
   return prefersCall.has(clientId) ? el('span', { class: 'badge-chip quiet' }, '📞 Prefers a phone call') : null;
+}
+
+// ---------- Pawdrey off for one client (Jan 1): they texted HUMAN, or staff switched it off. Reminders still go out. ----------
+let helperOff = new Set(); // client ids
+function setHelperOff(r) { if (r.data?.ok) helperOff = new Set(r.data.off || []); return r; }
+async function loadHelperOff() {
+  if (!me || isAcct()) return;
+  setHelperOff(await db.rpc('staff_helper_off'));
 }
 
 // ---------- the day ----------
@@ -949,7 +957,7 @@ async function openClient(id, tab) {
     box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading...')));
   const nowIso = new Date().toISOString();
   const pick = 'id, starts_at, ends_at, status, notes, appointment_items ( description, notes, final_price, quoted_price, pet_id, service_id, pets ( id, name, species ) ), appointment_staff ( staff_id, staff ( display_name ) )';
-  const prefsLoaded = loadPrefersCall();   // the client may have just changed it
+  const prefsLoaded = Promise.all([loadPrefersCall(), loadHelperOff()]);   // the client may have just changed it
   const [cl, up, past, fees, rwRes, vnotes, changes, acts] = await Promise.all([
     db.from('clients').select(`id, first_name, last_name, phone, email, address, alternate_contact, staff_notes, text_consent, text_stopped_at,
         text_alt_name, text_alt_phone, text_alt_on, text_alt_access, status, blocked_at, inactive_reason, inactive_at, call_me, pickup_people,
@@ -1141,6 +1149,7 @@ async function openClient(id, tab) {
       fact('Phone', c.phone, c.phone ? '' : 'missing'),
       fact('Text reminders', c.text_consent ? 'On' : c.text_stopped_at ? 'Off (they replied STOP)' : 'Off'),
       prefersCall.has(c.id) ? fact('Best way to reach them', 'Phone call') : null,
+      helperOff.has(c.id) ? fact('Pawdrey (automated helper)', 'Off: only the two of you reply') : null,
       offersFact(c.id),
       lessonsFact(c.id),
       fact('Address', c.address, c.address ? 'wide' : 'wide missing'),
@@ -1225,6 +1234,7 @@ function editClient(c, after) {
     inp('Emergency contact (name + phone)', 'alternate_contact', { autocomplete: 'off' }), inp('Email (for e-Transfers)', 'email', { type: 'email' })];
   const texts = el('input', { type: 'checkbox' }); texts.checked = !!c.text_consent;
   const calls = el('input', { type: 'checkbox' }); calls.checked = prefersCall.has(c.id);
+  const pawdrey = el('input', { type: 'checkbox' }); pawdrey.checked = !helperOff.has(c.id);
   const msg = el('p', { class: 'error' });
   const close = sheet('✏️ ' + ([c.first_name, c.last_name].filter(Boolean).join(' ') || 'Client'),
     ...f.map((x) => x.node),
@@ -1232,14 +1242,22 @@ function editClient(c, after) {
     c.text_stopped_at && !c.text_consent ? el('p', { class: 'muted' }, 'They replied STOP: only they can turn texts back on (by texting START).') : null,
     el('label', { class: 'check' }, calls, ' Prefers a phone call (optional)'),
     el('p', { class: 'muted' }, 'A reminder for us to call instead of text. Automatic texts like reminders still go out.'),
+    el('label', { class: 'check' }, pawdrey, ' Pawdrey can reply to them'),
+    el('p', { class: 'muted' }, 'Off: their questions wait for the two of you. Reminders still go out. They can text HUMAN or HELPER to change it too.'),
     el('p', { class: 'muted' }, 'Only staff make these changes; each one is written down with your name.'),
     el('button', { class: 'primary', onclick: async (ev) => {
       const p = {};
       for (const x of f) if ((x.i.value.trim()) !== (c[x.key] || '')) p[x.key] = x.i.value.trim();
       if (texts.checked !== !!c.text_consent) p.text_consent = texts.checked;
       if (calls.checked !== prefersCall.has(c.id)) p.prefers_call = calls.checked;
-      if (!Object.keys(p).length) { close(); return; }
+      const pawChanged = pawdrey.checked === helperOff.has(c.id);
+      if (!Object.keys(p).length && !pawChanged) { close(); return; }
       ev.target.disabled = true; msg.textContent = '';
+      if (pawChanged) {
+        const h = setHelperOff(await db.rpc('staff_helper_off', { p_client: c.id, p_off: !pawdrey.checked }));
+        if (h.error || !h.data?.ok) { ev.target.disabled = false; msg.textContent = h.error ? 'Could not save: ' + h.error.message : (h.data?.message || 'That didn\'t save. Try again.'); return; }
+        if (!Object.keys(p).length) { close(); toast('Saved ✓'); after?.(); return; }
+      }
       const { data, error } = await db.rpc('staff_update_client', { p_client: c.id, p });
       ev.target.disabled = false;
       if (error || !data?.ok) { msg.textContent = error ? 'Could not save: ' + error.message : (data?.message || 'That didn\'t save. Try again.'); return; }

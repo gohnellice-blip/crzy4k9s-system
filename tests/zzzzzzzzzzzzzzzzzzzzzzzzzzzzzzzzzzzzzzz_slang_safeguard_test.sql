@@ -21,16 +21,14 @@ select public.texts_incoming('+19055550761', 'blah blah something else', 'AC76b'
 select public.texts_incoming('+19055550761', 'and one more odd thing', 'AC76c');
 select pg_temp.check('something the helper can''t answer: it says so first...',
   (select count(*) from public.messages where phone = '+19055550761' and template = 'helper_unknown') = 1);
-select pg_temp.check('...then a short "passed along" instead of silence (only once in 3 hours)',
-  (select count(*) from public.messages where phone = '+19055550761' and template = 'passed') = 1
-  and exists (select 1 from public.messages where phone = '+19055550761' and template = 'passed'
-              and body like 'Thanks! I''ve passed this to Shauntra and Ellice%'));
+select pg_temp.check('...and a second odd text right after gets no second "passed on" (Jan 1)',
+  (select count(*) from public.messages where phone = '+19055550761' and template = 'passed') = 0);
 insert into public.clients (id, first_name, phone, text_consent, link_code) values
   ('10000000-0000-0000-0000-0000000076a2', 'Lu', '905-555-0762', true, 'LULULULU76');
 select public.texts_incoming('+19055550762', 'human', 'AC76d');
 select public.texts_incoming('+19055550762', 'my sister says hi', 'AC76e');
-select pg_temp.check('after HUMAN, a text the helper can''t answer gets "passed along" (not silence, not the hello)',
-  exists (select 1 from public.messages where phone = '+19055550762' and template = 'passed')
+select pg_temp.check('after HUMAN, a text the helper can''t answer waits for a person with no reply',
+  not exists (select 1 from public.messages where phone = '+19055550762' and template = 'passed')
   and not exists (select 1 from public.messages where phone = '+19055550762' and template in ('after_hours', 'busy')));
 select pg_temp.check('running late still understood ("im late")',
   public.texts_incoming('+19055550762', 'im running late', 'AC76f') is not null);

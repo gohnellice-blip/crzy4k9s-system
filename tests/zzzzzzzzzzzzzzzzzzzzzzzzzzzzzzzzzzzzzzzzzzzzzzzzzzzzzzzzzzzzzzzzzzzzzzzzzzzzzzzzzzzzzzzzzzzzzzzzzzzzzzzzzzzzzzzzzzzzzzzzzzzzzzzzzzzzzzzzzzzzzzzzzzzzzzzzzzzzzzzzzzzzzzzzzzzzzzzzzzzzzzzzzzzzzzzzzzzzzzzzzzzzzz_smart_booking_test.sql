@@ -87,10 +87,10 @@ select pg_temp.check('service, then pet, then day, one answer at a time, is reme
   and (select t ~ '^helper_times' and t not like '%Mochi''s nail trim%' and t like '%- Pawdrey' from r where n = 11));
 insert into r values (12, pg_temp.say('mochi was so happy after her groom thursday thank you'));
 select pg_temp.check('kind words are not read as a booking', (select t not like '%helper_times%' from r where n = 12));
-select pg_temp.check('the first reply is signed as automated, no AI, and offers a person; later ones just say who it is',
-  (select t like '%utomated helper (no AI, just my training). If I miss something, ask for Shauntra or Ellice and they''ll reply as soon as they can.%' from r where n = 1) and (select t like '% - Pawdrey' from r where n = 11));
+select pg_temp.check('the first reply is signed as automated, says it can make mistakes, and offers a person; later ones just say who it is',
+  (select t like '% - Pawdrey. I''m an automated helper and can make mistakes. Text HUMAN to turn me off and wait for Shauntra or Ellice.%' from r where n = 1) and (select t like '% - Pawdrey' from r where n = 11));
 update public.app_settings set value = value || '{"name": "Testname"}' where key = 'helper_templates';
-select pg_temp.check('the name is one setting', private.helper_text('footer') like ' - Testname, automated helper (%');
+select pg_temp.check('the name is one setting', private.helper_text('footer') like ' - Testname. I''m an automated helper%' and private.helper_text('footer_note') = ' - Testname, automated helper.');
 insert into r values (13, pg_temp.say('STOP')), (14, pg_temp.say('mochi nails friday'));
 select pg_temp.check('silent after STOP', (select bool_and(t = '') from r where n in (13, 14)));
 rollback;

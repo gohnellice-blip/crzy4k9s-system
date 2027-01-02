@@ -1,4 +1,4 @@
--- Tests: "call me" asks when, both groomers get a note, and the "no AI" wording (Jan 1).
+-- Tests: "call me" asks when, both groomers get a note, and the "can make mistakes" wording (Jan 1).
 \set ON_ERROR_STOP on
 create or replace function pg_temp.check(label text, ok boolean) returns void language plpgsql as
   $$ begin raise notice '% %', case when ok then 'PASS' else 'FAIL' end, label; end $$;
@@ -55,10 +55,10 @@ select pg_temp.check('gone quiet: the followup run turns the ask into a note, on
   and (select count(*) from public.staff_notes where body like '📞 Vera Call%asked for a call: "can you ring me"') = 1);
 insert into r values ('dont', pg_temp.fresh('please don''t call me, text only'));
 select pg_temp.check('"don''t call me" is not a call-back ask', (select v not like 'helper_callback%' from r where k = 'dont'));
-select pg_temp.check('the endings say no AI: full the first time, short after',
-  private.helper_text('footer') = ' - Pawdrey, automated helper (no AI, just my training). If I miss something, ask for Shauntra or Ellice and they''ll reply as soon as they can.'
-  and private.helper_text('footer_note') = ' - Pawdrey, automated helper (no AI, just my training).'
-  and (select value ->> 'busy' from public.app_settings where key = 'text_templates') like '%We''re in the salon with pets right now.%not AI, just trained, so I may miss something.)'
+select pg_temp.check('the endings say it is automated and can make mistakes: full the first time, short after',
+  private.helper_text('footer') = ' - Pawdrey. I''m an automated helper and can make mistakes. Text HUMAN to turn me off and wait for Shauntra or Ellice.'
+  and private.helper_text('footer_note') = ' - Pawdrey, automated helper.'
+  and (select value ->> 'busy' from public.app_settings where key = 'text_templates') like '%We''re in the salon with pets right now.%I can make mistakes. Text HUMAN%'
   and (select value ->> 'after_hours' from public.app_settings where key = 'text_templates') like '%We''re away from the salon right now.%'
-  and (select value ->> 'new_number' from public.app_settings where key = 'text_templates') like '%not AI, just trained%');
+  and (select value ->> 'new_number' from public.app_settings where key = 'text_templates') like '%I can make mistakes. Text HUMAN%');
 rollback;
