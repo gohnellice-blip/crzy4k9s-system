@@ -30,7 +30,7 @@ select public.texts_incoming('+19055550191', 'Hi! Can you see Biscuit tuesday fo
 reset role;
 select pg_temp.check('"can you see Biscuit Tuesday?" gets real open times in plain words, no numbered list, and says it is an automated helper',
   exists (select 1 from public.messages where phone = '+19055550191' and template in ('helper_times', 'helper_times_other')
-          and body ~ '(Which works best|Would that work)\?' and body !~ '1\)|Reply 1' and body like '%utomated helper (still learning, may make mistakes)%Ask for Shauntra or Ellice%')
+          and body ~ '(Which works best|Would that work)\?' and body !~ '1\)|Reply 1' and body like '%utomated helper (no AI, just my training)%ask for Shauntra or Ellice%')
   and exists (select 1 from public.text_sessions where phone = '+19055550191' and kind = 'offer'));
 set role service_role;
 select public.texts_incoming('+19055550191', 'the first one', 'AC-h-2');
