@@ -166,7 +166,7 @@ const POSTS = [
         "p": "Pets do better when their person isn't there. When you're nearby, they wonder why you aren't helping, especially if you're worried, and that worry feeds back to them."
       },
       {
-        "p": "For short visits like Puppies & Kittens 2, nail trims and monthly short visits, you're welcome to wait in the front room, where you can see Ellice, ask questions and hear your pet.",
+        "p": "For visits like Puppies & Kittens 2, nail trims and monthly short visits, you're welcome to wait in the front room, where you can see Ellice, ask questions and hear your pet.",
         "only": [
           "dog",
           "all"
@@ -447,7 +447,7 @@ const POSTS = [
         "h": "What's included"
       },
       {
-        "p": "Up to 5 months (complimentary): a meet and greet, nail trim, eye and ear cleaning, about 10 minutes of brushing and combing, eye tidy, sanitary trim, and more based on their needs."
+        "p": "Up to 5 months (complimentary): a meet and greet, nail trim, eye and ear cleaning, whatever brushing and combing their coat needs, eye tidy, sanitary trim, and more."
       },
       {
         "p": "6 to 8 months (monthly Everything but the Bath, every 4 weeks): nail trim, eye and ear cleaning, brushing and combing, plus eye lubrication, eye trim, sanitary trim, paw tidy and small area matting removal when needed. No bath."
@@ -456,7 +456,7 @@ const POSTS = [
         "h": "What to expect"
       },
       {
-        "p": "It's one-on-one, and your {pet} sets the pace. Visits are short. We take breaks when they need one, and we always try to end on a good moment, even if that means doing a little less this time. We'll tell you how it went, what they loved, and anything they found tricky. This is a great opportunity to stay and watch (kittens aren't groomed in view as they are in the cat room!) some grooming, ask any questions or concerns you may have, and ask us for grooming tips!"
+        "p": "It's one-on-one, and your {pet} sets the pace. Some visits are quick, and some take up to an hour. We take breaks when they need one, and we always try to end on a good moment, even if that means doing a little less this time. We'll tell you how it went, what they loved, and anything they found tricky. This is a great opportunity to stay and watch (kittens aren't groomed in view as they are in the cat room!) some grooming, ask any questions or concerns you may have, and ask us for grooming tips!"
       },
       {
         "h": "How to prepare"
