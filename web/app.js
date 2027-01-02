@@ -969,7 +969,7 @@ async function showServices() {
   const young = mine.filter(function (s) { return s.category === "program"; }).map(function (s) {
     return /5 months/.test(s.name)
       ? serviceRow("Up to 5 months", Number(s.price) ? from(s.price) : "Complimentary",
-          "Once your " + (cat ? "kitten" : "puppy") + " has had their first set of vaccines (all we need is your vet clinic and that confirmation): a meet & greet, nail trim, eye and ear cleaning, about 10 minutes of " + (cat ? "combing" : "brushing and combing") + ", eye tidy, sanitary trim, and more based on their needs. A short, positive first visit to build on.")
+          "Once your " + (cat ? "kitten" : "puppy") + " has had their first set of vaccines (all we need is your vet clinic and that confirmation): a meet & greet, nail trim, eye and ear cleaning, whatever " + (cat ? "combing" : "brushing and combing") + " their coat needs, eye tidy, sanitary trim, and more. A gentle, positive first visit to build on.")
       : serviceRow("Up to 8 months", Number(s.price) ? from(s.price) : "Complimentary",
           "Monthly Everything but the bath, every 4 weeks: nail trim, eye and ear cleaning, " + (cat ? "thorough combing and deshedding" : "brushing and combing") + ", plus eye lubrication, eye trim, sanitary trim, paw tidy and small area matting removal when needed. Regular, positive visits while their coat and confidence grow.");
   });
