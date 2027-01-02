@@ -180,4 +180,37 @@ set request.jwt.claim.sub = '7e570000-0000-0000-0000-0000000ac0f2';
 select pg_temp.refused('a removed accountant cannot open Reports',
   $$select public.staff_money_report(private.local_date(now()) - 1, private.local_date(now()) + 1)$$);
 reset role;
-delete from public.app_settings where key in ('accountant_sees_names', 'accountant_email');
+
+-- ---------- Accounting icon: two emails (the client sign-in only gets a signpost) ----------
+insert into auth.users (id, email, email_confirmed_at) values ('7e570000-0000-0000-0000-0000000ac0f5', 'pets-door@example.ca', now()),
+  ('7e570000-0000-0000-0000-0000000ac0f6', 'other-door@example.ca', now()) on conflict do nothing;
+insert into public.clients (id, first_name, email, auth_user_id, status) values
+  ('7e570000-0000-0000-0000-0000000ac0d5', 'TEST Door', 'pets-door@example.ca', '7e570000-0000-0000-0000-0000000ac0f5', 'active'),
+  ('7e570000-0000-0000-0000-0000000ac0d6', 'TEST Otherdoor', 'other-door@example.ca', '7e570000-0000-0000-0000-0000000ac0f6', 'active');
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+set role authenticated;
+select pg_temp.refused('icon: an email no client has is refused', $$select public.staff_set_accountant_client('nobody-door@example.ca')$$);
+delete from acct_r;
+insert into acct_r select public.staff_set_accountant_client(' Pets-Door@Example.ca ');
+select pg_temp.check('icon: staff pick her client file by email', (select r->>'client' = 'TEST Door' from acct_r));
+set request.jwt.claim.sub = '7e570000-0000-0000-0000-0000000ac0f5';
+select pg_temp.check('icon: hidden while no accountant login is set up', public.accountant_home() = '{"accountant": false}'::jsonb);
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+delete from acct_r;
+insert into acct_r select public.staff_set_accountant('work-door@example.ca');
+set request.jwt.claim.sub = '7e570000-0000-0000-0000-0000000ac0f5';
+select pg_temp.check('icon: her own client sign-in gets the signpost and nothing else', public.accountant_home() = '{"door": true, "accountant": false}'::jsonb);
+select pg_temp.refused('icon: her client sign-in still cannot open Reports',
+  $$select public.staff_money_report(private.local_date(now()) - 1, private.local_date(now()) + 1)$$);
+select pg_temp.refused('icon: a client cannot give themselves the icon', $$select public.staff_set_accountant_client('pets-door@example.ca')$$);
+set request.jwt.claim.sub = '7e570000-0000-0000-0000-0000000ac0f6';
+select pg_temp.check('icon: another client never sees it', public.accountant_home() = '{"accountant": false}'::jsonb);
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000e';
+delete from acct_r;
+insert into acct_r select public.staff_set_accountant_client('');
+select pg_temp.check('icon: staff can take it away', (select r->>'client' is null from acct_r));
+reset role;
+set role anon;
+select pg_temp.refused('icon: visitors cannot use it', $$select public.staff_set_accountant_client('pets-door@example.ca')$$);
+reset role;
+delete from public.app_settings where key in ('accountant_sees_names', 'accountant_email', 'accountant_client');

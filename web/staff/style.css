@@ -1469,6 +1469,7 @@ body.accountant .home-top, body.accountant .staff-tabs, body.accountant .fab, bo
 body.accountant .page { bottom: 0; }
 .acct-bar { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 12px; margin-bottom: 10px;
   border: 1px solid var(--line, #ddd); border-radius: 12px; background: #fff; font-size: 14px; }
+.acct-links { display: grid; gap: 6px; justify-items: end; white-space: nowrap; }
 .acct-hello { margin-bottom: 14px; }
 .acct-hello p { margin: 4px 0; }
 .acct-tell > summary { cursor: pointer; margin-top: 10px; min-height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 12px;
