@@ -6364,7 +6364,7 @@ $('personal-save').addEventListener('click', async () => {
 });
 
 // ---------- answering client requests ----------
-const CALL_NOTE = /^(Missed call: |Voicemail: |📞 )/;   // automatic notes that get a Call back button
+const CALL_NOTE = /^(Missed call: |Voicemail: |📞 |🚨 Priority request )/;   // automatic notes that get a Call back button
 const KIND_LABEL = { appointment: 'Appointment request', cancel: 'Cancelled online', intake: 'New client', callback: 'Call back', lost_link: 'Lost link', feedback: 'Feedback', other: 'Other' };
 async function countRequests() {
   const { count } = await db.from('requests').select('id', { count: 'exact', head: true }).eq('done', false);
