@@ -177,7 +177,7 @@ async function enter() {
   loadMessages();
   countTexts();
   countFamily();
-  await Promise.all([loadWorkDays(), loadSignup(), loadWhoSee()]);
+  await Promise.all([loadWorkDays(), loadSignup(), loadPrefersCall(), loadWhoSee()]);
   $('who').textContent = 'Signed in as ' + me.display_name;
   // TEST reviewer login (Dec 16): look-only, pretend TEST clients only. Buttons that change things will refuse.
   if (me.role === 'reviewer') $('who').textContent = 'Signed in as ' + me.display_name + ' · LOOK ONLY, pretend TEST clients only';
@@ -249,13 +249,24 @@ async function loadSignup() {
     if (miss.length) signupMissing.set(r.client_id, miss);
   }
 }
-setInterval(() => { if (me && !document.hidden) loadSignup(); }, 5 * 60000);
+setInterval(() => { if (me && !document.hidden) { loadSignup(); loadPrefersCall(); } }, 5 * 60000);
 function signupBadge(clientId) {
   const miss = signupMissing.get(clientId);
   if (!miss) return null;
   const text = 'Still needed: ' + miss.map((m) => ({ welcome: 'welcome', details: 'their details', policies: 'policies agreed' })[m]).join(', ')
     + '. They finish it when they sign in on the client site.';
   return el('button', { class: 'badge-chip signup', title: text, onclick: (e) => { e.stopPropagation(); toast('⏳ ' + text); } }, '⏳ Sign-up not finished');
+}
+
+// ---------- 📞 Prefers a phone call (Jan 1): optional, a reminder for staff only. Automatic texts don't change. ----------
+let prefersCall = new Set(); // client ids
+async function loadPrefersCall() {
+  if (!me || isAcct()) return;
+  const { data, error } = await db.from('clients').select('id').eq('prefers_call', true);
+  if (!error && Array.isArray(data)) prefersCall = new Set(data.map((r) => r.id));
+}
+function callBadge(clientId) {
+  return prefersCall.has(clientId) ? el('span', { class: 'badge-chip quiet' }, '📞 Prefers a phone call') : null;
 }
 
 // ---------- the day ----------
@@ -488,6 +499,7 @@ async function openSheet(id) {
     news ? newsLine(news, 'chip-size') : null,
     news && !news.client && pets.length > 1 ? el('span', { class: 'badge-chip new' }, 'New: ' + pets.filter((p) => news.pets.includes(p.id)).map((p) => p.name).join(', ')) : null,
     noteCount ? el('span', { class: 'badge-chip notes' }, '📌 ' + noteCount + (noteCount === 1 ? ' note' : ' notes')) : null,
+    callBadge(a.client_id),
     signupBadge(a.client_id),
   ].filter(Boolean);
   const digits = (c.phone || '').replace(/\D/g, '');
@@ -937,6 +949,7 @@ async function openClient(id, tab) {
     box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading...')));
   const nowIso = new Date().toISOString();
   const pick = 'id, starts_at, ends_at, status, notes, appointment_items ( description, notes, final_price, quoted_price, pet_id, service_id, pets ( id, name, species ) ), appointment_staff ( staff_id, staff ( display_name ) )';
+  const prefsLoaded = loadPrefersCall();   // the client may have just changed it
   const [cl, up, past, fees, rwRes, vnotes, changes, acts] = await Promise.all([
     db.from('clients').select(`id, first_name, last_name, phone, email, address, alternate_contact, staff_notes, text_consent, text_stopped_at,
         text_alt_name, text_alt_phone, text_alt_on, text_alt_access, status, blocked_at, inactive_reason, inactive_at, call_me, pickup_people,
@@ -953,6 +966,7 @@ async function openClient(id, tab) {
       .eq('client_id', id).is('undone_at', null).gte('created_at', new Date(Date.now() - 30 * 86400000).toISOString()).order('created_at', { ascending: false }),
   ]);
   if (cl.error) { box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'error' }, cl.error.message), closeBtn())); return; }
+  await prefsLoaded;
   const c = cl.data;
   const name = [c.first_name, c.last_name].filter(Boolean).join(' ');
   const digits = (c.phone || '').replace(/\D/g, '');
@@ -969,6 +983,7 @@ async function openClient(id, tab) {
     c.blocked_at ? el('button', { class: 'badge-chip blocked', onclick: () => { clientTab = 'details'; drawTab(); } }, '⛔ Blocked from booking online ›') : null,
     rw?.member ? el('span', { class: 'badge-chip vip' }, ico('star'), 'VIP' + (rw.pass_ready ? ' · pass unused' : '')) : null,
     owing > 0 ? el('button', { class: 'badge-chip money', onclick: () => openFees(c.id, name, again) }, '💲 Owes ' + money(owing) + (noShowOwed ? ' · can\'t book online until the no-show fee is paid' : '') + ' ›') : null,
+    callBadge(c.id),
     signupBadge(c.id),
     !c.text_consent ? el('span', { class: 'badge-chip quiet' }, '🔕 Texts off') : null,
     c.status !== 'active' ? el('button', { class: 'badge-chip quiet', onclick: () => makeActive(c, null, again) },
@@ -1125,6 +1140,7 @@ async function openClient(id, tab) {
       c.call_me ? fact('Goes by', c.call_me) : null,
       fact('Phone', c.phone, c.phone ? '' : 'missing'),
       fact('Text reminders', c.text_consent ? 'On' : c.text_stopped_at ? 'Off (they replied STOP)' : 'Off'),
+      prefersCall.has(c.id) ? fact('Best way to reach them', 'Phone call') : null,
       offersFact(c.id),
       lessonsFact(c.id),
       fact('Address', c.address, c.address ? 'wide' : 'wide missing'),
@@ -1208,21 +1224,26 @@ function editClient(c, after) {
     inp('Phone', 'phone', { type: 'tel', inputmode: 'tel' }), inp('Address', 'address', { autocomplete: 'off' }),
     inp('Emergency contact (name + phone)', 'alternate_contact', { autocomplete: 'off' }), inp('Email (for e-Transfers)', 'email', { type: 'email' })];
   const texts = el('input', { type: 'checkbox' }); texts.checked = !!c.text_consent;
+  const calls = el('input', { type: 'checkbox' }); calls.checked = prefersCall.has(c.id);
   const msg = el('p', { class: 'error' });
   const close = sheet('✏️ ' + ([c.first_name, c.last_name].filter(Boolean).join(' ') || 'Client'),
     ...f.map((x) => x.node),
     el('label', { class: 'check' }, texts, ' Text reminders on'),
     c.text_stopped_at && !c.text_consent ? el('p', { class: 'muted' }, 'They replied STOP: only they can turn texts back on (by texting START).') : null,
+    el('label', { class: 'check' }, calls, ' Prefers a phone call (optional)'),
+    el('p', { class: 'muted' }, 'A reminder for us to call instead of text. Automatic texts like reminders still go out.'),
     el('p', { class: 'muted' }, 'Only staff make these changes; each one is written down with your name.'),
     el('button', { class: 'primary', onclick: async (ev) => {
       const p = {};
       for (const x of f) if ((x.i.value.trim()) !== (c[x.key] || '')) p[x.key] = x.i.value.trim();
       if (texts.checked !== !!c.text_consent) p.text_consent = texts.checked;
+      if (calls.checked !== prefersCall.has(c.id)) p.prefers_call = calls.checked;
       if (!Object.keys(p).length) { close(); return; }
       ev.target.disabled = true; msg.textContent = '';
       const { data, error } = await db.rpc('staff_update_client', { p_client: c.id, p });
       ev.target.disabled = false;
       if (error || !data?.ok) { msg.textContent = error ? 'Could not save: ' + error.message : (data?.message || 'That didn\'t save. Try again.'); return; }
+      if ('prefers_call' in p) prefersCall[p.prefers_call ? 'add' : 'delete'](c.id);
       close(); toast('Saved ✓'); after?.();
     } }, 'Save'), msg);
 }
@@ -2227,6 +2248,7 @@ async function openDetail(id) {
       el('h2', {}, ...(pets.length ? pets.flatMap((p, n) => [n ? ' · ' : null, ico(p.species === 'cat' ? 'cat' : 'dog', 'pet-ic'), p.name]) : [kind === 'personal' || personalClientIds.has(a.client_id) ? personalTitle(a) : 'No pet listed'])),
       el('div', { class: 'd-when' }, dateFmt.format(new Date(a.starts_at)) + '  ·  ' + timeFmt.format(new Date(a.starts_at)) + ' – ' + timeFmt.format(new Date(a.ends_at))),
       c.call_me ? el('div', { class: 'd-goes-by' }, 'Client goes by ' + c.call_me) : null,
+      prefersCall.has(a.client_id) ? el('div', { class: 'd-goes-by' }, '📞 Prefers a phone call') : null,
       el('div', { class: 'd-tags' }, kindTag(kind), ...a.appointment_staff.map((s) => s.staff?.display_name).filter(Boolean)
         .map((n) => el('span', { class: 'who-tag ' + (n === 'Shauntra' ? 'shauntra' : 'ellice') }, n)))),
     closeBtn());
@@ -7139,7 +7161,10 @@ async function openTextThread(t) {
       el('button', { class: 'link', onclick: async () => { await db.rpc('staff_retry_text', { p_id: m.id }); await db.functions.invoke('quo', { body: { action: 'send-due' } }).catch(() => {}); openTextThread(t); } }, 'Try again'),
       el('button', { class: 'link', onclick: () => navigator.clipboard?.writeText(m.body) }, 'Copy the words')) : null); }
   const back = el('button', { class: 'link', onclick: () => openTexts() }, '‹ All texts');
+  const tel = (t.phone || '').replace(/\D/g, '');
   $('texts-thread').replaceChildren(back,
+    t.client_id && prefersCall.has(t.client_id) ? el('div', { class: 'call-first' }, callBadge(t.client_id),
+      tel ? el('a', { class: 'd-btn', href: 'tel:' + tel }, '📞 Call') : null) : null,
     el('div', { class: 'bubbles' }, ...(bubbles.length ? bubbles : [el('p', { class: 'muted' }, 'No texts with this client yet.')])),
     t.client_id ? el('div', { class: 'text-compose' }, box, el('button', { class: 'primary', onclick: send }, 'Send text'), msg)
       : el('p', { class: 'muted' }, 'This number isn\'t a client on file. Reply from your phone, or add them as a client first.'));
@@ -7738,6 +7763,7 @@ $('texts-search').addEventListener('input', () => {
         openTextThread({ client_id: c.id, phone: c.phone, name: [c.first_name, c.last_name].filter(Boolean).join(' ') });
       } },
       el('div', { class: 'text-row-top' }, el('strong', {}, [c.first_name, c.last_name].filter(Boolean).join(' ')), el('span', { class: 'muted' }, c.phone || 'no phone')),
+      prefersCall.has(c.id) ? el('div', { class: 'text-row-body' }, '📞 Prefers a phone call') : null,
       c.text_consent ? null : el('div', { class: 'text-row-body' }, 'Text reminders are off for this client (you can still text them)')))
       : [el('p', { class: 'muted' }, 'No client found.')]);
   }, 250);
