@@ -561,6 +561,11 @@ header { background: var(--bg); padding: 4px 0 10px; }
 .text-preview { background: #f1eff6; border-radius: 14px; padding: 12px; margin: 8px 0; white-space: pre-wrap; }
 .big-ok { width: 100%; padding: 14px; border: 0; border-radius: 14px; background: #111; color: #fff; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #111; color: #fff; padding: 12px 18px; border-radius: 14px; z-index: 300; max-width: 90vw; }
+.undo-toast { display: flex; align-items: center; gap: 14px; bottom: calc(76px + env(safe-area-inset-bottom)); width: max-content; }
+.undo-toast button { flex: none; min-height: 38px; padding: 0 16px; border: 0; border-radius: 999px; background: #fff; color: #111; font: inherit; font-weight: 700; cursor: pointer; }
+.done-row { flex-wrap: wrap; }
+.done-row .notif-text { flex: 1 1 200px; }
+.done-by { font-size: 12px; }
 /* ---------- tucked-away options (Dec 10) ---------- */
 .more-options, .test-tools { margin: 6px 0 10px; font-size: 14px; }
 .more-options summary, .test-tools summary { cursor: pointer; color: var(--muted); }
