@@ -1906,13 +1906,13 @@ const POSTS = [
         "p": "Ozone is a powerful oxidizer. In the tub, it breaks down the dirt, bacteria, fungus and irritants it comes into contact with. Ozone is unstable, so as it works it breaks down into plain oxygen, leaving no residue behind."
       },
       {
-        "p": "Chronically irritated skin can thicken, wrinkle and toughen. The technical term is lichenification, often nicknamed \"elephant skin\". These folds trap dirt, debris and irritants that a routine bath, even with a scrub, can't remove. Hydro ozone reaches deeper than the surface layer of the skin. Ozone is also valued for its anti-inflammatory properties and for increasing circulation, which promotes healing."
+        "p": "Chronically irritated skin can thicken, wrinkle and toughen. The technical term is lichenification, often nicknamed \"elephant skin\". These folds trap dirt, debris and irritants that a routine bath, even with a scrub, can't remove. Hydro ozone reaches deeper than the surface layer of the skin."
       },
       {
         "h": "For stiff and sore joints"
       },
       {
-        "p": "Your {pet} doesn't stand in the tub. The water's buoyancy takes the weight off their joints, and they rest comfortably on a support bar, with other supports added as needed. Calmer inflammation and better circulation help ease stiffness. Many of our seniors walk out looser than they came in, and some come out running."
+        "p": "Your {pet} doesn't stand in the tub. The water's buoyancy takes the weight off their joints, and they rest comfortably on a support bar, with other supports added as needed. We notice that {pets} with pain often seem perkier and more mobile afterwards. Many of our seniors walk out looser than they came in, and some come out running."
       },
       {
         "h": "Comfort, every step"
