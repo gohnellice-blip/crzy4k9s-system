@@ -3223,6 +3223,7 @@ async function showProfile() {
   box.append(field("New emergency contact's phone", phoneInput("pf-emergency-phone", false)));
   const textsCard = document.createElement("div"); textsCard.className = "texts-card";
   box.append(textsCard); drawTextsCard(textsCard);
+  const callFirst = bookEl("div", "texts-card"); box.append(callFirst); drawPrefersCallCard(callFirst);
   const photoCard = document.createElement("div"); photoCard.className = "texts-card";
   box.append(photoCard); drawPhotoCard(photoCard);
   if (profile.pickupPeople) { const pickCard = bookEl("div", "texts-card"); box.append(pickCard); drawPickupPeopleCard(pickCard); }
@@ -7317,6 +7318,23 @@ async function drawPhotoCard(card) {
     if (!s.ok) { tick.checked = !tick.checked; err.hidden = false; }
   });
   card.replaceChildren(bookEl("h3", "section-title", "Photos"), lab, bookEl("p", "hint", "Optional. You can change this any time."), err);
+}
+// Prefers a phone call (Jan 1): optional, a reminder for staff. Automatic texts don't change.
+async function drawPrefersCallCard(card) {
+  let r; try { r = await callSystem("site_prefers_call", { p: { code: LINK_CODE } }, 15000); } catch (e) { r = { ok: false }; }
+  if (!r.ok) { card.remove(); return; }
+  const lab = document.createElement("label"); lab.className = "check";
+  const tick = document.createElement("input"); tick.type = "checkbox"; tick.checked = !!r.on;
+  lab.append(tick, document.createTextNode(" I prefer a phone call when you need to reach me."));
+  const err = bookEl("p", "status error", "Sorry, that didn't save. Please try again."); err.hidden = true;
+  tick.addEventListener("change", async function () {
+    tick.disabled = true; err.hidden = true;
+    let s; try { s = await callSystem("site_prefers_call", { p: { code: LINK_CODE, on: tick.checked } }, 15000); } catch (e) { s = { ok: false }; }
+    tick.disabled = false;
+    if (!s.ok) { tick.checked = !tick.checked; err.hidden = false; }
+  });
+  card.replaceChildren(bookEl("h3", "section-title", "Phone calls"), lab,
+    bookEl("p", "hint", "Optional. Appointment reminders and updates still come by text. You can change this any time."), err);
 }
 async function drawTextsCard(card) {
   card.replaceChildren(bookEl("p", "status", "Loading…"));

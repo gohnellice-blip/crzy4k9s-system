@@ -1706,3 +1706,6 @@ button.ag-row { cursor: pointer; }
 .see-card { grid-column: 1 / -1; border-top-color: #0a5960; }
 .ag-row.see-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; } .see-row .ag-what { flex: 1; } .see-next { flex: none; color: #55555c; font-size: 13px; }
 .see-contact { white-space: pre-line; }
+
+/* 📞 Prefers a phone call: shown above the conversation, with a Call button (Jan 1). */
+.call-first { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; }
