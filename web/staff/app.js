@@ -177,7 +177,7 @@ async function enter() {
   loadMessages();
   countTexts();
   countFamily();
-  await Promise.all([loadWorkDays(), loadSignup(), loadPrefersCall(), loadHelperOff(), loadWhoSee()]);
+  await Promise.all([loadWorkDays(), loadSignup(), loadPrefersCall(), loadHelperOff(), loadSentBy(), loadWhoSee()]);
   $('who').textContent = 'Signed in as ' + me.display_name;
   // TEST reviewer login (Dec 16): look-only, pretend TEST clients only. Buttons that change things will refuse.
   if (me.role === 'reviewer') $('who').textContent = 'Signed in as ' + me.display_name + ' · LOOK ONLY, pretend TEST clients only';
@@ -264,6 +264,13 @@ async function loadPrefersCall() {
   if (!me || isAcct()) return;
   const { data, error } = await db.from('clients').select('id').eq('prefers_call', true);
   if (!error && Array.isArray(data)) prefersCall = new Set(data.map((r) => r.id));
+}
+// ---------- Who sent them (Jan 1): a vet clinic (from its QR code), a friend, or how they found us. Optional. ----------
+let sentBy = new Map(); // client id → who
+async function loadSentBy() {
+  if (!me || isAcct()) return;
+  const { data, error } = await db.from('clients').select('id, referred_by').not('referred_by', 'is', null);
+  if (!error && Array.isArray(data)) sentBy = new Map(data.map((r) => [r.id, r.referred_by]));
 }
 function callBadge(clientId) {
   return prefersCall.has(clientId) ? el('span', { class: 'badge-chip quiet' }, '📞 Prefers a phone call') : null;
@@ -957,7 +964,7 @@ async function openClient(id, tab) {
     box.replaceChildren(el('div', { class: 'detail-card' }, el('p', { class: 'muted' }, 'Loading...')));
   const nowIso = new Date().toISOString();
   const pick = 'id, starts_at, ends_at, status, notes, appointment_items ( description, notes, final_price, quoted_price, pet_id, service_id, pets ( id, name, species ) ), appointment_staff ( staff_id, staff ( display_name ) )';
-  const prefsLoaded = Promise.all([loadPrefersCall(), loadHelperOff()]);   // the client may have just changed it
+  const prefsLoaded = Promise.all([loadPrefersCall(), loadHelperOff(), loadSentBy()]);   // the client may have just changed it
   const [cl, up, past, fees, rwRes, vnotes, changes, acts] = await Promise.all([
     db.from('clients').select(`id, first_name, last_name, phone, email, address, alternate_contact, staff_notes, text_consent, text_stopped_at,
         text_alt_name, text_alt_phone, text_alt_on, text_alt_access, status, blocked_at, inactive_reason, inactive_at, call_me, pickup_people,
@@ -1149,6 +1156,7 @@ async function openClient(id, tab) {
       fact('Phone', c.phone, c.phone ? '' : 'missing'),
       fact('Text reminders', c.text_consent ? 'On' : c.text_stopped_at ? 'Off (they replied STOP)' : 'Off'),
       prefersCall.has(c.id) ? fact('Best way to reach them', 'Phone call') : null,
+      sentBy.has(c.id) ? fact('Sent by', sentBy.get(c.id)) : null,
       helperOff.has(c.id) ? fact('Pawdrey (automated helper)', 'Off: only the two of you reply') : null,
       offersFact(c.id),
       lessonsFact(c.id),
@@ -1234,10 +1242,12 @@ function editClient(c, after) {
     inp('Emergency contact (name + phone)', 'alternate_contact', { autocomplete: 'off' }), inp('Email (for e-Transfers)', 'email', { type: 'email' })];
   const texts = el('input', { type: 'checkbox' }); texts.checked = !!c.text_consent;
   const calls = el('input', { type: 'checkbox' }); calls.checked = prefersCall.has(c.id);
+  const ref = el('input', { autocomplete: 'off', maxlength: '120' }); ref.value = sentBy.get(c.id) || '';
   const pawdrey = el('input', { type: 'checkbox' }); pawdrey.checked = !helperOff.has(c.id);
   const msg = el('p', { class: 'error' });
   const close = sheet('✏️ ' + ([c.first_name, c.last_name].filter(Boolean).join(' ') || 'Client'),
     ...f.map((x) => x.node),
+    el('label', { class: 'mini-label' }, 'Sent by (vet clinic, friend; optional)', ref),
     el('label', { class: 'check' }, texts, ' Text reminders on'),
     c.text_stopped_at && !c.text_consent ? el('p', { class: 'muted' }, 'They replied STOP: only they can turn texts back on (by texting START).') : null,
     el('label', { class: 'check' }, calls, ' Prefers a phone call (optional)'),
@@ -1250,6 +1260,7 @@ function editClient(c, after) {
       for (const x of f) if ((x.i.value.trim()) !== (c[x.key] || '')) p[x.key] = x.i.value.trim();
       if (texts.checked !== !!c.text_consent) p.text_consent = texts.checked;
       if (calls.checked !== prefersCall.has(c.id)) p.prefers_call = calls.checked;
+      if (ref.value.trim() !== (sentBy.get(c.id) || '')) p.referred_by = ref.value.trim();
       const pawChanged = pawdrey.checked === helperOff.has(c.id);
       if (!Object.keys(p).length && !pawChanged) { close(); return; }
       ev.target.disabled = true; msg.textContent = '';
@@ -1262,6 +1273,7 @@ function editClient(c, after) {
       ev.target.disabled = false;
       if (error || !data?.ok) { msg.textContent = error ? 'Could not save: ' + error.message : (data?.message || 'That didn\'t save. Try again.'); return; }
       if ('prefers_call' in p) prefersCall[p.prefers_call ? 'add' : 'delete'](c.id);
+      if ('referred_by' in p) { if (p.referred_by) sentBy.set(c.id, p.referred_by); else sentBy.delete(c.id); }
       close(); toast('Saved ✓'); after?.();
     } }, 'Save'), msg);
 }
@@ -4691,12 +4703,13 @@ async function drawReports() {
     : el('button', { class: 'link', onclick: async () => { await db.auth.signOut(); location.reload(); } }, 'Sign out')) : null;
   const early = booksNote(f) ? el('p', { class: 'acct-early' }, booksNote(f)) : null;
   fill(box, acctBar, isAcct() ? accountantCard() : null, chips, custom, el('p', { class: 'muted rep-range' }, rangeLabel(f, t)), early, tabs, body);
-  const [{ data, error }, lpRes] = await Promise.all([db.rpc('staff_money_report', { p_from: f, p_to: t }),
-    db.rpc('staff_late_pickup_summary', { p_from: f, p_to: t })]);
+  const [{ data, error }, lpRes, sbRes] = await Promise.all([db.rpc('staff_money_report', { p_from: f, p_to: t }),
+    db.rpc('staff_late_pickup_summary', { p_from: f, p_to: t }), db.rpc('staff_sent_by_summary', { p_from: f, p_to: t })]);
   if (rep.from !== f || rep.to !== t) return;                    // a newer range was picked meanwhile
   if (error) { fill(body, el('p', { class: 'error' }, 'Could not load the report: ' + (error.hint || error.message))); return; }
   rep.data = data;
   rep.data.late_pickup = lpRes.error ? null : lpRes.data;        // late pickup fees on their own line (Dec 19)
+  rep.data.sent_by = sbRes.error ? null : sbRes.data;            // new clients by who sent them (Jan 1)
   drawReportBody();
 }
 function repCard(title, rows, foot, cls) {
@@ -4749,6 +4762,9 @@ function drawReportBody() {
         ...(d.goodwill.by_reason || []).map((x) => [(GOODWILL_WORD[x.reason] || x.reason) + ' · ' + x.count, money(x.given)]),
         ...(d.goodwill.by_groomer || []).map((x) => [x.name + ' · ' + x.count + ' visits', money(x.given)])],
         'Value given = full price minus what the client paid, before HST. Counted by visit date. What counts for tax is your accountant\'s call.'),
+      d.sent_by && n(d.sent_by.new_clients) ? repCard('New clients: who sent them', [...d.sent_by.list.map((x) => [x.who, String(x.count)]),
+        n(d.sent_by.not_said) ? ['Not said', String(d.sent_by.not_said)] : null, ['New clients', String(d.sent_by.new_clients), 'total']],
+        'Clients who signed up in these dates. A vet clinic\'s QR code fills this in by itself.') : null,
       repCard('Needs a look', [
         ['Past visits not cashed out', String(checks.not_cashed_out)],
         ['Paid less than the bill', String((checks.underpaid || []).length)],
@@ -6754,7 +6770,7 @@ function requestCard(r) {
     el('div', { class: 'pet' }, who || 'No name given'),
     line('Phone', r.clients?.phone || d.phone),
     line(d.lateTwice ? 'Visits' : 'Appointment', d.summary), line('Notice', d.notice),
-    line('Pet', d.pet), line('Service', d.service), line('Online', d.booked),
+    line('Sent by', d.referredBy), line('Pet', d.pet), line('Service', d.service), line('Online', d.booked),
     d.estimate != null ? line('Estimate', money(d.estimate)) : null,
     line('Works', d.bookingWorks), line('Does not work', d.bookingNot),
     line('Call back', d.callbackTime), line('⚑ Look at', d.flags), line('Their answers', d.answers), line('Does not want', d.dontWant), line('Earlier time', d.earlier), line('Notes', d.notes), line('Match', d.match),

@@ -88,7 +88,7 @@
         </ol>
         <p class="launch-note-q">Once you're in, you can also</p>
         <ul class="launch-note-list">
-          <li>See the notes from every groom</li>
+          <li>See what's coming up and your past visits</li>
           <li>Give each pet a profile, with their photo and gentle spots</li>
           <li>Keep your details, vet clinic and rabies record up to date</li>
           <li>Read our Skin and Coat School</li>
@@ -682,6 +682,13 @@
 
         <label for="d-alt">Alternate contact (optional)</label>
         <input id="d-alt" name="altContact" type="text">
+
+        <!-- Filled in by itself when they scanned a vet clinic's QR code (app.js "Who sent them"). They can change or clear it. -->
+        <label for="d-ref">Who sent you our way? (optional)</label>
+        <div class="combo">
+          <input id="d-ref" name="referredBy" type="text" data-combo="vets" autocomplete="off" maxlength="120">
+        </div>
+        <p class="hint">A vet clinic, a friend, or how you found us.</p>
 
         <button type="submit" class="pill">NEXT</button>
       </form>

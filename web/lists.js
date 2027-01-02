@@ -44,6 +44,7 @@ const VET_CLINICS = [
   "Holland Landing Animal Hospital (Holland Landing)",
   "Holland Street Veterinary Services (Bradford)",
   "Keswick Veterinary Clinic (Keswick)",
+  "King Animal Hospital (King City)",
   "Leslie Davis Animal Hospital (Newmarket)",
   "Mount Albert Veterinary Hospital (Mount Albert)",
   "Newmarket Animal Hospital (Newmarket)",
@@ -55,6 +56,25 @@ const VET_CLINICS = [
   "Veterinary Emergency Clinic of York Region (Newmarket)",
   "Yorkwood Veterinary Clinic (Keswick)"
 ];
+
+// The short code in each vet clinic's QR code (?from=HL) and the clinic it stands for, spelled as in VET_CLINICS.
+// Printed handouts use these codes: never change or reuse one. New clinic = a new line.
+const CLINIC_CODES = {
+  HL: "Holland Landing Animal Hospital (Holland Landing)",
+  DS: "Dissette Animal Hospital (Bradford)",
+  AR: "Armitage Animal Clinic (Newmarket)",
+  BL: "Blackstone Animal Hospital (East Gwillimbury)",
+  KG: "King Animal Hospital (King City)",
+  NA: "Newmarket Animal Hospital (Newmarket)",
+  CM: "College Manor Veterinary Hospital (Newmarket)",
+  HS: "Hillside Veterinary Clinic (Newmarket)",
+  NY: "North Yonge Veterinary Hospital (Newmarket)",
+  SV: "Sharon Veterinary Clinic (Sharon)",
+  MA: "Mount Albert Veterinary Hospital (Mount Albert)",
+  HT: "Holland Street Veterinary Services (Bradford)",
+  BA: "Bradford Animal Clinic (Bradford)",
+  SP: "Summerlyn Pet Hospital (Bradford)"
+};
 
 // Dog breeds (your old breeds.js list, plus popular doodles and -poos).
 const DOG_BREEDS = [
