@@ -1,4 +1,4 @@
--- Tests: paste-in 75 (helper keeps helping after HUMAN; quiet only when staff reply).
+-- Tests: paste-in 75 (quiet when staff reply). Since Jan 1, HUMAN turns the helper off.
 \set ON_ERROR_STOP on
 create or replace function pg_temp.check(label text, ok boolean) returns void language plpgsql as
   $$ begin raise notice '% %', case when ok then 'PASS' else 'FAIL' end, label; end $$;
@@ -9,13 +9,12 @@ insert into public.clients (id, first_name, phone, text_consent, link_code) valu
   ('10000000-0000-0000-0000-0000000075a2', 'Jo', '905-555-0752', true, 'JOJOJOJO75');
 select public.texts_incoming('+19055550751', 'human', 'AC75a');
 select public.texts_incoming('+19055550751', 'Hours?', 'AC75b');
-select pg_temp.check('after HUMAN the helper still answers (a bare "Hours?" gets the hours reply)',
-  exists (select 1 from public.messages where phone = '+19055550751' and template = 'helper_human'
-          and body like '%Meanwhile, I can still help%')
-  and exists (select 1 from public.messages where phone = '+19055550751' and template = 'helper_hours'));
+select pg_temp.check('after HUMAN the helper stays off (even a bare "Hours?" waits for a person)',
+  exists (select 1 from public.messages where phone = '+19055550751' and template = 'helper_human_off')
+  and not exists (select 1 from public.messages where phone = '+19055550751' and template = 'helper_hours'));
 select public.texts_incoming('+19055550751', 'also my sister says hi', 'AC75c');
 select pg_temp.check('after HUMAN, something the helper can''t answer just waits for staff (no second hello)',
-  not exists (select 1 from public.messages where phone = '+19055550751' and template in ('busy', 'after_hours')));
+  not exists (select 1 from public.messages where phone = '+19055550751' and template in ('busy', 'after_hours', 'passed')));
 select pg_temp.check('"tomorrow" typos are understood (tomotrow, tommorow, tmrw)',
   private.parse_day('can i bring pup tomotrow') = (now() at time zone 'America/Toronto')::date + 1
   and private.parse_day('tommorow?') = (now() at time zone 'America/Toronto')::date + 1

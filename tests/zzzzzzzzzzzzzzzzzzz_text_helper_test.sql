@@ -30,7 +30,7 @@ select public.texts_incoming('+19055550191', 'Hi! Can you see Biscuit tuesday fo
 reset role;
 select pg_temp.check('"can you see Biscuit Tuesday?" gets real open times in plain words, no numbered list, and says it is an automated helper',
   exists (select 1 from public.messages where phone = '+19055550191' and template in ('helper_times', 'helper_times_other')
-          and body ~ '(Which works best|Would that work)\?' and body !~ '1\)|Reply 1' and body like '%utomated helper (no AI, just my training)%ask for Shauntra or Ellice%')
+          and body ~ '(Which works best|Would that work)\?' and body !~ '1\)|Reply 1' and body like '%I''m an automated helper and can make mistakes. Text HUMAN to turn me off and wait for Shauntra or Ellice.')
   and exists (select 1 from public.text_sessions where phone = '+19055550191' and kind = 'offer'));
 set role service_role;
 select public.texts_incoming('+19055550191', 'the first one', 'AC-h-2');
@@ -64,10 +64,10 @@ set role service_role;
 select public.texts_incoming('+19055550191', 'HUMAN', 'AC-h-8');
 select public.texts_incoming('+19055550191', 'can you see Biscuit friday?', 'AC-h-9');
 reset role;
-select pg_temp.check('HUMAN: told a person will reply, and the helper still answers what it can (paste-in 75)',
-  exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_human')
-  and exists (select 1 from public.messages m where m.phone = '+19055550191' and m.direction = 'outgoing'
-              and m.created_at > (select created_at from public.messages where quo_message_id = 'AC-h-8') and m.template like 'helper_%' and m.template <> 'helper_human'));
+select pg_temp.check('HUMAN: told a person will reply, and the helper is off from then on (Jan 1)',
+  exists (select 1 from public.messages where phone = '+19055550191' and template = 'helper_human_off')
+  and not exists (select 1 from public.messages m where m.phone = '+19055550191' and m.direction = 'outgoing'
+              and m.created_at > (select created_at from public.messages where quo_message_id = 'AC-h-8') and m.template like 'helper_%' and m.template <> 'helper_human_off'));
 update public.app_settings set value = value || '{"enabled": false, "test_only": true}' where key = 'texting';
 update public.app_settings set value = to_jsonb('approve'::text) where key = 'client_booking';
 -- Emergency contact must be someone else
@@ -78,7 +78,7 @@ exception when others then raise notice 'PASS an emergency contact with the clie
 end $$;
 select pg_temp.check('a different emergency phone is fine, and the helper introduces itself when closed or busy',
   (select count(*) from (select 1) x) = 1
-  and (select value ->> 'after_hours' from public.app_settings where key = 'text_templates') like 'Hi {first}! I''m Pawdrey, the automated helper at Crzy4k9s & Cats 2.%Shauntra or Ellice will reply as soon as they can%');
+  and (select value ->> 'after_hours' from public.app_settings where key = 'text_templates') like 'Hi {first}! I''m Pawdrey, the automated helper at Crzy4k9s & Cats 2.%Text HUMAN to turn me off and wait for Shauntra or Ellice.');
 insert into public.clients (first_name, phone, alternate_contact) values ('Diff', '905-555-0145', 'Sam, 905-555-0146');
 -- Approximate age wins over a birthday
 set role anon;
