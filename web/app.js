@@ -1159,6 +1159,7 @@ callbackForm.addEventListener("submit", async function (event) {
       " | Times: " + join(ticked(form, "cbTimes")) +
       " | By: " + (picked(form, "cbMethod") || "-"),
     notes: document.getElementById("cb-notes").value,
+    referredBy: document.getElementById("d-ref").value.trim(),
     website: document.getElementById("cb-website").value, // spam trap
   });
 
@@ -1189,6 +1190,28 @@ document.getElementById("estimate-form").addEventListener("submit", function (ev
   savePet();
   goTo("screen-pets");
 });
+
+/* ---------------- Who sent them (a vet clinic's QR code) ---------------- */
+
+// A clinic's handout opens the site with ?from=HL. We keep that on this device for 60 days, and fill in the clinic
+// on the new client form, where they see it and can change it. Codes are in lists.js.
+const FROM_KEY = "crzy4k9s-from";
+function sentBy() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(FROM_KEY) || "null");
+    return saved && Date.now() - saved.at < 60 * 86400000 && Object.hasOwn(CLINIC_CODES, saved.code) ? CLINIC_CODES[saved.code] : "";
+  } catch (e) { return ""; }
+}
+const FROM_CODE = (new URLSearchParams(location.search).get("from") || "").trim().toUpperCase();
+if (Object.hasOwn(CLINIC_CODES, FROM_CODE)) {
+  try { localStorage.setItem(FROM_KEY, JSON.stringify({ code: FROM_CODE, at: Date.now() })); } catch (e) { /* private browsing: filled in below for this visit */ }
+}
+function fillSentBy() {
+  const clinic = CLINIC_CODES[Object.hasOwn(CLINIC_CODES, FROM_CODE) ? FROM_CODE : ""] || sentBy();
+  if (!clinic) return;
+  ["d-ref", "vet-clinic"].forEach(function (id) { const box = document.getElementById(id); if (box && !box.value) box.value = clinic; });
+}
+fillSentBy();
 
 /* ---------------- New client: pets ---------------- */
 
@@ -1335,6 +1358,7 @@ intakeForm.addEventListener("submit", async function (event) {
     email: value("d-email"),
     address: value("d-address"),
     altContact: value("d-alt"),
+    referredBy: value("d-ref"),
     callbackTime: "Best: " + join(ticked(cbp, "cbpDays")) + " / " + join(ticked(cbp, "cbpTimes")) +
       " | Does not work: " + join(ticked(cbp, "cbpDaysNot")) + " / " + join(ticked(cbp, "cbpTimesNot")) +
       " | By: " + picked(cbp, "cbpMethod"),
@@ -1358,6 +1382,7 @@ intakeForm.addEventListener("submit", async function (event) {
     }
     // Close the form: show the thank-you, the note box and what to do next.
     intakeNo = result.intakeNo || "";
+    try { localStorage.removeItem(FROM_KEY); } catch (e) { /* nothing saved */ }
     intakeForm.hidden = true;
     document.querySelectorAll("#screen-consent > h2, #screen-consent > .text-block, #intake-back")
       .forEach(function (el) { el.hidden = true; });
