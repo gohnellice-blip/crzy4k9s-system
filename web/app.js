@@ -1099,6 +1099,15 @@ async function sendToSheet(data) {
   }
 }
 
+// The same, but gives back the whole answer (the new client form needs the request number).
+async function postToSheet(data) {
+  try {
+    return await callSystem("site_post", { p: data });
+  } catch (error) {
+    return { ok: false, error: "network" };
+  }
+}
+
 // Shows one status message under a form and hides the others.
 function showStatus(ids, idToShow) {
   ids.forEach(function (id) {
